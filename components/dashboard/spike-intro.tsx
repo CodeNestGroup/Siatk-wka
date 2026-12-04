@@ -712,7 +712,11 @@ function SpikeIntroScene({ onDone }: { onDone: () => void }) {
       }
       const maybeFinish = () => {
         if (done || gliding || touching) return
-        if (wrapper.scrollTop >= section.offsetTop + section.offsetHeight - 2) finish()
+        // Zwykle scena musi całkiem zjechać z ekranu. Gdy strona pod nią jest za krótka (app/page.tsx
+        // daje treści min. wysokość ekranu, ale na wszelki wypadek), wystarczy dojechać do samego dołu
+        // — inaczej intro nigdy by nie zniknęło i dałoby się do niego wracać.
+        const end = Math.min(section.offsetTop + section.offsetHeight, wrapper.scrollHeight - wrapper.clientHeight)
+        if (wrapper.scrollTop >= end - 2) finish()
       }
       const settle = () => {
         release()
