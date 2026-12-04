@@ -1,0 +1,17 @@
+name: Pomysł
+description: Luźny pomysł do omówienia — jeszcze nie zaplanowany
+title: "[Pomysł] "
+labels: ["pomysł"]
+body:
+  - type: textarea
+    id: pomysl
+    attributes:
+      label: Pomysł
+      description: Co i po co? Wystarczy kilka zdań.
+    validations:
+      required: true
+  - type: textarea
+    id: inspiracja
+    attributes:
+      label: Inspiracja / przykład
+      description: Link, zrzut, aplikacja, w której to widziałeś.
