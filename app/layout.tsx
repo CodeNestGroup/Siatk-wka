@@ -5,7 +5,7 @@
  * wszystkie podstrony (pliki page.tsx w katalogu app) trafiają tu jako `children`.
  * Eksportuje / robi: `metadata`/`viewport` (meta tagi, w tym ustawienia PWA na iOS — pełny
  * ekran, pasek statusu, safe-area) oraz domyślny komponent `RootLayout`, który montuje globalny
- * CSS i `ServiceWorkerRegister`.
+ * CSS, `ServiceWorkerRegister` i pełny pasek pod paskiem statusu iOS (patrz komentarz w JSX).
  * Używany przez: Next.js automatycznie, dla każdej strony w app/.
  * Uwagi: ustawienia `appleWebApp`/`other`/`viewportFit` są tu nieoczywiste i celowo dobrane
  * pod PWA na iOS — patrz komentarze przy poszczególnych polach niżej, usunięcie ich cofnie
@@ -51,6 +51,17 @@ export default function RootLayout({
     <html lang="pl" suppressHydrationWarning>
       <body className="min-h-screen bg-background text-foreground antialiased">
         <ServiceWorkerRegister />
+        {/* Pasek statusu jest przezroczysty ("black-translucent"), więc treść przewija się pod
+            godziną i baterią, a iOS rozmywa ją tam w miękki, brzydki pas. Ten pełny pasek w kolorze
+            tła zasłania dokładnie ten obszar (wysokość = safe-area-inset-top, czyli 0 na komputerze
+            i w zwykłej karcie), więc treść chowa się pod nim z ostrą krawędzią. z-[35]: nad treścią
+            i nagłówkiem (z-30), ale pod przyciemnieniem menu bocznego (z-40), intro (z-45)
+            i modalami (z-50+) — te mają przykryć także ten pasek. */}
+        <div
+          aria-hidden
+          className="pointer-events-none fixed inset-x-0 top-0 z-[35] bg-background"
+          style={{ height: "env(safe-area-inset-top)" }}
+        />
         {children}
       </body>
     </html>
