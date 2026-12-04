@@ -389,9 +389,28 @@ export function SpikeIntro({ mode, ready = true }: { mode: SpikeIntroMode; ready
 
 // Tryb "auto" (telefon): pauza na "Gotowy na mecz?", sama akcja, chwila na napisie końcowym,
 // potem czekanie na dane (najwyżej AUTO_WAIT_MAX — dashboard ma i tak własne ładowanie) i
-// przenikanie do dashboardu. Razem ok. 7–8 s przy szybkim internecie.
+// przenikanie do dashboardu. Razem ok. 9–10 s przy szybkim internecie.
 const AUTO_LEAD = 0.8
-const AUTO_DURATION = 5.6
+// Tempo osi: [postęp p, sekunda od startu akcji]. Po zbiciu celowo wolniej — przy równym tempie
+// odbicie piłki i wjazd kamery trwały niecałe 2 s i na telefonie nie było widać, że to zoom w piłkę.
+const AUTO_PACE: [number, number][] = [
+  [0, 0],
+  [0.68, 3.2], // rozbieg, wyskok, uderzenie
+  [0.755, 3.8], // lot piłki do parkietu
+  [0.86, 5.4], // odbicia i toczenie (kamera już przy piłce, zoom rusza)
+  [1, 7.6], // zoom w granatowy panel i napis końcowy
+]
+const AUTO_DURATION = AUTO_PACE[AUTO_PACE.length - 1][1]
+/** Czas (0–1) → postęp osi intro według AUTO_PACE (odcinkami liniowo). */
+const autoPace = (t: number) => {
+  const sec = t * AUTO_DURATION
+  for (let i = 1; i < AUTO_PACE.length; i++) {
+    const [p0, s0] = AUTO_PACE[i - 1]
+    const [p1, s1] = AUTO_PACE[i]
+    if (sec <= s1) return p0 + ((p1 - p0) * (sec - s0)) / (s1 - s0)
+  }
+  return 1
+}
 const AUTO_HOLD = 1.0
 const AUTO_WAIT_MAX = 4
 const AUTO_FADE = 0.5
@@ -709,10 +728,24 @@ function SpikeIntroScene({ mode, ready, onDone }: { mode: SpikeIntroMode; ready:
         let ended = false
         const prevOverflow = wrapper.style.overflowY
         wrapper.style.overflowY = "hidden"
+        // iOS (PWA, pasek statusu "black-translucent") rysuje pod paskiem statusu poświatę w kolorze
+        // tła strony i jej color-scheme — przy jasnym dashboardzie nad ciemną sceną wychodził biały
+        // pas. Na czas intro tło dokumentu jest ciemne jak scena; po zniknięciu wraca.
+        const root = document.documentElement
+        const prevRoot = { bg: root.style.backgroundColor, scheme: root.style.colorScheme, body: document.body.style.backgroundColor }
+        root.style.backgroundColor = "#070B18"
+        root.style.colorScheme = "dark"
+        document.body.style.backgroundColor = "#070B18"
+        const restoreRoot = () => {
+          root.style.backgroundColor = prevRoot.bg
+          root.style.colorScheme = prevRoot.scheme
+          document.body.style.backgroundColor = prevRoot.body
+        }
+        let driver: gsap.core.Tween | null = null
         const end = () => {
           if (ended) return
           ended = true
-          tl.pause()
+          driver?.kill()
           gsap.killTweensOf(waitForData)
           gsap.to(section, {
             autoAlpha: 0,
@@ -720,6 +753,7 @@ function SpikeIntroScene({ mode, ready, onDone }: { mode: SpikeIntroMode; ready:
             ease: "power1.out",
             onComplete: () => {
               wrapper.style.overflowY = prevOverflow
+              restoreRoot()
               onDone()
             },
           })
@@ -730,16 +764,25 @@ function SpikeIntroScene({ mode, ready, onDone }: { mode: SpikeIntroMode; ready:
           waited += 0.15
           gsap.delayedCall(0.15, waitForData)
         }
-        tl.timeScale(1 / AUTO_DURATION)
-        tl.eventCallback("onComplete", () => gsap.delayedCall(AUTO_HOLD, waitForData))
-        gsap.delayedCall(AUTO_LEAD, () => tl.play())
+        // oś stoi (paused) — jej postęp ciągnie ten tween, z własnym tempem (AUTO_PACE)
+        driver = gsap.to(tl, {
+          progress: 1,
+          duration: AUTO_DURATION,
+          delay: AUTO_LEAD,
+          ease: autoPace,
+          onComplete: () => {
+            gsap.delayedCall(AUTO_HOLD, waitForData)
+          },
+        })
         // "Pomiń": od razu do dashboardu (dane, jeśli jeszcze nie doszły, pokażą swoje ładowanie)
         skipToHero.current = end
         return () => {
           ro.disconnect()
+          driver?.kill()
           gsap.killTweensOf(waitForData)
           skipToHero.current = null
           wrapper.style.overflowY = prevOverflow
+          restoreRoot()
         }
       }
 
