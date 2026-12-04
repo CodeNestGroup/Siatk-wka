@@ -8,8 +8,8 @@
  * pełny harmonogram meczów z wyszukiwarką/filtrami oraz wszystkie akcje administracyjne
  * (tworzenie/odwoływanie/usuwanie meczów, zaznaczanie wsadowe) i gracza (zapis na urlop/
  * nieobecność, podgląd szczegółów meczu).
- * Renderuje: sidebar + [intro "Ścięcie" (`SpikeIntro`, raz na sesję, nad nagłówkiem; wtedy bez
- * kafla sponsora)] + nagłówek z dzwoneczkiem i banerem "Postaw kawę" -> baner sponsora ->
+ * Renderuje: sidebar + [intro "Ścięcie" (`SpikeIntro`, raz na sesję, nad nagłówkiem — na telefonie
+ * leci samo jako nakładka i czeka na dane (`ready={!isLoading}`); wtedy bez kafla sponsora)] + nagłówek z dzwoneczkiem i banerem "Postaw kawę" -> baner sponsora ->
  * hero "bilet na najbliższy mecz" połączony perforacją z tablicą wyników sezonu -> pasek
  * przypiętego ogłoszenia -> pasek akcji (urlop / zarządzaj / nowy mecz) + wyszukiwarka i
  * zakładki filtra -> lista meczów (karty-bilety) -> pływający pasek akcji wsadowych ->
@@ -1138,7 +1138,7 @@ export default function DashboardPage() {
             w trakcie intro nie było widać paska z wyszukiwarką i "Postaw kawę" (na desktopie
             przyklejony nagłówek pojawia się dopiero, gdy intro odjedzie), i poza <main>, żeby
             szła na całą szerokość kolumny (bez paddingu i max-w treści). */}
-        {showIntro && <SpikeIntro />}
+        {showIntro && <SpikeIntro mode={showIntro} ready={!isLoading} />}
 
         {/* ────────────────────────────────────────────────────────────────
             HEADER — pasek utylitarny, świadomie wyciszony (bohaterem jest hero poniżej).
@@ -1225,7 +1225,7 @@ export default function DashboardPage() {
             monitorze z pustym harmonogramem strona była za krótka, scena intro nie mogła całkiem
             zjechać z ekranu, więc intro się nie usuwało, a karta meczu nie dojeżdżała na górę.
             ──────────────────────────────────────────────────────────────── */}
-        <main className={cn("relative z-10 mx-auto w-full max-w-7xl flex-1 space-y-8 px-6 py-8 pb-36", showIntro && "min-h-[calc(100vh+2rem)]")}>
+        <main className={cn("relative z-10 mx-auto w-full max-w-7xl flex-1 space-y-8 px-6 py-8 pb-36", showIntro === "scroll" && "min-h-[calc(100vh+2rem)]")}>
 
           {/* 1. BANER SPONSORA / MIEJSCE REKLAMOWE — na samej górze strony, pierwsze co widać po
               wejściu (przeniesione tu spod hero na prośbę klubu — to ma być realna przestrzeń
