@@ -5,8 +5,9 @@
  * zawodnika (kinematyka prosta dla rąk/tułowia, odwrotna dla nóg na ziemi), tor piłki i ruch
  * kamery, wszystko jako funkcje postępu scrolla p ∈ [0, 1].
  * Eksportuje: `project`/`toScreen` (rzut), wymiary ciała, `skeletonAt(p)`, `ballAt(p)`,
- * `gazeAt(p, sk)`, `cameraAt(p, aspect)`, `capsule()` (obrys kończyny jako ścieżka SVG) i stałe
- * sceny (siatka, boisko, fazy piłki).
+ * `ballSpinAt(p)` (obrót piłki), `gazeAt(p, sk)`, `cameraAt(p, aspect)` (z końcowym zoomem
+ * w piłkę), `capsule()` (obrys kończyny jako ścieżka SVG), `ballPanels()`/`BALL_PANELS` (panele
+ * piłki siatkowej rzutowane na kulę) i stałe sceny (siatka, boisko, fazy piłki).
  * Używany przez: components/dashboard/spike-intro.tsx.
  * Uwagi:
  * - Układ świata: X wzdłuż boiska (siatka w X=0, atakujący po stronie X<0), Y w górę, Z w głąb
@@ -360,7 +361,11 @@ export function skeletonAt(p: number) {
 export const P_SET_IN = 0.4
 export const P_HIT = 0.68
 export const P_LAND = 0.755
-export const P_GONE = 0.96
+/** Po odbiciach piłka leży w kadrze — od tej chwili już się nie toczy ani nie obraca. */
+export const P_REST = 0.86
+/** Przybliżenie kamery w granatowy panel leżącej piłki (finał intro, patrz `cameraAt`). */
+export const P_ZOOM = 0.8
+export const P_ZOOM_END = 0.985
 
 export type V3 = { X: number; Y: number; Z: number }
 
@@ -371,9 +376,18 @@ export const CONTACT: V3 = (() => {
   return { X: c.X, Y: c.Y, Z: Z_P }
 })()
 export const LAND: V3 = { X: 5.0, Y: BALL_R, Z: Z_P + 1.6 }
+// Po uderzeniu w parkiet: coraz niższe odbicia (czas lotu ~ √wysokości, prędkość w poziomie
+// lekko maleje) i toczenie do zatrzymania. Piłka zostaje w kadrze, bo w nią wjeżdża kamera —
+// wcześniej odlatywała w trybuny i znikała.
+const BOUNCES = [
+  { p0: P_LAND, p1: 0.795, x0: LAND.X, x1: 5.75, h: 0.85 },
+  { p0: 0.795, p1: 0.818, x0: 5.75, x1: 6.15, h: 0.28 },
+  { p0: 0.818, p1: 0.83, x0: 6.15, x1: 6.35, h: 0.075 },
+]
+export const REST: V3 = { X: 6.6, Y: BALL_R, Z: LAND.Z }
 
 export function ballAt(p: number): V3 | null {
-  if (p < P_SET_IN || p > P_GONE) return null
+  if (p < P_SET_IN) return null
   if (p < P_HIT) {
     // wystawa: przylatuje z głębi (od rozgrywającego), łukiem z góry do ręki
     const t = (p - P_SET_IN) / (P_HIT - P_SET_IN)
@@ -392,9 +406,34 @@ export function ballAt(p: number): V3 | null {
       Z: lerp(Z_P, LAND.Z, t),
     }
   }
-  // odbicie od parkietu wysoko w trybuny
-  const t = (p - P_LAND) / (P_GONE - P_LAND)
-  return { X: bez(LAND.X, 7.5, 12, t), Y: bez(LAND.Y, 4.6, 2.2, t), Z: lerp(LAND.Z, LAND.Z + 2.5, t) }
+  for (const b of BOUNCES) {
+    if (p < b.p1) {
+      const t = (p - b.p0) / (b.p1 - b.p0)
+      return { X: lerp(b.x0, b.x1, t), Y: BALL_R + 4 * b.h * t * (1 - t), Z: LAND.Z }
+    }
+  }
+  // toczenie z hamowaniem — prędkość na starcie równa tej z ostatniego odbicia
+  const last = BOUNCES[BOUNCES.length - 1]
+  const t = clamp01((p - last.p1) / (P_REST - last.p1))
+  return { X: lerp(last.x1, REST.X, 1 - (1 - t) ** 2), Y: BALL_R, Z: REST.Z }
+}
+
+const SPIN_RATE = 4200 // stopni na całe intro — rotacja w locie
+/**
+ * Obrót piłki w stopniach (dodatni = zgodnie z ruchem wskazówek, jak przy rotacji w przód).
+ * W locie stała prędkość; od uderzenia w parkiet piłka płynnie hamuje i staje w P_REST dokładnie
+ * w pozycji `zoomPanel().spin` — wtedy granatowy panel, w który wjeżdża kamera, leży poziomo.
+ */
+export function ballSpinAt(p: number): number {
+  if (p <= P_LAND) return p * SPIN_RATE
+  const a = P_LAND * SPIN_RATE
+  const t = clamp01((p - P_LAND) / (P_REST - P_LAND))
+  const m0 = SPIN_RATE * (P_REST - P_LAND) // prędkość w chwili uderzenia (w jednostkach t)
+  // cel: najbliższa pozycja docelowa nie bliżej niż przy równomiernym hamowaniu (m0/2) —
+  // wtedy krzywa Hermite'a nie kręci piłką do tyłu
+  const min = a + m0 / 2
+  const end = min + ((((zoomPanel().spin - min) % 360) + 360) % 360)
+  return (2 * t ** 3 - 3 * t ** 2 + 1) * a + (t ** 3 - 2 * t ** 2 + t) * m0 + (3 * t ** 2 - 2 * t ** 3) * end
 }
 
 /** Kierunek patrzenia głowy: za piłką (gdy jest w grze), inaczej przed siebie; z limitem szyi. */
@@ -425,8 +464,9 @@ const CAM_KEYS: CamKey[] = [
   { p: 0.725, x0: -2.0, x1: 6.0, y0: -0.3, y1: 4.0, fX: 2.0 },
   // zbliżenie na uderzenie piłki w parkiet (wąsko, żeby na telefonie nie zginęło w trybunach)
   { p: 0.765, x0: 3.9, x1: 6.1, y0: -0.3, y1: 1.8, fX: 5.0 },
-  { p: 0.9, x0: -3.8, x1: 7.0, y0: -0.6, y1: 4.0, fX: 0.8 },
-  { p: 1.0, x0: -4.5, x1: 7.5, y0: -0.6, y1: 4.3, fX: -0.3 },
+  // kamera zostaje przy piłce — dalej już tylko zoom w nią (`cameraAt`); wcześniejszy odjazd
+  // na szeroki kadr i powrót wyglądał jak szarpnięcie w tę i z powrotem
+  { p: 1.0, x0: 3.9, x1: 6.1, y0: -0.3, y1: 1.8, fX: 5.0 },
 ]
 const CAM_FIELDS = ["x0", "x1", "y0", "y1", "fX"] as const
 /** Akcja zajmuje najwyżej tyle wysokości kadru — góra zostaje na napisy na tle trybun. */
@@ -436,7 +476,49 @@ const FLOOR_AT = 0.93
 /** Na wąskim ekranie kadr nie robi się wyższy niż tyle metrów (inaczej widać pół sufitu). */
 const MAX_VIEW_H = 9
 
+/**
+ * Docelowa wysokość kadru zoomu w promieniach piłki: ~60% największego prostokąta o proporcjach
+ * ekranu, jaki mieści się w granatowym panelu (zmierzone dla domyślnego wzoru z `ballPanels()`:
+ * 0,45 r na telefonie, 0,43 r dla 1:1, 0,37 r dla 21:9, 0,31 r dla 32:9). Dzięki temu na końcu
+ * na każdym ekranie widać sam granat, bez szwów i sąsiednich paneli.
+ */
+const zoomEndH = (aspect: number) => 0.27 / (1 + 0.15 * Math.max(0, aspect - 0.46))
+
+/**
+ * Kadr kamery (viewBox) w chwili p. Do P_ZOOM to przejazd po CAM_KEYS, potem "giga zoom": kadr
+ * maleje wykładniczo (stałe tempo przybliżania dla oka), a cel — środek granatowego panelu
+ * leżącej piłki — płynnie przesuwa się na środek ekranu. Na telefonie piłka bywa na brzegu
+ * kadru, dlatego przesunięcie kończy się szybciej niż samo przybliżanie.
+ */
 export function cameraAt(p: number, aspect: number) {
+  const base = baseCameraAt(p, aspect)
+  // base.w = 0, gdy scena ma chwilowo zerową szerokość (np. w trakcie zmiany rozmiaru okna) —
+  // bez tego dzielenie niżej dawało NaN w viewBox
+  if (p <= P_ZOOM || !(base.w > 0)) return base
+  const z = smooth(clamp01((p - P_ZOOM) / (P_ZOOM_END - P_ZOOM)))
+  const T = zoomTargetAt(p)
+  const h = Math.exp(lerp(Math.log(base.h), Math.log(T.r * zoomEndH(aspect)), z))
+  const w = h * aspect
+  const pan = smooth(clamp01(z * 2.2))
+  const u = lerp((T.x - base.x) / base.w, 0.5, pan)
+  const v = lerp((T.y - base.y) / base.h, 0.5, pan)
+  return { x: T.x - u * w, y: T.y - v * h, w, h }
+}
+
+/** Środek granatowego panelu piłki na ekranie (jednostki SVG) i promień piłki. */
+export function zoomTargetAt(p: number): P2 & { r: number } {
+  const ball = ballAt(p) ?? REST
+  // cel na wysokości leżącej piłki: zoom startuje jeszcze przy ostatnich odbiciach, a kamera
+  // podskakująca za piłką trzęsłaby obrazem
+  const b = project(ball.X, REST.Y, ball.Z)
+  const r = BALL_R * b.s
+  const a = rad(ballSpinAt(p))
+  const { cx, cy } = zoomPanel()
+  // jak SVG rotate(): x' = x·cos − y·sin, y' = x·sin + y·cos (oś y w dół)
+  return { x: b.x + r * (cx * Math.cos(a) - cy * Math.sin(a)), y: b.y + r * (cx * Math.sin(a) + cy * Math.cos(a)), r }
+}
+
+function baseCameraAt(p: number, aspect: number) {
   const n = CAM_KEYS.length
   let i = 0
   while (i < n - 2 && p > CAM_KEYS[i + 1].p) i++
@@ -554,4 +636,156 @@ export function smoothClosed(pts: P2[]): string {
     d += `C${f(c1x)} ${f(c1y)} ${f(c2x)} ${f(c2y)} ${f(p2.x)} ${f(p2.y)}`
   }
   return d + "Z"
+}
+
+// ────────────────────────────────────────────────────────────────
+// WZÓR PIŁKI
+// ────────────────────────────────────────────────────────────────
+type T3 = [number, number, number]
+const unit3 = (p: T3): T3 => {
+  const l = Math.hypot(p[0], p[1], p[2])
+  return [p[0] / l, p[1] / l, p[2] / l]
+}
+
+export type BallPanel = { d: string; pts: P2[]; color: 0 | 1 | 2 }
+
+/**
+ * Panele klasycznej piłki siatkowej jako ścieżki SVG w jednostkach promienia (koło r = 1).
+ * Piłka to "nadmuchana kostka": 6 ścian po 3 równoległe pasy, a pasy sąsiednich ścian są do
+ * siebie prostopadłe (tak szyje się prawdziwe piłki). Ściany rzutujemy na kulę, obracamy o
+ * (tiltX, tiltY) i rysujemy przednią połowę — kawałki panelu za krawędzią kuli są przycinane,
+ * a w miejscu cięcia ścieżka idzie po obwodzie, żeby przy brzegu nie zostały szpary.
+ * Zwraca `color` = numer pasa w ścianie (0, 1, 2) — kolory dobiera komponent.
+ */
+export function ballPanels(tiltX = 0.42, tiltY = -0.62): BallPanel[] {
+  // [normalna ściany, oś podziału na pasy, druga oś]; osie podziału zmieniają się cyklicznie,
+  // więc pasy sąsiednich ścian są prostopadłe
+  const faces: [T3, T3, T3][] = [
+    [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
+    [[-1, 0, 0], [0, 1, 0], [0, 0, 1]],
+    [[0, 1, 0], [0, 0, 1], [1, 0, 0]],
+    [[0, -1, 0], [0, 0, 1], [1, 0, 0]],
+    [[0, 0, 1], [1, 0, 0], [0, 1, 0]],
+    [[0, 0, -1], [1, 0, 0], [0, 1, 0]],
+  ]
+  const cx = Math.cos(tiltX)
+  const sx = Math.sin(tiltX)
+  const cy = Math.cos(tiltY)
+  const sy = Math.sin(tiltY)
+  const rotate = ([x, y, z]: T3): T3 => {
+    const y1 = y * cx - z * sx
+    const z1 = y * sx + z * cx
+    return [x * cy + z1 * sy, y1, -x * sy + z1 * cy]
+  }
+  const N = 14 // próbek na krawędź panelu
+  const out: BallPanel[] = []
+
+  faces.forEach(([n, a, b], fi) => {
+    for (let s = 0; s < 3; s++) {
+      const u0 = -1 + (2 * s) / 3
+      const u1 = u0 + 2 / 3
+      const rect: [number, number][] = []
+      const edge = (ua: number, va: number, ub: number, vb: number) => {
+        for (let i = 0; i < N; i++) rect.push([ua + ((ub - ua) * i) / N, va + ((vb - va) * i) / N])
+      }
+      edge(u0, -1, u1, -1)
+      edge(u1, -1, u1, 1)
+      edge(u1, 1, u0, 1)
+      edge(u0, 1, u0, -1)
+      let poly = rect.map(([u, v]) =>
+        rotate(unit3([n[0] + u * a[0] + v * b[0], n[1] + u * a[1] + v * b[1], n[2] + u * a[2] + v * b[2]])),
+      )
+      // widz patrzy z +Z: zostaje przednia połowa (z ≥ 0)
+      const start = poly.findIndex((p) => p[2] >= 0)
+      if (start < 0) continue
+      poly = [...poly.slice(start), ...poly.slice(0, start)]
+      const clipped: T3[] = []
+      let exit: T3 | null = null
+      for (let i = 0; i < poly.length; i++) {
+        const p = poly[i]
+        const q = poly[(i + 1) % poly.length]
+        const pIn = p[2] >= 0
+        const qIn = q[2] >= 0
+        if (pIn) clipped.push(p)
+        if (pIn === qIn) continue
+        const t = p[2] / (p[2] - q[2])
+        const hit = unit3([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, 0])
+        if (pIn) {
+          exit = hit
+          clipped.push(hit)
+        } else if (exit) {
+          // po obwodzie kuli (krótszą drogą) od wyjścia do ponownego wejścia
+          const a0 = Math.atan2(exit[1], exit[0])
+          let da = Math.atan2(hit[1], hit[0]) - a0
+          if (da > Math.PI) da -= Math.PI * 2
+          if (da < -Math.PI) da += Math.PI * 2
+          const steps = Math.ceil(Math.abs(da) / 0.12)
+          for (let k = 1; k < steps; k++) {
+            const ang = a0 + (da * k) / steps
+            clipped.push([Math.cos(ang), Math.sin(ang), 0])
+          }
+          clipped.push(hit)
+          exit = null
+        }
+      }
+      // rzut prostokątny; w SVG oś y rośnie w dół
+      const pts = clipped.map((p) => ({ x: p[0], y: -p[1] }))
+      const d = `M${pts.map((q) => `${q.x.toFixed(3)} ${q.y.toFixed(3)}`).join(" L")}Z`
+      // przeciwne ściany z odwróconą kolejnością kolorów — sąsiednie panele rzadziej mają ten sam kolor
+      out.push({ d, pts, color: (fi % 2 === 0 ? s : 2 - s) as 0 | 1 | 2 })
+    }
+  })
+  return out
+}
+
+/** Panele w domyślnym ułożeniu — to samo rysuje komponent i w to celuje zoom kamery. */
+export const BALL_PANELS = ballPanels()
+
+let zoomPanelCache: { cx: number; cy: number; spin: number } | null = null
+/**
+ * Granatowy panel (kolor 2), w który wjeżdża kamera na końcu: największy widoczny, czyli najmniej
+ * skrócony i najbliżej środka kuli. Zwraca jego środek (współrzędne jednostkowe piłki, jak `d`)
+ * i obrót piłki, przy którym dłuższa oś panelu leży poziomo. Z dwóch takich obrotów wybieramy ten,
+ * który odsuwa panel od odblasku (`ballHi` w komponencie, środek ~(−0,36, −0,44)) — wtedy na końcu
+ * ekran wypełnia głęboki granat, a nie rozjaśniony błękit.
+ */
+export function zoomPanel(): { cx: number; cy: number; spin: number } {
+  if (zoomPanelCache) return zoomPanelCache
+  let best: { area: number; cx: number; cy: number; axis: number } | null = null
+  for (const panel of BALL_PANELS) {
+    if (panel.color !== 2) continue
+    const q = panel.pts
+    let A = 0
+    let cx = 0
+    let cy = 0
+    for (let i = 0; i < q.length; i++) {
+      const a = q[i]
+      const b = q[(i + 1) % q.length]
+      const cr = a.x * b.y - b.x * a.y
+      A += cr
+      cx += (a.x + b.x) * cr
+      cy += (a.y + b.y) * cr
+    }
+    if (Math.abs(A) < 1e-6) continue // szczątkowe skrawki przy krawędzi kuli
+    cx /= 3 * A
+    cy /= 3 * A
+    let sxx = 0
+    let syy = 0
+    let sxy = 0
+    for (const v of q) {
+      sxx += (v.x - cx) ** 2
+      syy += (v.y - cy) ** 2
+      sxy += (v.x - cx) * (v.y - cy)
+    }
+    const area = Math.abs(A) / 2
+    if (!best || area > best.area) best = { area, cx, cy, axis: deg(0.5 * Math.atan2(2 * sxy, sxx - syy)) }
+  }
+  if (!best) return (zoomPanelCache = { cx: 0, cy: 0, spin: 0 })
+  const { cx, cy, axis } = best
+  const darkness = (spin: number) => {
+    const a = rad(spin)
+    return Math.hypot(cx * Math.cos(a) - cy * Math.sin(a) + 0.36, cx * Math.sin(a) + cy * Math.cos(a) + 0.44)
+  }
+  const spin = darkness(-axis) >= darkness(180 - axis) ? -axis : 180 - axis
+  return (zoomPanelCache = { cx, cy, spin })
 }
