@@ -5,8 +5,10 @@
  *
  * Co to jest: Przypięta (sticky) scena na cały ekran: hala z trybunami, bandami ESCO i boiskiem
  * w perspektywie; zawodnik robi rozbieg, wyskok i ścięcie, a kamera jedzie za akcją (zbliżenie
- * na start, odjazd za piłką, uderzenie w parkiet, szeroki kadr na koniec). Animacja NIE leci
- * sama — postęp przewijania (0 → 1) steruje klatką, więc scroll w górę cofa ruch.
+ * na start, odjazd za piłką, uderzenie w parkiet). Na koniec piłka odbija się, zatrzymuje w kadrze
+ * i kamera wjeżdża w nią, aż granatowy panel wypełni ekran — na nim napis końcowy, a pod spodem
+ * (po dalszym scrollu) ciemna karta meczu. Animacja NIE leci sama — postęp przewijania (0 → 1)
+ * steruje klatką, więc scroll w górę cofa ruch.
  * Eksportuje: `SpikeIntro` (scena) i `useSpikeIntro()` (czy w ogóle pokazać intro).
  * Robi: GSAP ScrollTrigger (scrub) liczy postęp sekcji w przewijanym kontenerze strony
  * (element z `data-scroll-root` w app/page.tsx — NIE window, bo dashboard przewija własny div);
@@ -14,6 +16,7 @@
  * Po ostatniej klatce każdy ruch w dół (i przycisk "Pomiń") płynnie przewozi do karty
  * "Najbliższe spotkanie" — element z `data-intro-target` w app/page.tsx. Gdy scena całkiem
  * odjedzie, intro znika ze strony (scroll korygowany bez skoku) — do animacji nie da się wrócić.
+ * W prawym górnym rogu: "Zaloguj się" (link do /login, zawsze widoczny) i "Pomiń".
  * Ruch, kamera i tor piłki są w `spike-intro-rig.ts` (czysta matematyka) — tutaj tylko rysunek.
  * Używany przez: app/page.tsx (nad nagłówkiem, zamiast kafla sponsora ESCO — ten wraca, gdy
  * intro nie jest pokazywane; w scenie logo ESCO jest na bandach reklamowych).
@@ -31,6 +34,7 @@ import { ScrollTrigger } from "gsap/ScrollTrigger"
 import { useGSAP } from "@gsap/react"
 import Lenis from "lenis"
 import { Oswald, Space_Grotesk } from "next/font/google"
+import Link from "next/link"
 import { ChevronDown } from "lucide-react"
 import {
   BALL_R,
@@ -50,7 +54,9 @@ import {
   S_P,
   Z_P,
   add,
+  BALL_PANELS,
   ballAt,
+  ballSpinAt,
   cameraAt,
   capsule,
   capsule2,
@@ -212,6 +218,9 @@ export function useSpikeIntro(): boolean {
 // STATYCZNA GEOMETRIA HALI (liczona raz, w jednostkach SVG)
 // ────────────────────────────────────────────────────────────────
 const f1 = (v: number) => v.toFixed(1)
+// Kadr i piłka przy końcowym zoomie: widok ma wtedy ~2 jednostki wysokości, więc zaokrąglenie
+// do 0,1 przesuwałoby piłkę o kilkadziesiąt pikseli i kadr skakałby przy każdym kroku scrolla.
+const f4 = (v: number) => v.toFixed(4)
 const pt = (X: number, Y: number, Z: number) => {
   const q = project(X, Y, Z)
   return `${f1(q.x)},${f1(q.y)}`
@@ -346,6 +355,10 @@ const PARTICLES = Array.from({ length: 14 }, (_, i) => {
 
 const BIG_WORDS = ["Rozbieg", "Wyskok", "Atak"]
 
+// Piłka w panele jak prawdziwa (6 ścian × 3 pasy, rzut na kulę — `BALL_PANELS` z rigu, liczone
+// raz przy imporcie); obrót to już tylko `rotate` całej grupy (`ballSpinAt`).
+const BALL_COLORS = [YELLOW, "#F4F6FB", "#1F49C9"] as const
+
 const easeOutCubic = (t: number) => 1 - (1 - t) ** 3
 const easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2)
 
@@ -369,6 +382,7 @@ function SpikeIntroScene({ onDone }: { onDone: () => void }) {
   const introRef = useRef<HTMLDivElement>(null)
   const statRef = useRef<HTMLDivElement>(null)
   const outroRef = useRef<HTMLDivElement>(null)
+  const navyRef = useRef<HTMLDivElement>(null)
   const skipRef = useRef<HTMLButtonElement>(null)
   const speedRef = useRef<HTMLSpanElement>(null)
   // przejazd do karty "Najbliższe spotkanie" — ustawiany w useGSAP, używany też przez "Pomiń"
@@ -517,7 +531,7 @@ function SpikeIntroScene({ onDone }: { onDone: () => void }) {
         const shake = p >= P_LAND ? 1 - clamp01((p - P_LAND) / 0.045) : 0
         const sx = Math.sin(p * 2100) * cam.w * 0.012 * shake
         const sy = Math.cos(p * 2900) * cam.w * 0.008 * shake
-        const vb = `${f1(cam.x + sx)} ${f1(cam.y + sy)} ${f1(cam.w)} ${f1(cam.h)}`
+        const vb = `${f4(cam.x + sx)} ${f4(cam.y + sy)} ${f4(cam.w)} ${f4(cam.h)}`
         bgRef.current?.setAttribute("viewBox", vb)
         fgRef.current?.setAttribute("viewBox", vb)
 
@@ -560,15 +574,15 @@ function SpikeIntroScene({ onDone }: { onDone: () => void }) {
         if (ball) {
           const b = project(ball.X, ball.Y, ball.Z)
           const br = BALL_R * b.s
-          set("ball", { transform: `translate(${f1(b.x)} ${f1(b.y)}) scale(${br.toFixed(2)})`, opacity: 1 })
-          set("ballSpin", { transform: `rotate(${f1(p * 4200)})` })
+          set("ball", { transform: `translate(${f4(b.x)} ${f4(b.y)}) scale(${f4(br)})`, opacity: 1 })
+          set("ballSpin", { transform: `rotate(${ballSpinAt(p).toFixed(3)})` })
           const fl = project(ball.X, 0, ball.Z)
           const lift = clamp01(1 - ball.Y / 4)
           const shR = 0.14 * fl.s * (1.6 - lift * 0.6)
           set("ballShadow", { cx: fl.x, cy: fl.y, rx: shR, ry: shR * (CAM.Y / (ball.Z - CAM.Z)), opacity: 0.5 * lift * lift })
           const m = project(ball.X, -ball.Y, ball.Z)
           set("ballMirror", {
-            transform: `translate(${f1(m.x)} ${f1(m.y)}) scale(${br.toFixed(2)} ${(-br).toFixed(2)})`,
+            transform: `translate(${f4(m.x)} ${f4(m.y)}) scale(${f4(br)} ${f4(-br)})`,
             opacity: 0.2 * clamp01(1 - ball.Y / 2.5),
           })
         } else {
@@ -644,7 +658,7 @@ function SpikeIntroScene({ onDone }: { onDone: () => void }) {
       const windows: [number, number][] = [
         [0.06, 0.36],
         [0.38, 0.6],
-        [0.62, 0.84],
+        [0.62, 0.79], // "Atak" znika przed zoomem w piłkę — nie zasłania jej
       ]
       wordRefs.current.forEach((w, i) => {
         if (!w) return
@@ -653,9 +667,12 @@ function SpikeIntroScene({ onDone }: { onDone: () => void }) {
         tl.to(w, { autoAlpha: 0, scale: 1.06, duration: 0.05 }, b)
       })
       tl.fromTo(statRef.current, { autoAlpha: 0, y: 20 }, { autoAlpha: 1, y: 0, duration: 0.04 }, 0.67)
-      tl.to(statRef.current, { autoAlpha: 0, duration: 0.04 }, 0.86)
-      tl.fromTo(outroRef.current, { autoAlpha: 0, y: 40 }, { autoAlpha: 1, y: 0, duration: 0.07 }, 0.88)
-      tl.to(skipRef.current, { autoAlpha: 0, duration: 0.04 }, 0.88)
+      tl.to(statRef.current, { autoAlpha: 0, duration: 0.03 }, 0.79)
+      // finał: kamera wjeżdża w granatowy panel piłki (cameraAt), ekran przygasa do głębokiego
+      // granatu i dopiero na nim pojawia się napis — wcześniej szedłby po białych panelach piłki
+      tl.fromTo(navyRef.current, { autoAlpha: 0 }, { autoAlpha: 0.38, duration: 0.05 }, 0.91)
+      tl.fromTo(outroRef.current, { autoAlpha: 0, y: 24 }, { autoAlpha: 1, y: 0, duration: 0.04 }, 0.925)
+      tl.to(skipRef.current, { autoAlpha: 0, duration: 0.04 }, 0.925)
 
       // ── Po ostatniej klatce dalszy scroll w dół sam dowozi do karty "Najbliższe spotkanie"
       // (app/page.tsx, `data-intro-target`). Bez tego scenę trzeba było zjechać ręcznie przez
@@ -712,7 +729,11 @@ function SpikeIntroScene({ onDone }: { onDone: () => void }) {
       }
       const maybeFinish = () => {
         if (done || gliding || touching) return
-        if (wrapper.scrollTop >= section.offsetTop + section.offsetHeight - 2) finish()
+        // Zwykle scena musi całkiem zjechać z ekranu. Gdy strona pod nią jest za krótka (app/page.tsx
+        // daje treści min. wysokość ekranu, ale na wszelki wypadek), wystarczy dojechać do samego dołu
+        // — inaczej intro nigdy by nie zniknęło i dałoby się do niego wracać.
+        const end = Math.min(section.offsetTop + section.offsetHeight, wrapper.scrollHeight - wrapper.clientHeight)
+        if (wrapper.scrollTop >= end - 2) finish()
       }
       const settle = () => {
         release()
@@ -1005,13 +1026,16 @@ function SpikeIntroScene({ onDone }: { onDone: () => void }) {
             <g id={id("ballGfx")}>
               <g clipPath={url("ballClip")}>
                 <g ref={r("ballSpin")}>
-                  <circle r="1" fill={YELLOW} />
-                  {[0, 120, 240].map((a) => (
+                  <circle r="1" fill={BALL_COLORS[1]} />
+                  {BALL_PANELS.map((panel, i) => (
                     <path
-                      key={a}
-                      transform={`rotate(${a})`}
-                      d="M-1.2 -0.18 C-0.45 -0.7 0.45 -0.7 1.2 -0.18 L1.2 0.18 C0.45 -0.32 -0.45 -0.32 -1.2 0.18 Z"
-                      fill="#1F49C9"
+                      key={i}
+                      d={panel.d}
+                      fill={BALL_COLORS[panel.color]}
+                      stroke={INK}
+                      strokeOpacity="0.35"
+                      strokeWidth="0.02"
+                      strokeLinejoin="round"
                     />
                   ))}
                 </g>
@@ -1130,10 +1154,7 @@ function SpikeIntroScene({ onDone }: { onDone: () => void }) {
 
         {/* Ekran startowy */}
         <div ref={introRef} className="absolute inset-x-0 top-[13%] sm:top-[14%] px-6 text-center">
-          <p className={`${display.className} text-[11px] font-bold uppercase tracking-[0.3em] text-[#FFD23F]`}>
-            ESCO VolleyManager
-          </p>
-          <h1 className={`${display.className} mt-3 text-4xl sm:text-6xl font-bold tracking-tight text-white drop-shadow-[0_2px_18px_rgba(0,0,0,0.6)]`}>
+          <h1 className={`${display.className} text-4xl sm:text-6xl font-bold tracking-tight text-white drop-shadow-[0_2px_18px_rgba(0,0,0,0.6)]`}>
             Gotowy na mecz?
           </h1>
           <p className="mt-3 text-sm sm:text-base text-slate-300">Przewiń w dół i zaatakuj.</p>
@@ -1156,8 +1177,12 @@ function SpikeIntroScene({ onDone }: { onDone: () => void }) {
           </p>
         </div>
 
-        {/* Ekran końcowy */}
-        <div ref={outroRef} className="invisible absolute inset-x-0 top-[12%] sm:top-[13%] px-6 text-center">
+        {/* Przyciemnienie na koniec zoomu: jasny niebieski panel piłki → głęboki granat (jak karta
+            meczu pod spodem), żeby napis był czytelny, a przejście do dashboardu nie raziło */}
+        <div ref={navyRef} className="pointer-events-none invisible absolute inset-0" style={{ background: INK }} />
+
+        {/* Ekran końcowy — na środku, bo tam jest granatowy panel, w który wjeżdża kamera */}
+        <div ref={outroRef} className="invisible absolute inset-0 flex flex-col items-center justify-center px-6 text-center">
           <p className={`${display.className} text-[11px] font-bold uppercase tracking-[0.3em] text-[#FFD23F]`}>
             Punkt!
           </p>
@@ -1168,14 +1193,28 @@ function SpikeIntroScene({ onDone }: { onDone: () => void }) {
           <ChevronDown className="mx-auto mt-5 h-6 w-6 animate-bounce text-white" />
         </div>
 
-        <button
-          ref={skipRef}
-          type="button"
-          onClick={handleSkip}
-          className="absolute right-4 top-[max(1rem,calc(env(safe-area-inset-top)+0.5rem))] sm:right-6 sm:top-6 z-10 rounded-full border border-white/15 bg-white/10 px-4 py-2 text-xs font-bold text-white backdrop-blur-md transition-colors hover:bg-white/20 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD23F]"
-        >
-          Pomiń
-        </button>
+        {/* Prawy górny róg: "Pomiń" (znika przy napisie końcowym, bo wtedy nie ma już czego
+            pomijać) i przy samej krawędzi "Zaloguj się" — widoczne przez całe intro, także dla
+            zalogowanych (np. żeby zmienić konto); na przyszłej stronie gościa to główne wejście.
+            Kolejność celowa: ukryte "Pomiń" zostawia lukę po lewej, a nie przy krawędzi.
+            Styl celowo prosty: pełny biały przycisk + sam tekst, bez poświaty, ikonek i szkła
+            (poprzednia żółta pigułka z poświatą wyglądała jak generyczny szablon). */}
+        <div className="absolute right-4 top-[max(1rem,calc(env(safe-area-inset-top)+0.5rem))] sm:right-6 sm:top-6 z-10 flex items-center gap-1">
+          <button
+            ref={skipRef}
+            type="button"
+            onClick={handleSkip}
+            className="inline-flex h-11 items-center rounded-md px-3 text-sm font-medium text-white/85 transition-colors hover:text-white cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 sm:h-9"
+          >
+            Pomiń
+          </button>
+          <Link
+            href="/login"
+            className="inline-flex h-11 items-center rounded-md bg-white px-4 text-sm font-semibold text-[#0B1120] transition-colors hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#070B18] sm:h-9"
+          >
+            Zaloguj się
+          </Link>
+        </div>
       </div>
     </section>
   )

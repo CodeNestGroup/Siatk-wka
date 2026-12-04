@@ -1221,8 +1221,11 @@ export default function DashboardPage() {
             GŁÓWNA ZAWARTOŚĆ — kolejno: baner sponsora, hero z najbliższym meczem i tablicą
             wyników sezonu, przypięte ogłoszenie, pasek akcji + wyszukiwarka + zakładki
             filtra, lista meczów (sekcje ponumerowane komentarzami 1.-5. poniżej).
+            Przy intro treść ma co najmniej wysokość ekranu (+ zapas na górny padding): na wysokim
+            monitorze z pustym harmonogramem strona była za krótka, scena intro nie mogła całkiem
+            zjechać z ekranu, więc intro się nie usuwało, a karta meczu nie dojeżdżała na górę.
             ──────────────────────────────────────────────────────────────── */}
-        <main className="relative z-10 mx-auto w-full max-w-7xl flex-1 space-y-8 px-6 py-8 pb-36">
+        <main className={cn("relative z-10 mx-auto w-full max-w-7xl flex-1 space-y-8 px-6 py-8 pb-36", showIntro && "min-h-[calc(100vh+2rem)]")}>
 
           {/* 1. BANER SPONSORA / MIEJSCE REKLAMOWE — na samej górze strony, pierwsze co widać po
               wejściu (przeniesione tu spod hero na prośbę klubu — to ma być realna przestrzeń
