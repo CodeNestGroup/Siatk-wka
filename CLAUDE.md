@@ -52,11 +52,10 @@ Required env (`.env.local`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_A
 
 ## Zasady pracy w zespole
 
-- Główny branch roboczy to lokal_ESCO. Nigdy nie commituj na niego bezpośrednio – każda zmiana na osobnym branchu i przez pull request do lokal_ESCO.
+- Główny branch to main. Nigdy nie commituj na niego bezpośrednio – każda zmiana na osobnym branchu i przez pull request do main.
 - Pracuj tylko na branchu wskazanym przez użytkownika; nie przełączaj, nie zmieniaj i nie merguj innych branchy bez wyraźnej prośby.
-- Przed rozpoczęciem pracy zrób git pull.
 - Zmieniaj tylko pliki związane z bieżącym zadaniem, nie poprawiaj "przy okazji" innych części kodu.
-- Przed commitem uruchom npm run build (i npm run lint, jeśli jest w package.json) – nie commituj kodu, który się nie buduje.
+- Przed commitem uruchom npm run build i npx tsc --noEmit – nie commituj kodu, który się nie buduje.
 - Nie instaluj nowych paczek npm bez zapytania.
 - Nie zmieniaj bez pytania: next.config.mjs, vercel.json, package.json ani niczego w folderze supabase (schemat bazy, migracje).
 - Nie czytaj, nie wypisuj i nie commituj plików .env*.
@@ -65,3 +64,32 @@ Required env (`.env.local`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_A
 - Nigdy nie używaj git push --force ani nie przepisuj historii.
 - Nie merguj pull requestów – merge robi człowiek po review.
 - Wiadomości commitów po polsku, krótko: "Dodaj...", "Popraw...", "Usuń...".
+## Współpraca dwóch osób (i ich sesji Claude)
+
+Nad repo pracują dwie osoby, każda z własnym Claude. Sesje nie widzą się nawzajem — jedynym wspólnym kanałem jest GitHub: ten plik, commity i pull requesty. Dlatego wszystko, co druga strona ma wiedzieć, musi trafić do jednego z nich.
+
+**Na start każdego zadania**
+- `git switch main && git pull`, potem `git log --oneline -15` i `gh pr list` — sprawdź, co ostatnio weszło i co jest w toku.
+- Jeśli otwarty PR dotyka tych samych plików lub tej samej funkcji, powiedz o tym użytkownikowi, zanim zaczniesz.
+- Nowy branch zawsze z aktualnego `main`, nazwa po polsku z myślnikami, opisująca zadanie (np. `popraw-zapisy-na-mecz`).
+
+**W trakcie**
+- Jedno zadanie = jeden branch = jeden PR. Małe PR-y, łatwe do przejrzenia.
+- Po pierwszym commicie wypchnij branch i otwórz PR jako draft (`gh pr create --draft --base main`) — to sygnał dla drugiej osoby „nad tym pracuję”. Gdy gotowe: `gh pr ready`.
+- Nie commituj ani nie pushuj na cudzy branch bez zgody jego autora.
+- Przerywasz pracę w połowie? Wypchnij branch i dopisz w opisie PR, co zostało do zrobienia.
+
+**Opis PR** (po polsku, w tym układzie):
+- **Co** — co się zmienia z punktu widzenia użytkownika appki.
+- **Dlaczego** — powód lub zgłoszenie.
+- **Jak sprawdzić** — kroki do ręcznego przetestowania (testów automatycznych nie ma).
+- **Baza danych** — nowy plik w `supabase/`? Napisz, czy został już uruchomiony w Supabase. Baza jest wspólna: migrację uruchamia jedna osoba, raz, i odnotowuje to w PR.
+- **Do zrobienia / ryzyka** — jeśli coś zostało.
+
+**Przed oznaczeniem PR jako gotowy**
+- Zaktualizuj branch o `main` (`git pull origin main`, merge — bez rebase wypchniętych commitów) i sprawdź `npm run build` oraz `npx tsc --noEmit`.
+- Konflikt w kodzie drugiej osoby: nie rozwiązuj go na zgadywanie — pokaż użytkownikowi, co koliduje, i zapytaj.
+
+**Review**
+- Każdy PR przegląda druga osoba (jej Claude może pomóc: `gh pr diff <nr>`, `gh pr view <nr> --comments`). Uwagi zostawiaj jako komentarze w PR, nie tylko na czacie — żeby autor i jego Claude je zobaczyli.
+- Zmiany w tym pliku (`CLAUDE.md`) też idą przez PR i wymagają akceptacji obu osób.
