@@ -8,7 +8,8 @@
  * pełny harmonogram meczów z wyszukiwarką/filtrami oraz wszystkie akcje administracyjne
  * (tworzenie/odwoływanie/usuwanie meczów, zaznaczanie wsadowe) i gracza (zapis na urlop/
  * nieobecność, podgląd szczegółów meczu).
- * Renderuje: sidebar + nagłówek z dzwoneczkiem i banerem "Postaw kawę" -> baner sponsora ->
+ * Renderuje: sidebar + [intro "Ścięcie" (`SpikeIntro`, raz na sesję, nad nagłówkiem; wtedy bez
+ * kafla sponsora)] + nagłówek z dzwoneczkiem i banerem "Postaw kawę" -> baner sponsora ->
  * hero "bilet na najbliższy mecz" połączony perforacją z tablicą wyników sezonu -> pasek
  * przypiętego ogłoszenia -> pasek akcji (urlop / zarządzaj / nowy mecz) + wyszukiwarka i
  * zakładki filtra -> lista meczów (karty-bilety) -> pływający pasek akcji wsadowych ->
@@ -78,6 +79,7 @@ import { GlobalSearch } from "@/components/dashboard/global-search"
 import { Button } from "@/components/ui/button"
 import { Modal } from "@/components/ui/modal"
 import { SupportModal } from "@/components/dashboard/support-modal"
+import { SpikeIntro, useSpikeIntro } from "@/components/dashboard/spike-intro"
 import { ConfirmDialog, type ConfirmDialogState } from "@/components/ui/confirm-dialog"
 import { type Match, mainRoster, waitlist, isMatchCancelled, getActiveSeasonId } from "@/lib/data"
 import { cn, formatDatePL, normalizeSearchText, fuzzySearchMatch, addMatchToCalendar } from "@/lib/utils"
@@ -287,6 +289,8 @@ export default function DashboardPage() {
   // dzwoneczka), stąd `coffeeBannerDismissed` steruje wyłącznie mobilnym wariantem.
   const [showSupportModal, setShowSupportModal] = useState(false)
   const [coffeeBannerDismissed, setCoffeeBannerDismissed] = useState(false)
+  // Pełnoekranowe intro ze ścięciem (raz na sesję) — gdy się pokazuje, zastępuje kafel sponsora.
+  const showIntro = useSpikeIntro()
 
   const isAdmin = user?.role === "admin" || user?.is_admin || user?.role_id === 1
 
@@ -1117,8 +1121,9 @@ export default function DashboardPage() {
       {/* SIDEBAR NA STAŁE */}
       <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} user={user} onLogout={handleLogout} />
 
-      {/* PRAWA SEKCJA Z PŁYNNYM SCROLLEM */}
-      <div className="relative flex min-w-0 flex-1 flex-col h-screen overflow-y-auto">
+      {/* PRAWA SEKCJA Z PŁYNNYM SCROLLEM — `data-scroll-root` to kontener, w którym SpikeIntro
+          liczy postęp scrolla i podpina Lenis (strona nie przewija window, tylko ten div). */}
+      <div data-scroll-root className="relative flex min-w-0 flex-1 flex-col h-screen overflow-y-auto">
 
         {/* Delikatna poświata w tle — daje głębię zamiast płaskiej bieli, nie przewija się razem z treścią */}
         <div
@@ -1128,6 +1133,12 @@ export default function DashboardPage() {
               "radial-gradient(640px circle at 10% -8%, rgba(44,75,255,0.07), transparent 60%), radial-gradient(520px circle at 92% 16%, rgba(255,210,63,0.10), transparent 55%), radial-gradient(760px circle at 45% 100%, rgba(0,196,140,0.05), transparent 60%)"
           }}
         />
+
+        {/* INTRO "ŚCIĘCIE" — pełnoekranowa scena sterowana scrollem. Stoi PRZED nagłówkiem, żeby
+            w trakcie intro nie było widać paska z wyszukiwarką i "Postaw kawę" (na desktopie
+            przyklejony nagłówek pojawia się dopiero, gdy intro odjedzie), i poza <main>, żeby
+            szła na całą szerokość kolumny (bez paddingu i max-w treści). */}
+        {showIntro && <SpikeIntro />}
 
         {/* ────────────────────────────────────────────────────────────────
             HEADER — pasek utylitarny, świadomie wyciszony (bohaterem jest hero poniżej).
@@ -1220,18 +1231,24 @@ export default function DashboardPage() {
               przez klub (public/logos/esco-wordmark.png) samo niesie identyfikację — nie potrzeba
               dopowiadać "kto/co/gdzie" obok. Gdy sponsor da docelową grafikę reklamową zamiast
               samego logo: podmień <img> na pełnowymiarowe zdjęcie z `object-cover` wypełniające
-              cały kontener (`absolute inset-0 h-full w-full`), kontener ma już właściwy kształt. */}
-          <div className="rounded-[28px] border border-slate-200/80 bg-white shadow-xs flex items-center justify-center px-8 py-10 sm:py-14 animate-in fade-in slide-in-from-top-2 duration-500 fill-mode-both">
-            <img
-              src="/logos/esco-wordmark.png"
-              alt="ESCO Jaworze — Sponsor Główny"
-              className="h-16 sm:h-24 w-auto max-w-full object-contain"
-            />
-          </div>
+              cały kontener (`absolute inset-0 h-full w-full`), kontener ma już właściwy kształt.
+              Gdy pokazuje się intro (SpikeIntro), kafla nie ma — logo ESCO jest wtedy na bandach
+              reklamowych w scenie; przy kolejnych wejściach w tej sesji kafel wraca. */}
+          {!showIntro && (
+            <div className="rounded-[28px] border border-slate-200/80 bg-white shadow-xs flex items-center justify-center px-8 py-10 sm:py-14 animate-in fade-in slide-in-from-top-2 duration-500 fill-mode-both">
+              <img
+                src="/logos/esco-wordmark.png"
+                alt="ESCO Jaworze — Sponsor Główny"
+                className="h-16 sm:h-24 w-auto max-w-full object-contain"
+              />
+            </div>
+          )}
 
-          {/* 2. HERO — BILET NA NAJBLIŻSZY MECZ + TABLICA WYNIKÓW SEZONU (jedna spójna karta, rozdzielona perforacją) */}
+          {/* 2. HERO — BILET NA NAJBLIŻSZY MECZ + TABLICA WYNIKÓW SEZONU (jedna spójna karta, rozdzielona perforacją).
+              `data-intro-target`: tu dowozi scroll po końcu intro (SpikeIntro) i przycisk "Pomiń". */}
           {nearestMatch && (
             <div
+              data-intro-target
               className="relative overflow-hidden rounded-[28px] text-white shadow-[0_24px_60px_-24px_rgba(11,17,32,0.55)] border border-white/10 animate-in fade-in slide-in-from-top-3 duration-500 fill-mode-both"
               style={{ background: `linear-gradient(135deg, ${INK} 0%, ${INK_SOFT} 55%, #16204a 100%)` }}
             >
