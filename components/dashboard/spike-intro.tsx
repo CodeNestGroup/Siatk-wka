@@ -15,7 +15,9 @@
  * "scroll" albo "auto").
  * Robi: GSAP ScrollTrigger (scrub) liczy postęp sekcji w przewijanym kontenerze strony
  * (element z `data-scroll-root` w app/page.tsx — NIE window, bo dashboard przewija własny div);
- * Lenis wygładza scroll kółkiem myszy w tym samym kontenerze, dopóki intro jest na stronie.
+ * Lenis wygładza scroll kółkiem myszy w tym samym kontenerze, dopóki intro jest na stronie, i
+ * ogranicza prędkość w animowanej części (całość najszybciej w SCROLL_MIN_SECONDS), żeby tempo
+ * akcji nie zależało od tego, jak mocno ktoś kręci kółkiem.
  * Po ostatniej klatce każdy ruch w dół (i przycisk "Pomiń") płynnie przewozi do karty
  * "Najbliższe spotkanie" — element z `data-intro-target` w app/page.tsx. Gdy scena całkiem
  * odjedzie, intro znika ze strony (scroll korygowany bez skoku) — do animacji nie da się wrócić.
@@ -387,6 +389,10 @@ export function SpikeIntro({ mode, ready = true }: { mode: SpikeIntroMode; ready
   return <SpikeIntroScene mode={mode} ready={ready} onDone={() => setDone(true)} />
 }
 
+// Tryb "scroll" (komputer): najkrótszy czas przejścia całej animacji przy dowolnie szybkim kręceniu
+// kółkiem — szybszy scroll nie przyspiesza już akcji (patrz `virtualScroll` przy Lenisie).
+const SCROLL_MIN_SECONDS = 6
+
 // Tryb "auto" (telefon): pauza na "Gotowy na mecz?", sama akcja, chwila na napisie końcowym,
 // potem czekanie na dane (najwyżej AUTO_WAIT_MAX — dashboard ma i tak własne ładowanie) i
 // przenikanie do dashboardu. Razem ok. 9–10 s przy szybkim internecie.
@@ -461,6 +467,25 @@ function SpikeIntroScene({ mode, ready, onDone }: { mode: SpikeIntroMode; ready:
       autoRaf: false,
       // modale z własnym scrollem (overflow-y-auto) mają przewijać siebie, nie stronę pod spodem
       allowNestedScroll: true,
+      // Limit prędkości w animowanej części intro: cel scrolla może wyprzedzić bieżącą pozycję
+      // najwyżej o `lead`, więc nawet szybkie kręcenie kółkiem nie przyspiesza animacji ponad
+      // SCROLL_MIN_SECONDS na całość — tempo jest równe, a nie zależne od siły gestu.
+      virtualScroll: (data) => {
+        const section = sectionRef.current
+        if (!section) return true
+        const start = section.offsetTop
+        const end = section.offsetTop + section.offsetHeight - wrapper.clientHeight
+        const cur = lenis.animatedScroll
+        if (cur < start - 1 || cur > end + 1) return true // poza animacją scroll działa normalnie
+        // Lenis dociąga pozycję do celu wykładniczo (lerp co 1/60 s), czyli przy stałym wyprzedzeniu
+        // jedzie z prędkością ≈ lead · lerp · 60 px/s
+        const lead = (end - start) / (SCROLL_MIN_SECONDS * lenis.options.lerp * 60)
+        const target = lenis.targetScroll
+        // nigdy nie cofamy celu (gdyby był już dalej po wcześniejszych zdarzeniach) — tylko nie dokładamy
+        if (data.deltaY > 0) data.deltaY = Math.max(0, Math.min(target + data.deltaY, Math.max(target, cur + lead)) - target)
+        else if (data.deltaY < 0) data.deltaY = Math.min(0, Math.max(target + data.deltaY, Math.min(target, cur - lead)) - target)
+        return true
+      },
     })
     lenisRef.current = lenis
     lenis.on("scroll", ScrollTrigger.update)
