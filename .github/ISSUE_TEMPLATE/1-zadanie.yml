@@ -1,0 +1,26 @@
+name: Zadanie
+description: Konkretna rzecz do zrobienia w ramach etapu
+title: ""
+labels: ["zadanie"]
+body:
+  - type: textarea
+    id: opis
+    attributes:
+      label: Co trzeba zrobić?
+      description: Krótko i konkretnie.
+    validations:
+      required: true
+  - type: textarea
+    id: gotowe
+    attributes:
+      label: Gotowe, gdy…
+      description: Lista warunków, po których zamykamy zadanie.
+      value: |
+        - [ ] 
+    validations:
+      required: true
+  - type: textarea
+    id: uwagi
+    attributes:
+      label: Uwagi / pliki / linki
+      description: "Etap ustaw w polu Milestone po prawej. Jeśli zadanie czeka na inne — dodaj je w „Relationships → Blocked by”."

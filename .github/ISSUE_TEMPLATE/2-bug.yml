@@ -1,0 +1,39 @@
+name: Błąd
+description: Coś nie działa tak, jak powinno
+title: "[Błąd] "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: co
+    attributes:
+      label: Co się dzieje?
+    validations:
+      required: true
+  - type: textarea
+    id: kroki
+    attributes:
+      label: Jak to powtórzyć?
+      value: |
+        1. 
+        2. 
+    validations:
+      required: true
+  - type: textarea
+    id: oczekiwane
+    attributes:
+      label: Co powinno się stać?
+  - type: dropdown
+    id: gdzie
+    attributes:
+      label: Gdzie?
+      multiple: true
+      options:
+        - Komputer (przeglądarka)
+        - iPhone (PWA)
+        - Android (aplikacja)
+        - Android (przeglądarka)
+  - type: textarea
+    id: zrzut
+    attributes:
+      label: Zrzut ekranu
+      description: Przeciągnij obrazek tutaj.
