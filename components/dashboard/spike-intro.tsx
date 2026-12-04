@@ -8,8 +8,11 @@
  * na start, odjazd za piłką, uderzenie w parkiet). Na koniec piłka odbija się, zatrzymuje w kadrze
  * i kamera wjeżdża w nią, aż granatowy panel wypełni ekran — na nim napis końcowy, a pod spodem
  * (po dalszym scrollu) ciemna karta meczu. Animacja NIE leci sama — postęp przewijania (0 → 1)
- * steruje klatką, więc scroll w górę cofa ruch.
- * Eksportuje: `SpikeIntro` (scena) i `useSpikeIntro()` (czy w ogóle pokazać intro).
+ * steruje klatką, więc scroll w górę cofa ruch. Na telefonie/tablecie (też PWA na iPhonie) intro
+ * leci samo jak ekran startowy: nakładka na cały ekran, na końcu czeka, aż dashboard wczyta dane
+ * (prop `ready`, najwyżej kilka sekund), i znika, odsłaniając gotową stronę.
+ * Eksportuje: `SpikeIntro` (scena) i `useSpikeIntro()` (czy pokazać intro i w jakim trybie:
+ * "scroll" albo "auto").
  * Robi: GSAP ScrollTrigger (scrub) liczy postęp sekcji w przewijanym kontenerze strony
  * (element z `data-scroll-root` w app/page.tsx — NIE window, bo dashboard przewija własny div);
  * Lenis wygładza scroll kółkiem myszy w tym samym kontenerze, dopóki intro jest na stronie.
@@ -21,7 +24,7 @@
  * Używany przez: app/page.tsx (nad nagłówkiem, zamiast kafla sponsora ESCO — ten wraca, gdy
  * intro nie jest pokazywane; w scenie logo ESCO jest na bandach reklamowych).
  * Uwagi: Pokazywane raz na sesję karty (sessionStorage `volley_intro_seen`); `?intro=1`
- * w adresie wymusza je (do testów). Przy `prefers-reduced-motion` intro się nie pokazuje.
+ * w adresie wymusza je, a `?intro=auto` / `?intro=scroll` także tryb (do testów). Przy `prefers-reduced-motion` intro się nie pokazuje.
  * Scena to dwa SVG z tą samą "kamerą" (viewBox): tło (hala, parkiet) i pierwszy plan (siatka,
  * zawodnik, piłka) — między nimi są wielkie napisy, żeby były ZA zawodnikiem, a przed trybunami.
  * Celowo bez filtrów SVG (blur itp.) — przerysowanie ich co klatkę dławiło telefony; poświaty
@@ -199,19 +202,32 @@ const HAIR_D = headPath(HAIR)
 
 const SEEN_KEY = "volley_intro_seen"
 
-/** Czy pokazać intro — liczone raz przy montażu strony (stała wartość do końca jej życia). */
-export function useSpikeIntro(): boolean {
-  const [show] = useState(() => {
-    if (typeof window === "undefined") return false
+/**
+ * Jak intro jest prowadzone: "scroll" — klatkę wyznacza przewijanie (komputer z myszą/gładzikiem);
+ * "auto" — leci samo jak ekran startowy (telefon/tablet, w tym PWA na iPhonie: tam intro przy
+ * starcie apki daje czas na wczytanie danych, a przewijanie palcem przez 3,6 ekranu było męczące).
+ */
+export type SpikeIntroMode = "scroll" | "auto"
+
+/**
+ * Czy i jak pokazać intro (null = wcale) — liczone raz przy montażu strony, stała wartość do
+ * końca jej życia. `?intro=1` wymusza intro, `?intro=auto` / `?intro=scroll` także tryb (do testów).
+ */
+export function useSpikeIntro(): SpikeIntroMode | null {
+  const [mode] = useState<SpikeIntroMode | null>(() => {
+    if (typeof window === "undefined") return null
     try {
-      if (new URLSearchParams(window.location.search).get("intro") === "1") return true
-      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return false
-      return sessionStorage.getItem(SEEN_KEY) !== "1"
+      const forced = new URLSearchParams(window.location.search).get("intro")
+      if (forced === "auto" || forced === "scroll") return forced
+      const device: SpikeIntroMode = window.matchMedia("(hover: none) and (pointer: coarse)").matches ? "auto" : "scroll"
+      if (forced === "1") return device
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return null
+      return sessionStorage.getItem(SEEN_KEY) !== "1" ? device : null
     } catch {
-      return false
+      return null
     }
   })
-  return show
+  return mode
 }
 
 // ────────────────────────────────────────────────────────────────
@@ -364,13 +380,28 @@ const easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) *
 
 // Po dojechaniu do karty meczu scena znika na dobre (odmontowana — Lenis, GSAP i ScrollTrigger
 // sprzątają się same), żeby nie dało się już przewinąć z powrotem do animacji.
-export function SpikeIntro() {
+// `ready` = dane dashboardu już są (w trybie "auto" koniec intro czeka na nie, patrz AUTO_*).
+export function SpikeIntro({ mode, ready = true }: { mode: SpikeIntroMode; ready?: boolean }) {
   const [done, setDone] = useState(false)
   if (done) return null
-  return <SpikeIntroScene onDone={() => setDone(true)} />
+  return <SpikeIntroScene mode={mode} ready={ready} onDone={() => setDone(true)} />
 }
 
-function SpikeIntroScene({ onDone }: { onDone: () => void }) {
+// Tryb "auto" (telefon): pauza na "Gotowy na mecz?", sama akcja, chwila na napisie końcowym,
+// potem czekanie na dane (najwyżej AUTO_WAIT_MAX — dashboard ma i tak własne ładowanie) i
+// przenikanie do dashboardu. Razem ok. 7–8 s przy szybkim internecie.
+const AUTO_LEAD = 0.8
+const AUTO_DURATION = 5.6
+const AUTO_HOLD = 1.0
+const AUTO_WAIT_MAX = 4
+const AUTO_FADE = 0.5
+
+function SpikeIntroScene({ mode, ready, onDone }: { mode: SpikeIntroMode; ready: boolean; onDone: () => void }) {
+  const auto = mode === "auto"
+  const readyRef = useRef(ready)
+  useEffect(() => {
+    readyRef.current = ready
+  }, [ready])
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "")
   const sectionRef = useRef<HTMLElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
@@ -404,7 +435,7 @@ function SpikeIntroScene({ onDone }: { onDone: () => void }) {
   // Lenis — płynny scroll kółkiem myszy w kontenerze dashboardu (na dotyku zostaje natywny).
   useEffect(() => {
     const wrapper = sectionRef.current?.closest<HTMLElement>("[data-scroll-root]")
-    if (!wrapper) return
+    if (!wrapper || auto) return
     const lenis = new Lenis({
       wrapper,
       content: wrapper.querySelector("main") ?? wrapper,
@@ -423,7 +454,7 @@ function SpikeIntroScene({ onDone }: { onDone: () => void }) {
       lenis.destroy()
       lenisRef.current = null
     }
-  }, [])
+  }, [auto])
 
   useGSAP(
     () => {
@@ -643,15 +674,13 @@ function SpikeIntroScene({ onDone }: { onDone: () => void }) {
       })
       ro.observe(stage)
 
+      // ta sama oś (0 → 1) w obu trybach: przy "scroll" steruje nią przewijanie, przy "auto" czas
       const tl = gsap.timeline({
         defaults: { ease: "none" },
-        scrollTrigger: {
-          trigger: section,
-          scroller: wrapper,
-          start: "top top",
-          end: "bottom bottom",
-          scrub: 0.5,
-        },
+        paused: auto,
+        scrollTrigger: auto
+          ? undefined
+          : { trigger: section, scroller: wrapper, start: "top top", end: "bottom bottom", scrub: 0.5 },
       })
       tl.to(proxy, { p: 1, duration: 1, onUpdate: () => render(proxy.p) }, 0)
       tl.to(introRef.current, { autoAlpha: 0, y: -40, duration: 0.08 }, 0.02)
@@ -673,6 +702,46 @@ function SpikeIntroScene({ onDone }: { onDone: () => void }) {
       tl.fromTo(navyRef.current, { autoAlpha: 0 }, { autoAlpha: 0.38, duration: 0.05 }, 0.91)
       tl.fromTo(outroRef.current, { autoAlpha: 0, y: 24 }, { autoAlpha: 1, y: 0, duration: 0.04 }, 0.925)
       tl.to(skipRef.current, { autoAlpha: 0, duration: 0.04 }, 0.925)
+
+      if (auto) {
+        // ── Tryb "auto": intro to nakładka na cały ekran (fixed) nad gotowym już dashboardem —
+        // strona pod spodem się nie przewija, a na końcu nakładka po prostu znika.
+        let ended = false
+        const prevOverflow = wrapper.style.overflowY
+        wrapper.style.overflowY = "hidden"
+        const end = () => {
+          if (ended) return
+          ended = true
+          tl.pause()
+          gsap.killTweensOf(waitForData)
+          gsap.to(section, {
+            autoAlpha: 0,
+            duration: AUTO_FADE,
+            ease: "power1.out",
+            onComplete: () => {
+              wrapper.style.overflowY = prevOverflow
+              onDone()
+            },
+          })
+        }
+        let waited = 0
+        function waitForData() {
+          if (readyRef.current || waited >= AUTO_WAIT_MAX) return end()
+          waited += 0.15
+          gsap.delayedCall(0.15, waitForData)
+        }
+        tl.timeScale(1 / AUTO_DURATION)
+        tl.eventCallback("onComplete", () => gsap.delayedCall(AUTO_HOLD, waitForData))
+        gsap.delayedCall(AUTO_LEAD, () => tl.play())
+        // "Pomiń": od razu do dashboardu (dane, jeśli jeszcze nie doszły, pokażą swoje ładowanie)
+        skipToHero.current = end
+        return () => {
+          ro.disconnect()
+          gsap.killTweensOf(waitForData)
+          skipToHero.current = null
+          wrapper.style.overflowY = prevOverflow
+        }
+      }
 
       // ── Po ostatniej klatce dalszy scroll w dół sam dowozi do karty "Najbliższe spotkanie"
       // (app/page.tsx, `data-intro-target`). Bez tego scenę trzeba było zjechać ręcznie przez
@@ -848,10 +917,20 @@ function SpikeIntroScene({ onDone }: { onDone: () => void }) {
   const headR = HEAD_R
 
   return (
-    <section ref={sectionRef} aria-label="Animacja powitalna" className="relative z-[45] shrink-0" style={{ height: "360vh" }}>
+    <section
+      ref={sectionRef}
+      aria-label="Animacja powitalna"
+      // "scroll": wysoka sekcja w treści strony (przewijanie = postęp); "auto": nakładka na cały
+      // ekran nad dashboardem, palec nic nie przewija (touch-none)
+      className={auto ? "fixed inset-0 z-[45] touch-none" : "relative z-[45] shrink-0"}
+      style={auto ? undefined : { height: "360vh" }}
+    >
       {/* z-[45]: przypięta scena przykrywa też dolny pasek nawigacji (z-40) — ma być widać tylko
           intro; modale (z-50+) dalej są nad nią. */}
-      <div ref={stageRef} className="sticky top-0 h-[100dvh] w-full overflow-hidden rounded-b-[32px] bg-[#070B18]">
+      <div
+        ref={stageRef}
+        className={`sticky top-0 h-[100dvh] w-full overflow-hidden bg-[#070B18] ${auto ? "" : "rounded-b-[32px]"}`}
+      >
         {/* ── TŁO: sufit, reflektory, trybuny, bandy, parkiet */}
         <svg ref={bgRef} className="absolute inset-0 h-full w-full" preserveAspectRatio="xMidYMid slice" aria-hidden>
           <defs>
@@ -1157,11 +1236,16 @@ function SpikeIntroScene({ onDone }: { onDone: () => void }) {
           <h1 className={`${display.className} text-4xl sm:text-6xl font-bold tracking-tight text-white drop-shadow-[0_2px_18px_rgba(0,0,0,0.6)]`}>
             Gotowy na mecz?
           </h1>
-          <p className="mt-3 text-sm sm:text-base text-slate-300">Przewiń w dół i zaatakuj.</p>
-          <div className="mt-6 inline-flex flex-col items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-400">
-            Przewiń
-            <ChevronDown className="h-5 w-5 animate-bounce text-white" />
-          </div>
+          {/* podpowiedź o przewijaniu tylko tam, gdzie scroll steruje animacją */}
+          {!auto && (
+            <>
+              <p className="mt-3 text-sm sm:text-base text-slate-300">Przewiń w dół i zaatakuj.</p>
+              <div className="mt-6 inline-flex flex-col items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-400">
+                Przewiń
+                <ChevronDown className="h-5 w-5 animate-bounce text-white" />
+              </div>
+            </>
+          )}
         </div>
 
         {/* Licznik prędkości ataku */}
@@ -1190,7 +1274,7 @@ function SpikeIntroScene({ onDone }: { onDone: () => void }) {
             Teraz Twoja kolej.
           </h2>
           <p className="mt-3 text-sm sm:text-base text-slate-300">Zapisz się na najbliższy mecz.</p>
-          <ChevronDown className="mx-auto mt-5 h-6 w-6 animate-bounce text-white" />
+          {!auto && <ChevronDown className="mx-auto mt-5 h-6 w-6 animate-bounce text-white" />}
         </div>
 
         {/* Prawy górny róg: "Pomiń" (znika przy napisie końcowym, bo wtedy nie ma już czego
