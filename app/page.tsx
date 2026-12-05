@@ -8,7 +8,7 @@
  * pełny harmonogram meczów z wyszukiwarką/filtrami oraz wszystkie akcje administracyjne
  * (tworzenie/odwoływanie/usuwanie meczów, zaznaczanie wsadowe) i gracza (zapis na urlop/
  * nieobecność, podgląd szczegółów meczu).
- * Renderuje: sidebar + [intro "Ścięcie" (`SpikeIntro`, raz na sesję, nad nagłówkiem — na telefonie
+ * Renderuje: sidebar + [intro "Ścięcie" (`SpikeIntro`, obecnie wyłączone flagą INTRO_ENABLED; raz na sesję, nad nagłówkiem — na telefonie
  * leci samo jako nakładka i czeka na dane (`ready={!isLoading}`); wtedy bez kafla sponsora)] + nagłówek z dzwoneczkiem i banerem "Postaw kawę" -> baner sponsora ->
  * hero "bilet na najbliższy mecz" połączony perforacją z tablicą wyników sezonu -> pasek
  * przypiętego ogłoszenia -> pasek akcji (urlop / zarządzaj / nowy mecz) + wyszukiwarka i
@@ -80,6 +80,9 @@ import { Button } from "@/components/ui/button"
 import { Modal } from "@/components/ui/modal"
 import { SupportModal } from "@/components/dashboard/support-modal"
 import { SpikeIntro, useSpikeIntro } from "@/components/dashboard/spike-intro"
+
+// Intro "Ścięcie" chwilowo wyłączone — komponent zostaje w kodzie, wraca po zmianie na true.
+const INTRO_ENABLED = false
 import { ConfirmDialog, type ConfirmDialogState } from "@/components/ui/confirm-dialog"
 import { type Match, mainRoster, waitlist, isMatchCancelled, getActiveSeasonId } from "@/lib/data"
 import { cn, formatDatePL, normalizeSearchText, fuzzySearchMatch, addMatchToCalendar } from "@/lib/utils"
@@ -290,7 +293,10 @@ export default function DashboardPage() {
   const [showSupportModal, setShowSupportModal] = useState(false)
   const [coffeeBannerDismissed, setCoffeeBannerDismissed] = useState(false)
   // Pełnoekranowe intro ze ścięciem (raz na sesję) — gdy się pokazuje, zastępuje kafel sponsora.
-  const showIntro = useSpikeIntro()
+  // Na razie wyłączone (INTRO_ENABLED = false): strona wygląda jak przed intro, z kaflem sponsora.
+  // Żeby włączyć z powrotem, wystarczy zmienić flagę na true.
+  const introMode = useSpikeIntro()
+  const showIntro = INTRO_ENABLED ? introMode : null
 
   const isAdmin = user?.role === "admin" || user?.is_admin || user?.role_id === 1
 
