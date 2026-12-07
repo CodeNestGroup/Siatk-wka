@@ -36,7 +36,7 @@ const ZAKLADKI: { k: KluczZakladki; l: string; href: string; ikona: LucideIcon }
   { k: "zawodnicy", l: "Zawodnicy", href: "/zawodnicy", ikona: Users },
   { k: "ogloszenia", l: "Ogłoszenia", href: "/ogloszenia", ikona: Megaphone },
   { k: "finanse", l: "Finanse", href: "/finanse", ikona: Wallet },
-  { k: "statystyki", l: "Statystyki", href: "/stats", ikona: BarChart3 },
+  { k: "statystyki", l: "Statystyki", href: "/statystyki", ikona: BarChart3 },
 ]
 
 function zakladkaZAdresu(sciezka: string): KluczZakladki | null {
@@ -66,8 +66,8 @@ const SEKCJE: WynikWyszukiwania[] = [
   { id: "s-ogloszenia", rodzaj: "sekcja", tytul: "Ogłoszenia", sciezka: ["Ogłoszenia"], href: "/ogloszenia", slowa: "komunikaty turniej komentarze" },
   { id: "s-platnosci", rodzaj: "sekcja", tytul: "Moje płatności", sciezka: ["Finanse", "Moje płatności"], href: "/finanse#f-hist", slowa: "skladki zaplacone dlug zaleglosc do zaplaty" },
   { id: "s-sposob", rodzaj: "sekcja", tytul: "Sposób płatności", sciezka: ["Finanse", "Sposób płatności"], href: "/finanse#f-pay", slowa: "blik przelew konto iban gotowka" },
-  { id: "s-ranking", rodzaj: "sekcja", tytul: "Ranking frekwencji", sciezka: ["Statystyki", "Ranking"], href: "/stats", slowa: "podium mvp frekwencja" },
-  { id: "s-sezony", rodzaj: "sekcja", tytul: "Sezony", sciezka: ["Statystyki", "Sezony"], href: "/stats", slowa: "archiwum poprzedni sezon" },
+  { id: "s-ranking", rodzaj: "sekcja", tytul: "Ranking frekwencji", sciezka: ["Statystyki", "Ranking"], href: "/statystyki", slowa: "podium mvp frekwencja" },
+  { id: "s-sezony", rodzaj: "sekcja", tytul: "Sezony", sciezka: ["Statystyki", "Sezony"], href: "/statystyki", slowa: "archiwum poprzedni sezon" },
   { id: "s-profil", rodzaj: "sekcja", tytul: "Profil zawodnika", sciezka: ["Ustawienia", "Profil"], href: "/settings", slowa: "telefon email haslo imie nazwisko" },
   { id: "s-powiadomienia", rodzaj: "sekcja", tytul: "Powiadomienia push", sciezka: ["Ustawienia", "Powiadomienia"], href: "/settings", slowa: "telefon push przypomnienie" },
   { id: "s-motyw", rodzaj: "sekcja", tytul: "Motyw i tło", sciezka: ["Ustawienia", "Wygląd"], href: "/settings", slowa: "ciemny jasny tlo hala" },

@@ -898,6 +898,55 @@
 .vm .zst>div:nth-child(odd){padding-left:0;border-left:0}
 .vm .zst>div:nth-child(n+3){border-top:1px solid var(--ln)}}
 
+/* ───────── Statystyki (app/statystyki) ───────── */
+.vm .sthd{margin-bottom:24px}
+.vm .sttb{margin-top:6px;border-bottom:1px solid var(--ln)}
+.vm .pod{padding:24px 20px 20px}
+.vm .podw{position:relative;max-width:640px;margin:0 auto}
+.vm .podsvg{display:block;width:100%;height:auto;margin:0 auto;overflow:visible}
+/* .pl/.pr/.pt tylko w SVG podium — .pl to też klasa koszulek (.bj.pl, .jr.pl) */
+.vm .podsvg .pt{fill:var(--cc)}
+.vm .podsvg .pl{fill:var(--cc2)}
+.vm .podsvg .pr{fill:color-mix(in srgb,var(--cc2) 70%,#050A2A)}
+.vm .pln{fill:none;stroke:#FFFFFF;stroke-opacity:.5;stroke-width:1.2}
+.vm .psh{fill:rgba(6,12,44,.16)}
+.vm .pdg{font:600 44px 'Instrument Sans',system-ui,sans-serif;fill:#FFFFFF;fill-opacity:.92;text-anchor:middle}
+.vm .g1t{fill:#F5C542}
+.vm .g1l{fill:#D9A520}
+.vm .g1r{fill:#B7800F}
+.vm .pdg1{fill:#6B4A00;fill-opacity:1}
+.vm .gold1{color:#B7800F;font-weight:600}
+.vm .podl{display:grid;grid-template-columns:37.6% 24.8% 37.6%;max-width:640px;margin:10px auto 0;text-align:center}
+.vm .podl>div{display:flex;flex-direction:column;gap:2px;padding:0 6px;font-size:13px;color:var(--tx3)}
+.vm .pdn{font-size:15px;font-weight:600;color:var(--tx)}
+.vm .stmy{margin:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.vm .stsz{padding:22px 24px;display:grid;grid-template-columns:minmax(0,1.4fr) repeat(4,minmax(0,1fr));gap:16px;align-items:center}
+.vm .szc{margin-top:20px;padding:28px;display:flex;flex-direction:column;gap:22px}
+.vm .szh{display:flex;align-items:flex-end;justify-content:space-between;gap:16px 32px;flex-wrap:wrap}
+.vm .szk{margin:0;display:flex;gap:36px}
+.vm .szk dt{font-size:13px;color:var(--tx3)}
+.vm .szk dd{margin:6px 0 0;font-size:44px;line-height:1}
+.vm .szg{display:flex;flex-wrap:wrap;gap:18px 24px}
+.vm .szm{display:flex;flex-direction:column;gap:8px}
+.vm .szl{font:500 12px Inter,system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--tx3)}
+.vm .szr{display:flex;gap:6px;flex-wrap:wrap}
+/* padding:0 — klasa stanu .in koliduje z klasą pola .in (padding 0 12px) */
+.vm .szx{padding:0;position:relative;display:inline-block;width:24px;height:24px;border-radius:6px;border:1.5px solid var(--ln2);overflow:hidden;flex:none}
+.vm .szx.in{background:var(--ink);border-color:var(--ink)}
+.vm .szx.fut{border-style:dashed}
+.vm .szx.cx::after{content:'';position:absolute;left:-4px;right:-4px;top:50%;height:1.5px;background:var(--tx3);transform:rotate(-45deg)}
+.vm .szx.nx{border:2px solid var(--ink);box-shadow:0 0 0 3px color-mix(in srgb,var(--ink) 20%,transparent)}
+.vm .szg .szx{animation:szB .45s cubic-bezier(.3,.7,.4,1) both;animation-delay:calc(var(--i) * 20ms)}
+@keyframes szB{from{opacity:0;transform:scale(.5)}to{opacity:1;transform:none}}
+.vm .leg .szx{width:12px;height:12px;border-radius:3px}
+/* Telefon: statystyki 2×2 zamiast 4 w rzędzie, karty sezonów w dwóch kolumnach, podpisy podium mniejsze */
+@media (max-width:620px){.vm .stmy{grid-template-columns:repeat(2,minmax(0,1fr))}
+.vm .stmy dd{font-size:44px !important}
+.vm .stsz{grid-template-columns:repeat(2,minmax(0,1fr))}
+.vm .stsz>div:first-child{grid-column:1/-1}
+.vm .podl>div{font-size:12px}
+.vm .pdn{font-size:13px}}
+
 @media (prefers-reduced-motion: reduce) {
   .vm *, .vm *::before, .vm *::after { animation: none !important; transition: none !important; }
 }
