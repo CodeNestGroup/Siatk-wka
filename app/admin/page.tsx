@@ -3,7 +3,7 @@
  *
  * Co to jest: strona serwerowa z guardem — bez sesji przekierowuje na /logowanie, zawodnika
  * bez uprawnień admina na /pulpit. Dane pulpitu liczy od razu na serwerze.
- * Robi: pobierzZalogowanego → pobierzPulpitAdmina → <AppShell tryb="admin" licznikRozliczen={dane.doRozliczenia.length}><PulpitAdminaEkran/></AppShell>.
+ * Robi: pobierzZalogowanego → pobierzPulpitAdmina → <AppShell tryb="admin" licznikRozliczen={dane.doRozliczenia.length} licznikAkceptacji={dane.oczekujacy.length}><PulpitAdminaEkran/></AppShell>.
  * Używany przez: przełącznik Zawodnik/Admin w nagłówku, menu konta, kartę „Administracja” w Ustawieniach.
  * Uwagi: stare ekrany admina (/, /players, /finances…) działają dalej, dopóki nie powstaną nowe.
  */

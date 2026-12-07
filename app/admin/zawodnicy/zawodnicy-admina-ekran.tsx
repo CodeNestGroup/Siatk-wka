@@ -1,0 +1,271 @@
+"use client"
+
+/**
+ * ZawodnicyAdminaEkran — ekran „Zawodnicy” w panelu admina (/admin/zawodnicy)
+ *
+ * Co to jest: lista kont w trzech widokach — Aktywni (Stały skład #1–12, Rezerwa R1…, Pozostali
+ * aktywni), Nieaktywni (z „Przywróć”) i Do akceptacji (Zatwierdź / Odrzuć) — z szukaniem,
+ * eksportem CSV, formularzem „Dodaj zawodnika” i kartą zawodnika (karta-zawodnika.tsx);
+ * 1:1 z prototypu Claude Design (Admin, zakładka „Zawodnicy”).
+ * Eksportuje: ZawodnicyAdminaEkran. Props: `poczatkowe` (DaneZawodnikowAdmina z
+ * lib/admin-zawodnicy.ts), `widok` (on/off/pend z adresu strony).
+ * Używany przez: app/admin/zawodnicy/page.tsx.
+ * Uwagi:
+ * - Każda zmiana idzie przez okno potwierdzenia (OknoPotwierdzenia z ekranu Mecze), hasło
+ *   startowe pokazuje się raz w osobnym oknie (OknoHasla).
+ * - Bez przeciągania kolejki i „Zaznacz kilka” z prototypu — miejsce w kolejce zmienia się
+ *   w edycji karty (Konto → Kolejka powołań). Usuwania zawodników też jeszcze nie ma.
+ * - Po zapisie API odsyła świeże dane, a router.refresh() odświeża licznik przy zakładce.
+ */
+import { useState } from "react"
+import { useRouter } from "next/navigation"
+import { Check, Download, Plus, Search } from "lucide-react"
+import { Awatar, PrzyciskGlowny, useBlokadaPrzewijania, useToast } from "@/components/vm/ui"
+import { fmtD } from "@/components/vm/mecz-format"
+import type { DaneZawodnikowAdmina, ZawodnikAdmina } from "@/lib/admin-zawodnicy"
+import { OknoPotwierdzenia, dfull, norm, plural, type Potwierdzenie } from "../mecze/formularz-meczu"
+import { KartaZawodnika } from "./karta-zawodnika"
+
+type Widok = "on" | "off" | "pend" | "add"
+export type Wyslij = (url: string, body: Record<string, unknown>, ok: (j: Record<string, unknown>) => void, method?: string) => Promise<void>
+
+const STALY = 12
+const pasuje = (z: ZawodnikAdmina, q: string) => !q || norm(z.nazwa + " " + z.email).includes(q)
+const meczeTxt = (n: number) => n + " " + plural(n, "mecz", "mecze", "meczów")
+
+export function OknoHasla({ dane, onZamknij }: { dane: { kto: string; haslo: string } | null; onZamknij: () => void }) {
+  const pokaz = useToast()
+  useBlokadaPrzewijania(!!dane)
+  if (!dane) return null
+  const kopiuj = () => navigator.clipboard?.writeText(dane.haslo).then(() => pokaz("ok", "Skopiowano hasło."), () => pokaz("err", "Nie udało się skopiować."))
+  return (
+    <div className="ov" role="alertdialog" aria-modal="true" aria-labelledby="hsh">
+      <span className="ovb" aria-hidden="true" />
+      <section className="card dlg dgd">
+        <p className="tkl">Hasło startowe</p>
+        <h2 id="hsh" className="dgt">Hasło dla: {dane.kto}</h2>
+        <p className="dgl">Przekaż je zawodnikowi, na przykład osobiście albo SMS-em. Po zamknięciu tego okna nie będzie już widoczne.</p>
+        <p className="dgl">Zawodnik może je potem zmienić w Ustawieniach.</p>
+        <div className="sec2"><span className="tn">{dane.haslo}</span><span className="sp" /><button type="button" className="b2 sm" onClick={kopiuj}>Kopiuj</button></div>
+        <div className="dft"><span className="sp" /><PrzyciskGlowny autoFocus ikona={Check} onClick={onZamknij}>Gotowe</PrzyciskGlowny></div>
+      </section>
+    </div>
+  )
+}
+
+export function ZawodnicyAdminaEkran({ poczatkowe, widok: widokStart }: { poczatkowe: DaneZawodnikowAdmina; widok: string }) {
+  const router = useRouter()
+  const pokaz = useToast()
+  const [dane, setDane] = useState(poczatkowe)
+  const [widok, setWidok] = useState<Widok>(widokStart === "off" || widokStart === "pend" ? widokStart : "on")
+  const [q, setQ] = useState("")
+  const [karta, setKarta] = useState<string | null>(null)
+  const [okno, setOkno] = useState<Potwierdzenie | null>(null)
+  const [haslo, setHaslo] = useState<{ kto: string; haslo: string } | null>(null)
+  const [np, setNp] = useState({ n: "", mail: "", tel: "" })
+  const [zajety, setZajety] = useState(false)
+
+  const wyslij: Wyslij = async (url, body, ok, method = "POST") => {
+    setZajety(true)
+    try {
+      const r = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+      const j = await r.json().catch(() => ({}))
+      if (!r.ok) { pokaz("err", j.blad || "Nie udało się zapisać zmian."); setOkno(null); return }
+      setDane(j.dane)
+      setOkno(null)
+      ok(j)
+      router.refresh()
+    } catch {
+      pokaz("err", "Brak połączenia. Spróbuj ponownie.")
+    } finally {
+      setZajety(false)
+    }
+  }
+
+  const zq = norm(q).trim()
+  const wszyscy = dane.zawodnicy
+  const aktywni = wszyscy.filter((z) => z.status === "on")
+  const nieaktywni = wszyscy.filter((z) => z.status === "off")
+  const oczekujacy = wszyscy.filter((z) => z.status === "pend").sort((a, b) => (a.od < b.od ? 1 : -1))
+  const wKolejce = aktywni.filter((z) => z.miejsce !== null).sort((a, b) => a.miejsce! - b.miejsce!)
+  const sekcje = [
+    { l: "Stały skład", cls: "core", lcls: "", rows: wKolejce.filter((z) => z.miejsce! <= STALY), nr: (z: ZawodnikAdmina) => String(z.miejsce), jc: "" },
+    { l: "Rezerwa", cls: "res", lcls: "res", rows: wKolejce.filter((z) => z.miejsce! > STALY), nr: (z: ZawodnikAdmina) => "R" + (z.miejsce! - STALY), jc: "res" },
+    { l: "Pozostali aktywni", cls: "oth", lcls: "", rows: aktywni.filter((z) => z.miejsce === null).sort((a, b) => a.nazwa.localeCompare(b.nazwa, "pl")), nr: () => "", jc: "free" },
+  ].map((g) => ({ ...g, rows: g.rows.filter((z) => pasuje(z, zq)) }))
+  const offF = nieaktywni.filter((z) => pasuje(z, zq))
+  const pendF = oczekujacy.filter((z) => pasuje(z, zq))
+  const widoki = [
+    { id: "on" as const, l: "Aktywni", n: aktywni.length, alert: false },
+    { id: "off" as const, l: "Nieaktywni", n: nieaktywni.length, alert: false },
+    { id: "pend" as const, l: "Do akceptacji", n: oczekujacy.length, alert: true },
+  ]
+  const npOk = np.n.trim().split(/\s+/).length >= 2 && /.+@.+\..+/.test(np.mail.trim())
+  const akcja = (z: ZawodnikAdmina, body: Record<string, unknown>, ok: (j: Record<string, unknown>) => void) => wyslij(`/api/admin/zawodnicy/${z.id}`, body, ok)
+
+  function zatwierdz(z: ZawodnikAdmina) {
+    setOkno({
+      kicker: "Konto do akceptacji", tytul: `Zatwierdzić konto: ${z.nazwa}?`,
+      linie: ["Ta osoba dostanie dostęp do aplikacji i trafi do pozostałych aktywnych."], nie: "Zostaw", tak: "Zatwierdź konto",
+      onTak: () => akcja(z, { akcja: "zatwierdz" }, () => pokaz("ok", `Konto ${z.nazwa} zostało zatwierdzone.`)),
+    })
+  }
+  function odrzuc(z: ZawodnikAdmina) {
+    setOkno({
+      kicker: "Konto do akceptacji", tytul: `Odrzucić prośbę: ${z.nazwa}?`, niebezpieczne: true,
+      linie: ["Prośba zostanie usunięta. Ta osoba może później założyć konto ponownie."], nie: "Zostaw", tak: "Odrzuć prośbę",
+      onTak: () => akcja(z, { akcja: "odrzuc" }, () => pokaz("ok", `Prośba ${z.nazwa} została odrzucona.`)),
+    })
+  }
+  function przywroc(z: ZawodnikAdmina) {
+    setOkno({
+      kicker: "Nieaktywni", tytul: `Przywrócić konto: ${z.nazwa}?`, linie: ["Zawodnik wróci do pozostałych aktywnych."], nie: "Wróć", tak: "Przywróć konto",
+      onTak: () => akcja(z, { akcja: "aktywuj" }, () => pokaz("ok", `Konto ${z.nazwa} jest znowu aktywne.`)),
+    })
+  }
+  function dodaj() {
+    if (!npOk) return
+    const n = { nazwa: np.n.trim(), email: np.mail.trim(), telefon: np.tel.trim() }
+    setOkno({
+      kicker: "Nowy zawodnik", tytul: `Dodać zawodnika: ${n.nazwa}?`,
+      diff: [{ l: "E-mail", b: n.email }, { l: "Telefon", b: n.telefon || "nie podano" }, { l: "Miejsce", b: "pozostali aktywni" }],
+      uwaga: "Po dodaniu pokażę hasło startowe. Przekaż je zawodnikowi.", nie: "Wróć", tak: "Dodaj zawodnika",
+      onTak: () => wyslij("/api/admin/zawodnicy", n, (j) => {
+        setNp({ n: "", mail: "", tel: "" })
+        setWidok("on")
+        setHaslo({ kto: n.nazwa, haslo: String(j.haslo) })
+      }),
+    })
+  }
+  function csv() {
+    const pole = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`
+    const status = { on: "aktywny", off: "nieaktywny", pend: "do akceptacji" }
+    const linie = [["Imię i nazwisko", "E-mail", "Telefon", "Status", "Rola", "Kolejka", "Mecze w sezonie", "Depozyt (zł)"].map(pole).join(";")]
+    for (const z of wszyscy) {
+      const kol = z.miejsce === null ? "" : z.miejsce <= STALY ? "#" + z.miejsce : "R" + (z.miejsce - STALY)
+      linie.push([z.nazwa, z.email, z.telefon, status[z.status], z.admin ? "administrator" : "zawodnik", kol, z.mecze, String(z.depozyt).replace(".", ",")].map(pole).join(";"))
+    }
+    const url = URL.createObjectURL(new Blob(["﻿" + linie.join("\r\n")], { type: "text/csv;charset=utf-8" }))
+    const a = document.createElement("a")
+    a.href = url
+    a.download = "zawodnicy.csv"
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+    pokaz("ok", `Plik zawodnicy.csv (${aktywni.length} aktywnych, ${nieaktywni.length} nieaktywnych) został pobrany.`)
+  }
+
+  const wiersz = (z: ZawodnikAdmina, nr: string, jc: string) => (
+    <div role="listitem" className="zr" key={z.id}>
+      <span className={`tno ${jc}`}>{nr}</span>
+      <button type="button" className="zrb" onClick={() => setKarta(z.id)}>
+        <Awatar nazwa={z.nazwa} rozmiar="sm" />
+        <span className="trn"><b>{z.nazwa}</b><small>{(z.admin ? "Administrator, " : "") + meczeTxt(z.mecze) + " w sezonie"}</small></span>
+      </button>
+    </div>
+  )
+  const pusto = (t: string) => <p className="mut3 emp">{t}</p>
+  const zKarty = karta ? wszyscy.find((z) => z.id === karta) ?? null : null
+
+  return (
+    <>
+      <h1 className="sr">Panel admina: Zawodnicy</h1>
+      <section className="card lc azc" aria-labelledby="zh">
+        <div className="lch">
+          <h2 id="zh" className="h2">Zawodnicy</h2>
+          <span className="sp" />
+          <button type="button" className="b2 sm" onClick={csv}><Download className="i" aria-hidden="true" /> Eksport CSV</button>
+          <PrzyciskGlowny ikona={Plus} className={widok === "add" ? "on" : ""} aria-pressed={widok === "add"} onClick={() => setWidok("add")}>Dodaj zawodnika</PrzyciskGlowny>
+        </div>
+        <div className="lcf">
+          <div className="seg" role="tablist" aria-label="Widok listy zawodników">
+            {widoki.map((v) => (
+              <button key={v.id} type="button" role="tab" className={`sg ${widok === v.id ? "on" : ""}`} aria-selected={widok === v.id} onClick={() => setWidok(v.id)}>
+                {v.l}{v.alert && v.n > 0 ? <span className="cnt">{v.n}</span> : <span className="mut3 tn">{v.n}</span>}
+              </button>
+            ))}
+          </div>
+          {widok !== "add" ? (
+            <label className="sq">
+              <Search className="i i18" aria-hidden="true" />
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Szukaj po imieniu, nazwisku albo e-mailu" aria-label="Szukaj po imieniu, nazwisku albo e-mailu" autoComplete="off" />
+            </label>
+          ) : null}
+        </div>
+
+        {widok === "on" ? (
+          <div className="azg">
+            {sekcje.map((g) => (
+              <div className={`zsec ${g.cls}`} key={g.cls}>
+                <div className="zsh"><span className={`lbl ${g.lcls}`}>{g.l}</span><span className="mut3 tn">{g.rows.length}</span></div>
+                <div role="list" aria-label={g.l}>
+                  {g.rows.map((z) => wiersz(z, g.nr(z), g.jc))}
+                  {!g.rows.length ? <div className="zr emp">Nikogo w tej sekcji</div> : null}
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : null}
+
+        {widok === "off" ? (
+          <>
+            <div role="list" aria-label="Nieaktywni" className="zl">
+              {offF.map((z) => (
+                <div role="listitem" className="zr" key={z.id}>
+                  <button type="button" className="zrb" onClick={() => setKarta(z.id)}>
+                    <Awatar nazwa={z.nazwa} rozmiar="sm" />
+                    <span className="trn"><b>{z.nazwa}</b><small>Ostatni mecz: {z.ostatni ? dfull(z.ostatni) : "brak w sezonie"}</small></span>
+                  </button>
+                  <button type="button" className="b2 sm" onClick={() => przywroc(z)}>Przywróć</button>
+                </div>
+              ))}
+            </div>
+            {!offF.length ? pusto(zq ? "Nikt nie pasuje do wpisanego tekstu." : "Nie ma nieaktywnych kont.") : null}
+          </>
+        ) : null}
+
+        {widok === "pend" ? (
+          <>
+            <div role="list" aria-label="Konta do akceptacji" className="zl">
+              {pendF.map((z) => (
+                <div role="listitem" className="zr pr" key={z.id}>
+                  <span className="zrb"><Awatar nazwa={z.nazwa} rozmiar="sm" /><span className="trn"><b>{z.nazwa}</b><small>{z.email}</small></span></span>
+                  <span className="mut3 prw">Prośba z {fmtD(z.od.slice(0, 10))}</span>
+                  <span className="prb">
+                    <button type="button" className="b2 sm" onClick={() => odrzuc(z)}>Odrzuć</button>
+                    <PrzyciskGlowny className="sm" ikona={Check} onClick={() => zatwierdz(z)}>Zatwierdź</PrzyciskGlowny>
+                  </span>
+                </div>
+              ))}
+            </div>
+            {!pendF.length ? pusto(oczekujacy.length ? "Nikt nie pasuje do wpisanego tekstu." : "Nikt nie czeka na akceptację.") : null}
+          </>
+        ) : null}
+
+        {widok === "add" ? (
+          <div className="zadd">
+            <h3 className="h3">Nowy zawodnik</h3>
+            <div className="edf f3">
+              <label className="fl">Imię i nazwisko<input className="in" value={np.n} onChange={(e) => setNp({ ...np, n: e.target.value })} placeholder="Np. Jan Kowalczyk" autoComplete="off" /></label>
+              <label className="fl">E-mail<input className="in" type="email" value={np.mail} onChange={(e) => setNp({ ...np, mail: e.target.value })} placeholder="jan.kowalczyk@example.com" autoComplete="off" /></label>
+              <label className="fl">Telefon (opcjonalnie)<input className="in" type="tel" value={np.tel} onChange={(e) => setNp({ ...np, tel: e.target.value })} placeholder="600 000 000" autoComplete="off" /></label>
+            </div>
+            <div className="edft">
+              <button type="button" className="b2" onClick={() => { setWidok("on"); setNp({ n: "", mail: "", tel: "" }) }}>Anuluj</button>
+              <span className="sp" />
+              <PrzyciskGlowny ikona={Plus} disabled={!npOk} onClick={dodaj}>Dodaj zawodnika</PrzyciskGlowny>
+            </div>
+          </div>
+        ) : null}
+      </section>
+
+      {zKarty ? (
+        <KartaZawodnika
+          key={zKarty.id} z={zKarty} rozegrane={dane.rozegrane} ja={dane.ja} ukryta={!!okno || !!haslo}
+          onZamknij={() => setKarta(null)} potwierdz={setOkno} wyslij={wyslij} pokazHaslo={setHaslo}
+        />
+      ) : null}
+      <OknoPotwierdzenia dane={okno} onZamknij={() => setOkno(null)} zajety={zajety} />
+      <OknoHasla dane={haslo} onZamknij={() => setHaslo(null)} />
+    </>
+  )
+}

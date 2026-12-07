@@ -11,7 +11,7 @@
  * Props: `children` (treść ekranu), `aktywna` (wymuszenie zakładki; domyślnie z adresu),
  * `tryb` ("admin" = zakładki panelu admina z ZAKLADKI_ADMIN), `szukaj` (funkcja dająca wyniki z danych ekranu, np. mecze i zawodnicy — łączone z listą
  * sekcji), `licznikOgloszen` (liczba nowych ogłoszeń przy zakładce), `licznikRozliczen` (mecze do
- * rozliczenia przy zakładce „Mecze” admina, klasa .cnt), `gracz` (tylko dla
+ * rozliczenia przy zakładce „Mecze” admina, klasa .cnt), `licznikAkceptacji` (konta do akceptacji przy zakładce „Zawodnicy” admina), `gracz` (tylko dla
  * strony podglądu — zastępuje sesję z localStorage), `tlo` (rysunek hali, domyślnie włączony;
  * użytkownik może go wyłączyć w Ustawieniach — localStorage KLUCZ_TLA, zdarzenie ZDARZENIE_TLA).
  * Używany przez: nowe ekrany (każdy owija się w <AppShell>), app/podglad/page.tsx.
@@ -32,7 +32,7 @@ import { Awatar, ToastProvider, useBlokadaPrzewijania } from "./ui"
 import { czyAdmin, nazwaGracza, useSesja, type SesjaGracza } from "./use-sesja"
 import { fuzzySearchMatch, normalizeSearchText } from "@/lib/utils"
 
-type KluczZakladki = "mecze" | "zawodnicy" | "ogloszenia" | "finanse" | "statystyki" | "admin" | "admin-mecze"
+type KluczZakladki = "mecze" | "zawodnicy" | "ogloszenia" | "finanse" | "statystyki" | "admin" | "admin-mecze" | "admin-zawodnicy"
 
 /** Klucz localStorage i zdarzenie przełącznika „Grafika hali w tle” (Ustawienia → Wygląd). Wygoda jednej przeglądarki, jak motyw. */
 export const KLUCZ_TLA = "vm_tlo"
@@ -50,6 +50,7 @@ const ZAKLADKI: { k: KluczZakladki; l: string; href: string; ikona: LucideIcon }
 const ZAKLADKI_ADMIN: typeof ZAKLADKI = [
   { k: "admin", l: "Pulpit", href: "/admin", ikona: LayoutDashboard },
   { k: "admin-mecze", l: "Mecze", href: "/admin/mecze", ikona: CalendarDays },
+  { k: "admin-zawodnicy", l: "Zawodnicy", href: "/admin/zawodnicy", ikona: Users },
 ]
 
 function zakladkaZAdresu(sciezka: string, lista: typeof ZAKLADKI): KluczZakladki | null {
@@ -265,6 +266,7 @@ export function AppShell({
   szukaj,
   licznikOgloszen = 0,
   licznikRozliczen = 0,
+  licznikAkceptacji = 0,
   gracz: graczPodgladu,
   tlo = true,
   tryb = "zawodnik",
@@ -274,6 +276,7 @@ export function AppShell({
   szukaj?: (q: string) => WynikWyszukiwania[]
   licznikOgloszen?: number
   licznikRozliczen?: number
+  licznikAkceptacji?: number
   gracz?: SesjaGracza
   tlo?: boolean
   tryb?: "zawodnik" | "admin"
@@ -351,6 +354,7 @@ export function AppShell({
                   {z.l}
                   {z.k === "ogloszenia" && licznikOgloszen > 0 ? <span className="nlb" aria-label={`${licznikOgloszen} nowe`}>{licznikOgloszen}</span> : null}
                   {z.k === "admin-mecze" && licznikRozliczen > 0 ? <span className="cnt" aria-label={`Do rozliczenia: ${licznikRozliczen}`}>{licznikRozliczen}</span> : null}
+                  {z.k === "admin-zawodnicy" && licznikAkceptacji > 0 ? <span className="cnt" aria-label={`Do akceptacji: ${licznikAkceptacji}`}>{licznikAkceptacji}</span> : null}
                 </Link>
               ))}
             </nav>
@@ -431,6 +435,7 @@ export function AppShell({
                 {z.l}
                 {z.k === "ogloszenia" && licznikOgloszen > 0 ? <span className="nlb" aria-label={`${licznikOgloszen} nowe`}>{licznikOgloszen}</span> : null}
                   {z.k === "admin-mecze" && licznikRozliczen > 0 ? <span className="cnt" aria-label={`Do rozliczenia: ${licznikRozliczen}`}>{licznikRozliczen}</span> : null}
+                  {z.k === "admin-zawodnicy" && licznikAkceptacji > 0 ? <span className="cnt" aria-label={`Do akceptacji: ${licznikAkceptacji}`}>{licznikAkceptacji}</span> : null}
               </Link>
             )
           })}

@@ -43,7 +43,7 @@ export function PulpitAdminaEkran({ dane }: { dane: PulpitAdmina }) {
   const pend = oczekujacy.length, due = doRozliczenia.length
 
   const widzety: Widzet[] = [
-    { k: "Konta do akceptacji", n: pend, t: pend ? pend + " " + plural(pend, "osoba czeka", "osoby czekają", "osób czeka") : "Nikt nie czeka", linie: oczekujacy.slice(0, 3).map((o) => ({ a: o.nazwa, b: kiedy(o.od) })) },
+    { k: "Konta do akceptacji", n: pend, t: pend ? pend + " " + plural(pend, "osoba czeka", "osoby czekają", "osób czeka") : "Nikt nie czeka", linie: oczekujacy.slice(0, 3).map((o) => ({ a: o.nazwa, b: kiedy(o.od) })), href: pend ? "/admin/zawodnicy?widok=pend" : "/admin/zawodnicy", dalej: pend ? "Przejdź do akceptacji" : "Zobacz zawodników" },
     {
       k: "Najnowsze ogłoszenie", n: 0, t: ogloszenie ? ogloszenie.tytul : "Brak ogłoszeń",
       linie: ogloszenie
