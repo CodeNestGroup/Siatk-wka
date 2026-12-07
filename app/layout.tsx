@@ -5,15 +5,25 @@
  * wszystkie podstrony (pliki page.tsx w katalogu app) trafiają tu jako `children`.
  * Eksportuje / robi: `metadata`/`viewport` (meta tagi, w tym ustawienia PWA na iOS — pełny
  * ekran, pasek statusu, safe-area) oraz domyślny komponent `RootLayout`, który montuje globalny
- * CSS i `ServiceWorkerRegister`.
+ * CSS i `ServiceWorkerRegister`. Ładuje też fonty nowego wyglądu (Inter, Instrument Sans) jako
+ * zmienne CSS i wstrzykuje skrypt motywu (components/vm/motyw-skrypt.ts) przed pierwszym
+ * malowaniem, żeby ciemny motyw nie migał jasnym.
  * Używany przez: Next.js automatycznie, dla każdej strony w app/.
  * Uwagi: ustawienia `appleWebApp`/`other`/`viewportFit` są tu nieoczywiste i celowo dobrane
  * pod PWA na iOS — patrz komentarze przy poszczególnych polach niżej, usunięcie ich cofnie
  * appkę dodaną do ekranu głównego do zwykłej karty Safari.
  */
 import type { Metadata, Viewport } from "next"
+import { Inter, Instrument_Sans } from "next/font/google"
 import "./globals.css"
+import "./nowy-wyglad.css"
 import { ServiceWorkerRegister } from "@/components/pwa/service-worker-register"
+import { SKRYPT_MOTYWU } from "@/components/vm/motyw-skrypt"
+
+// Fonty nowego wyglądu — tylko jako zmienne CSS (--font-vm-*), więc stare ekrany ich nie
+// dostają; korzysta z nich wyłącznie app/nowy-wyglad.css. latin-ext = polskie znaki.
+const fontSans = Inter({ subsets: ["latin", "latin-ext"], variable: "--font-vm-sans", display: "swap" })
+const fontDisplay = Instrument_Sans({ subsets: ["latin", "latin-ext"], variable: "--font-vm-display", display: "swap" })
 
 export const metadata: Metadata = {
   title: "ESCO VolleyManager",
@@ -48,7 +58,10 @@ export default function RootLayout({
   children: React.ReactNode
 }) {
   return (
-    <html lang="pl" suppressHydrationWarning>
+    <html lang="pl" suppressHydrationWarning className={`${fontSans.variable} ${fontDisplay.variable}`}>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: SKRYPT_MOTYWU }} />
+      </head>
       <body className="min-h-screen bg-background text-foreground antialiased">
         <ServiceWorkerRegister />
         {children}

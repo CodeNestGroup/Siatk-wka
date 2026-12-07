@@ -1,0 +1,175 @@
+"use client"
+
+/**
+ * Bazowe komponenty nowego wyglądu
+ *
+ * Co to jest: komponenty React dla elementów, które mają więcej niż samą klasę CSS
+ * (zachowanie, dostępność, powtarzalny układ). Proste elementy — karta, przycisk drugorzędny,
+ * chip, odznaka statusu — to po prostu klasy z app/nowy-wyglad.css (`card`, `b2`, `chip`, `bd bd-in`…).
+ * Eksportuje: Awatar, PrzyciskGlowny, Przelacznik, Segmenty, Okno, ToastProvider, useToast,
+ * useBlokadaPrzewijania.
+ * Używany przez: components/vm/app-shell.tsx, app/podglad/page.tsx, nowe ekrany.
+ * Uwagi: komponenty działają tylko wewnątrz elementu z klasą `vm` (daje go AppShell), bo tam
+ * są zdefiniowane tokeny. Okno przenosi fokus na przycisk zamknięcia i zamyka się klawiszem Esc,
+ * tak jak okna w prototypie.
+ */
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react"
+import { ArrowRight, CircleCheck, Info, X, type LucideIcon } from "lucide-react"
+import { inicjaly } from "./use-sesja"
+
+// ───────── Blokada przewijania strony pod oknem/nakładką ─────────
+
+// Licznik zamiast flagi: gdy otwarte są naraz np. wyszukiwarka i okno, zamknięcie jednego
+// nie może odblokować przewijania pod drugim.
+let blokady = 0
+
+export function useBlokadaPrzewijania(aktywna: boolean) {
+  useEffect(() => {
+    if (!aktywna) return
+    blokady += 1
+    document.documentElement.style.overflow = "hidden"
+    return () => {
+      blokady -= 1
+      if (blokady <= 0) {
+        blokady = 0
+        document.documentElement.style.overflow = ""
+      }
+    }
+  }, [aktywna])
+}
+
+// ───────── Awatar ─────────
+
+export function Awatar({ nazwa, zdjecie, rozmiar = "md" }: { nazwa: string; zdjecie?: string | null; rozmiar?: "sm" | "md" | "lg" }) {
+  return (
+    <span className={`av ${rozmiar === "md" ? "" : rozmiar}`}>
+      {zdjecie ? <img className="avp" src={zdjecie} alt="" /> : null}
+      <span className="avi">{inicjaly(nazwa)}</span>
+    </span>
+  )
+}
+
+// ───────── Przycisk główny (niebieski z żółtą „studzienką” na ikonę) ─────────
+
+export function PrzyciskGlowny({ children, ikona: Ikona = ArrowRight, className, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { ikona?: LucideIcon }) {
+  return (
+    <button type="button" className={`b1 ${className ?? ""}`} {...props}>
+      {children}
+      <span className="bw">
+        <Ikona className="i" aria-hidden="true" />
+      </span>
+    </button>
+  )
+}
+
+// ───────── Przełącznik (wiersz z opisem i suwakiem) ─────────
+
+export function Przelacznik({ wlaczony, onZmiana, etykieta, opis, gornaLinia = false }: { wlaczony: boolean; onZmiana: (v: boolean) => void; etykieta: string; opis?: string; gornaLinia?: boolean }) {
+  return (
+    <button type="button" role="switch" aria-checked={wlaczony} className="swr" style={gornaLinia ? { borderTop: "1px solid var(--ln)" } : undefined} onClick={() => onZmiana(!wlaczony)}>
+      <span>
+        <span style={{ display: "block" }}>{etykieta}</span>
+        {opis ? <span className="mut3" style={{ fontSize: 13 }}>{opis}</span> : null}
+      </span>
+      <span className={`sw ${wlaczony ? "on" : ""}`} aria-hidden="true" />
+    </button>
+  )
+}
+
+// ───────── Segmenty (wybór jednej z kilku opcji) ─────────
+
+export function Segmenty<T extends string>({ opcje, wartosc, onZmiana, etykieta }: { opcje: { id: T; l: string }[]; wartosc: T; onZmiana: (v: T) => void; etykieta: string }) {
+  return (
+    <div role="group" aria-label={etykieta} className="seg">
+      {opcje.map((o) => (
+        <button key={o.id} type="button" className={`sg ${o.id === wartosc ? "on" : ""}`} aria-pressed={o.id === wartosc} onClick={() => onZmiana(o.id)}>
+          {o.l}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+// ───────── Okno dialogowe ─────────
+
+export function Okno({ otwarte, onZamknij, tytul, children, szerokosc = 600 }: { otwarte: boolean; onZamknij: () => void; tytul: string; children: ReactNode; szerokosc?: number }) {
+  const zamknij = useRef<HTMLButtonElement>(null)
+  const idTytulu = `okno-${useId().replace(/:/g, "")}`
+  useBlokadaPrzewijania(otwarte)
+
+  useEffect(() => {
+    if (!otwarte) return
+    const poprzedni = document.activeElement as HTMLElement | null
+    const t = setTimeout(() => zamknij.current?.focus({ preventScroll: true }), 40)
+    return () => {
+      clearTimeout(t)
+      // Po zamknięciu fokus wraca tam, skąd okno otwarto (np. na przycisk w tabeli).
+      poprzedni?.focus?.({ preventScroll: true })
+    }
+  }, [otwarte])
+
+  if (!otwarte) return null
+  return (
+    <div className="ov" role="dialog" aria-modal="true" aria-labelledby={idTytulu} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); onZamknij() } }}>
+      <button type="button" className="ovb" aria-label="Zamknij okno" tabIndex={-1} onClick={onZamknij} />
+      <section className="dlg" style={{ width: `min(${szerokosc}px, 100%)` }}>
+        <button ref={zamknij} type="button" className="xb xbc" onClick={onZamknij} aria-label="Zamknij okno (Esc)" title="Zamknij (Esc)">
+          <X className="i i24" aria-hidden="true" />
+        </button>
+        <h2 id={idTytulu} className="hh dlgh" style={{ fontSize: 28 }}>{tytul}</h2>
+        <div style={{ marginTop: 20 }}>{children}</div>
+      </section>
+    </div>
+  )
+}
+
+// ───────── Toast (komunikat na dole ekranu, z opcjonalnym „Cofnij”) ─────────
+
+type RodzajToastu = "ok" | "info" | "err"
+type Toast = { id: number; rodzaj: RodzajToastu; tekst: string; cofnij?: () => void; akcja?: { etykieta: string; wykonaj: () => void } }
+type PokazToast = (rodzaj: RodzajToastu, tekst: string, opcje?: { cofnij?: () => void; akcja?: Toast["akcja"] }) => void
+
+const ToastKontekst = createContext<PokazToast>(() => {})
+
+export function useToast() {
+  return useContext(ToastKontekst)
+}
+
+export function ToastProvider({ children }: { children: ReactNode }) {
+  const [toast, setToast] = useState<Toast | null>(null)
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const pokaz = useCallback<PokazToast>((rodzaj, tekst, opcje) => {
+    if (timer.current) clearTimeout(timer.current)
+    setToast({ id: Date.now(), rodzaj, tekst, cofnij: opcje?.cofnij, akcja: opcje?.akcja })
+    // Błąd zostaje, aż użytkownik go zamknie — łatwo przegapić go po 6 sekundach.
+    if (rodzaj !== "err") timer.current = setTimeout(() => setToast(null), 6000)
+  }, [])
+
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
+
+  // Kolory ikony jak w prototypie: toast ma odwrócone tło, więc w jasnym motywie ikona jest jasnozielona.
+  const kolor = toast?.rodzaj === "ok" ? "var(--vmt-ok)" : toast?.rodzaj === "err" ? "var(--vmt-err)" : "var(--vmt-info)"
+
+  return (
+    <ToastKontekst.Provider value={pokaz}>
+      {children}
+      {toast ? (
+        <div key={toast.id} className="vmt" role="status" aria-live="polite">
+          {toast.rodzaj === "ok" ? <CircleCheck className="i i20" aria-hidden="true" style={{ color: kolor }} /> : <Info className="i i20" aria-hidden="true" style={{ color: kolor }} />}
+          <span className="vmtx">{toast.tekst}</span>
+          {toast.cofnij ? (
+            <button type="button" className="vmtb" onClick={() => { toast.cofnij?.(); setToast(null) }}>Cofnij</button>
+          ) : null}
+          {toast.akcja ? (
+            <button type="button" className="vmtb" onClick={() => { toast.akcja?.wykonaj(); setToast(null) }}>{toast.akcja.etykieta}</button>
+          ) : null}
+          <button type="button" className="vmtc" onClick={() => setToast(null)} aria-label="Zamknij powiadomienie">
+            <X className="i i18" aria-hidden="true" />
+          </button>
+          {toast.rodzaj !== "err" ? <span className="vmtp" aria-hidden="true" style={{ background: kolor }} /> : null}
+        </div>
+      ) : null}
+    </ToastKontekst.Provider>
+  )
+}
