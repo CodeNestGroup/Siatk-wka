@@ -865,6 +865,39 @@
   .vm .ofl.open .ofo { max-width: calc(100vw - 32px); overflow-x: auto; scrollbar-width: none; }
 }
 
+/* ───────── Zawodnicy (app/zawodnicy) ───────── */
+/* .av.lg: klasa legendy .lg (display:inline-block) nadpisywała siatkę awatara — inicjały lądowały w rogu */
+.vm .av.lg{display:grid}
+.vm .zgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),1fr));gap:12px}
+.vm .zc{display:flex;flex-direction:column;padding:0;gap:0}
+.vm .zcb{display:flex;align-items:center;gap:12px;width:100%;min-width:0;padding:16px 14px 16px 18px;border-radius:13px;text-align:left;color:var(--tx);transition:background-color .15s}
+.vm .zcb:hover{background:var(--sf2)}
+.vm .zcn{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:color .15s}
+.vm .zcb:hover .zcn{color:var(--ink)}
+.vm .zca{color:var(--tx3);transition:transform .15s,color .15s}
+.vm .zcb:hover .zca{color:var(--ink);transform:translateX(3px)}
+.vm .zst{margin:0;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);border-top:1px solid var(--ln);border-bottom:1px solid var(--ln)}
+.vm .zst>div{padding:14px}
+.vm .zst>div:first-child{padding-left:0}
+.vm .zst>div+div{border-left:1px solid var(--ln)}
+.vm .zfig{flex:1 1 260px;margin:0;display:grid;place-items:center;min-height:240px;padding:18px;border:1px solid var(--ln);border-radius:14px;background:var(--sk)}
+.vm .zjw{position:relative;width:100%;max-width:260px}
+.vm .bj .jb{stroke-width:.5;stroke-linejoin:round}
+.vm .bj.pl .jb{fill:#FFFFFF;stroke:rgba(10,18,64,.3)}
+.vm .bj.me .jb{fill:#4DB58B;stroke:#2B7F5E}
+.vm .bj.res .jb{fill:var(--res);stroke:var(--resd)}
+.vm .bj.off .jb{fill:#C3C9DD;stroke:rgba(10,18,64,.3)}
+.vm .bj .jn{fill:#0E1433;font-family:Inter,system-ui,sans-serif;font-weight:700;text-anchor:middle}
+.vm .zpd{width:min(880px,100%);padding:32px;background:var(--sf);border:1px solid var(--ln);border-radius:24px;box-shadow:0 30px 60px -30px var(--drop)}
+.vm .zpw{display:flex;flex-wrap:wrap;align-items:center;gap:24px 32px}
+.vm .zpd .zfig{flex:0 1 220px;min-height:190px;margin-top:20px}
+.vm .zpd .zjw{max-width:190px}
+.vm .zpd .xbc{top:10px;right:10px;width:40px;height:40px}
+/* Telefon: 4 statystyki w rzędzie nachodziły na siebie przy 375 px — układ 2×2 */
+@media (max-width:520px){.vm .zst{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr))}
+.vm .zst>div:nth-child(odd){padding-left:0;border-left:0}
+.vm .zst>div:nth-child(n+3){border-top:1px solid var(--ln)}}
+
 @media (prefers-reduced-motion: reduce) {
   .vm *, .vm *::before, .vm *::after { animation: none !important; transition: none !important; }
 }

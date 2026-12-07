@@ -33,7 +33,7 @@ type KluczZakladki = "mecze" | "zawodnicy" | "ogloszenia" | "finanse" | "statyst
 
 const ZAKLADKI: { k: KluczZakladki; l: string; href: string; ikona: LucideIcon }[] = [
   { k: "mecze", l: "Mecze", href: "/pulpit", ikona: CalendarDays },
-  { k: "zawodnicy", l: "Zawodnicy", href: "/players", ikona: Users },
+  { k: "zawodnicy", l: "Zawodnicy", href: "/zawodnicy", ikona: Users },
   { k: "ogloszenia", l: "Ogłoszenia", href: "/ogloszenia", ikona: Megaphone },
   { k: "finanse", l: "Finanse", href: "/finanse", ikona: Wallet },
   { k: "statystyki", l: "Statystyki", href: "/stats", ikona: BarChart3 },
@@ -62,7 +62,7 @@ const SEKCJE: WynikWyszukiwania[] = [
   { id: "s-najblizszy", rodzaj: "sekcja", tytul: "Najbliższy mecz", sciezka: ["Mecze"], href: "/pulpit#najblizszy", slowa: "termin sklad zapis" },
   { id: "s-terminarz", rodzaj: "sekcja", tytul: "Terminarz meczów", sciezka: ["Mecze", "Terminarz"], href: "/pulpit#terminarz", slowa: "harmonogram terminy lista kalendarz kolejne rozegrane odwolane" },
   { id: "s-nieobecnosc", rodzaj: "sekcja", tytul: "Zgłoś nieobecność", sciezka: ["Mecze", "Terminarz"], href: "/pulpit#terminarz", slowa: "urlop wypisanie okres" },
-  { id: "s-zawodnicy", rodzaj: "sekcja", tytul: "Zawodnicy", sciezka: ["Zawodnicy"], href: "/players", slowa: "staly sklad rezerwa gracze" },
+  { id: "s-zawodnicy", rodzaj: "sekcja", tytul: "Zawodnicy", sciezka: ["Zawodnicy"], href: "/zawodnicy", slowa: "staly sklad rezerwa gracze" },
   { id: "s-ogloszenia", rodzaj: "sekcja", tytul: "Ogłoszenia", sciezka: ["Ogłoszenia"], href: "/ogloszenia", slowa: "komunikaty turniej komentarze" },
   { id: "s-platnosci", rodzaj: "sekcja", tytul: "Moje płatności", sciezka: ["Finanse", "Moje płatności"], href: "/finanse#f-hist", slowa: "skladki zaplacone dlug zaleglosc do zaplaty" },
   { id: "s-sposob", rodzaj: "sekcja", tytul: "Sposób płatności", sciezka: ["Finanse", "Sposób płatności"], href: "/finanse#f-pay", slowa: "blik przelew konto iban gotowka" },
