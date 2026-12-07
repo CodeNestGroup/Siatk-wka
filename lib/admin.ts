@@ -24,17 +24,27 @@ export type PulpitAdmina = {
   sezon: { nazwa: string; od: string | null; rozegrane: number } | null
 }
 
+// Zapytania po kolei, a nie Promise.all: równoległe zapytania przez pooler Supabase (6543) potrafiły
+// zawiesić połączenia i cały serwer — tak samo było na ekranie Mecze (lib/admin-mecze.ts).
+async function poKolei<T extends readonly (() => Promise<unknown>)[]>(
+  zadania: [...T],
+): Promise<{ [K in keyof T]: Awaited<ReturnType<T[K]>> }> {
+  const wyniki: unknown[] = []
+  for (const z of zadania) wyniki.push(await z())
+  return wyniki as { [K in keyof T]: Awaited<ReturnType<T[K]>> }
+}
+
 export async function pobierzPulpitAdmina(idAdmina: string): Promise<PulpitAdmina> {
-  const [mecze, oczekujacy, [ogl], [kasa], [sezon]] = await Promise.all([
-    pobierzMeczePulpitu(idAdmina),
-    sql<{ nazwa: string; od: string }[]>`
+  const [mecze, oczekujacy, [ogl], [kasa], [sezon]] = await poKolei([
+    () => pobierzMeczePulpitu(idAdmina),
+    () => sql<{ nazwa: string; od: string }[]>`
       select coalesce(nullif(trim(full_name), ''), email, 'Bez nazwy') as nazwa, created_at as od
       from players where player_status_id = 3 order by created_at desc`,
-    sql<{ id: string; tytul: string; od: string; komentarze: number }[]>`
+    () => sql<{ id: string; tytul: string; od: string; komentarze: number }[]>`
       select a.id, coalesce(a.title, '') as tytul, a.created_at as od,
         (select count(*)::int from announcement_comments c where c.announcement_id = a.id) as komentarze
       from announcements a order by a.created_at desc limit 1`,
-    sql<{ saldo: number; wplywy: number; wydatki: number; miesiac: number }[]>`
+    () => sql<{ saldo: number; wplywy: number; wydatki: number; miesiac: number }[]>`
       with t as (select type, coalesce(amount, 0)::float8 as kwota,
         date_trunc('month', date) = date_trunc('month', (now() at time zone 'Europe/Warsaw')::date) as biezacy from transactions)
       select coalesce(sum(case when type = 'income' then kwota else -kwota end), 0)::float8 as saldo,
@@ -42,7 +52,7 @@ export async function pobierzPulpitAdmina(idAdmina: string): Promise<PulpitAdmin
         coalesce(sum(kwota) filter (where type = 'expense' and biezacy), 0)::float8 as wydatki,
         (extract(month from (now() at time zone 'Europe/Warsaw')) - 1)::int as miesiac
       from t`,
-    sql<{ nazwa: string; od: string | null; rozegrane: number }[]>`
+    () => sql<{ nazwa: string; od: string | null; rozegrane: number }[]>`
       select s.name as nazwa, to_char(coalesce(s.started_at, s.created_at::date), 'YYYY-MM-DD') as od,
         (select count(*)::int from matches m left join matches_status st on st.id = m.status_id
           where m.season_id = s.id and m.date < (now() at time zone 'Europe/Warsaw')::date
