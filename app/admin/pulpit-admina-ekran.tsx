@@ -10,6 +10,8 @@
  * - Bez stanu i efektów — komponent serwerowy, cała treść liczy się na serwerze.
  * - Widżet staje się linkiem („Przejdź do…”) dopiero, gdy jego ekran admina istnieje;
  *   do tego czasu jest samą kartą z informacją (decyzja: brakujące sekcje ukryte).
+ *   „Do rozliczenia” i „Zapisy…” prowadzą na /admin/mecze (rozliczenie jest na ekranie Meczów),
+ *   „Edytuj mecz” otwiera najbliższy mecz od razu w edycji.
  * - Daty z bazy (ISO) pokazujemy w strefie Europe/Warsaw, niezależnie od strefy serwera.
  */
 import Link from "next/link"
@@ -48,8 +50,8 @@ export function PulpitAdminaEkran({ dane }: { dane: PulpitAdmina }) {
         ? [{ a: ogloszenie.komentarze + " " + plural(ogloszenie.komentarze, "komentarz", "komentarze", "komentarzy"), b: kiedy(ogloszenie.od) }].concat(ogloszenie.ostatni ? [{ a: ogloszenie.ostatni.autor + ": " + ogloszenie.ostatni.tresc, b: kiedy(ogloszenie.ostatni.od) }] : [])
         : [],
     },
-    { k: "Do rozliczenia", n: due, t: due ? due + " " + plural(due, "mecz czeka", "mecze czekają", "meczów czeka") + " na rozliczenie" : "Wszystko rozliczone", linie: doRozliczenia.slice(0, 3).map((m) => ({ a: "Mecz " + fmtD(m.data), b: m.zalegle + " " + plural(m.zalegle, "zaległa składka", "zaległe składki", "zaległych składek") })) },
-    { k: "Zapisy na kolejne mecze", n: 0, t: nadchodzace.length + " " + plural(nadchodzace.length, "mecz w planie", "mecze w planie", "meczów w planie"), linie: nadchodzace.slice(0, 3).map((m) => ({ a: WDS[dzienTyg(m.data)] + " " + fmtD(m.data) + (m.tytul ? ", " + m.tytul : ""), b: m.sklad.length + "/" + m.pojemnosc + (m.rezerwa.length ? " + " + m.rezerwa.length : "") })) },
+    { k: "Do rozliczenia", n: due, t: due ? due + " " + plural(due, "mecz czeka", "mecze czekają", "meczów czeka") + " na rozliczenie" : "Wszystko rozliczone", linie: doRozliczenia.slice(0, 3).map((m) => ({ a: "Mecz " + fmtD(m.data), b: m.zalegle + " " + plural(m.zalegle, "zaległa składka", "zaległe składki", "zaległych składek") })), href: "/admin/mecze?filtr=due", dalej: "Przejdź do meczów" },
+    { k: "Zapisy na kolejne mecze", n: 0, t: nadchodzace.length + " " + plural(nadchodzace.length, "mecz w planie", "mecze w planie", "meczów w planie"), linie: nadchodzace.slice(0, 3).map((m) => ({ a: WDS[dzienTyg(m.data)] + " " + fmtD(m.data) + (m.tytul ? ", " + m.tytul : ""), b: m.sklad.length + "/" + m.pojemnosc + (m.rezerwa.length ? " + " + m.rezerwa.length : "") })), href: "/admin/mecze?filtr=up", dalej: "Przejdź do meczów" },
     { k: "Stan kasy", n: 0, t: kwota(kasa.saldo), linie: [{ a: "Wpływy w " + MIESIAC_MIEJSCOWNIK[kasa.miesiac], b: kwota(kasa.wplywy) }, { a: "Wydatki w " + MIESIAC_MIEJSCOWNIK[kasa.miesiac], b: kwota(-kasa.wydatki) }] },
     { k: "Sezon", n: 0, t: sezon ? sezon.nazwa : "Brak aktywnego sezonu", linie: sezon ? [{ a: "Rozegrane mecze", b: String(sezon.rozegrane) }].concat(sezon.od ? [{ a: "Trwa od", b: dfull(sezon.od) }] : []) : [] },
   ]
@@ -73,6 +75,7 @@ export function PulpitAdminaEkran({ dane }: { dane: PulpitAdmina }) {
               <div className="hdc"><dt>Składka</dt><dd className="num big">{zl(nx.skladka)}<span className="unit">zł</span></dd><dd className="sub">za mecz</dd></div>
               <div className="hdc"><dt>Zapisani</dt><dd className="num big">{nx.sklad.length}<span className="unit">/{nx.pojemnosc}</span></dd><dd className="sub">{nx.rezerwa.length ? "Rezerwa: " + nx.rezerwa.length : "Bez rezerwy"}</dd></div>
             </dl>
+            <div><Link className="b1" href={`/admin/mecze?mecz=${nx.id}&edycja=1`}>Edytuj mecz<span className="bw"><ArrowRight className="i" aria-hidden="true" /></span></Link></div>
           </div>
           <div className="hcr">
             <div className="rth"><h3 className="h3">Skład</h3><span className="num">{nx.sklad.length}<span className="mut3">/{nx.pojemnosc}</span></span></div>
