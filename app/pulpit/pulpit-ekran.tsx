@@ -6,54 +6,25 @@
  * Co to jest: zakładka „Mecze” z prototypu: karta „Najbliższy mecz” (tytuł, data, odliczanie, hala
  * z linkiem do map, składka, liczba miejsc, zapis/wypis, plik do kalendarza) ze składem na boisku
  * oraz „Terminarz” z zakładkami Kolejne / Rozegrane / Odwołane i wyborem okresu.
- * Eksportuje: PulpitEkran({ poczatkoweMecze, terazSerwera }).
+ * Eksportuje: PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty? }).
  * Używany przez: app/pulpit/page.tsx (dane pierwszego widoku liczy serwer).
  * Uwagi:
  * - Zapis/wypis idzie do /api/mecze/[id]/zapis, który zwraca świeżą listę meczów — ekran nie
  *   zgaduje składu, tylko pokazuje to, co zapisała baza. Toast ma „Cofnij” (odwrotna operacja).
  * - Odliczanie liczy od czasu serwera (różnica zegarów), żeby źle ustawiony zegar w telefonie
  *   nie pokazywał bzdur. „Dziś/jutro” i zakresy terminarza liczone w strefie Europe/Warsaw.
- * - Jeszcze nie ma: szczegółów meczu po kliknięciu wiersza, płacenia („Zapłać”), zgłaszania
- *   nieobecności — wejdą w kolejnych krokach, dlatego tych przycisków tu nie ma.
+ * - Kliknięcie wiersza terminarza otwiera szczegóły meczu (components/vm/szczegoly-meczu.tsx);
+ *   otwarty mecz jest w adresie jako ?mecz=<id>.
+ * - Jeszcze nie ma: płacenia („Zapłać”), zgłaszania nieobecności i głosowania na MVP —
+ *   wejdą w kolejnych krokach, dlatego tych przycisków tu nie ma.
  */
 import { useEffect, useMemo, useRef, useState } from "react"
 import { CalendarPlus, Check, ChevronDown, CircleAlert, Info, UserMinus, UserPlus } from "lucide-react"
 import type { MeczPulpitu } from "@/lib/mecze"
 import { SkladBoisko } from "@/components/vm/sklad-boisko"
+import { SzczegolyMeczu } from "@/components/vm/szczegoly-meczu"
 import { useToast } from "@/components/vm/ui"
-
-const MON = ["sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru"]
-const MONG = ["stycznia", "lutego", "marca", "kwietnia", "maja", "czerwca", "lipca", "sierpnia", "września", "października", "listopada", "grudnia"]
-const WD = ["Niedziela", "Poniedziałek", "Wtorek", "Środa", "Czwartek", "Piątek", "Sobota"]
-const WDS = ["nd", "pn", "wt", "śr", "czw", "pt", "sob"]
-const ADJ = ["niedzielny", "poniedziałkowy", "wtorkowy", "środowy", "czwartkowy", "piątkowy", "sobotni"]
-
-const pad2 = (n: number) => String(n).padStart(2, "0")
-const dzienTyg = (iso: string) => new Date(iso + "T12:00:00").getDay()
-const addDays = (iso: string, n: number) => {
-  const d = new Date(iso + "T12:00:00")
-  d.setDate(d.getDate() + n)
-  return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate())
-}
-const addM = (iso: string, n: number) => {
-  const d = new Date(iso + "T12:00:00")
-  const day = d.getDate()
-  d.setDate(1)
-  d.setMonth(d.getMonth() + n)
-  d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()))
-  return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate())
-}
-const fmtD = (iso: string) => {
-  const d = new Date(iso + "T12:00:00")
-  return d.getDate() + "." + pad2(d.getMonth() + 1)
-}
-const dzisWarszawa = (ms: number) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Warsaw" }).format(new Date(ms))
-const tytulMeczu = (m: MeczPulpitu) => m.tytul || "Mecz " + ADJ[dzienTyg(m.data)]
-const godziny = (m: MeczPulpitu) => (m.start ? m.start + (m.koniec ? "–" + m.koniec : "") : "")
-// Jak w prototypie: w karcie krótko „Hala ESCO”, pełna nazwa w podpowiedzi i w linku do map.
-const krotkieMiejsce = (s: string) => (/esco/i.test(s) ? "Hala ESCO" : s.replace(/^Hala Sportowa /, "Hala "))
-const mapy = (s: string) => "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(s)
-const zl = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace(".", ","))
+import { MON, MONG, WD, WDS, addDays, addM, dzienTyg, dzisWarszawa, fmtD, godziny, krotkieMiejsce, mapy, pad2, plikIcs, tytulMeczu, zl } from "@/components/vm/mecz-format"
 
 type Zakres = { id: "week" | "month" | "quarter" | "year"; n: string; s: string; d?: number; m?: number }
 const ZAKRESY: Zakres[] = [
@@ -64,28 +35,7 @@ const ZAKRESY: Zakres[] = [
 ]
 type Rodzaj = "next" | "past" | "cancel"
 
-function plikIcs(m: MeczPulpitu) {
-  const start = new Date(m.poczatekIso)
-  const czas = m.start && m.koniec ? (Number(m.koniec.slice(0, 2)) * 60 + Number(m.koniec.slice(3))) - (Number(m.start.slice(0, 2)) * 60 + Number(m.start.slice(3))) : 120
-  const koniec = new Date(start.getTime() + (czas > 0 ? czas : 120) * 60000)
-  const f = (d: Date) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "")
-  const esc = (s: string) => s.replace(/[\\;,]/g, (c) => "\\" + c)
-  const tresc = [
-    "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//ESCO VolleyManager//PL", "BEGIN:VEVENT",
-    `UID:${m.id}@volleymanager`, `DTSTAMP:${f(new Date())}`, `DTSTART:${f(start)}`, `DTEND:${f(koniec)}`,
-    `SUMMARY:${esc(tytulMeczu(m))}`, `LOCATION:${esc(m.miejsce)}`, "END:VEVENT", "END:VCALENDAR",
-  ].join("\r\n")
-  const url = URL.createObjectURL(new Blob([tresc], { type: "text/calendar;charset=utf-8" }))
-  const a = document.createElement("a")
-  a.href = url
-  a.download = `mecz-${m.data}.ics`
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
-
-export function PulpitEkran({ poczatkoweMecze, terazSerwera }: { poczatkoweMecze: MeczPulpitu[]; terazSerwera: string }) {
+export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty = null }: { poczatkoweMecze: MeczPulpitu[]; terazSerwera: string; poczatkowoOtwarty?: string | null }) {
   const toast = useToast()
   const [mecze, setMecze] = useState(poczatkoweMecze)
   const [roznica, setRoznica] = useState(() => new Date(terazSerwera).getTime() - Date.now())
@@ -95,6 +45,17 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera }: { poczatkoweMecze
   const [zakres, setZakres] = useState<Zakres["id"]>("month")
   const [zakresOtwarty, setZakresOtwarty] = useState(false)
   const przyciskZakresu = useRef<HTMLButtonElement>(null)
+  const [otwarty, setOtwarty] = useState<string | null>(() => (poczatkowoOtwarty && poczatkoweMecze.some((m) => m.id === poczatkowoOtwarty) ? poczatkowoOtwarty : null))
+
+  // Otwarty mecz w adresie (?mecz=<id>): odświeżenie strony albo link z powiadomienia/wyszukiwarki
+  // otwiera te same szczegóły. replaceState — „Wstecz” nie przeskakuje po każdym otwarciu okna.
+  function otworz(id: string | null) {
+    setOtwarty(id)
+    const url = new URL(window.location.href)
+    if (id) url.searchParams.set("mecz", id)
+    else url.searchParams.delete("mecz")
+    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash)
+  }
 
   useEffect(() => {
     const t = window.setInterval(() => setTeraz(Date.now() + roznica), 1000)
@@ -102,6 +63,7 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera }: { poczatkoweMecze
   }, [roznica])
 
   const DZIS = dzisWarszawa(teraz)
+  const otwartyMecz = otwarty ? mecze.find((m) => m.id === otwarty) ?? null : null
   const najblizszy = useMemo(() => mecze.find((m) => !m.odwolany && new Date(m.poczatekIso).getTime() > teraz) ?? null, [mecze, teraz])
 
   async function przelacz(m: MeczPulpitu, cofanie = false) {
@@ -224,12 +186,23 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera }: { poczatkoweMecze
               <span role="columnheader">Zapis</span>
             </div>
             {lista.map((m, i) => (
-              <WierszTerminarza key={m.id} m={m} pierwszy={i === 0} przeszly={czyPrzeszly(m)} trwa={trwa === m.id} onPrzelacz={() => void przelacz(m)} />
+              <WierszTerminarza key={m.id} m={m} pierwszy={i === 0} przeszly={czyPrzeszly(m)} trwa={trwa === m.id} onPrzelacz={() => void przelacz(m)} onOtworz={() => otworz(m.id)} />
             ))}
             {lista.length === 0 ? <p className="mut3" style={{ margin: 0, padding: "20px 24px" }}>{biezacy.e}</p> : null}
           </div>
         </div>
       </section>
+
+      {otwartyMecz ? (
+        <SzczegolyMeczu
+          mecz={otwartyMecz}
+          najblizszy={otwartyMecz.id === najblizszy?.id}
+          przeszly={czyPrzeszly(otwartyMecz)}
+          trwa={trwa === otwartyMecz.id}
+          onPrzelacz={() => void przelacz(otwartyMecz)}
+          onZamknij={() => otworz(null)}
+        />
+      ) : null}
     </>
   )
 }
@@ -313,7 +286,7 @@ function BrakNajblizszego() {
   )
 }
 
-function WierszTerminarza({ m, pierwszy, przeszly, trwa, onPrzelacz }: { m: MeczPulpitu; pierwszy: boolean; przeszly: boolean; trwa: boolean; onPrzelacz: () => void }) {
+function WierszTerminarza({ m, pierwszy, przeszly, trwa, onPrzelacz, onOtworz }: { m: MeczPulpitu; pierwszy: boolean; przeszly: boolean; trwa: boolean; onPrzelacz: () => void; onOtworz: () => void }) {
   const w = dzienTyg(m.data)
   const d = new Date(m.data + "T12:00:00")
   const moj = m.moj !== null
@@ -329,8 +302,10 @@ function WierszTerminarza({ m, pierwszy, przeszly, trwa, onPrzelacz }: { m: Mecz
   const dl = WD[w] + " " + fmtD(m.data)
 
   return (
-    <div role="row" className={`tmr ${m.odwolany ? "cx" : "rowc"}`} style={{ borderTop: pierwszy ? "0" : "1px solid var(--ln)" }}>
+    <div role="row" className={`tmr ${m.odwolany ? "cx" : "rowc"}`} style={{ position: "relative", borderTop: pierwszy ? "0" : "1px solid var(--ln)" }}>
       <span role="cell" className="tmd">
+        {/* Cały wiersz otwiera szczegóły; przycisk zapisu (.za) leży nad nim (z-index 2). */}
+        <button type="button" className="tmo" onClick={onOtworz} aria-label={`Szczegóły meczu: ${m.tytul ? m.tytul + ", " : ""}${dl}${godziny(m) ? ", " + godziny(m) : ""}`} />
         <span className="tmdn">{d.getDate()}</span>
         <span className="tmdw">{WDS[w]}<br />{MON[d.getMonth()]}</span>
       </span>

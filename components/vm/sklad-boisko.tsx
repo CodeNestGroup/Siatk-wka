@@ -7,14 +7,14 @@
  * to boisko: 12 miejsc (zajęte = biała koszulka, Ty = zielona, wolne = przerywana) i do 4 rezerwowych
  * na ławce. Drugi panel to lista zawodników w dwóch kolumnach. Przełącza się strzałkami,
  * kropkami albo przesunięciem palca; kliknięcie koszulki pokazuje tę osobę na liście.
- * Eksportuje: SkladBoisko({ mecz }).
- * Używany przez: app/pulpit/pulpit-ekran.tsx.
+ * Eksportuje: SkladBoisko({ mecz }), ListaSkladu({ mecz, etykieta, podswietl?, listaRef?, platnosci? }).
+ * Używany przez: app/pulpit/pulpit-ekran.tsx, components/vm/szczegoly-meczu.tsx (sama lista).
  * Uwagi: geometria (rzut, pozycje miejsc i ławki) 1:1 z prototypu. Zawodnik #k stoi na miejscu k —
  * kolejność wg kolejności zapisu, jak w lib/mecze.ts. Boisko tylko dla meczów na 12 osób;
  * przy innej liczbie miejsc zostaje sama lista (jak w prototypie).
  */
-import { useRef, useState } from "react"
-import { ChevronLeft, ChevronRight } from "lucide-react"
+import { useRef, useState, type RefObject } from "react"
+import { ChevronLeft, ChevronRight, CircleCheck, CircleX } from "lucide-react"
 import type { MeczPulpitu, ZawodnikWSkladzie } from "@/lib/mecze"
 import { inicjaly } from "./use-sesja"
 
@@ -110,15 +110,6 @@ export function SkladBoisko({ mecz }: { mecz: MeczPulpitu }) {
     `. Rezerwa: ${mecz.rezerwa.length ? mecz.rezerwa.length + " " + odmiana(mecz.rezerwa.length, "osoba", "osoby", "osób") : "brak"}` +
     (mojaRezerwa >= 0 ? `, Twoja pozycja: R${mojaRezerwa + 1}` : "") + "."
 
-  const wiersze: { klucz: string; cel: string; n: string; nazwa: string; sub: string; cls: string; jc: string; pusty: boolean; naglowek?: string }[] = []
-  for (let k = 0; k < mecz.pojemnosc; k++) {
-    const z = mecz.sklad[k]
-    if (!z) wiersze.push({ klucz: "s" + k, cel: "s" + k, n: String(k + 1), nazwa: "", sub: "", cls: "emp", jc: "free", pusty: true })
-    else wiersze.push({ klucz: "s" + k, cel: "s" + k, n: String(k + 1), nazwa: z.nazwa, sub: z.ja ? "Ty" : "", cls: z.ja ? "me" : "", jc: z.ja ? "me" : "pl", pusty: false })
-  }
-  if (mecz.rezerwa.length) wiersze.push({ klucz: "hd", cel: "", n: "", nazwa: "", sub: "", cls: "hd", jc: "", pusty: false, naglowek: `${mecz.rezerwa.length} ${odmiana(mecz.rezerwa.length, "osoba", "osoby", "osób")}` })
-  mecz.rezerwa.forEach((z, j) => wiersze.push({ klucz: "r" + j, cel: "r" + j, n: "R" + (j + 1), nazwa: z.nazwa, sub: z.ja ? "Ty" : "", cls: "res", jc: "res", pusty: false }))
-
   const tytulListy = "Lista zawodników"
   const tabBoisko = !naLiscie ? 0 : -1
 
@@ -174,28 +165,7 @@ export function SkladBoisko({ mecz }: { mecz: MeczPulpitu }) {
               <span className="num" style={{ fontSize: 20 }}>{mecz.sklad.length}<span className="mut3">/{mecz.pojemnosc}</span></span>
               <span className="mut3" style={{ fontSize: 13 }}>{mecz.rezerwa.length ? `Rezerwa: ${mecz.rezerwa.length}` : "Bez rezerwy"}</span>
             </div>
-            <div className="rlist" role="list" aria-label={tytulListy} ref={lista} style={{ gridTemplateRows: `repeat(${Math.max(8, Math.ceil(wiersze.length / 2))},44px)` }}>
-              {wiersze.map((w, i) =>
-                w.naglowek ? (
-                  <div key={w.klucz} role="presentation" aria-hidden="true" className="trw hd" style={{ ["--i" as string]: i }}>
-                    <span className="rsh">Rezerwa</span><span className="rshn">{w.naglowek}</span>
-                  </div>
-                ) : (
-                  <div key={w.klucz} role="listitem" data-cel={w.cel} className={`trw ${w.cls} ${podswietl === w.cel ? "hl" : ""}`} style={{ ["--i" as string]: i }}>
-                    <span className={`tno ${w.jc}`} aria-hidden="true">{w.n}</span>
-                    <span className="sr">{w.n.startsWith("R") ? `Rezerwa ${w.n.slice(1)}:` : `Miejsce ${w.n}:`}</span>
-                    {w.pusty ? (
-                      <span className="trn">Wolne miejsce</span>
-                    ) : (
-                      <>
-                        <span className="av sm"><span className="avi">{inicjaly(w.nazwa)}</span></span>
-                        <span className="trn"><b>{w.nazwa}</b>{w.sub ? <small>{w.sub}</small> : null}</span>
-                      </>
-                    )}
-                  </div>
-                ),
-              )}
-            </div>
+            <ListaSkladu mecz={mecz} etykieta={tytulListy} podswietl={podswietl} listaRef={lista} />
           </div>
         </div>
       </div>
@@ -225,6 +195,51 @@ export function SkladBoisko({ mecz }: { mecz: MeczPulpitu }) {
         </>
       ) : null}
     </figure>
+  )
+}
+
+/**
+ * Lista składu: miejsca 1…pojemność (wolne jako „Wolne miejsce”), potem nagłówek i rezerwa R1…Rn.
+ * Dwie kolumny wypełniane z góry na dół (jak w prototypie). `platnosci` — przy rozegranym meczu
+ * obok nazwiska znaczek „Opłacone” / „Niezapłacone”. Używana w karcie pulpitu i w szczegółach meczu.
+ */
+export function ListaSkladu({ mecz, etykieta, podswietl = "", listaRef, platnosci = false }: { mecz: MeczPulpitu; etykieta: string; podswietl?: string; listaRef?: RefObject<HTMLDivElement | null>; platnosci?: boolean }) {
+  const wiersze: { klucz: string; cel: string; n: string; z: ZawodnikWSkladzie | null; cls: string; jc: string; naglowek?: string; rez?: boolean }[] = []
+  for (let k = 0; k < mecz.pojemnosc; k++) {
+    const z = mecz.sklad[k] ?? null
+    wiersze.push({ klucz: "s" + k, cel: "s" + k, n: String(k + 1), z, cls: !z ? "emp" : z.ja ? "me" : "", jc: !z ? "free" : z.ja ? "me" : "pl" })
+  }
+  if (mecz.rezerwa.length) wiersze.push({ klucz: "hd", cel: "", n: "", z: null, cls: "hd", jc: "", naglowek: `${mecz.rezerwa.length} ${odmiana(mecz.rezerwa.length, "osoba", "osoby", "osób")}` })
+  mecz.rezerwa.forEach((z, j) => wiersze.push({ klucz: "r" + j, cel: "r" + j, n: "R" + (j + 1), z, cls: "res", jc: "res", rez: true }))
+
+  return (
+    <div className="rlist" role="list" aria-label={etykieta} ref={listaRef} style={{ gridTemplateRows: `repeat(${Math.max(8, Math.ceil(wiersze.length / 2))},44px)` }}>
+      {wiersze.map((w, i) =>
+        w.naglowek ? (
+          <div key={w.klucz} role="presentation" aria-hidden="true" className="trw hd" style={{ ["--i" as string]: i }}>
+            <span className="rsh">Rezerwa</span><span className="rshn">{w.naglowek}</span>
+          </div>
+        ) : (
+          <div key={w.klucz} role="listitem" data-cel={w.cel} className={`trw ${w.cls} ${podswietl === w.cel ? "hl" : ""}`} style={{ ["--i" as string]: i }}>
+            <span className={`tno ${w.jc}`} aria-hidden="true">{w.n}</span>
+            <span className="sr">{w.rez ? `Rezerwa ${w.n.slice(1)}:` : `Miejsce ${w.n}:`}</span>
+            {!w.z ? (
+              <span className="trn">Wolne miejsce</span>
+            ) : (
+              <>
+                <span className="av sm"><span className="avi">{inicjaly(w.z.nazwa)}</span></span>
+                <span className="trn"><b>{w.z.nazwa}</b>{w.z.ja ? <small>Ty</small> : null}</span>
+                {platnosci && !w.rez ? (
+                  w.z.zaplacone
+                    ? <CircleCheck className="i ok" role="img" aria-label="Opłacone" />
+                    : <CircleX className="i bad" role="img" aria-label="Niezapłacone" />
+                ) : null}
+              </>
+            )}
+          </div>
+        ),
+      )}
+    </div>
   )
 }
 

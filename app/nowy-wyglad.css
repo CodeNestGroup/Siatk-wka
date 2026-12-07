@@ -723,6 +723,49 @@
   .vm .ttabs { gap: 20px; overflow-x: auto; }
 }
 
+/* ── Szczegóły meczu (okno nad pulpitem, z prototypu; style inline z prototypu przeniesione do klas) ── */
+.vm .ov.mdo{display:block;overflow:auto;padding:40px 88px 48px;overscroll-behavior:contain}
+.vm .xbf{position:fixed;top:20px;right:24px;z-index:3;width:48px;height:48px;border-radius:999px;color:var(--tx);background:color-mix(in srgb,var(--sf) 55%,transparent)}
+.vm .xbf svg{stroke-width:2}
+.vm .xbf:hover{background:var(--sk);color:var(--tx)}
+.vm .mdw{position:relative;width:min(1180px,100%);margin:0 auto;animation:dlg .2s ease-out both;pointer-events:none}
+.vm .mdw section{pointer-events:auto}
+.vm .mdk{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}
+.vm .mdl{flex:1 1 380px;min-width:0;padding:32px;display:flex;flex-direction:column;gap:24px;border-radius:24px}
+.vm .mdr{flex:1.4 1 520px;min-width:0;padding:24px}
+.vm .mtab{display:flex;flex-direction:column;gap:14px;margin-top:16px}
+.vm .mtab .rlist{max-height:none}
+.vm .tmo{position:absolute;inset:0;z-index:1;width:100%;height:100%;cursor:pointer}
+.vm .tmo:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
+.vm .trw .i.ok,.vm .trw .i.bad{flex:none;width:18px;height:18px}
+@media (max-width: 900px) {
+  .vm .ov.mdo{padding:72px 12px calc(24px + env(safe-area-inset-bottom))}
+  .vm .xbf{top:12px;right:12px}
+  .vm .mdk{gap:12px}
+  .vm .mdl{padding:24px 20px;gap:20px;border-radius:20px}
+  .vm .mdl .tkh{font-size:32px}
+  .vm .mdl .hdc{padding:14px 10px}
+  .vm .mdl .hdc:first-child{padding-left:0}
+  .vm .mdl .hdc .big{font-size:24px}
+  .vm .mdl .hact .tgl,.vm .mdl .hact .b2{flex:1 1 100%;justify-content:center}
+  .vm .mdr{flex-basis:100%;padding:20px 16px}
+  .vm .mtab .rlist{grid-auto-flow:row;grid-template-columns:minmax(0,1fr);grid-template-rows:none!important}
+}
+
+/* Wąski telefon: hala w osobnym wierszu (nazwa się nie ucina), godzina pod datą bez kropki,
+   przycisk zamykania okna na pełnym tle, bo przewija się nad treścią. */
+@media (max-width: 480px) {
+  .vm .hdl{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .vm .hdl .hdc:first-child{grid-column:1/-1;padding-left:0;border-bottom:1px solid var(--ln)}
+  .vm .hdl .hdc:nth-child(2){border-left:0;padding-left:0}
+  .vm .tkd{flex-direction:column;align-items:flex-start}
+  .vm .tkd .tm::before{display:none}
+  .vm .xbf{background:var(--sf);border:1px solid var(--ln2)}
+  .vm .tkcd{gap:6px}
+  .vm .cdb{padding:5px 8px}
+  .vm .cdb .num{font-size:18px}
+}
+
 @media (prefers-reduced-motion: reduce) {
   .vm *, .vm *::before, .vm *::after { animation: none !important; transition: none !important; }
 }
