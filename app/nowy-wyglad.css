@@ -1158,6 +1158,10 @@
   .vm .rc{position:static;max-height:none;overflow:visible;margin:0;padding:0}
   .vm .stp{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
+/* Od 900 px w dół jest dolny pasek zakładek — przyklejona stopka edycji chowałaby się pod nim. */
+@media (max-width:900px){
+  .vm .edft{position:static}
+}
 @media (max-width:760px){
   .vm .pop.rt{width:min(360px,calc(100vw - 48px))}
   .vm .pk,.vm .edf,.vm .edf.two,.vm .edf.f3,.vm .edf.f4,.vm .pad{grid-template-columns:minmax(0,1fr)}

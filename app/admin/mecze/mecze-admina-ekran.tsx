@@ -5,7 +5,8 @@
  *
  * Co to jest: po lewej lista meczów (filtr statusu, szukanie, „Zaznacz kilka” z odwołaniem /
  * usunięciem), po prawej szczegóły wybranego meczu z edycją pól, składu i płatności oraz
- * rozliczeniem — 1:1 z prototypu Claude Design (Admin.dc.html, zakładka „Mecze”).
+ * rozliczeniem, albo kreator nowego meczu (kreator-meczu.tsx) — 1:1 z prototypu Claude Design
+ * (Admin.dc.html, zakładka „Mecze”).
  * Eksportuje: MeczeAdminaEkran. Props: `poczatkowe` (DaneMeczowAdmina z lib/admin-mecze.ts),
  * `mecz` (id do otwarcia), `edycja` (od razu w edycji), `filtr` (z adresu strony).
  * Używany przez: app/admin/mecze/page.tsx.
@@ -18,10 +19,11 @@
  */
 import { useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
-import { ChevronRight, Pencil, Search } from "lucide-react"
+import { ChevronRight, Pencil, Plus, Search } from "lucide-react"
 import { PrzyciskGlowny, useToast } from "@/components/vm/ui"
 import { MON, WD, WDS, fmtD, krotkieMiejsce, zl } from "@/components/vm/mecz-format"
 import type { DaneMeczowAdmina, MeczAdmina, StatusMeczu } from "@/lib/admin-mecze"
+import { KreatorMeczu, nowyKreator, type StanKreatora } from "./kreator-meczu"
 import { FormularzMeczu, OknoPotwierdzenia, mdl, norm, plural, polaPoprawne, type PolaMeczu, type Potwierdzenie } from "./formularz-meczu"
 
 type Filtr = "all" | StatusMeczu
@@ -36,7 +38,7 @@ const MST: Record<Filtr, { l: string; one: string; c: string }> = {
 const ODZNAKA: Partial<Record<StatusMeczu, [string, string]>> = { cancel: ["bd-off", "Odwołany"], due: ["bd-due", "Do rozliczenia"], done: ["bd-paid", "Rozliczony"] }
 
 type Szkic = { id: string; pola: PolaMeczu; osoby: string[]; niezaplacone: string[] }
-type Okno = { k: "msettle" | "mcancel" | "mdelete" | "mreview" | "mdiscard" | "bcancel" | "bdelete"; next?: string | null; exit?: boolean }
+type Okno = { k: "msettle" | "mcancel" | "mdelete" | "mreview" | "mdiscard" | "bcancel" | "bdelete" | "wdiscard"; next?: string | null; exit?: boolean; kreator?: boolean }
 
 const mlabel = (m: MeczAdmina) => m.tytul || WD[new Date(m.data + "T12:00:00").getDay()] + " " + fmtD(m.data)
 const powodTxt = (m: MeczAdmina) => m.powod ?? ""
@@ -75,6 +77,8 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
   })
   const [medit, setMedit] = useState(edycja && poczatkowe.mecze.some((m) => m.id === mecz))
   const [draft, setDraft] = useState<Szkic | null>(null)
+  const [kreator, setKreatorStan] = useState<StanKreatora | null>(null)
+  const setKreator = (fn: (w: StanKreatora) => StanKreatora) => setKreatorStan((w) => (w ? fn(w) : w))
   const [dlg, setDlg] = useState<Okno | null>(null)
   const [zajety, setZajety] = useState(false)
   const prawa = useRef<HTMLDivElement>(null)
@@ -135,8 +139,15 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
 
   const przewinDoSzczegolow = () => requestAnimationFrame(() => { if (window.matchMedia("(max-width: 1180px)").matches) prawa.current?.scrollIntoView({ behavior: "smooth", block: "start" }) })
   function wybierz(id: string) {
+    if (kreator) { setDlg({ k: "wdiscard", next: id }); return }
     if (medit && dirty && msel !== id) { setDlg({ k: "mdiscard", next: id }); return }
     setMsel(id); setMedit(false); setDraft(null)
+    przewinDoSzczegolow()
+  }
+  function otworzKreator() {
+    if (kreator) return
+    if (medit && dirty) { setDlg({ k: "mdiscard", kreator: true }); return }
+    setKreatorStan(nowyKreator(dane)); setMedit(false); setDraft(null)
     przewinDoSzczegolow()
   }
   function wyjdzZEdycji() {
@@ -172,6 +183,12 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
         }),
       }
     }
+    if (dlg.k === "wdiscard") {
+      return {
+        kicker: "Nowy mecz", tytul: "Przerwać dodawanie meczu?", linie: ["Wpisane dane nie zostaną zapisane."], nie: "Wróć do kreatora", tak: "Przerwij", niebezpieczne: true,
+        onTak: () => { setDlg(null); setKreatorStan(null); if (dlg.next) { setMsel(dlg.next); setMedit(false); setDraft(null); przewinDoSzczegolow() } },
+      }
+    }
     if (!m0 || !cur) return null
     const kicker = mlabel(m0)
     const sklad = m0.osoby.slice(0, m0.pojemnosc)
@@ -189,7 +206,7 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
         return {
           kicker, tytul: "Odrzucić niezapisane zmiany?", linie: [`Zmiany w meczu ${fmtD(m0.data)} nie zostały zapisane. Jeśli przejdziesz dalej, przepadną.`],
           nie: "Wróć do edycji", tak: "Odrzuć zmiany", niebezpieczne: true,
-          onTak: () => { zamknijEdycje(); if (!dlg.exit && dlg.next) { setMsel(dlg.next); przewinDoSzczegolow() } },
+          onTak: () => { zamknijEdycje(); if (dlg.kreator) setKreatorStan(nowyKreator(dane)); else if (!dlg.exit && dlg.next) { setMsel(dlg.next); przewinDoSzczegolow() } },
         }
       case "msettle": {
         const paid = sklad.filter((o) => o.zaplacone), dep = paid.filter((o) => o.zDepozytu).length, un = sklad.length - paid.length
@@ -244,7 +261,7 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
       <h1 className="sr">Panel admina: Mecze</h1>
       <div className="ck2">
         <section className="card lc" aria-labelledby="mlh">
-          <div className="lch"><h2 id="mlh" className="h2">Mecze</h2><span className="sp" /></div>
+          <div className="lch"><h2 id="mlh" className="h2">Mecze</h2><span className="sp" /><PrzyciskGlowny ikona={Plus} onClick={otworzKreator}>Nowy mecz</PrzyciskGlowny></div>
           <div className="lcf">
             <div className={`ofl ${mfo ? "open" : ""}`}>
               <button type="button" className="oflb" aria-expanded={mfo} aria-controls="mfo" aria-label={`Filtr meczów: ${biezacy.l}. ${mfo ? "Zwiń" : "Rozwiń"} listę`} onClick={() => setMfo((v) => !v)}>
@@ -273,7 +290,7 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
           </div>
           <div role="list" className="mls" aria-label="Lista meczów">
             {lista.map((m) => {
-              const dt = new Date(m.data + "T12:00:00"), b = ODZNAKA[m.status], on = m.id === msel
+              const dt = new Date(m.data + "T12:00:00"), b = ODZNAKA[m.status], on = !kreator && m.id === msel
               return (
                 <div role="listitem" className="mli" key={m.id}>
                   {bulk ? <input type="checkbox" className="mcb" checked={chk.includes(m.id)} onChange={(e) => setChk((c) => (e.target.checked ? c.concat([m.id]) : c.filter((x) => x !== m.id)))} aria-label={`Zaznacz mecz ${fmtD(m.data)}`} /> : null}
@@ -298,7 +315,17 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
         </section>
 
         <div className="rc" ref={prawa}>
-          {m0 && cur && st ? (
+          {kreator ? (
+            <KreatorMeczu
+              w={kreator} setW={setKreator} dane={dane} zajety={zajety}
+              onAnuluj={() => setDlg({ k: "wdiscard" })}
+              onDodaj={(body) => wyslij("/api/admin/mecze", "POST", body, (j) => {
+                const ids = (j.ids as string[]) ?? [], n = ids.length, d0 = String(body.daty && (body.daty as string[])[0])
+                setKreatorStan(null); setMf("up"); setMq(""); if (ids[0]) setMsel(ids[0])
+                pokaz("ok", (n === 1 ? `Dodano spotkanie ${fmtD(d0)}` : `Dodano ${n} ${plural(n, "spotkanie", "spotkania", "spotkań")} od ${fmtD(d0)}`) + ". Zawodnicy w składzie dostali powiadomienie.")
+              })}
+            />
+          ) : m0 && cur && st ? (
             <section className="card ed" aria-labelledby="mdh">
               <div className="edh">
                 <h2 id="mdh" className="h2 sm">Szczegóły meczu</h2>

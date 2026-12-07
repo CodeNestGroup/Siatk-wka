@@ -17,8 +17,9 @@
  *   wypisanie / odwołanie / usunięcie meczu oddaje składkę opłaconą z depozytu.
  * - Hal i szablonów nie ma w bazie (decyzja Mateusza): hale = różne `location` z meczów,
  *   szablony = różne zestawy dzień tygodnia + godziny + hala + składka + limit z ostatnich meczów.
- * - Powód odwołania trafia do ogłoszenia kategorii „Spotkanie odwołane” powiązanego z meczem
- *   (match_id); lista meczów czyta go z tego ogłoszenia.
+ * - Odwołanie: trigger trg_match_cancelled w bazie sam dodaje ogłoszenie „Mecz odwołany: …”
+ *   powiązane z meczem (match_id); powód dopisujemy do jego treści jako „Powód: …”, a lista meczów
+ *   czyta go z tego ogłoszenia.
  * - Rozliczenie jak w starym match-detail.tsx: matches.is_settled + przychód w `transactions`
  *   tylko za gotówkę (opłaceni z depozytu są już policzeni w kasie przy doładowaniu).
  * - Tytuł bez wpisu zapisujemy jako datę (tak robił stary formularz — stara appka tego oczekuje);
@@ -59,8 +60,9 @@ const krotkaData = (iso: string) => Number(iso.slice(8, 10)) + "." + iso.slice(5
 const czystyTytul = (t: string | null, data: string) => { const x = (t ?? "").trim(); return x && x !== data ? x : "" }
 
 export async function pobierzDaneMeczowAdmina(): Promise<DaneMeczowAdmina> {
-  const [mecze, zapisy, zawodnicy, hale, szablony, [dzis]] = await Promise.all([
-    sql<{ id: string; data: string; start: string; koniec: string; miejsce: string; tytul: string | null; pojemnosc: number; skladka: number; odwolany: boolean; rozliczony: boolean; rozpoczety: boolean; powod: string | null }[]>`
+  // Po kolei, a nie Promise.all: równoległe zapytania postgres.js przez pooler Supabase (tryb
+  // transakcyjny) potrafiły zawiesić połączenia (backend czeka w ClientRead) i cały serwer.
+  const mecze = await sql<{ id: string; data: string; start: string; koniec: string; miejsce: string; tytul: string | null; pojemnosc: number; skladka: number; odwolany: boolean; rozliczony: boolean; rozpoczety: boolean; powod: string | null }[]>`
       select m.id, to_char(m.date, 'YYYY-MM-DD') as data,
         coalesce(to_char(m.time_start, 'HH24:MI'), '19:00') as start, coalesce(to_char(m.time_end, 'HH24:MI'), '21:00') as koniec,
         coalesce(nullif(trim(m.location), ''), ${DOMYSLNA_HALA}) as miejsce, m.title as tytul,
@@ -71,30 +73,29 @@ export async function pobierzDaneMeczowAdmina(): Promise<DaneMeczowAdmina> {
           where a.match_id = m.id order by a.created_at desc limit 1) as powod
       from matches m left join matches_status s on s.id = m.status_id
       where m.date >= (now() at time zone 'Europe/Warsaw')::date - 366
-      order by m.date, m.time_start nulls last`,
-    sql<{ match_id: string; player_id: string; nazwa: string | null; zaplacone: boolean; z_depozytu: boolean }[]>`
+      order by m.date, m.time_start nulls last`
+  const zapisy = await sql<{ match_id: string; player_id: string; nazwa: string | null; zaplacone: boolean; z_depozytu: boolean }[]>`
       select r.match_id, r.player_id, p.full_name as nazwa, coalesce(r.is_paid, false) as zaplacone, coalesce(r.paid_from_credit, false) as z_depozytu
       from match_registrations r join players p on p.id = r.player_id
       join matches m on m.id = r.match_id
       where m.date >= (now() at time zone 'Europe/Warsaw')::date - 366
-      order by r.created_at nulls last, r.id`,
-    sql<{ id: string; nazwa: string; staly: boolean }[]>`
+      order by r.created_at nulls last, r.id`
+  const zawodnicy = await sql<{ id: string; nazwa: string; staly: boolean }[]>`
       select id, coalesce(nullif(trim(full_name), ''), email, 'Zawodnik') as nazwa, coalesce(is_core_roster, false) as staly
       from players where player_status_id = 1
-      order by coalesce(is_core_roster, false) desc, core_order nulls last, core_added_at nulls last, full_name`,
-    sql<{ hala: string }[]>`
+      order by coalesce(is_core_roster, false) desc, core_order nulls last, core_added_at nulls last, full_name`
+  const hale = await sql<{ hala: string }[]>`
       select trim(location) as hala from matches where coalesce(trim(location), '') <> ''
-      group by trim(location) order by count(*) desc, max(date) desc limit 30`,
-    sql<{ dzien: number; start: string; koniec: string; hala: string; skladka: number; pojemnosc: number }[]>`
+      group by trim(location) order by count(*) desc, max(date) desc limit 30`
+  const szablony = await sql<{ dzien: number; start: string; koniec: string; hala: string; skladka: number; pojemnosc: number }[]>`
       select extract(dow from m.date)::int as dzien, to_char(m.time_start, 'HH24:MI') as start, to_char(m.time_end, 'HH24:MI') as koniec,
         coalesce(nullif(trim(m.location), ''), ${DOMYSLNA_HALA}) as hala, coalesce(m.price_per_player, 0)::float8 as skladka,
         coalesce(m.capacity, m.max_players, 12)::int as pojemnosc
       from matches m left join matches_status s on s.id = m.status_id
       where m.time_start is not null and m.time_end is not null and not coalesce(s.name ilike '%odwo%', false)
         and m.date >= (now() at time zone 'Europe/Warsaw')::date - 180
-      group by 1, 2, 3, 4, 5, 6 order by max(m.date) desc limit 6`,
-    sql<{ d: string }[]>`select to_char((now() at time zone 'Europe/Warsaw')::date, 'YYYY-MM-DD') as d`,
-  ])
+      group by 1, 2, 3, 4, 5, 6 order by max(m.date) desc limit 6`
+  const [dzis] = await sql<{ d: string }[]>`select to_char((now() at time zone 'Europe/Warsaw')::date, 'YYYY-MM-DD') as d`
 
   const wgMeczu = new Map<string, OsobaMeczu[]>()
   for (const z of zapisy) {
@@ -108,7 +109,7 @@ export async function pobierzDaneMeczowAdmina(): Promise<DaneMeczowAdmina> {
       id: m.id, data: m.data, start: m.start, koniec: m.koniec, miejsce: m.miejsce, tytul: czystyTytul(m.tytul, m.data),
       pojemnosc: m.pojemnosc, skladka: m.skladka,
       status: m.odwolany ? "cancel" : m.rozpoczety ? (m.rozliczony ? "done" : "due") : "up",
-      powod: m.odwolany && m.powod?.trim() && m.powod.trim() !== DOMYSLNY_POWOD ? m.powod.trim() : null,
+      powod: m.odwolany ? m.powod?.match(/Powód: ([\s\S]+)$/)?.[1]?.trim() || null : null,
       osoby: wgMeczu.get(m.id) ?? [],
     })),
     zawodnicy: zawodnicy.map((z) => ({ id: z.id, nazwa: z.nazwa, kolejka: z.staly ? ++k : null })),
@@ -325,10 +326,17 @@ export async function odwolajMecze(ids: string[], powod: string, idAdmina: strin
       await zwrocDepozyty(tx, m, "Zwrot depozytu — odwołano mecz", idAdmina)
       await tx`update match_registrations set is_paid = false, paid_from_credit = false where match_id = ${id} and coalesce(paid_from_credit, false)`
       await tx`update matches set status_id = ${st.id} where id = ${id}`
-      const nazwa = czystyTytul(m.tytul, m.data)
-      await tx`
-        insert into announcements (title, content, is_pinned, match_id, category_id, author_id)
-        values (${"Odwołany mecz " + krotkaData(m.data) + (nazwa ? ": " + nazwa : "")}, ${tresc}, false, ${id}, ${kat?.id ?? null}, ${idAdmina})`
+      // Trigger trg_match_cancelled sam dodaje ogłoszenie „Mecz odwołany: …” — dopisujemy do niego powód.
+      // Bez triggera (inna baza) wstawiamy ogłoszenie sami.
+      const dopisane = powod.trim()
+        ? await tx`update announcements set content = content || ${" Powód: " + tresc} where match_id = ${id} and created_at >= now()`
+        : await tx`select 1 from announcements where match_id = ${id} and created_at >= now()`
+      if (dopisane.count === 0) {
+        const nazwa = czystyTytul(m.tytul, m.data)
+        await tx`
+          insert into announcements (title, content, is_pinned, match_id, category_id, author_id)
+          values (${"Mecz odwołany: " + (nazwa || krotkaData(m.data))}, ${DOMYSLNY_POWOD + (powod.trim() ? " Powód: " + tresc : "")}, true, ${id}, ${kat?.id ?? null}, ${idAdmina})`
+      }
       out.push({ data: m.data, osoby: (await zapisy(tx, id)).ids })
     }
     return out
