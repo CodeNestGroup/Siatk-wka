@@ -1,0 +1,269 @@
+"use client"
+
+/**
+ * Ustawienia — ekran (nowy wygląd)
+ *
+ * Co to jest: ekran „Ustawienia” z prototypu (Main.dc.html, widok „ust”): profil z autozapisem
+ * po wyjściu z pola, zmiana hasła z miernikiem siły, powiadomienia, wygląd (motyw + tło hali)
+ * i depozyt z eksportem moich meczów do CSV.
+ * Eksportuje: UstawieniaEkran({ poczatkowe, idGracza }).
+ * Używany przez: app/ustawienia/page.tsx.
+ * Uwagi:
+ * - Zapis: PATCH /api/ustawienia (profil, powiadomienia), POST /api/ustawienia/haslo.
+ * - Względem prototypu (ustalone z Mateuszem): bez zdjęcia profilowego (brak kolumny w bazie),
+ *   tylko 2 przełączniki powiadomień, które mają kolumny, za to dodatkowy przełącznik
+ *   „Powiadomienia na tym urządzeniu” (subskrypcja Web Push — bez niej telefon nic nie dostanie);
+ *   karta „Administracja” ukryta do czasu nowego panelu admina.
+ * - Po zapisie profilu wysyłamy zdarzenie ZDARZENIE_SESJI, żeby nagłówek odświeżył imię.
+ */
+import { useEffect, useRef, useState } from "react"
+import { Check, Circle, CircleAlert, CircleCheck, Download, X } from "lucide-react"
+import type { Ustawienia } from "@/lib/ustawienia"
+import { BLAD_MAILA, MAIL, REGULY_HASLA } from "@/lib/reguly-hasla"
+import { getExistingPushSubscription, getPushPermission, isPushSupported, subscribeToPush, unsubscribeFromPush } from "@/lib/push"
+import { Awatar, PrzyciskGlowny, Przelacznik, Segmenty, useToast } from "@/components/vm/ui"
+import { useMotyw, type WyborMotywu } from "@/components/vm/use-motyw"
+import { ZDARZENIE_SESJI } from "@/components/vm/use-sesja"
+import { KLUCZ_TLA, ZDARZENIE_TLA } from "@/components/vm/app-shell"
+import { MONG } from "@/components/vm/mecz-format"
+
+type Profil = { nazwa: string; email: string; telefon: string }
+const zl = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace(".", ",")) + " zł"
+
+function useZapisano(): [string, () => void] {
+  const [tekst, setTekst] = useState("")
+  const t = useRef<number | undefined>(undefined)
+  useEffect(() => () => window.clearTimeout(t.current), [])
+  return [tekst, () => { setTekst("✓ Zapisano"); window.clearTimeout(t.current); t.current = window.setTimeout(() => setTekst(""), 2500) }]
+}
+
+export function UstawieniaEkran({ poczatkowe, idGracza }: { poczatkowe: Ustawienia; idGracza: string }) {
+  const toast = useToast()
+  const { wybor, ustaw } = useMotyw()
+
+  // ───── Profil (autozapis po wyjściu z pola) ─────
+  const [profil, setProfil] = useState<Profil>({ nazwa: poczatkowe.nazwa, email: poczatkowe.email, telefon: poczatkowe.telefon })
+  const zapisany = useRef<Profil>({ ...profil })
+  const [bladMaila, setBladMaila] = useState<string | null>(null)
+  const [zapisanoProfil, pokazZapisanoProfil] = useZapisano()
+
+  async function zapiszProfil() {
+    const f = profil, o = zapisany.current
+    if (f.nazwa === o.nazwa && f.email === o.email && f.telefon === o.telefon) return
+    if (f.email !== o.email && !MAIL.test(f.email.trim())) { setBladMaila(BLAD_MAILA); return }
+    if (f.nazwa.trim().length < 2) { toast("err", "Podaj imię i nazwisko."); return }
+    try {
+      const r = await fetch("/api/ustawienia", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ profil: f }) })
+      const d = (await r.json().catch(() => null)) as { profil?: Profil; blad?: string } | null
+      if (!r.ok || !d?.profil) {
+        if (r.status === 409 || (d?.blad ?? "").includes("e-mail")) setBladMaila(d?.blad ?? BLAD_MAILA)
+        else toast("err", d?.blad ?? "Nie udało się zapisać profilu.")
+        return
+      }
+      zapisany.current = { ...d.profil }
+      setProfil({ ...d.profil })
+      setBladMaila(null)
+      pokazZapisanoProfil()
+      window.dispatchEvent(new Event(ZDARZENIE_SESJI))
+    } catch {
+      toast("err", "Brak połączenia — zmiany nie zostały zapisane.")
+    }
+  }
+
+  // ───── Hasło ─────
+  const [h1, setH1] = useState("")
+  const [h2, setH2] = useState("")
+  const [pokazHaslo, setPokazHaslo] = useState(false)
+  const [zmienia, setZmienia] = useState(false)
+  const reguly = REGULY_HASLA.map((r) => ({ l: r.l, ok: r.test(h1) }))
+  const sila = reguly.filter((r) => r.ok).length
+  const zgodne = h2 !== "" && h2 === h1
+
+  async function zmienHaslo() {
+    if (sila < 4 || !zgodne || zmienia) return
+    setZmienia(true)
+    try {
+      const r = await fetch("/api/ustawienia/haslo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ haslo: h1 }) })
+      const d = (await r.json().catch(() => null)) as { blad?: string } | null
+      if (!r.ok) { toast("err", d?.blad ?? "Nie udało się zmienić hasła."); return }
+      setH1(""); setH2(""); setPokazHaslo(false)
+      toast("ok", "Hasło zostało zmienione.")
+    } catch {
+      toast("err", "Brak połączenia — hasło nie zostało zmienione.")
+    } finally {
+      setZmienia(false)
+    }
+  }
+
+  // ───── Powiadomienia ─────
+  const [pow, setPow] = useState({ ogloszenia: poczatkowe.ogloszenia, przypomnienia: poczatkowe.przypomnienia })
+  const [zapisanoPow, pokazZapisanoPow] = useZapisano()
+  async function przelacz(k: "ogloszenia" | "przypomnienia", v: boolean) {
+    const przed = pow
+    setPow({ ...pow, [k]: v })
+    try {
+      const r = await fetch("/api/ustawienia", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ powiadomienia: { [k]: v } }) })
+      if (!r.ok) throw new Error()
+      pokazZapisanoPow()
+    } catch {
+      setPow(przed)
+      toast("err", "Nie udało się zapisać ustawienia powiadomień.")
+    }
+  }
+
+  // Push na tym urządzeniu — stan sprawdzamy dopiero w przeglądarce.
+  const [push, setPush] = useState<{ wsparcie: boolean; zgoda: NotificationPermission | "unsupported"; wlaczone: boolean; zajete: boolean }>({ wsparcie: true, zgoda: "default", wlaczone: false, zajete: true })
+  useEffect(() => {
+    let zyje = true
+    ;(async () => {
+      const wsparcie = isPushSupported()
+      const sub = wsparcie ? await getExistingPushSubscription().catch(() => null) : null
+      if (zyje) setPush({ wsparcie, zgoda: getPushPermission(), wlaczone: !!sub, zajete: false })
+    })()
+    return () => { zyje = false }
+  }, [])
+  async function przelaczPush(v: boolean) {
+    if (!push.wsparcie || push.zajete) return
+    setPush((p) => ({ ...p, zajete: true }))
+    try {
+      if (v) {
+        const ok = await subscribeToPush(idGracza)
+        setPush((p) => ({ ...p, wlaczone: ok, zgoda: getPushPermission(), zajete: false }))
+        if (ok) { pokazZapisanoPow(); toast("ok", "Powiadomienia na tym urządzeniu są włączone.") }
+        else toast("err", getPushPermission() === "denied" ? "Powiadomienia są zablokowane w ustawieniach przeglądarki." : "Nie udało się włączyć powiadomień.")
+      } else {
+        await unsubscribeFromPush()
+        setPush((p) => ({ ...p, wlaczone: false, zajete: false }))
+        pokazZapisanoPow()
+      }
+    } catch {
+      setPush((p) => ({ ...p, zajete: false }))
+      toast("err", "Nie udało się zmienić powiadomień na tym urządzeniu.")
+    }
+  }
+  const opisPush = !push.wsparcie
+    ? "Ta przeglądarka nie obsługuje powiadomień. Na iPhonie dodaj appkę do ekranu głównego."
+    : push.zgoda === "denied"
+      ? "Zablokowane w ustawieniach przeglądarki."
+      : "Bez tego ten telefon nie dostanie żadnych powiadomień."
+
+  // ───── Wygląd: tło hali ─────
+  const [tlo, setTlo] = useState(true)
+  useEffect(() => { try { setTlo(localStorage.getItem(KLUCZ_TLA) !== "0") } catch { /* tryb prywatny */ } }, [])
+  function przelaczTlo(v: boolean) {
+    setTlo(v)
+    try { localStorage.setItem(KLUCZ_TLA, v ? "1" : "0") } catch { /* zapamięta się tylko do odświeżenia */ }
+    window.dispatchEvent(new Event(ZDARZENIE_TLA))
+  }
+
+  // ───── CSV moich meczów ─────
+  function csv() {
+    const pole = (v: string) => (/[";\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v)
+    const wiersze = [["Data", "Mecz", "Miejsce", "Składka (zł)", "Płatność"], ...poczatkowe.mecze.map((m) => [m.data, m.tytul ?? "", m.miejsce ?? "", String(m.skladka).replace(".", ","), m.zaplacone ? (m.zDepozytu ? "z depozytu" : "zapłacone") : "niezapłacone"])]
+    const blob = new Blob(["﻿" + wiersze.map((w) => w.map(pole).join(";")).join("\r\n")], { type: "text/csv;charset=utf-8" })
+    const a = document.createElement("a")
+    a.href = URL.createObjectURL(blob)
+    a.download = "moje-statystyki.csv"
+    a.click()
+    URL.revokeObjectURL(a.href)
+    toast("ok", "Plik z Twoimi meczami (.csv) został pobrany.")
+  }
+
+  const od = poczatkowe.odKiedy ? new Date(poczatkowe.odKiedy + "T12:00:00") : null
+  const opis = [
+    poczatkowe.pozycja != null ? `Stały skład #${poczatkowe.pozycja}` : "Zawodnik",
+    poczatkowe.admin ? "administrator" : null,
+    od ? `w zespole od ${MONG[od.getMonth()]} ${od.getFullYear()}` : null,
+  ].filter(Boolean).join(", ")
+
+  return (
+    <>
+      <h2 className="h2" style={{ marginBottom: 20 }}>Ustawienia</h2>
+      <div className="ust">
+        <section className="card" aria-labelledby="u1" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 16 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+            <Awatar nazwa={zapisany.current.nazwa || "?"} rozmiar="lg" />
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <h3 id="u1" style={{ margin: 0, font: "500 22px/1.2 'Instrument Sans',system-ui,sans-serif" }}>{zapisany.current.nazwa}</h3>
+              <div className="mut3" style={{ fontSize: 14 }}>{opis}</div>
+            </div>
+            {/* bez stałej szerokości — na 375 px puste miejsce ściskało imię */}
+            <span className="ok" aria-live="polite" style={{ fontSize: 14, whiteSpace: "nowrap" }}>{zapisanoProfil}</span>
+          </div>
+          <label className="fl">Imię i nazwisko
+            <input className="in" value={profil.nazwa} onChange={(e) => setProfil({ ...profil, nazwa: e.target.value })} onBlur={zapiszProfil} autoComplete="name" />
+          </label>
+          <div className="fl">
+            <label htmlFor="u-mail">Adres e-mail</label>
+            <input id="u-mail" className={`in ${bladMaila ? "err" : ""}`} type="email" value={profil.email} onChange={(e) => { setProfil({ ...profil, email: e.target.value }); setBladMaila(null) }} onBlur={zapiszProfil} aria-invalid={!!bladMaila} autoComplete="email" />
+            {bladMaila ? (
+              <span className="bad" role="alert" style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 400 }}><CircleAlert className="i" aria-hidden="true" />{bladMaila}</span>
+            ) : null}
+          </div>
+          <label className="fl">Numer telefonu
+            <input className="in" type="tel" value={profil.telefon} onChange={(e) => setProfil({ ...profil, telefon: e.target.value })} onBlur={zapiszProfil} autoComplete="tel" />
+          </label>
+          <p className="mut3" style={{ margin: 0, fontSize: 13 }}>Zmiany zapisują się automatycznie po wyjściu z pola.</p>
+        </section>
+
+        <section className="card" aria-labelledby="u4" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 14 }}>
+          <h3 id="u4" className="h3">Hasło</h3>
+          <div className="fl">
+            <label htmlFor="u-pw1">Nowe hasło</label>
+            <div style={{ position: "relative" }}>
+              <input id="u-pw1" className="in" type={pokazHaslo ? "text" : "password"} value={h1} onChange={(e) => setH1(e.target.value)} autoComplete="new-password" aria-describedby="u-pwr" style={{ paddingRight: 84 }} />
+              <button type="button" className="lk" onClick={() => setPokazHaslo((v) => !v)} style={{ position: "absolute", right: 12, top: 11, fontSize: 14 }}>{pokazHaslo ? "Ukryj" : "Pokaż"}</button>
+            </div>
+          </div>
+          <div style={{ display: "flex", gap: 6 }} role="img" aria-label={`Siła hasła: ${sila} z 4`}>
+            {[0, 1, 2, 3].map((k) => <span key={k} className={`pw ${k < sila ? "on" : ""}`} />)}
+          </div>
+          <ul id="u-pwr" className="ustr">
+            {reguly.map((r) => (
+              <li key={r.l} style={{ display: "flex", alignItems: "center", gap: 6, color: r.ok ? "var(--tx)" : "var(--tx3)" }}>
+                {r.ok ? <CircleCheck className="i ok" aria-hidden="true" /> : <Circle className="i" aria-hidden="true" />}{r.l}
+              </li>
+            ))}
+          </ul>
+          <div className="fl">
+            <label htmlFor="u-pw2">Powtórz nowe hasło</label>
+            <input id="u-pw2" className="in" type={pokazHaslo ? "text" : "password"} value={h2} onChange={(e) => setH2(e.target.value)} autoComplete="new-password" />
+            {h2 !== "" ? (
+              <span aria-live="polite" style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 400, color: zgodne ? "var(--ok)" : "var(--bad)" }}>
+                {zgodne ? <Check className="i" aria-hidden="true" /> : <X className="i" aria-hidden="true" />}{zgodne ? "Hasła są zgodne." : "Hasła nie są zgodne."}
+              </span>
+            ) : null}
+          </div>
+          <div><PrzyciskGlowny ikona={Check} disabled={sila < 4 || !zgodne || zmienia} onClick={zmienHaslo}>Zmień hasło</PrzyciskGlowny></div>
+        </section>
+
+        <section className="card" aria-labelledby="u2" style={{ padding: 24, display: "flex", flexDirection: "column" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 6 }}>
+            <h3 id="u2" className="h3">Powiadomienia</h3>
+            <span className="ok" aria-live="polite" style={{ marginLeft: "auto", fontSize: 14 }}>{zapisanoPow}</span>
+          </div>
+          <Przelacznik wlaczony={push.wlaczone} onZmiana={przelaczPush} etykieta="Powiadomienia na tym urządzeniu" opis={opisPush} />
+          <Przelacznik wlaczony={pow.ogloszenia} onZmiana={(v) => przelacz("ogloszenia", v)} etykieta="Nowe ogłoszenia" opis="Komunikaty administratora" gornaLinia />
+          <Przelacznik wlaczony={pow.przypomnienia} onZmiana={(v) => przelacz("przypomnienia", v)} etykieta="Przypomnienie przed meczem" opis="W dniu meczu" gornaLinia />
+        </section>
+
+        <section className="card" aria-labelledby="u3" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 14 }}>
+          <h3 id="u3" className="h3">Wygląd</h3>
+          <div style={{ alignSelf: "flex-start", maxWidth: "100%" }}>
+            <Segmenty<WyborMotywu> etykieta="Motyw" wartosc={wybor} onZmiana={ustaw} opcje={[{ id: "light", l: "Jasny" }, { id: "dark", l: "Ciemny" }, { id: "system", l: "Według systemu" }]} />
+          </div>
+          <Przelacznik wlaczony={tlo} onZmiana={przelaczTlo} etykieta="Grafika hali w tle" opis="Po wyłączeniu tło strony jest jednolite." gornaLinia />
+        </section>
+
+        <section className="card" aria-labelledby="u5" style={{ padding: 24, display: "flex", flexWrap: "wrap", alignItems: "center", gap: "16px 24px" }}>
+          <div style={{ flex: "1 1 200px" }}>
+            <h3 id="u5" className="h3">Mój depozyt</h3>
+            <p className="mut" style={{ margin: "4px 0 0", fontSize: 14 }}>Wpłaty z góry na kolejne mecze. Doładowanie przyjmuje administrator.</p>
+          </div>
+          <div className="num" style={{ fontSize: 40, lineHeight: 1 }}>{zl(poczatkowe.depozyt)}</div>
+          <button type="button" className="b2" onClick={csv} disabled={!poczatkowe.mecze.length}><Download className="i" aria-hidden="true" />Moje statystyki (.csv)</button>
+        </section>
+      </div>
+    </>
+  )
+}

@@ -11,7 +11,7 @@
  * Uwagi:
  * - Dane liczy serwer (lib/zawodnicy.ts); ekran tylko rysuje.
  * - Duża karta = zalogowany (jak w prototypie); gdy nie jest aktywny — pierwszy z listy.
- * - „Edytuj profil” prowadzi do /settings (Ustawienia w nowym wyglądzie jeszcze nie ma).
+ * - „Edytuj profil” prowadzi do /ustawienia.
  */
 import Link from "next/link"
 import { useEffect, useRef, useState } from "react"
@@ -107,7 +107,7 @@ export function ZawodnicyEkran({ dane }: { dane: ListaZawodnikow }) {
           <div style={{ flex: "999 1 420px", minWidth: 0, display: "flex", flexDirection: "column", gap: 20 }}>
             <Szczegoly z={duzy} rozegrane={rozegrane} ja={duzy.id === ja} idTytulu="zbn" />
             {duzy.id === ja ? (
-              <div><Link href="/settings" className="b2"><Pencil className="i" aria-hidden="true" />Edytuj profil</Link></div>
+              <div><Link href="/ustawienia" className="b2"><Pencil className="i" aria-hidden="true" />Edytuj profil</Link></div>
             ) : null}
           </div>
           <Koszulka z={duzy} ja={duzy.id === ja} />

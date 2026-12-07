@@ -11,7 +11,8 @@
  * Props: `children` (treść ekranu), `aktywna` (wymuszenie zakładki; domyślnie z adresu),
  * `szukaj` (funkcja dająca wyniki z danych ekranu, np. mecze i zawodnicy — łączone z listą
  * sekcji), `licznikOgloszen` (liczba nowych ogłoszeń przy zakładce), `gracz` (tylko dla
- * strony podglądu — zastępuje sesję z localStorage), `tlo` (rysunek hali, domyślnie włączony).
+ * strony podglądu — zastępuje sesję z localStorage), `tlo` (rysunek hali, domyślnie włączony;
+ * użytkownik może go wyłączyć w Ustawieniach — localStorage KLUCZ_TLA, zdarzenie ZDARZENIE_TLA).
  * Używany przez: nowe ekrany (każdy owija się w <AppShell>), app/podglad/page.tsx.
  * Uwagi: układ i zachowanie jak w prototypie — nagłówek chowa się przy przewijaniu w dół
  * i wraca przy przewijaniu w górę, wyszukiwarka otwiera się jako panel pod nagłówkiem
@@ -30,6 +31,10 @@ import { czyAdmin, nazwaGracza, useSesja, type SesjaGracza } from "./use-sesja"
 import { fuzzySearchMatch, normalizeSearchText } from "@/lib/utils"
 
 type KluczZakladki = "mecze" | "zawodnicy" | "ogloszenia" | "finanse" | "statystyki"
+
+/** Klucz localStorage i zdarzenie przełącznika „Grafika hali w tle” (Ustawienia → Wygląd). Wygoda jednej przeglądarki, jak motyw. */
+export const KLUCZ_TLA = "vm_tlo"
+export const ZDARZENIE_TLA = "vm-tlo"
 
 const ZAKLADKI: { k: KluczZakladki; l: string; href: string; ikona: LucideIcon }[] = [
   { k: "mecze", l: "Mecze", href: "/pulpit", ikona: CalendarDays },
@@ -68,9 +73,9 @@ const SEKCJE: WynikWyszukiwania[] = [
   { id: "s-sposob", rodzaj: "sekcja", tytul: "Sposób płatności", sciezka: ["Finanse", "Sposób płatności"], href: "/finanse#f-pay", slowa: "blik przelew konto iban gotowka" },
   { id: "s-ranking", rodzaj: "sekcja", tytul: "Ranking frekwencji", sciezka: ["Statystyki", "Ranking"], href: "/statystyki", slowa: "podium mvp frekwencja" },
   { id: "s-sezony", rodzaj: "sekcja", tytul: "Sezony", sciezka: ["Statystyki", "Sezony"], href: "/statystyki", slowa: "archiwum poprzedni sezon" },
-  { id: "s-profil", rodzaj: "sekcja", tytul: "Profil zawodnika", sciezka: ["Ustawienia", "Profil"], href: "/settings", slowa: "telefon email haslo imie nazwisko" },
-  { id: "s-powiadomienia", rodzaj: "sekcja", tytul: "Powiadomienia push", sciezka: ["Ustawienia", "Powiadomienia"], href: "/settings", slowa: "telefon push przypomnienie" },
-  { id: "s-motyw", rodzaj: "sekcja", tytul: "Motyw i tło", sciezka: ["Ustawienia", "Wygląd"], href: "/settings", slowa: "ciemny jasny tlo hala" },
+  { id: "s-profil", rodzaj: "sekcja", tytul: "Profil zawodnika", sciezka: ["Ustawienia", "Profil"], href: "/ustawienia", slowa: "telefon email haslo imie nazwisko" },
+  { id: "s-powiadomienia", rodzaj: "sekcja", tytul: "Powiadomienia push", sciezka: ["Ustawienia", "Powiadomienia"], href: "/ustawienia", slowa: "telefon push przypomnienie" },
+  { id: "s-motyw", rodzaj: "sekcja", tytul: "Motyw i tło", sciezka: ["Ustawienia", "Wygląd"], href: "/ustawienia", slowa: "ciemny jasny tlo hala" },
 ]
 
 const POPULARNE = ["Najbliższy mecz", "Terminarz meczów", "Moje płatności", "Ranking frekwencji", "Zgłoś nieobecność"]
@@ -300,13 +305,22 @@ export function AppShell({
     return () => window.removeEventListener("keydown", onKey)
   }, [])
 
+  // Tło hali można wyłączyć w Ustawieniach; czytamy po montażu (SSR rysuje domyślnie z tłem).
+  const [tloWlaczone, setTloWlaczone] = useState(true)
+  useEffect(() => {
+    const czytaj = () => { try { setTloWlaczone(localStorage.getItem(KLUCZ_TLA) !== "0") } catch { /* tryb prywatny — zostaje tło */ } }
+    czytaj()
+    window.addEventListener(ZDARZENIE_TLA, czytaj)
+    return () => window.removeEventListener(ZDARZENIE_TLA, czytaj)
+  }, [])
+
   const zamknijSzukaj = useCallback(() => setSzukajOtwarte(false), [])
   const nazwa = nazwaGracza(gracz)
 
   return (
     <div className="vm">
       <ToastProvider>
-        {tlo ? <TloHali /> : null}
+        {tlo && tloWlaczone ? <TloHali /> : null}
 
         <header className={`hdr ${schowany && !szukajOtwarte ? "hid" : ""}`} onFocus={() => setSchowany(false)} onKeyDown={(e) => { if (e.key === "Escape") setMenuKonta(false) }}>
           <div className="hdri">
@@ -348,7 +362,7 @@ export function AppShell({
                         <span style={{ fontWeight: 500 }}>{nazwa}</span>
                         <span className="ddd">{gracz.email ?? (czyAdmin(gracz) ? "Administrator" : "Zawodnik")}</span>
                       </div>
-                      <Link href="/settings" className="ddi" onClick={() => setMenuKonta(false)}>
+                      <Link href="/ustawienia" className="ddi" onClick={() => setMenuKonta(false)}>
                         <Settings2 className="i i18" aria-hidden="true" style={{ color: "var(--tx3)" }} />
                         <span className="ddl">
                           <span className="ddt">Ustawienia</span>

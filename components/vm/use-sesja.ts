@@ -48,6 +48,9 @@ export function czyAdmin(g: SesjaGracza | null | undefined): boolean {
   return !!g && (g.admin === true || g.role === "admin" || g.role_id === 1)
 }
 
+/** Zdarzenie okna: „dane zalogowanego się zmieniły” — wysyła je ekran Ustawień po zapisie profilu. */
+export const ZDARZENIE_SESJI = "vm-sesja"
+
 export function useSesja() {
   const router = useRouter()
   const [gracz, setGracz] = useState<SesjaGracza | null>(null)
@@ -67,6 +70,10 @@ export function useSesja() {
 
   useEffect(() => {
     void odswiez()
+    // Po zmianie profilu w Ustawieniach nagłówek (imię, inicjały) ma się odświeżyć bez przeładowania.
+    const naZmiane = () => void odswiez()
+    window.addEventListener(ZDARZENIE_SESJI, naZmiane)
+    return () => window.removeEventListener(ZDARZENIE_SESJI, naZmiane)
   }, [odswiez])
 
   const wyloguj = useCallback(async () => {
