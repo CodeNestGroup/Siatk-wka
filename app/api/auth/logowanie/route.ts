@@ -1,0 +1,76 @@
+/**
+ * POST /api/auth/logowanie — logowanie e-mailem i hasłem (nowa wersja appki)
+ *
+ * Co to jest: sprawdza e-mail i hasło funkcją `verify_login` w bazie (bcrypt w Postgresie,
+ * hasło nigdy nie trafia do kodu appki w postaci hasha) i przy sukcesie ustawia ciasteczko
+ * sesji httpOnly (lib/sesja.ts).
+ * Robi: { email, haslo } → 200 { zawodnik } | 400 brak danych | 401 zły e-mail lub hasło |
+ * 403 konto czeka na zatwierdzenie | 429 za dużo prób | 500 błąd serwera.
+ * Używany przez: app/logowanie/page.tsx.
+ * Uwagi:
+ * - Ten sam komunikat dla „nie ma takiego e-maila” i „złe hasło” — inaczej formularz zdradza,
+ *   kto ma konto w grupie. „Czeka na zatwierdzenie” pokazujemy dopiero po poprawnym haśle.
+ * - Limit prób trzymany w pamięci procesu: na Vercelu każda instancja liczy osobno, więc to
+ *   hamulec na zgadywanie, a nie pełna ochrona. Na własnym serwerze (jeden proces) działa w pełni.
+ */
+import { NextResponse } from "next/server"
+import { sql } from "@/lib/db"
+import { czyAdminRola, ustawSesje } from "@/lib/sesja"
+
+const OKNO_MS = 15 * 60 * 1000
+const MAX_PROB = 10
+const proby = new Map<string, { ile: number; od: number }>()
+
+function zaDuzoProb(kluczProby: string, teraz: number) {
+  const p = proby.get(kluczProby)
+  if (!p || teraz - p.od > OKNO_MS) return false
+  return p.ile >= MAX_PROB
+}
+
+function zapiszNieudana(kluczProby: string, teraz: number) {
+  const p = proby.get(kluczProby)
+  if (!p || teraz - p.od > OKNO_MS) proby.set(kluczProby, { ile: 1, od: teraz })
+  else p.ile += 1
+  // Sprzątanie, żeby mapa nie rosła bez końca przy wielu różnych adresach.
+  if (proby.size > 5000) for (const [k, v] of proby) if (teraz - v.od > OKNO_MS) proby.delete(k)
+}
+
+type WynikVerify = { error?: "not_found" | "wrong_password" | "pending"; id?: string; full_name?: string | null; email?: string | null; phone?: string | null; role_id?: number | null }
+
+export async function POST(request: Request) {
+  const body = (await request.json().catch(() => null)) as { email?: unknown; haslo?: unknown } | null
+  const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : ""
+  const haslo = typeof body?.haslo === "string" ? body.haslo : ""
+  if (!email || !haslo || email.length > 254 || haslo.length > 200) {
+    return NextResponse.json({ blad: "Wpisz adres e-mail i hasło." }, { status: 400 })
+  }
+
+  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "lokalnie"
+  const kluczProby = `${ip}|${email}`
+  const teraz = Date.now()
+  if (zaDuzoProb(kluczProby, teraz)) {
+    return NextResponse.json({ blad: "Za dużo nieudanych prób. Spróbuj ponownie za 15 minut." }, { status: 429 })
+  }
+
+  try {
+    const [wiersz] = await sql<{ wynik: WynikVerify }[]>`select verify_login(${email}, ${haslo}) as wynik`
+    const w = wiersz?.wynik
+
+    if (!w || w.error === "not_found" || w.error === "wrong_password" || !w.id) {
+      zapiszNieudana(kluczProby, teraz)
+      return NextResponse.json({ blad: "Nieprawidłowy e-mail lub hasło." }, { status: 401 })
+    }
+    if (w.error === "pending") {
+      return NextResponse.json({ blad: "Twoje konto czeka na zatwierdzenie przez administratora." }, { status: 403 })
+    }
+
+    proby.delete(kluczProby)
+    await ustawSesje(w.id)
+    return NextResponse.json({
+      zawodnik: { id: w.id, full_name: w.full_name ?? null, email: w.email ?? null, phone: w.phone ?? null, role_id: w.role_id ?? null, admin: czyAdminRola(w.role_id) },
+    })
+  } catch (e) {
+    console.error("[auth/logowanie]", e instanceof Error ? e.message : e)
+    return NextResponse.json({ blad: "Nie udało się zalogować. Spróbuj ponownie za chwilę." }, { status: 500 })
+  }
+}

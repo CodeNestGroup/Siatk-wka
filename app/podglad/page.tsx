@@ -6,7 +6,8 @@
  * Co to jest: strona robocza, na której widać ramę appki i wszystkie bazowe elementy nowego
  * wyglądu w jednym miejscu, w jasnym i ciemnym motywie. Służy do porównania z prototypem
  * i do sprawdzania komponentów, zanim trafią na prawdziwe ekrany.
- * Robi: renderuje AppShell z przykładowym zawodnikiem (bez prawdziwej sesji) i sekcje:
+ * Robi: renderuje AppShell z prawdziwą sesją (po zalogowaniu na /logowanie w nagłówku widać
+ * zalogowanego zawodnika, bez sesji — przycisk „Zaloguj się”) i sekcje:
  * kolory, typografia, przyciski, zapis/wypis, formularze, chipy i odznaki, awatary,
  * przełączniki, okno dialogowe, toast.
  * Używany przez: zespół podczas przebudowy (nie ma do niej linku w appce).
@@ -18,8 +19,6 @@ import { Check, CircleAlert, CircleCheck, CircleX, Download, UserMinus, UserPlus
 import { AppShell } from "@/components/vm/app-shell"
 import { Awatar, Okno, Przelacznik, PrzyciskGlowny, Segmenty, useToast } from "@/components/vm/ui"
 import { useMotyw, type WyborMotywu } from "@/components/vm/use-motyw"
-
-const PRZYKLADOWY_GRACZ = { id: "podglad", full_name: "Jan Kowalski", email: "jan.kowalski@example.com", role: "admin" }
 
 const KOLORY = [
   ["--bg", "Tło strony"], ["--sf", "Powierzchnia"], ["--sk", "Wypełnienie"], ["--ln2", "Linia"],
@@ -202,7 +201,7 @@ function Zawartosc() {
 
 export default function PodgladPage() {
   return (
-    <AppShell gracz={PRZYKLADOWY_GRACZ} aktywna={null}>
+    <AppShell aktywna={null}>
       <Zawartosc />
     </AppShell>
   )

@@ -363,7 +363,7 @@ export function AppShell({
                   ) : null}
                 </div>
               ) : wczytano ? (
-                <Link href="/login" className="pillb">Zaloguj się</Link>
+                <Link href="/logowanie" className="pillb">Zaloguj się</Link>
               ) : null}
             </div>
           </div>
