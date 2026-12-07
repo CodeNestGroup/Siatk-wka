@@ -3,8 +3,8 @@
  *
  * Co to jest: zapytania SQL do pulpitu admina: najbliższy mecz ze składem i widżety
  * (konta do akceptacji, najnowsze ogłoszenie, mecze do rozliczenia, zapisy, stan kasy, sezon).
- * Eksportuje: typ PulpitAdmina, pobierzPulpitAdmina(idAdmina).
- * Używany przez: app/admin/page.tsx.
+ * Eksportuje: typ PulpitAdmina, pobierzPulpitAdmina(idAdmina), typ LicznikiAdmina, pobierzLicznikiAdmina().
+ * Używany przez: app/admin/page.tsx (pulpit), liczniki — strony page.tsx w app/admin (pulpit, Mecze, Zawodnicy).
  * Uwagi:
  * - Wywołujący musi wcześniej sprawdzić, że zalogowany jest adminem (guard w page.tsx).
  * - Mecze bierzemy z pobierzMeczePulpitu, żeby skład/rezerwa liczyły się tak samo jak u zawodnika.
@@ -81,4 +81,23 @@ export async function pobierzPulpitAdmina(idAdmina: string): Promise<PulpitAdmin
     kasa: kasa ?? { saldo: 0, wplywy: 0, wydatki: 0, miesiac: 0 },
     sezon: sezon ?? null,
   }
+}
+
+export type LicznikiAdmina = { rozliczenia: number; akceptacje: number }
+
+/**
+ * Liczniki przy zakładkach panelu admina (Mecze: do rozliczenia, Zawodnicy: konta do akceptacji),
+ * jednym zapytaniem — każda strona admina przekazuje je do AppShell, żeby liczniki nie znikały
+ * po przejściu na inną zakładkę. Warunki takie same jak na ekranach: „do rozliczenia” jak status
+ * "due" w lib/admin-mecze.ts (to samo okno 366 dni), „do akceptacji” jak w lib/admin-zawodnicy.ts.
+ */
+export async function pobierzLicznikiAdmina(): Promise<LicznikiAdmina> {
+  const [w] = await sql<LicznikiAdmina[]>`
+    select
+      (select count(*)::int from matches m left join matches_status s on s.id = m.status_id
+        where m.date >= (now() at time zone 'Europe/Warsaw')::date - 366
+          and not coalesce(s.name ilike '%odwo%', false) and not coalesce(m.is_settled, false)
+          and (m.date + coalesce(m.time_start, time '00:00')) <= (now() at time zone 'Europe/Warsaw')) as rozliczenia,
+      (select count(*)::int from players where player_status_id = 3 or role_id = 3) as akceptacje`
+  return w ?? { rozliczenia: 0, akceptacje: 0 }
 }
