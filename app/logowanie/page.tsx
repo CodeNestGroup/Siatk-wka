@@ -5,8 +5,8 @@
  *
  * Co to jest: ekran logowania z prototypu („Witaj ponownie.” + animacja boiska zatrzymana na piłce).
  * Robi: wysyła e-mail i hasło do POST /api/auth/logowanie; serwer ustawia ciasteczko sesji
- * httpOnly, a strona przechodzi pod adres z ?dalej=… (domyślnie /podglad, dopóki nie ma nowego
- * pulpitu). Zalogowanego od razu przekierowuje dalej.
+ * httpOnly, a strona przechodzi pod adres z ?dalej=… (domyślnie /pulpit — zakładka „Mecze”).
+ * Zalogowanego od razu przekierowuje dalej.
  * Używany przez: AppShell („Zaloguj się”), wylogowanie (components/vm/use-sesja.ts).
  * Uwagi:
  * - Stary ekran /login zostaje, dopóki stare ekrany działają — obie sesje są niezależne.
@@ -22,7 +22,7 @@ import { AnimacjaBoiska } from "@/components/vm/animacja-boiska"
 import { EscoLogo } from "@/components/vm/esco-logo"
 import { RamaGoscia } from "@/components/vm/rama-goscia"
 
-const DOMYSLNIE_DALEJ = "/podglad"
+const DOMYSLNIE_DALEJ = "/pulpit"
 const POPRAWNY_MAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
 
 function adresDalej(): string {
