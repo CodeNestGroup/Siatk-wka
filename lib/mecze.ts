@@ -20,8 +20,10 @@
  */
 import type postgres from "postgres"
 import { sql } from "@/lib/db"
+import { czyJestZgloszenie } from "@/lib/zgloszenia"
 
-export type ZawodnikWSkladzie = { id: string; nazwa: string; zaplacone: boolean; ja: boolean }
+// wyslane: zawodnik zgłosił wpłatę („Oznacz jako wysłane”), admin jeszcze nie potwierdził (lib/finanse.ts).
+export type ZawodnikWSkladzie = { id: string; nazwa: string; zaplacone: boolean; wyslane: boolean; ja: boolean }
 
 export type MeczPulpitu = {
   id: string
@@ -94,8 +96,10 @@ export async function pobierzMeczePulpitu(idGracza: string): Promise<MeczPulpitu
   `
   if (mecze.length === 0) return []
 
-  const zapisy = await sql<{ match_id: string; player_id: string; nazwa: string | null; zaplacone: boolean }[]>`
-    select r.match_id, r.player_id, p.full_name as nazwa, coalesce(r.is_paid, false) as zaplacone
+  // Kolumna zgłoszenia wpłaty dochodzi migracją (supabase/zgloszenie-wplaty-migration.sql) — bez niej „false”.
+  const kolWyslane = (await czyJestZgloszenie()) ? sql`r.payment_reported_at is not null` : sql`false`
+  const zapisy = await sql<{ match_id: string; player_id: string; nazwa: string | null; zaplacone: boolean; wyslane: boolean }[]>`
+    select r.match_id, r.player_id, p.full_name as nazwa, coalesce(r.is_paid, false) as zaplacone, ${kolWyslane} as wyslane
     from match_registrations r
     join players p on p.id = r.player_id
     where r.match_id = any(${mecze.map((m) => m.id)}::uuid[])
@@ -105,7 +109,7 @@ export async function pobierzMeczePulpitu(idGracza: string): Promise<MeczPulpitu
   for (const z of zapisy) {
     const lista = wgMeczu.get(z.match_id) ?? []
     // Drugi zapis tej samej osoby (stary kod potrafił je wstawić) pomijamy, żeby nie zajmował miejsca.
-    if (!lista.some((x) => x.id === z.player_id)) lista.push({ id: z.player_id, nazwa: z.nazwa?.trim() || "Zawodnik", zaplacone: z.zaplacone, ja: z.player_id === idGracza })
+    if (!lista.some((x) => x.id === z.player_id)) lista.push({ id: z.player_id, nazwa: z.nazwa?.trim() || "Zawodnik", zaplacone: z.zaplacone, wyslane: z.wyslane && !z.zaplacone, ja: z.player_id === idGracza })
     wgMeczu.set(z.match_id, lista)
   }
 

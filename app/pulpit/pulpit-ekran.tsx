@@ -15,11 +15,13 @@
  *   nie pokazywał bzdur. „Dziś/jutro” i zakresy terminarza liczone w strefie Europe/Warsaw.
  * - Kliknięcie wiersza terminarza otwiera szczegóły meczu (components/vm/szczegoly-meczu.tsx);
  *   otwarty mecz jest w adresie jako ?mecz=<id>.
- * - Jeszcze nie ma: płacenia („Zapłać”) i zgłaszania nieobecności —
+ * - „Zapłać” przy rozegranym, nieopłaconym meczu prowadzi do /finanse?zaplac=<id> (okno płatności).
+ * - Jeszcze nie ma: zgłaszania nieobecności —
  *   wejdą w kolejnych krokach, dlatego tych przycisków tu nie ma.
  */
 import { useEffect, useMemo, useRef, useState } from "react"
-import { CalendarPlus, Check, ChevronDown, CircleAlert, Info, UserMinus, UserPlus } from "lucide-react"
+import Link from "next/link"
+import { CalendarPlus, Check, ChevronDown, CircleAlert, CreditCard, Info, UserMinus, UserPlus } from "lucide-react"
 import type { MeczPulpitu } from "@/lib/mecze"
 import { SkladBoisko } from "@/components/vm/sklad-boisko"
 import { SzczegolyMeczu } from "@/components/vm/szczegoly-meczu"
@@ -293,11 +295,12 @@ function WierszTerminarza({ m, pierwszy, przeszly, trwa, onPrzelacz, onOtworz }:
   const wSkladzie = m.sklad.find((z) => z.ja)
   let odznaka: [string, string, "ok" | "alert" | null]
   if (m.odwolany) odznaka = ["Odwołany", "bd-off", null]
-  else if (przeszly) odznaka = !wSkladzie ? ["Nieobecność", "bd-abs", null] : wSkladzie.zaplacone ? ["Opłacone", "bd-paid", "ok"] : ["Do zapłaty", "bd-due", "alert"]
+  else if (przeszly) odznaka = !wSkladzie ? ["Nieobecność", "bd-abs", null] : wSkladzie.zaplacone || m.skladka <= 0 ? ["Opłacone", "bd-paid", "ok"] : wSkladzie.wyslane ? ["Wpłata wysłana", "bd-sent", null] : ["Do zapłaty", "bd-due", "alert"]
   else if (m.moj === "sklad") odznaka = ["Zapisany", "bd-in", "ok"]
   else if (m.moj === "rezerwa") odznaka = ["Rezerwa R" + (m.rezerwa.findIndex((z) => z.ja) + 1), "bd-res", null]
   else odznaka = ["Niezapisany", "bd-none", null]
   const mozna = !m.odwolany && !przeszly && !m.rozliczony
+  const doZaplaty = !m.odwolany && przeszly && !!wSkladzie && !wSkladzie.zaplacone && !wSkladzie.wyslane && m.skladka > 0
   const tglTxt = moj ? "Wypisz się" : m.sklad.length >= m.pojemnosc ? "Zapisz się na rezerwę" : "Zapisz się"
   const dl = WD[w] + " " + fmtD(m.data)
 
@@ -324,6 +327,10 @@ function WierszTerminarza({ m, pierwszy, przeszly, trwa, onPrzelacz, onOtworz }:
           <button type="button" className={`tgl sm ${moj ? "tgl-out" : "tgl-in"}`} onClick={onPrzelacz} disabled={trwa} aria-label={`${tglTxt}: ${dl}`}>
             {trwa ? "…" : tglTxt}
           </button>
+        ) : doZaplaty ? (
+          <Link href={`/finanse?zaplac=${m.id}`} className="b1" style={{ height: 40 }} aria-label={`Zapłać za mecz ${dl}`}>
+            Zapłać<span className="bw" style={{ width: 32, height: 32 }}><CreditCard className="i" aria-hidden="true" /></span>
+          </Link>
         ) : m.odwolany ? (
           <button type="button" className="tgl sm dis" disabled aria-label="Mecz odwołany, zapis jest niedostępny"><span>Zapisz się</span></button>
         ) : (

@@ -14,10 +14,11 @@
  *   obiekt meczu po każdej zmianie, więc lista od razu pokazuje nowy skład.
  * - Esc i tło zamykają okno, fokus trafia na „Zamknij”, a po zamknięciu wraca na wiersz terminarza.
  * - Przy rozegranym meczu pod listą jest głosowanie na MVP (components/vm/glosowanie-mvp.tsx).
- * - Jeszcze nie ma: „Zapłać” (ekran finansów) — kolejny krok.
+ * - „Zapłać” (rozegrany, nieopłacony mecz) prowadzi do /finanse?zaplac=<id> — tam jest okno płatności.
  */
 import { useEffect, useRef, useState } from "react"
-import { Banknote, CalendarPlus, Clock, Info, Send, UserMinus, UserPlus, X } from "lucide-react"
+import Link from "next/link"
+import { ArrowRight, Banknote, CalendarPlus, Clock, Info, Send, UserMinus, UserPlus, X } from "lucide-react"
 import type { MeczPulpitu } from "@/lib/mecze"
 import { GlosowanieMvp } from "./glosowanie-mvp"
 import { ListaSkladu } from "./sklad-boisko"
@@ -70,6 +71,8 @@ export function SzczegolyMeczu({ mecz: m, najblizszy, przeszly, trwa, onPrzelacz
   const aktywny = !m.odwolany && !przeszly && !m.rozliczony
   const tglTxt = moj ? "Wypisz się" : m.sklad.length >= m.pojemnosc ? "Zapisz się na rezerwę" : "Zapisz się"
   const oplaceni = m.sklad.filter((z) => z.zaplacone).length
+  const ja = m.sklad.find((z) => z.ja)
+  const doZaplaty = przeszly && !m.odwolany && !!ja && !ja.zaplacone && !ja.wyslane && m.skladka > 0
   const tytul = tytulMeczu(m)
 
   return (
@@ -115,6 +118,15 @@ export function SzczegolyMeczu({ mecz: m, najblizszy, przeszly, trwa, onPrzelacz
             <p className="mut" style={{ margin: 0, fontSize: 14, display: "flex", gap: 8, alignItems: "flex-start" }}>
               <Clock className="i" aria-hidden="true" style={{ marginTop: 3 }} />{uwaga}
             </p>
+            {doZaplaty ? (
+              <div className="hact">
+                <Link href={`/finanse?zaplac=${m.id}`} className="b1">
+                  Zapłać {zl(m.skladka)} zł<span className="bw"><ArrowRight className="i" aria-hidden="true" /></span>
+                </Link>
+              </div>
+            ) : przeszly && ja?.wyslane && !ja.zaplacone ? (
+              <p className="mut" style={{ margin: 0, fontSize: 14 }}>Twoja wpłata czeka na potwierdzenie administratora.</p>
+            ) : null}
             {aktywny ? (
               <div className="hact">
                 <button type="button" className={`tgl ${moj ? "tgl-out" : "tgl-in"}`} onClick={onPrzelacz} disabled={trwa} aria-live="polite">

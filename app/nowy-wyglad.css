@@ -766,6 +766,82 @@
   .vm .cdb .num{font-size:18px}
 }
 
+/* ── Finanse zawodnika: okres, kafelki, wykres z monet, sposoby płatności, historia, okno „Zapłać” (z prototypu) ── */
+.vm .vhd{display:flex;align-items:center;flex-wrap:wrap;gap:12px 16px;margin-bottom:20px}
+.vm .fdl{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--tx2)}
+.vm .fdl .in{width:auto;height:40px}
+.vm .ferr{flex:1 1 100%;margin:0;font-size:14px;color:var(--bad)}
+.vm .frow{display:flex;flex-wrap:wrap;gap:20px;margin-top:20px;align-items:stretch}
+.vm .fchart{flex:2 1 520px;min-width:0;padding:24px}
+.vm .fmeth{flex:1 1 300px;min-width:0;padding:24px;display:flex;flex-direction:column;gap:14px}
+.vm .fchh{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 14px;margin-bottom:18px}
+.vm .fleg{display:flex;gap:14px;margin-left:auto;font-size:13px;color:var(--tx2)}
+.vm .fleg>span{display:inline-flex;align-items:center;gap:6px}
+.vm .fbl{position:absolute;left:50%;bottom:-24px;transform:translateX(-50%);font-size:12px;color:var(--tx3);white-space:nowrap}
+.vm .ftip{position:absolute;left:50%;top:0;z-index:3;transform:translate(-50%,calc(-100% - 6px));padding:6px 10px;border-radius:8px;background:var(--tbg);color:var(--tfg);font-size:13px;white-space:nowrap;pointer-events:none}
+.vm .fempty{margin:0;padding:40px 0;text-align:center;color:var(--tx3)}
+.vm .fmi{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding-top:14px;border-top:1px solid var(--ln)}
+.vm .fmt{display:flex;flex-direction:column;gap:2px;flex:1 1 150px;min-width:0}
+.vm .fmv{display:flex;flex-direction:column;flex:1 1 100%}
+.vm .fth{display:flex;align-items:baseline;gap:14px;padding:18px 20px 6px}
+.vm .fhr{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.vm .fpw{position:relative}
+.vm .fsel{display:inline-flex;align-items:center;gap:6px;height:44px;padding:0 12px 0 14px;border:1px solid var(--ln2);border-radius:8px;background:var(--sf);font-size:15px;font-weight:500;color:var(--tx2);white-space:nowrap;transition:background-color .15s,border-color .15s,color .15s}
+.vm .fsel:hover,.vm .fsel[aria-expanded=true]{background:var(--sk);border-color:var(--tx3);color:var(--tx)}
+.vm .fsel svg{color:var(--tx3);transition:transform .18s ease}
+.vm .fsel[aria-expanded=true] svg{transform:rotate(180deg)}
+.vm .fpop{left:auto;right:0;width:340px}
+.vm .fpop .rpl{width:128px}
+.vm .fcu{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:-6px 0 18px}
+.vm .fcoins{display:flex;align-items:flex-end;gap:6px;min-height:190px;padding-top:8px}
+.vm .fcs{position:relative;display:flex;flex-direction:column;align-items:center;gap:8px;flex:1 1 0;min-width:0;max-width:120px;margin:0 auto;padding:8px 0 6px;border-radius:12px;transition:background-color .15s}
+.vm .fcs.on{background:var(--sk)}
+.vm .fcs .fbl{position:static;transform:none}
+.vm .fcv{font-size:13px;font-weight:500;color:var(--tx2);font-variant-numeric:tabular-nums;white-space:nowrap}
+.vm .cstk{display:flex;flex-direction:column-reverse;align-items:center}
+.vm .coin{display:block;width:64px;max-width:100%;height:30px;margin-bottom:-20px;overflow:visible}
+.vm .coin:first-child{margin-bottom:0}
+.vm .coin .ce,.vm .coin .cb{fill:#B7800F}
+.vm .coin .ct{fill:#F5C542}
+.vm .coin .cr{fill:none;stroke:#D9A520;stroke-width:1.4}
+.vm .coin .cs{fill:none;stroke:none}
+.vm .coin.sent .ce,.vm .coin.sent .cb{fill:#D9B865}
+.vm .coin.sent .ct{fill:#FBE3A0}
+.vm .coin.due .ce,.vm .coin.due .ct{fill:var(--sf);stroke:var(--bad);stroke-width:1.4;stroke-dasharray:3 2.5}
+.vm .coin.due .cb{fill:var(--sf)}
+.vm .coin.due .cs{stroke:var(--bad);stroke-width:1.4;stroke-dasharray:3 2.5}
+.vm .coin.due .cr{display:none}
+.vm .fcoins .coin{animation:.55s cubic-bezier(.3,.7,.4,1) both;animation-delay:calc(var(--i) * 60ms)}
+.vm .fcoins.ka .coin{animation-name:coinA}
+.vm .fcoins.kb .coin{animation-name:coinB}
+.vm .lgc{width:22px;height:13px;overflow:visible}
+.vm .lgc .ce,.vm .lgc .cb{fill:#B7800F}
+.vm .lgc .ct{fill:#F5C542}
+.vm .lgc.due .ce,.vm .lgc.due .ct{fill:var(--sf);stroke:var(--bad);stroke-width:1.2;stroke-dasharray:2 1.6}
+.vm .fpd{width:min(640px,100%);display:flex;flex-direction:column;gap:16px;padding:32px;background:var(--sf);border:1px solid var(--ln);border-radius:24px;box-shadow:0 30px 60px -30px var(--drop)}
+@keyframes coinA{0%{transform:translateY(-46px);opacity:0}55%{opacity:1}78%{transform:translateY(2px)}100%{transform:none}}
+@keyframes coinB{0%{transform:translateY(-46px);opacity:0}55%{opacity:1}78%{transform:translateY(2px)}100%{transform:none}}
+.vm .fkaf{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:16px}
+.vm .fhist{display:grid;grid-template-columns:minmax(0,1.2fr) 90px minmax(0,1.8fr) 160px;gap:16px;align-items:center;padding:12px 20px}
+.vm .fhist.rw{min-height:64px}
+.vm .fhw{overflow-x:auto}
+.vm .fht{min-width:760px}
+/* Telefon: zamiast przewijania w bok każdy wiersz w dwóch liniach (mecz + kwota, status + akcja),
+   żeby status i przycisk „Zapłać” były widoczne bez przesuwania tabeli. */
+@media (max-width: 760px) {
+  .vm .fht{min-width:0}
+  .vm .fhist.lbl{display:none}
+  .vm .fhist{grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;padding:14px 20px}
+}
+@media (max-width: 900px) {
+  .vm .vhd .fhr{width:100%}
+  .vm .fpop{right:auto;left:0;width:min(340px,calc(100vw - 48px))}
+  .vm .fkaf .num{font-size:36px!important}
+  .vm .fchart,.vm .fmeth{padding:20px 16px}
+  .vm .fpd{padding:24px 20px;border-radius:20px}
+  .vm .fpd .hh{font-size:24px!important}
+}
+
 @media (prefers-reduced-motion: reduce) {
   .vm *, .vm *::before, .vm *::after { animation: none !important; transition: none !important; }
 }
