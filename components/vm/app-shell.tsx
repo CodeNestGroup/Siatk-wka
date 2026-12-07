@@ -9,7 +9,7 @@
  * a na telefonie dolny pasek zakładek zamiast zakładek w nagłówku.
  * Eksportuje: AppShell, typ WynikWyszukiwania.
  * Props: `children` (treść ekranu), `aktywna` (wymuszenie zakładki; domyślnie z adresu),
- * `szukaj` (funkcja dająca wyniki z danych ekranu, np. mecze i zawodnicy — łączone z listą
+ * `tryb` ("admin" = zakładki panelu admina z ZAKLADKI_ADMIN), `szukaj` (funkcja dająca wyniki z danych ekranu, np. mecze i zawodnicy — łączone z listą
  * sekcji), `licznikOgloszen` (liczba nowych ogłoszeń przy zakładce), `gracz` (tylko dla
  * strony podglądu — zastępuje sesję z localStorage), `tlo` (rysunek hali, domyślnie włączony;
  * użytkownik może go wyłączyć w Ustawieniach — localStorage KLUCZ_TLA, zdarzenie ZDARZENIE_TLA).
@@ -17,6 +17,7 @@
  * Uwagi: układ i zachowanie jak w prototypie — nagłówek chowa się przy przewijaniu w dół
  * i wraca przy przewijaniu w górę, wyszukiwarka otwiera się jako panel pod nagłówkiem
  * (Esc zamyka, strzałki + Enter wybierają wynik). Ustawienia i wylogowanie są w menu konta.
+ * Admin widzi przełącznik Zawodnik/Admin (na telefonie ukryty — wtedy link w menu konta).
  * Prototyp nie miał widoku na telefon; dolny pasek (jak w obecnej appce) dopasowano w tym
  * samym stylu. Zakładki prowadzą na obecne adresy, więc do czasu przepisania danego ekranu
  * otwiera się jego stara wersja.
@@ -24,13 +25,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
-import { ArrowRight, BarChart3, CalendarDays, CreditCard, LogOut, Megaphone, Search, Settings2, User, Users, Wallet, X, type LucideIcon } from "lucide-react"
+import { ArrowRight, BarChart3, CalendarDays, CreditCard, LayoutDashboard, LogOut, Megaphone, Search, Settings2, User, Users, Wallet, X, type LucideIcon } from "lucide-react"
 import { EscoLogo } from "./esco-logo"
 import { Awatar, ToastProvider, useBlokadaPrzewijania } from "./ui"
 import { czyAdmin, nazwaGracza, useSesja, type SesjaGracza } from "./use-sesja"
 import { fuzzySearchMatch, normalizeSearchText } from "@/lib/utils"
 
-type KluczZakladki = "mecze" | "zawodnicy" | "ogloszenia" | "finanse" | "statystyki"
+type KluczZakladki = "mecze" | "zawodnicy" | "ogloszenia" | "finanse" | "statystyki" | "admin"
 
 /** Klucz localStorage i zdarzenie przełącznika „Grafika hali w tle” (Ustawienia → Wygląd). Wygoda jednej przeglądarki, jak motyw. */
 export const KLUCZ_TLA = "vm_tlo"
@@ -44,9 +45,15 @@ const ZAKLADKI: { k: KluczZakladki; l: string; href: string; ikona: LucideIcon }
   { k: "statystyki", l: "Statystyki", href: "/statystyki", ikona: BarChart3 },
 ]
 
-function zakladkaZAdresu(sciezka: string): KluczZakladki | null {
+// Zakładki panelu admina — tylko ekrany, które już istnieją w nowym wyglądzie (reszta ukryta do czasu).
+const ZAKLADKI_ADMIN: typeof ZAKLADKI = [
+  { k: "admin", l: "Pulpit", href: "/admin", ikona: LayoutDashboard },
+]
+
+function zakladkaZAdresu(sciezka: string, lista: typeof ZAKLADKI): KluczZakladki | null {
   if (sciezka === "/") return "mecze"
-  return ZAKLADKI.find((z) => z.href !== "/" && sciezka.startsWith(z.href))?.k ?? null
+  // Pulpit admina tylko pod dokładnym adresem — inaczej łapałby każdą podstronę /admin/….
+  return lista.find((z) => z.href !== "/" && (z.href === "/admin" ? sciezka === z.href : sciezka.startsWith(z.href)))?.k ?? null
 }
 
 // ───────── Wyszukiwarka ─────────
@@ -257,6 +264,7 @@ export function AppShell({
   licznikOgloszen = 0,
   gracz: graczPodgladu,
   tlo = true,
+  tryb = "zawodnik",
 }: {
   children: ReactNode
   aktywna?: KluczZakladki | null
@@ -264,12 +272,15 @@ export function AppShell({
   licznikOgloszen?: number
   gracz?: SesjaGracza
   tlo?: boolean
+  tryb?: "zawodnik" | "admin"
 }) {
   const sciezka = usePathname()
   const sesja = useSesja()
   const gracz = graczPodgladu ?? sesja.gracz
   const wczytano = !!graczPodgladu || sesja.wczytano
-  const biezaca = aktywna === undefined ? zakladkaZAdresu(sciezka) : aktywna
+  const admin = tryb === "admin"
+  const zakladki = admin ? ZAKLADKI_ADMIN : ZAKLADKI
+  const biezaca = aktywna === undefined ? zakladkaZAdresu(sciezka, zakladki) : aktywna
 
   const [szukajOtwarte, setSzukajOtwarte] = useState(false)
   const [menuKonta, setMenuKonta] = useState(false)
@@ -324,14 +335,14 @@ export function AppShell({
 
         <header className={`hdr ${schowany && !szukajOtwarte ? "hid" : ""}`} onFocus={() => setSchowany(false)} onKeyDown={(e) => { if (e.key === "Escape") setMenuKonta(false) }}>
           <div className="hdri">
-            <Link href="/" className="brand" aria-label="ESCO VolleyManager, strona główna">
+            <Link href={admin ? "/admin" : "/"} className="brand" aria-label={admin ? "ESCO VolleyManager, panel admina: pulpit" : "ESCO VolleyManager, strona główna"}>
               <span className="brlogo"><EscoLogo /></span>
               <span className="brsep" aria-hidden="true" />
               <span className="brtx"><b>VOLLEY</b>MANAGER</span>
             </Link>
 
-            <nav className="hnav" aria-label="Główna nawigacja">
-              {ZAKLADKI.map((z) => (
+            <nav className="hnav" aria-label={admin ? "Sekcje panelu admina" : "Główna nawigacja"}>
+              {zakladki.map((z) => (
                 <Link key={z.k} href={z.href} className={`nl ${biezaca === z.k ? "on" : ""}`} aria-current={biezaca === z.k ? "page" : undefined}>
                   {z.l}
                   {z.k === "ogloszenia" && licznikOgloszen > 0 ? <span className="nlb" aria-label={`${licznikOgloszen} nowe`}>{licznikOgloszen}</span> : null}
@@ -351,6 +362,13 @@ export function AppShell({
                 <Search className="i i20" aria-hidden="true" />
               </button>
 
+              {czyAdmin(gracz) ? (
+                <div role="group" aria-label="Widok aplikacji" className="seg hseg">
+                  {admin ? <Link href="/pulpit" className="sg">Zawodnik</Link> : <span className="sg on" aria-current="page">Zawodnik</span>}
+                  {admin ? <span className="sg on" aria-current="page">Admin</span> : <Link href="/admin" className="sg">Admin</Link>}
+                </div>
+              ) : null}
+
               {gracz ? (
                 <div style={{ position: "relative" }}>
                   <button type="button" className="ub" aria-label={`Konto: ${nazwa}`} aria-expanded={menuKonta} aria-haspopup="true" onClick={() => { setSzukajOtwarte(false); setMenuKonta((v) => !v) }}>
@@ -362,6 +380,15 @@ export function AppShell({
                         <span style={{ fontWeight: 500 }}>{nazwa}</span>
                         <span className="ddd">{gracz.email ?? (czyAdmin(gracz) ? "Administrator" : "Zawodnik")}</span>
                       </div>
+                      {czyAdmin(gracz) ? (
+                        <Link href={admin ? "/pulpit" : "/admin"} className="ddi" onClick={() => setMenuKonta(false)}>
+                          <LayoutDashboard className="i i18" aria-hidden="true" style={{ color: "var(--tx3)" }} />
+                          <span className="ddl">
+                            <span className="ddt">{admin ? "Widok zawodnika" : "Panel admina"}</span>
+                            <span className="ddd">{admin ? "Mecze, zapisy i płatności" : "Zarządzanie meczami i zawodnikami"}</span>
+                          </span>
+                        </Link>
+                      ) : null}
                       <Link href="/ustawienia" className="ddi" onClick={() => setMenuKonta(false)}>
                         <Settings2 className="i i18" aria-hidden="true" style={{ color: "var(--tx3)" }} />
                         <span className="ddl">
@@ -389,8 +416,9 @@ export function AppShell({
 
         <main className="vmain">{children}</main>
 
-        <nav className="bnav" aria-label="Główna nawigacja">
-          {ZAKLADKI.map((z) => {
+        {/* Jedna zakładka (panel admina na start) nie potrzebuje dolnego paska. */}
+        {zakladki.length > 1 ? <nav className="bnav" aria-label={admin ? "Sekcje panelu admina" : "Główna nawigacja"}>
+          {zakladki.map((z) => {
             const Ikona = z.ikona
             return (
               <Link key={z.k} href={z.href} className={`bni ${biezaca === z.k ? "on" : ""}`} aria-current={biezaca === z.k ? "page" : undefined}>
@@ -400,7 +428,7 @@ export function AppShell({
               </Link>
             )
           })}
-        </nav>
+        </nav> : null}
       </ToastProvider>
     </div>
   )

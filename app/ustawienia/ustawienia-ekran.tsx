@@ -13,10 +13,11 @@
  * - Względem prototypu (ustalone z Mateuszem): bez zdjęcia profilowego (brak kolumny w bazie),
  *   tylko 2 przełączniki powiadomień, które mają kolumny, za to dodatkowy przełącznik
  *   „Powiadomienia na tym urządzeniu” (subskrypcja Web Push — bez niej telefon nic nie dostanie);
- *   karta „Administracja” ukryta do czasu nowego panelu admina.
+ *   karta „Administracja” widoczna tylko dla admina, prowadzi do /admin.
  * - Po zapisie profilu wysyłamy zdarzenie ZDARZENIE_SESJI, żeby nagłówek odświeżył imię.
  */
 import { useEffect, useRef, useState } from "react"
+import Link from "next/link"
 import { Check, Circle, CircleAlert, CircleCheck, Download, X } from "lucide-react"
 import type { Ustawienia } from "@/lib/ustawienia"
 import { BLAD_MAILA, MAIL, REGULY_HASLA } from "@/lib/reguly-hasla"
@@ -263,6 +264,16 @@ export function UstawieniaEkran({ poczatkowe, idGracza }: { poczatkowe: Ustawien
           <div className="num" style={{ fontSize: 40, lineHeight: 1 }}>{zl(poczatkowe.depozyt)}</div>
           <button type="button" className="b2" onClick={csv} disabled={!poczatkowe.mecze.length}><Download className="i" aria-hidden="true" />Moje statystyki (.csv)</button>
         </section>
+
+        {poczatkowe.admin ? (
+          <section className="card" aria-labelledby="u6" style={{ padding: 24, display: "flex", alignItems: "center", gap: "16px 24px", flexWrap: "wrap" }}>
+            <div style={{ flex: "1 1 200px" }}>
+              <h3 id="u6" className="h3">Administracja</h3>
+              <p className="mut" style={{ margin: "4px 0 0", fontSize: 14 }}>Mecze, kolejka powołań, ogłoszenia i kasa zespołu.</p>
+            </div>
+            <Link href="/admin" className="pillb">Otwórz panel admina</Link>
+          </section>
+        ) : null}
       </div>
     </>
   )
