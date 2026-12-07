@@ -7,7 +7,7 @@
  * to boisko: 12 miejsc (zajęte = biała koszulka, Ty = zielona, wolne = przerywana) i do 4 rezerwowych
  * na ławce. Drugi panel to lista zawodników w dwóch kolumnach. Przełącza się strzałkami,
  * kropkami albo przesunięciem palca; kliknięcie koszulki pokazuje tę osobę na liście.
- * Eksportuje: SkladBoisko({ mecz }), ListaSkladu({ mecz, etykieta, podswietl?, listaRef?, platnosci? }).
+ * Eksportuje: SkladBoisko({ mecz }), ListaSkladu({ mecz, etykieta, podswietl?, listaRef?, platnosci?, mvp? }).
  * Używany przez: app/pulpit/pulpit-ekran.tsx, components/vm/szczegoly-meczu.tsx (sama lista).
  * Uwagi: geometria (rzut, pozycje miejsc i ławki) 1:1 z prototypu. Zawodnik #k stoi na miejscu k —
  * kolejność wg kolejności zapisu, jak w lib/mecze.ts. Boisko tylko dla meczów na 12 osób;
@@ -201,9 +201,9 @@ export function SkladBoisko({ mecz }: { mecz: MeczPulpitu }) {
 /**
  * Lista składu: miejsca 1…pojemność (wolne jako „Wolne miejsce”), potem nagłówek i rezerwa R1…Rn.
  * Dwie kolumny wypełniane z góry na dół (jak w prototypie). `platnosci` — przy rozegranym meczu
- * obok nazwiska znaczek „Opłacone” / „Niezapłacone”. Używana w karcie pulpitu i w szczegółach meczu.
+ * obok nazwiska znaczek „Opłacone” / „Niezapłacone”; `mvp` — id lidera głosowania (podpis „MVP meczu”). Używana w karcie pulpitu i w szczegółach meczu.
  */
-export function ListaSkladu({ mecz, etykieta, podswietl = "", listaRef, platnosci = false }: { mecz: MeczPulpitu; etykieta: string; podswietl?: string; listaRef?: RefObject<HTMLDivElement | null>; platnosci?: boolean }) {
+export function ListaSkladu({ mecz, etykieta, podswietl = "", listaRef, platnosci = false, mvp = null }: { mecz: MeczPulpitu; etykieta: string; podswietl?: string; listaRef?: RefObject<HTMLDivElement | null>; platnosci?: boolean; mvp?: string | null }) {
   const wiersze: { klucz: string; cel: string; n: string; z: ZawodnikWSkladzie | null; cls: string; jc: string; naglowek?: string; rez?: boolean }[] = []
   for (let k = 0; k < mecz.pojemnosc; k++) {
     const z = mecz.sklad[k] ?? null
@@ -228,7 +228,7 @@ export function ListaSkladu({ mecz, etykieta, podswietl = "", listaRef, platnosc
             ) : (
               <>
                 <span className="av sm"><span className="avi">{inicjaly(w.z.nazwa)}</span></span>
-                <span className="trn"><b>{w.z.nazwa}</b>{w.z.ja ? <small>Ty</small> : null}</span>
+                <span className="trn"><b>{w.z.nazwa}</b>{w.z.ja ? <small>{mvp === w.z.id && !w.rez ? "Ty · MVP meczu" : "Ty"}</small> : mvp === w.z.id && !w.rez ? <small>MVP meczu</small> : null}</span>
                 {platnosci && !w.rez ? (
                   w.z.zaplacone
                     ? <CircleCheck className="i ok" role="img" aria-label="Opłacone" />

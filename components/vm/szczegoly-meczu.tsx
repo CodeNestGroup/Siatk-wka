@@ -6,18 +6,20 @@
  * Co to jest: okno z prototypu (Main.dc.html, „md”): po lewej karta meczu (rodzaj, tytuł, data,
  * hala z mapą, składka, miejsca, uwaga o zapisach, zapis/wypis, kalendarz, WhatsApp), po prawej
  * „Skład główny” z listą miejsc i rezerwą. Przy rozegranym meczu lista pokazuje, kto zapłacił,
- * a nad nią podsumowanie składek; przy odwołanym zamiast listy jest informacja.
+ * a nad nią podsumowanie składek, pod nią głosowanie na MVP; przy odwołanym zamiast listy jest informacja.
  * Eksportuje: SzczegolyMeczu({ mecz, najblizszy, przeszly, trwa, onPrzelacz, onZamknij }).
  * Używany przez: app/pulpit/pulpit-ekran.tsx (kliknięcie wiersza terminarza, ?mecz=<id>).
  * Uwagi:
  * - Zapis/wypis robi rodzic (ten sam przelacz co w karcie i terminarzu) — okno dostaje świeży
  *   obiekt meczu po każdej zmianie, więc lista od razu pokazuje nowy skład.
  * - Esc i tło zamykają okno, fokus trafia na „Zamknij”, a po zamknięciu wraca na wiersz terminarza.
- * - Jeszcze nie ma: „Zapłać” (ekran finansów) i głosowania na MVP — kolejne kroki.
+ * - Przy rozegranym meczu pod listą jest głosowanie na MVP (components/vm/glosowanie-mvp.tsx).
+ * - Jeszcze nie ma: „Zapłać” (ekran finansów) — kolejny krok.
  */
 import { useEffect, useRef, useState } from "react"
 import { Banknote, CalendarPlus, Clock, Info, Send, UserMinus, UserPlus, X } from "lucide-react"
 import type { MeczPulpitu } from "@/lib/mecze"
+import { GlosowanieMvp } from "./glosowanie-mvp"
 import { ListaSkladu } from "./sklad-boisko"
 import { useBlokadaPrzewijania } from "./ui"
 import { MONG, WD, godziny, krotkieMiejsce, mapy, plikIcs, tekstSkladu, tytulMeczu, zl } from "./mecz-format"
@@ -34,6 +36,7 @@ type Props = {
 export function SzczegolyMeczu({ mecz: m, najblizszy, przeszly, trwa, onPrzelacz, onZamknij }: Props) {
   const zamknij = useRef<HTMLButtonElement>(null)
   const [info, setInfo] = useState(false)
+  const [lider, setLider] = useState<string | null>(null)
   useBlokadaPrzewijania(true)
 
   // Esc nasłuchujemy na dokumencie, nie na oknie: przycisk zapisu jest na chwilę wyłączany
@@ -153,7 +156,7 @@ export function SzczegolyMeczu({ mecz: m, najblizszy, przeszly, trwa, onPrzelacz
               </p>
             ) : (
               <div className="mtab">
-                <ListaSkladu mecz={m} etykieta="Lista zawodników" platnosci={przeszly} />
+                <ListaSkladu mecz={m} etykieta="Lista zawodników" platnosci={przeszly} mvp={lider} />
                 <div className="leg" aria-hidden="true">
                   <span><i className="lg me" />Ty</span>
                   <span><i className="lg pl" />Zajęte miejsce</span>
@@ -162,6 +165,7 @@ export function SzczegolyMeczu({ mecz: m, najblizszy, przeszly, trwa, onPrzelacz
                 </div>
               </div>
             )}
+            {przeszly && !m.odwolany ? <GlosowanieMvp idMeczu={m.id} onLider={setLider} /> : null}
           </section>
         </div>
       </div>

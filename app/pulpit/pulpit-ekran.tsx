@@ -15,7 +15,7 @@
  *   nie pokazywał bzdur. „Dziś/jutro” i zakresy terminarza liczone w strefie Europe/Warsaw.
  * - Kliknięcie wiersza terminarza otwiera szczegóły meczu (components/vm/szczegoly-meczu.tsx);
  *   otwarty mecz jest w adresie jako ?mecz=<id>.
- * - Jeszcze nie ma: płacenia („Zapłać”), zgłaszania nieobecności i głosowania na MVP —
+ * - Jeszcze nie ma: płacenia („Zapłać”) i zgłaszania nieobecności —
  *   wejdą w kolejnych krokach, dlatego tych przycisków tu nie ma.
  */
 import { useEffect, useMemo, useRef, useState } from "react"
