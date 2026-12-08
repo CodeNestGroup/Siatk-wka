@@ -4,8 +4,10 @@
  * Co to jest: zapytania SQL do pulpitu (lista meczów ze składami) oraz zapis i wypis zawodnika
  * w transakcji. Jedyne miejsce, które w nowej wersji zmienia `match_registrations`.
  * Eksportuje: typy MeczPulpitu/ZawodnikWSkladzie, pobierzMeczePulpitu(idGracza),
- * zapiszNaMecz(idMeczu, idGracza), wypiszZMeczu(idMeczu, idGracza), BladZapisu.
- * Używany przez: app/api/pulpit/route.ts, app/api/mecze/[id]/zapis/route.ts, app/pulpit/page.tsx.
+ * zapiszNaMecz(idMeczu, idGracza), wypiszZMeczu(idMeczu, idGracza), zglosNieobecnosc(idMeczu, idGracza),
+ * cofnijNieobecnosc(idMeczu, idGracza), BladZapisu.
+ * Używany przez: app/api/pulpit/route.ts, app/api/mecze/[id]/zapis/route.ts,
+ * app/api/mecze/nieobecnosc/route.ts, app/pulpit/page.tsx.
  * Uwagi (reguły przeniesione ze starego kodu, starej appki (usunięty components/dashboard/match-detail.tsx)):
  * - Skład = pierwsze `capacity` zapisów wg created_at, reszta to rezerwa.
  * - Zapis do składu z wystarczającym depozytem od razu go zużywa (paid_from_credit + wpis -składka
@@ -17,10 +19,13 @@
  *   (pg_advisory_xact_lock) — dwa szybkie kliknięcia nie wstawią dwóch wierszy i nie przepełnią składu.
  * - „Odwołany” rozpoznajemy po nazwie statusu (w bazie id 2 „Odwołany”), tak jak isMatchCancelled
  *   w lib/data.ts. Zapis/wypis możliwy do rozpoczęcia meczu (czas Europe/Warsaw).
+ * - Nieobecność (tabela match_absences, supabase/nieobecnosci-migration.sql): zgłoszenie wypisuje
+ *   z meczu (ze zwrotem depozytu jak wypis) i zostawia ślad dla admina; zapis na mecz je kasuje.
+ *   Bez tabeli w bazie `nieobecny` jest zawsze false, a zgłoszenie kończy się błędem 503.
  */
 import type postgres from "postgres"
 import { sql } from "@/lib/db"
-import { czyJestZgloszenie } from "@/lib/zgloszenia"
+import { czyJestNieobecnosc, czyJestZgloszenie } from "@/lib/zgloszenia"
 
 // wyslane: zawodnik zgłosił wpłatę („Oznacz jako wysłane”), admin jeszcze nie potwierdził (lib/finanse.ts).
 export type ZawodnikWSkladzie = { id: string; nazwa: string; zaplacone: boolean; wyslane: boolean; ja: boolean }
@@ -41,6 +46,7 @@ export type MeczPulpitu = {
   sklad: ZawodnikWSkladzie[]
   rezerwa: ZawodnikWSkladzie[]
   moj: "sklad" | "rezerwa" | null
+  nieobecny: boolean // zalogowany zgłosił nieobecność na ten mecz
 }
 
 export class BladZapisu extends Error {
@@ -105,6 +111,10 @@ export async function pobierzMeczePulpitu(idGracza: string): Promise<MeczPulpitu
     where r.match_id = any(${mecze.map((m) => m.id)}::uuid[])
     order by r.created_at nulls last, r.id
   `
+  const nieobecnosci = (await czyJestNieobecnosc())
+    ? await sql<{ match_id: string }[]>`select match_id from match_absences where player_id = ${idGracza} and match_id = any(${mecze.map((m) => m.id)}::uuid[])`
+    : []
+  const nieobecny = new Set(nieobecnosci.map((n) => n.match_id))
   const wgMeczu = new Map<string, ZawodnikWSkladzie[]>()
   for (const z of zapisy) {
     const lista = wgMeczu.get(z.match_id) ?? []
@@ -133,6 +143,7 @@ export async function pobierzMeczePulpitu(idGracza: string): Promise<MeczPulpitu
       sklad,
       rezerwa,
       moj: sklad.some((z) => z.ja) ? "sklad" : rezerwa.some((z) => z.ja) ? "rezerwa" : null,
+      nieobecny: nieobecny.has(m.id),
     }
   })
 }
@@ -153,8 +164,11 @@ async function meczDoZmiany(tx: Tx, idMeczu: string) {
 
 /** Zapis na mecz. Zwraca, gdzie trafił zawodnik i czy składkę pokrył depozyt. Powtórny zapis nic nie zmienia. */
 export async function zapiszNaMecz(idMeczu: string, idGracza: string) {
+  const zNieobecnoscia = await czyJestNieobecnosc()
   return sql.begin(async (tx) => {
     const m = await meczDoZmiany(tx, idMeczu)
+    // Zapis = „jednak będę”: zgłoszona wcześniej nieobecność na ten mecz przestaje obowiązywać.
+    if (zNieobecnoscia) await tx`delete from match_absences where match_id = ${idMeczu} and player_id = ${idGracza}`
     const zapisani = await tx<{ player_id: string }[]>`
       select player_id from match_registrations where match_id = ${idMeczu} order by created_at nulls last, id
     `
@@ -182,20 +196,38 @@ export async function zapiszNaMecz(idMeczu: string, idGracza: string) {
 
 /** Wypis z meczu. Gdy miejsce było opłacone depozytem — zwrot składki do depozytu. */
 export async function wypiszZMeczu(idMeczu: string, idGracza: string) {
+  return sql.begin(async (tx) => wypiszWTransakcji(tx, await meczDoZmiany(tx, idMeczu), idMeczu, idGracza))
+}
+
+async function wypiszWTransakcji(tx: Tx, m: WierszMeczu & { data_pl: string }, idMeczu: string, idGracza: string) {
+  const usuniete = await tx<{ paid_from_credit: boolean }[]>`
+    delete from match_registrations where match_id = ${idMeczu} and player_id = ${idGracza}
+    returning coalesce(paid_from_credit, false) as paid_from_credit
+  `
+  if (usuniete.length === 0) return { zwrot: false, usunieto: false }
+  const zwrot = usuniete.some((u) => u.paid_from_credit) && m.skladka > 0
+  if (zwrot) {
+    await tx`
+      insert into player_credit_ledger (player_id, amount, reason, match_id, created_by)
+      values (${idGracza}, ${m.skladka}, ${"Zwrot depozytu — wypisano z meczu " + m.data_pl}, ${idMeczu}, ${idGracza})
+    `
+  }
+  return { zwrot, usunieto: true }
+}
+
+/** Zgłoszenie nieobecności na mecz: wypis (jeśli był zapis, ze zwrotem depozytu) + ślad dla admina. */
+export async function zglosNieobecnosc(idMeczu: string, idGracza: string) {
+  if (!(await czyJestNieobecnosc())) throw new BladZapisu(503, "Zgłaszanie nieobecności nie jest jeszcze włączone.")
   return sql.begin(async (tx) => {
     const m = await meczDoZmiany(tx, idMeczu)
-    const usuniete = await tx<{ paid_from_credit: boolean }[]>`
-      delete from match_registrations where match_id = ${idMeczu} and player_id = ${idGracza}
-      returning coalesce(paid_from_credit, false) as paid_from_credit
-    `
-    if (usuniete.length === 0) return { zwrot: false }
-    const zwrot = usuniete.some((u) => u.paid_from_credit) && m.skladka > 0
-    if (zwrot) {
-      await tx`
-        insert into player_credit_ledger (player_id, amount, reason, match_id, created_by)
-        values (${idGracza}, ${m.skladka}, ${"Zwrot depozytu — wypisano z meczu " + m.data_pl}, ${idMeczu}, ${idGracza})
-      `
-    }
-    return { zwrot }
+    const { zwrot, usunieto } = await wypiszWTransakcji(tx, m, idMeczu, idGracza)
+    await tx`insert into match_absences (match_id, player_id) values (${idMeczu}, ${idGracza}) on conflict (match_id, player_id) do nothing`
+    return { wypisany: usunieto, zwrot }
   })
+}
+
+/** Cofnięcie zgłoszonej nieobecności (bez ponownego zapisu — ten robi zapiszNaMecz). */
+export async function cofnijNieobecnosc(idMeczu: string, idGracza: string) {
+  if (!(await czyJestNieobecnosc())) return
+  await sql`delete from match_absences where match_id = ${idMeczu} and player_id = ${idGracza}`
 }

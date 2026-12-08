@@ -1340,6 +1340,31 @@
 .vm .szk-karta { height: 110px; }
 @keyframes vmSzk { 0%, 100% { opacity: 1; } 50% { opacity: .5; } }
 
+/* Okno „Zgłoś nieobecność” (components/vm/okno-nieobecnosci.tsx) */
+.vm .abs{display:flex;flex-direction:column;gap:20px}
+.vm .absp{display:flex;flex-direction:column;gap:12px}
+.vm .absd{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.vm .absd label{display:flex;flex-direction:column;gap:6px}
+.vm .abss{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0}
+.vm .abss>div{padding:12px 14px;border:1px solid var(--ln);border-radius:14px;min-width:0}
+.vm .abss dd{margin:4px 0 0;font-size:20px;font-weight:600}
+.vm .abss dd.mut3{font-size:13px;font-weight:400;margin-top:2px}
+.vm .absl{display:flex;flex-direction:column;gap:8px;max-height:340px;overflow:auto}
+.vm .absm{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:14px;width:100%;padding:10px 14px;border:1px solid var(--ln);border-radius:14px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.vm .absm:hover:not(:disabled){border-color:var(--ln2)}
+.vm .absm:disabled{cursor:default;opacity:.7}
+.vm .absm.kp .absmt{opacity:.6}
+.vm .absdt{display:flex;align-items:center;gap:8px}
+.vm .absmt{display:flex;flex-direction:column;min-width:0;font-weight:600}
+.vm .absmt .mut3{font-size:13px;font-weight:400}
+.vm .absf{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px}
+.vm .absn{margin-top:16px}
+.vm .absn ul{margin:8px 0 0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:6px}
+@media (max-width:640px){
+  .vm .abss{grid-template-columns:1fr}
+  .vm .absf>*{flex:1 1 100%;justify-content:center}
+}
+
 @media (prefers-reduced-motion: reduce) {
   .vm *, .vm *::before, .vm *::after { animation: none !important; transition: none !important; }
 }

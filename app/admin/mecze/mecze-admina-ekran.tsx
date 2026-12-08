@@ -16,6 +16,7 @@
  * - Po zapisie API odsyła świeże dane, a router.refresh() odświeża licznik „Do rozliczenia”
  *   przy zakładce w AppShell.
  * - Na telefonie (jedna kolumna) wybór meczu przewija do jego szczegółów.
+ * - Pod składem: kto zgłosił nieobecność (MeczAdmina.nieobecni) — tylko do wglądu, zgłasza zawodnik.
  */
 import { useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
@@ -349,6 +350,14 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
                 onOsoby={(ids) => zmienSzkic({ osoby: ids })}
                 onPlatnosc={(id) => zmienSzkic({ niezaplacone: cur.niezaplacone.includes(id) ? cur.niezaplacone.filter((x) => x !== id) : cur.niezaplacone.concat([id]) })}
               />
+              {m0.nieobecni.length ? (
+                <div className="absn">
+                  <span className="lbl">Zgłoszona nieobecność · {m0.nieobecni.length}</span>
+                  <ul aria-label="Zawodnicy, którzy zgłosili nieobecność">
+                    {m0.nieobecni.map((o) => <li key={o.id} className="bd bd-abs">{o.nazwa}</li>)}
+                  </ul>
+                </div>
+              ) : null}
               {medit ? (
                 <div className="edft">
                   {st === "up" ? <button type="button" className="b2" onClick={() => setDlg({ k: "mcancel" })}>Odwołaj mecz</button> : null}

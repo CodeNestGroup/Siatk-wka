@@ -24,10 +24,13 @@
  *   tylko za gotówkę (opłaceni z depozytu są już policzeni w kasie przy doładowaniu).
  * - Tytuł bez wpisu zapisujemy jako datę (tak robił stary formularz — stara appka tego oczekuje);
  *   przy odczycie taki tytuł traktujemy jak pusty.
+ * - `nieobecni` = kto zgłosił nieobecność na mecz (match_absences, supabase/nieobecnosci-migration.sql);
+ *   bez tej tabeli lista jest pusta.
  */
 import type postgres from "postgres"
 import { sql } from "@/lib/db"
 import { BladZapisu, czyUuid } from "@/lib/mecze"
+import { czyJestNieobecnosc } from "@/lib/zgloszenia"
 import { sendPushToAll } from "@/lib/push-server"
 
 export const DOMYSLNA_HALA = "Hala Sportowa ESCO Jaworze"
@@ -47,6 +50,7 @@ export type MeczAdmina = {
   status: StatusMeczu
   powod: string | null // tylko odwołane z podanym powodem
   osoby: OsobaMeczu[] // w kolejności zapisów: pierwsze `pojemnosc` to skład, reszta rezerwa
+  nieobecni: { id: string; nazwa: string }[] // zgłosili, że nie będą (od najwcześniejszego zgłoszenia)
 }
 export type ZawodnikKreatora = { id: string; nazwa: string; kolejka: number | null } // kolejka = miejsce w stałym składzie
 export type SzablonMeczu = { id: string; dzien: number; start: string; koniec: string; hala: string; skladka: number; pojemnosc: number }
@@ -97,6 +101,16 @@ export async function pobierzDaneMeczowAdmina(): Promise<DaneMeczowAdmina> {
       group by 1, 2, 3, 4, 5, 6 order by max(m.date) desc limit 6`
   const [dzis] = await sql<{ d: string }[]>`select to_char((now() at time zone 'Europe/Warsaw')::date, 'YYYY-MM-DD') as d`
 
+  const nieobecnosci = (await czyJestNieobecnosc())
+    ? await sql<{ match_id: string; player_id: string; nazwa: string | null }[]>`
+        select a.match_id, a.player_id, coalesce(nullif(trim(p.full_name), ''), p.email) as nazwa
+        from match_absences a join players p on p.id = a.player_id join matches m on m.id = a.match_id
+        where m.date >= (now() at time zone 'Europe/Warsaw')::date - 366
+        order by a.created_at`
+    : []
+  const nieobecniWg = new Map<string, { id: string; nazwa: string }[]>()
+  for (const n of nieobecnosci) nieobecniWg.set(n.match_id, (nieobecniWg.get(n.match_id) ?? []).concat([{ id: n.player_id, nazwa: n.nazwa?.trim() || "Zawodnik" }]))
+
   const wgMeczu = new Map<string, OsobaMeczu[]>()
   for (const z of zapisy) {
     const lista = wgMeczu.get(z.match_id) ?? []
@@ -111,6 +125,7 @@ export async function pobierzDaneMeczowAdmina(): Promise<DaneMeczowAdmina> {
       status: m.odwolany ? "cancel" : m.rozpoczety ? (m.rozliczony ? "done" : "due") : "up",
       powod: m.odwolany ? m.powod?.match(/Powód: ([\s\S]+)$/)?.[1]?.trim() || null : null,
       osoby: wgMeczu.get(m.id) ?? [],
+      nieobecni: nieobecniWg.get(m.id) ?? [],
     })),
     zawodnicy: zawodnicy.map((z) => ({ id: z.id, nazwa: z.nazwa, kolejka: z.staly ? ++k : null })),
     hale: hale.map((h) => h.hala),
