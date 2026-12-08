@@ -1327,6 +1327,13 @@
 }
 @media (max-width:520px){.vm .szc2{padding:24px 20px}.vm .szhd .tkh.sm{font-size:30px}.vm .szc2 .zst .kv{font-size:22px}}
 
+/* Szkielet ekranu na czas wczytywania (components/vm/ladowanie-ekranu.tsx) */
+.vm .szk-ekran { display: flex; flex-direction: column; gap: 14px; padding-top: 8px; }
+.vm .szk { border-radius: 14px; background: color-mix(in srgb, currentColor 8%, transparent); animation: vmSzk 1.2s ease-in-out infinite; }
+.vm .szk-tytul { height: 28px; width: min(220px, 60%); border-radius: 8px; }
+.vm .szk-karta { height: 110px; }
+@keyframes vmSzk { 0%, 100% { opacity: 1; } 50% { opacity: .5; } }
+
 @media (prefers-reduced-motion: reduce) {
   .vm *, .vm *::before, .vm *::after { animation: none !important; transition: none !important; }
 }
