@@ -1447,6 +1447,13 @@
 .vm .rlist.full .trw{gap:10px}
 .vm .rlist.full .trw.hd{grid-column:1/-1;height:auto;padding-top:8px}
 
+/* Płynne przejście między zakładkami: treść ekranu (szkielet z loading.tsx i potem gotowy ekran)
+   wjeżdża lekko z dołu. Wypełnienie tylko „backwards”: po animacji .vmain nie trzyma transform
+   ani opacity — inaczej tworzyłby kontekst warstw i blok dla position:fixed, a okna i toasty
+   z ekranów (patrz komentarz przy .vmain) lądowałyby pod nagłówkiem. */
+.vm .vmain{animation:vmEkran .32s cubic-bezier(.2,.8,.2,1) backwards}
+@keyframes vmEkran{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+
 @media (prefers-reduced-motion: reduce) {
   .vm *, .vm *::before, .vm *::after { animation: none !important; transition: none !important; }
 }
