@@ -16,7 +16,7 @@
  * - Kliknięcie wiersza terminarza otwiera szczegóły meczu (components/vm/szczegoly-meczu.tsx);
  *   otwarty mecz jest w adresie jako ?mecz=<id>.
  * - „Zapłać” przy rozegranym, nieopłaconym meczu prowadzi do /finanse?zaplac=<id> (okno płatności).
- * - Nieobecność: „Zgłoś nieobecność” przy terminarzu otwiera okno z okresem (okno-nieobecnosci.tsx),
+ * - Nieobecność: „Zgłoś nieobecność” (czerwony tekst po prawej nad terminarzem) otwiera okno z okresem (okno-nieobecnosci.tsx),
  *   „Nie będę” w szczegółach meczu zgłasza jeden mecz (z karty najbliższego meczu usunięte). Wszystko idzie do
  *   /api/mecze/nieobecnosc; toast „Cofnij” kasuje zgłoszenie i zapisuje z powrotem na mecze, z których
  *   zgłoszenie wypisało (wtedy na koniec listy — przy pełnym składzie na rezerwę). Bez migracji
@@ -188,7 +188,7 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
               ))}
             </div>
             {nieobecnosci ? (
-              <button type="button" className="b2" onClick={() => setOknoNieob(true)}>
+              <button type="button" className="nieob-lk" onClick={() => setOknoNieob(true)}>
                 <CalendarX className="i" aria-hidden="true" />Zgłoś nieobecność
               </button>
             ) : null}
