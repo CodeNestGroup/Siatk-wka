@@ -12,6 +12,8 @@
  * - Ranking: kto zagrał w sezonie choć raz; w bieżącym sezonie także aktywni bez meczów (z zerem).
  * - „Składki” sezonu = suma składek opłaconych miejsc w składzie (gotówka lub z depozytu).
  * - Mecze bez season_id nie wchodzą do żadnego sezonu.
+ * - Zapytania po kolei, nie Promise.all: równoległe zapytania postgres.js przez pooler Supabase
+ *   (tryb transakcyjny) potrafiły zawiesić połączenia i cały serwer.
  */
 import { sql } from "@/lib/db"
 
@@ -31,29 +33,26 @@ export type SezonStat = {
 export type Statystyki = { sezony: SezonStat[]; ja: string }
 
 export async function pobierzStatystyki(idGracza: string): Promise<Statystyki> {
-  const [sezony, mecze, gracze] = await Promise.all([
-    sql<{ id: string; nazwa: string; od: string; zamkniety: string | null }[]>`
+  const sezony = await sql<{ id: string; nazwa: string; od: string; zamkniety: string | null }[]>`
       select id::text, coalesce(nullif(trim(name), ''), to_char(started_at, 'YYYY')) as nazwa,
         to_char(started_at, 'YYYY-MM-DD') as od, to_char(closed_at, 'YYYY-MM-DD') as zamkniety
-      from seasons order by started_at desc`,
-    sql<{ id: string; sezon: string; data: string; odwolany: boolean; rozegrany: boolean; skladka: number }[]>`
+      from seasons order by started_at desc`
+  const mecze = await sql<{ id: string; sezon: string; data: string; odwolany: boolean; rozegrany: boolean; skladka: number }[]>`
       select m.id::text, m.season_id::text as sezon, to_char(m.date, 'YYYY-MM-DD') as data,
         coalesce(s.name ilike '%odwo%', false) as odwolany,
         (m.date + coalesce(m.time_end, time '21:00')) <= (now() at time zone 'Europe/Warsaw') as rozegrany,
         coalesce(m.price_per_player, 0)::float8 as skladka
       from matches m left join matches_status s on s.id = m.status_id
       where m.season_id is not null
-      order by m.date, m.time_start nulls last, m.id`,
-    sql<{ id: string; nazwa: string; aktywny: boolean; pozycja: number | null }[]>`
+      order by m.date, m.time_start nulls last, m.id`
+  const gracze = await sql<{ id: string; nazwa: string; aktywny: boolean; pozycja: number | null }[]>`
       select id::text, coalesce(nullif(trim(full_name), ''), 'Zawodnik') as nazwa, player_status_id = 1 as aktywny,
         case when coalesce(is_core_roster, false) then core_order end as pozycja
-      from players`,
-  ])
+      from players`
   const rozegrane = mecze.filter((m) => m.rozegrany && !m.odwolany)
   const ids = rozegrane.map((m) => m.id)
-  const [sklady, glosy] = ids.length
-    ? await Promise.all([
-        sql<{ match_id: string; player_id: string; zaplacone: boolean }[]>`
+  const sklady = ids.length
+    ? await sql<{ match_id: string; player_id: string; zaplacone: boolean }[]>`
           with jedyne as (
             select distinct on (match_id, player_id) * from match_registrations
             where match_id = any(${ids}::uuid[])
@@ -63,12 +62,13 @@ export async function pobierzStatystyki(idGracza: string): Promise<Statystyki> {
           )
           select n.match_id::text, n.player_id::text, coalesce(n.is_paid, false) or coalesce(n.paid_from_credit, false) as zaplacone
           from numerowane n join matches m on m.id = n.match_id
-          where n.nr <= coalesce(m.capacity, m.max_players, 12)`,
-        sql<{ match_id: string; player_id: string; glosy: number }[]>`
+          where n.nr <= coalesce(m.capacity, m.max_players, 12)`
+    : []
+  const glosy = ids.length
+    ? await sql<{ match_id: string; player_id: string; glosy: number }[]>`
           select match_id::text, voted_for_id::text as player_id, count(*)::int as glosy
-          from match_mvp_votes where match_id = any(${ids}::uuid[]) group by 1, 2`,
-      ])
-    : [[], []]
+          from match_mvp_votes where match_id = any(${ids}::uuid[]) group by 1, 2`
+    : []
 
   const sklad = new Map<string, Map<string, boolean>>()
   for (const r of sklady) {

@@ -19,7 +19,9 @@ export const dynamic = "force-dynamic"
 export default async function StatystykiPage() {
   const ja = await pobierzZalogowanego()
   if (!ja) redirect("/logowanie?dalej=" + encodeURIComponent("/statystyki"))
-  const [dane, noweOgloszenia] = await Promise.all([pobierzStatystyki(ja.id), liczbaNowychOgloszen(ja.id)])
+  // Po kolei, nie Promise.all — równoległe zapytania przez pooler Supabase potrafiły zawiesić serwer.
+  const dane = await pobierzStatystyki(ja.id)
+  const noweOgloszenia = await liczbaNowychOgloszen(ja.id)
 
   return (
     <AppShell aktywna="statystyki" licznikOgloszen={noweOgloszenia}>
