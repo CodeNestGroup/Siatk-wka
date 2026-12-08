@@ -14,7 +14,7 @@
  * - Każda zmiana idzie przez okno potwierdzenia (OknoPotwierdzenia z ekranu Mecze), hasło
  *   startowe pokazuje się raz w osobnym oknie (OknoHasla).
  * - Bez przeciągania kolejki i „Zaznacz kilka” z prototypu — miejsce w kolejce zmienia się
- *   w edycji karty (Konto → Kolejka powołań). Usuwania zawodników też jeszcze nie ma.
+ *   w edycji karty (Konto → Kolejka powołań). Usuwanie (anonimizacja) jest w karcie zawodnika.
  * - Po zapisie API odsyła świeże dane, a router.refresh() odświeża licznik przy zakładce.
  */
 import { useEffect, useState } from "react"

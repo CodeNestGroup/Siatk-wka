@@ -12,7 +12,8 @@
  * Uwagi:
  * - „Załóż konto” prowadzi do /rejestracja (konto czeka potem na akceptację admina).
  * - „Nie pamiętam hasła”: appka nie wysyła jeszcze maili, więc zamiast linku jest informacja,
- *   że hasło resetuje administrator.
+ *   że hasło resetuje administrator (karta zawodnika → „Resetuj hasło”), a zawodnik zmienia je
+ *   potem w /ustawienia. Reset mailem odłożony do własnej domeny (Etap 09).
  * - ?dalej przyjmujemy tylko jako ścieżkę w tej appce (zaczyna się od jednego „/”), żeby
  *   link z logowaniem nie mógł przekierować na obcą stronę.
  */
@@ -162,7 +163,7 @@ export default function LogowaniePage() {
                 Nie pamiętam hasła
               </button>
               {zapomniane ? (
-                <span className="mut3" role="status" style={{ fontSize: 13 }}>Napisz do administratora grupy, ustawi Ci nowe hasło.</span>
+                <span className="mut3" role="status" style={{ fontSize: 13 }}>Napisz do administratora grupy — da Ci hasło tymczasowe. Po zalogowaniu zmienisz je w Ustawieniach.</span>
               ) : null}
             </div>
 
