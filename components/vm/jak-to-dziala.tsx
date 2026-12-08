@@ -2,7 +2,7 @@
  * Jak to działa — scena obok formularza rejestracji
  *
  * Co to jest: ciemna scena (.stage.gst) z animowanym kreskowym boiskiem (piłka odbijana nad siatką)
- * i trzema krokami: załóż konto → admin akceptuje → zapisy na mecze.
+ * i trzema krokami: załóż konto → zaczekaj na akceptację admina → ciesz się grą.
  * Eksportuje: JakToDziala({ gotowe }) — `gotowe` (konto założone) odhacza krok 1 i podświetla krok 2.
  * Używany przez: app/rejestracja/page.tsx.
  * Uwagi:
@@ -13,7 +13,7 @@
  */
 import { Check } from "lucide-react"
 
-const KROKI = ["Załóż konto", "Admin akceptuje", "Zapisuj się na mecze"]
+const KROKI = ["Załóż konto", "Zaczekaj na akceptację admina", "Ciesz się grą"]
 
 export function JakToDziala({ gotowe = false }: { gotowe?: boolean }) {
   const biezacy = gotowe ? 1 : 0
