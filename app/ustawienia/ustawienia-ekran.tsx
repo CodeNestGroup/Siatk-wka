@@ -6,7 +6,7 @@
  * Co to jest: ekran „Ustawienia” z prototypu (Main.dc.html, widok „ust”): profil z autozapisem
  * po wyjściu z pola, zmiana hasła z miernikiem siły, powiadomienia, wygląd (motyw + tło hali)
  * i depozyt z eksportem moich meczów do CSV.
- * Eksportuje: UstawieniaEkran({ poczatkowe, idGracza, trybAdmina }).
+ * Eksportuje: UstawieniaEkran({ poczatkowe, idGracza, trybAdmina, kawa }).
  * Używany przez: app/ustawienia/page.tsx, app/admin/ustawienia/page.tsx (trybAdmina).
  * Uwagi:
  * - Zapis: PATCH /api/ustawienia (profil, powiadomienia), POST /api/ustawienia/haslo.
@@ -18,6 +18,8 @@
  *   od „Administrator”, a ostatnia karta „Widok zawodnika” prowadzi do /pulpit. Powiadomienia te same co u
  *   zawodnika — 4 admińskich przełączników z prototypu nie ma w bazie ani w wysyłce (decyzja Mateusza).
  * - Po zapisie profilu wysyłamy zdarzenie ZDARZENIE_SESJI, żeby nagłówek odświeżył imię.
+ * - `kawa` (numer BLIK z env, patrz app/ustawienia/page.tsx) → karta „Postaw kawę” na samym dole,
+ *   tylko w widoku zawodnika.
  */
 import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
@@ -30,6 +32,7 @@ import { useMotyw, type WyborMotywu } from "@/components/vm/use-motyw"
 import { ZDARZENIE_SESJI } from "@/components/vm/use-sesja"
 import { KLUCZ_TLA, ZDARZENIE_TLA } from "@/components/vm/app-shell"
 import { MONG } from "@/components/vm/mecz-format"
+import { PostawKawe } from "@/components/vm/postaw-kawe"
 
 type Profil = { nazwa: string; email: string; telefon: string }
 const zl = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace(".", ",")) + " zł"
@@ -41,7 +44,9 @@ function useZapisano(): [string, () => void] {
   return [tekst, () => { setTekst("✓ Zapisano"); window.clearTimeout(t.current); t.current = window.setTimeout(() => setTekst(""), 2500) }]
 }
 
-export function UstawieniaEkran({ poczatkowe, idGracza, trybAdmina = false }: { poczatkowe: Ustawienia; idGracza: string; trybAdmina?: boolean }) {
+export function UstawieniaEkran({ poczatkowe, idGracza, trybAdmina = false, kawa = null }: {
+  poczatkowe: Ustawienia; idGracza: string; trybAdmina?: boolean; kawa?: { telefon: string; odbiorca: string | null } | null
+}) {
   const toast = useToast()
   const { wybor, ustaw } = useMotyw()
 
@@ -286,6 +291,8 @@ export function UstawieniaEkran({ poczatkowe, idGracza, trybAdmina = false }: { 
             <Link href="/admin" className="pillb">Otwórz panel admina</Link>
           </section>
         ) : null}
+
+        {!trybAdmina && kawa ? <PostawKawe telefon={kawa.telefon} odbiorca={kawa.odbiorca} /> : null}
       </div>
     </>
   )
