@@ -20,7 +20,7 @@
  */
 import { useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
-import { ChevronRight, Pencil, Plus, Search } from "lucide-react"
+import { ChevronRight, Pencil, Plus, Search, Trash2 } from "lucide-react"
 import { PrzyciskGlowny, useToast } from "@/components/vm/ui"
 import { MON, WD, WDS, fmtD, krotkieMiejsce, zl } from "@/components/vm/mecz-format"
 import type { DaneMeczowAdmina, MeczAdmina, StatusMeczu } from "@/lib/admin-mecze"
@@ -337,6 +337,9 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
                   <>
                     {st === "due" ? <PrzyciskGlowny onClick={() => setDlg({ k: "msettle" })}>Rozlicz mecz</PrzyciskGlowny> : null}
                     <button type="button" className="b2" onClick={() => { setMedit(true); setDraft(null) }}><Pencil className="i i18" aria-hidden="true" /> Edytuj</button>
+                    {/* Odwołanie i usunięcie także tu, nie tylko w stopce edycji — Mateusz nie znajdował ich bez wchodzenia w „Edytuj”. */}
+                    {st === "up" ? <button type="button" className="b2" onClick={() => setDlg({ k: "mcancel" })}>Odwołaj mecz</button> : null}
+                    <button type="button" className="b2 dng" onClick={() => setDlg({ k: "mdelete" })}><Trash2 className="i i18" aria-hidden="true" /> Usuń mecz</button>
                   </>
                 ) : (
                   <span className="mut3 edd">{df ? "Zmienione: " + df.fields.join(", ") : "Bez zmian"}</span>
