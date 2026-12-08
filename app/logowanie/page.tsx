@@ -3,7 +3,7 @@
 /**
  * Logowanie (/logowanie) — nowy wygląd
  *
- * Co to jest: ekran logowania z prototypu („Witaj ponownie.” + obracająca się piłka 3D, components/vm/pilka-3d.tsx).
+ * Co to jest: ekran logowania z prototypu („Witaj ponownie.” na tle filmu z hali + hasło obok, components/vm/tlo-logowania.tsx).
  * Robi: wysyła e-mail i hasło do POST /api/auth/logowanie; serwer ustawia ciasteczko sesji
  * httpOnly, a strona przechodzi pod adres z ?dalej=… (domyślnie /pulpit — zakładka „Mecze”).
  * Zalogowanego od razu przekierowuje dalej.
@@ -18,7 +18,7 @@
  */
 import { useEffect, useRef, useState, type FormEvent } from "react"
 import { ArrowRight, CircleAlert } from "lucide-react"
-import { Pilka3D } from "@/components/vm/pilka-3d"
+import { HasloLogowania, TloLogowania } from "@/components/vm/tlo-logowania"
 import { EscoLogo } from "@/components/vm/esco-logo"
 import { RamaGoscia } from "@/components/vm/rama-goscia"
 import { InstalacjaAppki } from "@/components/vm/instalacja-appki"
@@ -95,7 +95,9 @@ export default function LogowaniePage() {
   }
 
   return (
-    <RamaGoscia>
+    <RamaGoscia bezNaglowka>
+      <div className="glog">
+      <TloLogowania />
       <main className="gmain">
         <section className="card gkarta" aria-labelledby="logowanie-tytul">
           <span className="glogo"><EscoLogo /></span>
@@ -180,8 +182,9 @@ export default function LogowaniePage() {
           <InstalacjaAppki />
         </section>
 
-        <Pilka3D />
+        <HasloLogowania />
       </main>
+      </div>
     </RamaGoscia>
   )
 }
