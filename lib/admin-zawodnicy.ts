@@ -5,7 +5,7 @@
  * bieżącego sezonu i depozytem oraz akcje admina na kontach.
  * Eksportuje: typy ZawodnikAdmina/DaneZawodnikowAdmina/WpisHistorii, pobierzDaneZawodnikowAdmina,
  * pobierzHistorie, zatwierdzKonto, odrzucKonto, ustawAktywnosc, doladujDepozyt, resetujHaslo,
- * zapiszKarte, dodajZawodnika, sprawdzKarte, sprawdzNowego.
+ * zapiszKarte, dodajZawodnika, sprawdzKarte, sprawdzNowego, usunZawodnika.
  * Używany przez: app/admin/zawodnicy/page.tsx, app/api/admin/zawodnicy/**.
  * Uwagi:
  * - Wywołujący musi wcześniej sprawdzić, że zalogowany jest adminem (guard / obsluzAdmina).
@@ -22,6 +22,10 @@
  *   Hasło wraca do admina tylko raz, w odpowiedzi API.
  * - Zapytania po kolei (bez Promise.all) — równoległe przez pooler zawieszały serwer.
  * - Bez select * z players — kolumna password nie może opuścić bazy.
+ * - „Usuń zawodnika” to anonimizacja, nie DELETE: wszystkie powiązania z players mają ON DELETE
+ *   CASCADE, więc DELETE skasowałby zapisy, opłaty starych meczów, depozyt i głosy MVP. Wiersz
+ *   zostaje jako „Usunięty zawodnik” bez e-maila, telefonu i hasła (password = null → logowanie
+ *   niemożliwe) i znika z listy admina (password is null to znacznik usuniętego konta).
  */
 import { randomInt } from "node:crypto"
 import type postgres from "postgres"
@@ -87,6 +91,7 @@ export async function pobierzDaneZawodnikowAdmina(idAdmina: string): Promise<Dan
     from players p
     left join mvp mv on mv.player_id = p.id
     left join player_balances b on b.id = p.id
+    where p.password is not null -- usunięte (zanonimizowane) konta nie wracają na listę
     order by p.core_order nulls last, p.core_added_at nulls last, p.full_name`
 
   let miejsce = 0
@@ -214,6 +219,35 @@ export async function doladujDepozyt(id: string, kwotaWej: unknown, admin: { id:
 // Bez liter/cyfr łatwych do pomylenia przy przepisywaniu (0/O, 1/l/I).
 const ZNAKI = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 const noweHaslo = () => Array.from({ length: 10 }, () => ZNAKI[randomInt(ZNAKI.length)]).join("")
+
+export async function usunZawodnika(id: string, idAdmina: string) {
+  if (id === idAdmina) throw new BladZapisu(400, "Nie możesz usunąć własnego konta.")
+  return sql.begin(async (tx) => {
+    const k = await konto(tx, id)
+    if (k.status_id === 3 || k.role_id === 3) throw new BladZapisu(409, "To konto czeka na akceptację — użyj „Odrzuć”.")
+    const [u] = await tx<{ usuniety: boolean }[]>`select password is null as usuniety from players where id = ${id}`
+    if (u?.usuniety) throw new BladZapisu(404, "Ten zawodnik jest już usunięty — odśwież stronę.")
+    const [s] = await tx<{ saldo: number }[]>`select coalesce(balance, 0)::float8 as saldo from player_balances where id = ${id}`
+    // Depozyt to pieniądze zawodnika (albo jego dług) — najpierw rozliczenie, potem usunięcie.
+    if (s && Math.abs(s.saldo) >= 0.01) {
+      throw new BladZapisu(409, `Najpierw rozlicz depozyt zawodnika (saldo ${s.saldo.toFixed(2).replace(".", ",")} zł).`)
+    }
+    // Nieopłacone zapisy na nadchodzące mecze zwalniają miejsce w składzie; historia zostaje.
+    await tx`
+      delete from match_registrations r using matches m
+      where r.match_id = m.id and r.player_id = ${id} and not coalesce(r.is_paid, false)
+        and not coalesce(m.is_settled, false) and m.date >= (now() at time zone 'Europe/Warsaw')::date`
+    await tx`delete from push_subscriptions where player_id = ${id}`
+    await tx`delete from player_devices where player_id = ${id}`
+    await tx`
+      update players set full_name = 'Usunięty zawodnik', email = null, phone = null, password = null,
+        role_id = 2, player_status_id = 2, is_core_roster = false, core_order = null, core_added_at = null,
+        notif_announcements = false, notif_match_reminders = false, calendar_sync_enabled = false
+      where id = ${id}`
+    await zapiszKolejke(tx, await kolejka(tx))
+    return k.nazwa
+  })
+}
 
 export async function resetujHaslo(id: string) {
   const haslo = noweHaslo()
