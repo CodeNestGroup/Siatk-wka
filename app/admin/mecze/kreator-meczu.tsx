@@ -1,0 +1,289 @@
+"use client"
+
+/**
+ * KreatorMeczu — kreator nowego meczu na ekranie Mecze admina (AdminNowyMecz z prototypu)
+ *
+ * Co to jest: sześć kroków z prototypu Claude Design (Admin.dc.html, zakładka „Mecze”, „Nowy mecz”):
+ * Szablon → Termin → Składka i skład → Miejsce → Powtarzanie → Podsumowanie (pola do poprawienia,
+ * skład, terminy i informacja o powiadomieniu).
+ * Eksportuje: KreatorMeczu, nowyKreator(dane), typ StanKreatora.
+ * Używany przez: app/admin/mecze/mecze-admina-ekran.tsx (stan trzyma ekran, żeby wybór meczu
+ * z listy mógł zapytać o przerwanie kreatora).
+ * Uwagi:
+ * - Szablony liczy serwer z ostatnich meczów (bez tabeli szablonów — decyzja Mateusza), więc
+ *   przycisku „Zapisz jako szablon” z prototypu nie ma. Wybór szablonu ustawia też datę na
+ *   najbliższy taki dzień tygodnia.
+ * - „Stały skład” = zawodnicy z players.is_core_roster wg core_order (pierwsze `limit` miejsc to
+ *   skład, reszta rezerwa); „Niestandardowy” pozwala dobrać osoby i ułożyć kolejność przeciąganiem.
+ * - Każdy termin to osobny mecz z tym samym składem (zapis w lib/admin-mecze.ts, dodajMecze).
+ */
+import { ArrowRight, Bell, GripVertical, Plus, Search, X } from "lucide-react"
+import { Awatar, PrzyciskGlowny, Segmenty } from "@/components/vm/ui"
+import { WD, addDays, addM, dzienTyg } from "@/components/vm/mecz-format"
+import type { DaneMeczowAdmina } from "@/lib/admin-mecze"
+import { FormularzMeczu, PoleLiczby, Wybierak, czasZly, dfull, mdl, norm, plural, rozbijHale, skladkaZla, type PolaMeczu } from "./formularz-meczu"
+
+type Czestosc = "one" | "w1" | "w2" | "m1"
+const FREQ: { id: Czestosc; l: string; d: number }[] = [{ id: "one", l: "Jednorazowo", d: 0 }, { id: "w1", l: "Co tydzień", d: 7 }, { id: "w2", l: "Co 2 tygodnie", d: 14 }, { id: "m1", l: "Co miesiąc", d: -1 }]
+const STEPS = ["Szablon", "Termin", "Składka i skład", "Miejsce", "Powtarzanie", "Podsumowanie"]
+
+export type StanKreatora = {
+  step: number
+  max: number
+  tpl: string | null
+  f: PolaMeczu & { freq: Czestosc; count: string }
+  mode: "std" | "cus"
+  sel: string[] | null
+  cq: string
+  dragI: string | null
+  overI: string | null
+}
+
+const najblizszy = (dzis: string, dzien: number) => { let d = addDays(dzis, 1); while (dzienTyg(d) !== dzien) d = addDays(d, 1); return d }
+
+export function nowyKreator(dane: DaneMeczowAdmina): StanKreatora {
+  const t = dane.szablony[0]
+  return {
+    step: 1, max: 1, tpl: t?.id ?? null,
+    f: {
+      tytul: "", data: t ? najblizszy(dane.dzis, t.dzien) : addDays(dane.dzis, 1),
+      start: t?.start ?? "19:00", koniec: t?.koniec ?? "21:00", hala: t?.hala ?? dane.hale[0] ?? "Hala Sportowa ESCO Jaworze",
+      skladka: String(t?.skladka ?? 25), pojemnosc: String(t?.pojemnosc ?? 12), freq: "w1", count: "4",
+    },
+    mode: "std", sel: null, cq: "", dragI: null, overI: null,
+  }
+}
+
+export function wDates(f: StanKreatora["f"]) {
+  const fr = FREQ.find((x) => x.id === f.freq) ?? FREQ[0]
+  const n = fr.id === "one" ? 1 : Math.min(26, Math.max(1, parseInt(f.count, 10) || 1))
+  const out: string[] = []
+  for (let k = 0; k < n; k++) out.push(fr.d > 0 ? addDays(f.data, fr.d * k) : fr.d < 0 ? addM(f.data, k) : f.data)
+  return out
+}
+
+export function KreatorMeczu({ w, setW, dane, zajety, onAnuluj, onDodaj }: {
+  w: StanKreatora
+  setW: (fn: (w: StanKreatora) => StanKreatora) => void
+  dane: DaneMeczowAdmina
+  zajety: boolean
+  onAnuluj: () => void
+  onDodaj: (body: Record<string, unknown>) => void
+}) {
+  const f = w.f
+  const nazwa = (id: string) => dane.zawodnicy.find((z) => z.id === id)?.nazwa ?? "Zawodnik"
+  const staly = dane.zawodnicy.filter((z) => z.kolejka).map((z) => z.id)
+  const sel = w.mode === "cus" ? w.sel ?? staly : staly
+  const capN = parseInt(f.pojemnosc, 10) || 2
+  const dates = wDates(f), nD = dates.length
+  const fr = FREQ.find((x) => x.id === f.freq) ?? FREQ[0]
+
+  const ws = (p: Partial<StanKreatora>) => setW((x) => ({ ...x, ...p }))
+  const wf = (p: Partial<StanKreatora["f"]>, keepTpl = false) => setW((x) => ({ ...x, f: { ...x.f, ...p }, tpl: keepTpl ? x.tpl : null }))
+  const ustawSklad = (ids: string[]) => ws({ sel: ids, mode: "cus" })
+
+  const ok = (k: number): boolean => {
+    const cap = parseInt(f.pojemnosc, 10), cnt = parseInt(f.count, 10)
+    if (k === 2) return !!(f.data && f.start && f.koniec && f.koniec > f.start)
+    if (k === 3) return !skladkaZla(f) && cap >= 2 && cap <= 40 && sel.length > 0
+    if (k === 4) return !!f.hala.trim()
+    if (k === 5) return f.freq === "one" || (cnt >= 2 && cnt <= 26)
+    if (k === 6) return [2, 3, 4, 5].every(ok)
+    return true
+  }
+  const dalej = () => {
+    if (!ok(w.step)) return
+    if (w.step < 6) { ws({ step: w.step + 1, max: Math.max(w.max, w.step + 1) }); return }
+    onDodaj({ tytul: f.tytul.trim(), daty: dates, start: f.start, koniec: f.koniec, hala: f.hala, skladka: Number(f.skladka), pojemnosc: Number(f.pojemnosc), osoby: sel })
+  }
+
+  const listaTerminow = (
+    <div className="fl">
+      <span>{nD === 1 ? "Jedno spotkanie: " + dfull(dates[0]) : `${nD} ${plural(nD, "spotkanie", "spotkania", "spotkań")}, ${fr.l.toLowerCase()}, do ${dfull(dates[nD - 1])}`}</span>
+      <div className="pills" aria-label="Terminy">{dates.map((d) => <span className="chip" key={d}>{mdl(d)}</span>)}</div>
+    </div>
+  )
+  const czestosc = <Segmenty etykieta="Powtarzanie" opcje={FREQ.map((x) => ({ id: x.id, l: x.l }))} wartosc={f.freq} onZmiana={(id) => wf({ freq: id, count: id === "one" ? f.count : String(Math.max(2, parseInt(f.count, 10) || 4)) }, true)} />
+  const liczbaTerminow = <PoleLiczby wartosc={f.count} onZmiana={(v) => wf({ count: v }, true)} min={2} max={26} etykieta="Liczba terminów" />
+
+  // Krok 3, skład niestandardowy
+  const cq = norm(w.cq).trim()
+  const dostepni = dane.zawodnicy.filter((z) => !sel.includes(z.id) && (!cq || norm(z.nazwa).includes(cq)))
+  const przenies = (i: string | null, j: string) => {
+    if (i === null || i === j) { ws({ dragI: null, overI: null }); return }
+    const from = sel.indexOf(i), to = sel.indexOf(j), bez = sel.filter((x) => x !== i), jk = bez.indexOf(j)
+    bez.splice(from >= 0 && from < to ? jk + 1 : jk, 0, i)
+    ws({ sel: bez, mode: "cus", dragI: null, overI: null })
+  }
+
+  return (
+    <section className="card ed" aria-labelledby="wzh">
+      <div className="wzh">
+        <h2 id="wzh" className="h2 sm">Nowy mecz</h2>
+        <span className="sp" />
+        <button type="button" className="ib" onClick={onAnuluj} aria-label="Zamknij kreator"><X className="i i20" aria-hidden="true" /></button>
+      </div>
+      <ol className="stp" aria-label="Kroki kreatora">
+        {STEPS.map((l, k) => (
+          <li key={l} className={`sti ${w.step === k + 1 ? "on" : k + 1 < w.step ? "dn" : ""}`}>
+            <button type="button" className="stb" disabled={k + 1 > w.max} aria-current={w.step === k + 1 ? "step" : undefined} onClick={() => { if (k + 1 <= w.max) ws({ step: k + 1 }) }}>
+              <span className="stn">{k + 1}</span><span className="stl">{l}</span>
+            </button>
+          </li>
+        ))}
+      </ol>
+
+      {w.step === 1 ? (
+        <div className="wzb">
+          <div className="fl">
+            <span>Szablon</span>
+            <Wybierak
+              tryb="inline" aria="Szablony" wybrana={w.tpl ?? ""} pierwsza={{ id: "", t: "Bez szablonu" }}
+              opcje={dane.szablony.map((t) => ({ id: t.id, t: `${WD[t.dzien]}, mecz ${t.start}`, d: `${t.start}–${t.koniec}, ${rozbijHale(t.hala)[0]}, ${t.skladka} zł, ${t.pojemnosc} miejsc` }))}
+              ph="Szukaj szablonu" brak="Żaden szablon nie pasuje do wpisanego tekstu."
+              onWybierz={(id) => {
+                const t = dane.szablony.find((x) => x.id === id)
+                setW((x) => ({ ...x, tpl: id || null, f: t ? { ...x.f, start: t.start, koniec: t.koniec, hala: t.hala, skladka: String(t.skladka), pojemnosc: String(t.pojemnosc), data: dzienTyg(x.f.data) === t.dzien ? x.f.data : najblizszy(dane.dzis, t.dzien) } : x.f }))
+              }}
+            />
+          </div>
+          <label className="fl">Tytuł (opcjonalnie)<input className="in" value={f.tytul} maxLength={80} onChange={(e) => wf({ tytul: e.target.value }, true)} placeholder="Np. Turniej noworoczny" /></label>
+        </div>
+      ) : null}
+
+      {w.step === 2 ? (
+        <div className="wzb">
+          <div className="edf f3">
+            <label className="fl">Data<input className="in" type="date" value={f.data} onChange={(e) => { if (e.target.value) wf({ data: e.target.value }, true) }} /></label>
+            <label className="fl">Początek<input className="in" type="time" value={f.start} onChange={(e) => wf({ start: e.target.value })} /></label>
+            <div className="fl">
+              <label htmlFor="wz-end">Koniec</label>
+              <input id="wz-end" className={`in ${czasZly(f) ? "err" : ""}`} type="time" value={f.koniec} onChange={(e) => wf({ koniec: e.target.value })} aria-invalid={czasZly(f)} />
+              {czasZly(f) ? <span className="fe" role="alert">Koniec musi być po początku.</span> : null}
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {w.step === 3 ? (
+        <div className="wzb">
+          <div className="edf f4">
+            <label className="fl">Składka (zł)<input className={`in ${skladkaZla(f) ? "err" : ""}`} type="number" min={0} inputMode="numeric" value={f.skladka} onChange={(e) => wf({ skladka: e.target.value })} /></label>
+            <div className="fl"><span>Limit miejsc</span><PoleLiczby wartosc={f.pojemnosc} onZmiana={(v) => wf({ pojemnosc: v })} min={2} max={40} etykieta="Limit miejsc" /></div>
+          </div>
+          <div className="fl">
+            <span>Skład</span>
+            <Segmenty etykieta="Skład" opcje={[{ id: "std", l: "Stały skład" }, { id: "cus", l: "Niestandardowy" }]} wartosc={w.mode} onZmiana={(id) => ws(id === "cus" ? { mode: "cus", sel: w.sel ?? staly } : { mode: "std" })} />
+          </div>
+          {w.mode === "std" ? (
+            <div className="pkc">
+              <div className="pkh"><span className="lbl">Stały skład</span><span className="mut3">{Math.min(staly.length, capN)} w składzie{staly.length > capN ? `, ${staly.length - capN} na rezerwie` : ""}</span></div>
+              <div className="rlist full" role="list">
+                {staly.map((id, k) => (
+                  <div role="listitem" className={`trw ${k < capN ? "" : "res"}`} key={id}><span className={`tno ${k < capN ? "" : "res"}`}>{k < capN ? k + 1 : "R" + (k - capN + 1)}</span><span className="trn"><b>{nazwa(id)}</b></span></div>
+                ))}
+              </div>
+              {staly.length === 0 ? <p className="mut3 emp">Stały skład jest pusty — ustaw go na ekranie Zawodnicy albo wybierz „Niestandardowy”.</p> : null}
+            </div>
+          ) : (
+            <div className="pk">
+              <div className="pkc">
+                <div className="pkh"><span className="lbl">Do wyboru</span><span className="mut3 tn">{dostepni.length}</span></div>
+                <label className="sq sm"><Search className="i i18" aria-hidden="true" /><input value={w.cq} onChange={(e) => ws({ cq: e.target.value })} placeholder="Szukaj zawodnika" aria-label="Szukaj zawodnika" autoComplete="off" /></label>
+                <div role="list" className="pkl">
+                  {dostepni.map((z) => (
+                    <button type="button" className="pkr" key={z.id} onClick={() => ustawSklad(sel.concat([z.id]))}>
+                      <Awatar nazwa={z.nazwa} rozmiar="sm" />
+                      <span className="trn"><b>{z.nazwa}</b><small>{z.kolejka ? "Kolejka: #" + z.kolejka : "Pozostali aktywni"}</small></span>
+                      <Plus className="i i18" aria-hidden="true" />
+                    </button>
+                  ))}
+                  {dostepni.length === 0 ? <p className="poe">Nikt nie pasuje do wpisanego tekstu albo wszyscy są już w składzie.</p> : null}
+                </div>
+              </div>
+              <div className="pkc">
+                <div className="pkh">
+                  <span className="lbl">Skład</span><span className="mut3 tn">{Math.min(sel.length, capN)}/{capN}</span><span className="sp" />
+                  <button type="button" className="lk" onClick={() => ustawSklad(staly.slice())}>Wstaw stały skład</button>
+                  <button type="button" className="lk" onClick={() => ustawSklad([])}>Wyczyść</button>
+                </div>
+                <div role="list" className="pkl">
+                  {sel.map((id, k) => (
+                    <div key={id} style={{ display: "contents" }}>
+                      {k === capN ? <div className="pkhd">Rezerwa <span className="tn">{sel.length - capN}</span></div> : null}
+                      <div
+                        role="listitem" draggable
+                        className={`pkr2 ${k < capN ? "" : "res"} ${w.dragI === id ? "drag" : ""} ${w.overI === id && w.dragI !== id ? "over" : ""}`}
+                        onDragStart={(e) => { try { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", id) } catch { /* przeglądarka bez dataTransfer */ } ws({ dragI: id }) }}
+                        onDragOver={(e) => { e.preventDefault(); if (w.overI !== id) ws({ overI: id }) }}
+                        onDrop={(e) => { e.preventDefault(); przenies(w.dragI, id) }}
+                        onDragEnd={() => ws({ dragI: null, overI: null })}
+                      >
+                        <span className="grip"><GripVertical className="i" aria-hidden="true" /></span>
+                        <span className={`tno ${k < capN ? "" : "res"}`}>{k < capN ? k + 1 : "R" + (k - capN + 1)}</span>
+                        <button type="button" className="pkn" onClick={() => ustawSklad(sel.filter((x) => x !== id))} aria-label={`Usuń ze składu: ${nazwa(id)}`}>
+                          <span className="trn"><b>{nazwa(id)}</b></span><X className="i i18" aria-hidden="true" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                  {sel.length === 0 ? <p className="poe">Dodaj zawodników z listy obok.</p> : null}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      ) : null}
+
+      {w.step === 4 ? (
+        <div className="wzb">
+          <div className="fl">
+            <span>Hala</span>
+            <Wybierak
+              tryb="inline" aria="Hale" wybrana={f.hala}
+              opcje={(dane.hale.includes(f.hala) || !f.hala ? dane.hale : [f.hala, ...dane.hale]).map((h) => { const [t, d] = rozbijHale(h); return { id: h, t, d } })}
+              ph="Szukaj hali po nazwie albo adresie" brak="Żadna hala nie pasuje. Dodaj ją przyciskiem powyżej."
+              onWybierz={(id) => wf({ hala: id })}
+              dodaj={{ l: "Dodaj halę", onZapisz: (n, a) => wf({ hala: a ? n + ", " + a : n }) }}
+            />
+          </div>
+        </div>
+      ) : null}
+
+      {w.step === 5 ? (
+        <div className="wzb">
+          <div className="r2">
+            <div className="fl"><span>Powtarzanie</span>{czestosc}</div>
+            {f.freq !== "one" ? <div className="fl"><span>Liczba terminów</span>{liczbaTerminow}</div> : null}
+          </div>
+          {listaTerminow}
+        </div>
+      ) : null}
+
+      {w.step === 6 ? (
+        <>
+          <FormularzMeczu
+            pola={f} osoby={sel.map((id) => ({ id, nazwa: nazwa(id) }))} niezaplacone={[]} edycja po={false}
+            zawodnicy={dane.zawodnicy} hale={dane.hale} pre="w"
+            onPola={(p) => wf(p, !("start" in p || "koniec" in p || "hala" in p || "skladka" in p || "pojemnosc" in p))}
+            onOsoby={ustawSklad}
+          />
+          <div className="eds">
+            <div className="edsh"><h3 className="h3">Powtarzanie</h3></div>
+            <div className="r2">{czestosc}{f.freq !== "one" ? liczbaTerminow : null}</div>
+            {listaTerminow}
+            <p className="nf"><Bell className="i i18" aria-hidden="true" />Po dodaniu osoby ze składu i rezerwy ({sel.length}) dostaną powiadomienie push.</p>
+          </div>
+        </>
+      ) : null}
+
+      <div className="edft">
+        <button type="button" className="b2" onClick={() => { if (w.step > 1) ws({ step: w.step - 1 }); else onAnuluj() }}>{w.step > 1 ? "Wstecz" : "Anuluj"}</button>
+        <span className="sp" />
+        <PrzyciskGlowny ikona={ArrowRight} disabled={!ok(w.step) || zajety} onClick={dalej}>
+          {w.step < 6 ? "Dalej" : nD === 1 ? "Dodaj spotkanie" : `Dodaj ${nD} ${plural(nD, "spotkanie", "spotkania", "spotkań")}`}
+        </PrzyciskGlowny>
+      </div>
+    </section>
+  )
+}

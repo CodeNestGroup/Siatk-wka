@@ -1,17 +1,17 @@
 "use client"
 
 /**
- * useSesja — zalogowany zawodnik dla nowego wyglądu (wersja przejściowa)
+ * useSesja — zalogowany zawodnik w nowym wyglądzie
  *
- * Co to jest: odczyt sesji z localStorage (`volley_user`), tak jak robią to dziś stare ekrany,
- * plus helpery do nazwy, inicjałów i sprawdzania admina.
- * Eksportuje: typ SesjaGracza, useSesja() → { gracz, wczytano, wyloguj }, nazwaGracza,
+ * Co to jest: hook, który pyta serwer (GET /api/auth/ja), kto jest zalogowany. Sesja siedzi
+ * w ciasteczku httpOnly (lib/sesja.ts), więc przeglądarka nie ma do niej dostępu z JavaScriptu
+ * i nie da się jej podmienić w localStorage, jak w starej wersji.
+ * Eksportuje: typ SesjaGracza, useSesja() → { gracz, wczytano, wyloguj, odswiez }, nazwaGracza,
  * inicjaly, czyAdmin.
  * Używany przez: components/vm/app-shell.tsx (menu konta), nowe ekrany.
- * Uwagi: to tymczasowe — w kroku z logowaniem sesja przejdzie do ciasteczka httpOnly na
- * serwerze, a ten hook będzie pytał API zamiast localStorage. Reszta kodu korzysta tylko
- * z tego hooka, więc ta zmiana nie dotknie ekranów. `wczytano` odróżnia „jeszcze nie
- * sprawdzono” od „brak sesji”, żeby nie przekierowywać na logowanie przy pierwszym renderze.
+ * Uwagi: stare ekrany dalej używają `volley_user` w localStorage — obie sesje są niezależne,
+ * dopóki stare ekrany nie znikną. `wczytano` odróżnia „jeszcze nie sprawdzono” od „brak sesji”,
+ * żeby nie przekierowywać na logowanie przy pierwszym renderze.
  */
 import { useCallback, useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
@@ -21,12 +21,11 @@ export type SesjaGracza = {
   full_name?: string | null
   name?: string | null
   email?: string | null
+  phone?: string | null
   role?: string | null
-  is_admin?: boolean | null
   role_id?: number | null
+  admin?: boolean
 }
-
-const KLUCZ_SESJI = "volley_user"
 
 export function nazwaGracza(g: SesjaGracza | null | undefined): string {
   return g?.full_name?.trim() || g?.name?.trim() || g?.email || "Zawodnik"
@@ -44,36 +43,49 @@ export function inicjaly(nazwa: string): string {
   )
 }
 
-// Ta sama reguła co w starych ekranach (patrz CLAUDE.md) — dopóki admin nie jest sprawdzany
-// na serwerze, to tylko decyzja, co pokazać w interfejsie, a nie zabezpieczenie.
+// Tylko do decyzji, co pokazać w interfejsie. Prawdziwe sprawdzenie robi serwer w każdym endpoincie.
 export function czyAdmin(g: SesjaGracza | null | undefined): boolean {
-  return !!g && (g.role === "admin" || !!g.is_admin || g.role_id === 1)
+  return !!g && (g.admin === true || g.role === "admin" || g.role_id === 1)
 }
+
+/** Zdarzenie okna: „dane zalogowanego się zmieniły” — wysyła je ekran Ustawień po zapisie profilu. */
+export const ZDARZENIE_SESJI = "vm-sesja"
 
 export function useSesja() {
   const router = useRouter()
   const [gracz, setGracz] = useState<SesjaGracza | null>(null)
   const [wczytano, setWczytano] = useState(false)
 
-  useEffect(() => {
+  const odswiez = useCallback(async () => {
     try {
-      const raw = localStorage.getItem(KLUCZ_SESJI)
-      setGracz(raw ? (JSON.parse(raw) as SesjaGracza) : null)
+      const r = await fetch("/api/auth/ja", { cache: "no-store", credentials: "same-origin" })
+      const dane = (await r.json().catch(() => null)) as { zawodnik?: SesjaGracza | null } | null
+      setGracz(r.ok ? dane?.zawodnik ?? null : null)
     } catch {
       setGracz(null)
+    } finally {
+      setWczytano(true)
     }
-    setWczytano(true)
   }, [])
 
-  const wyloguj = useCallback(() => {
+  useEffect(() => {
+    void odswiez()
+    // Po zmianie profilu w Ustawieniach nagłówek (imię, inicjały) ma się odświeżyć bez przeładowania.
+    const naZmiane = () => void odswiez()
+    window.addEventListener(ZDARZENIE_SESJI, naZmiane)
+    return () => window.removeEventListener(ZDARZENIE_SESJI, naZmiane)
+  }, [odswiez])
+
+  const wyloguj = useCallback(async () => {
     try {
-      localStorage.removeItem(KLUCZ_SESJI)
+      await fetch("/api/auth/wyloguj", { method: "POST", credentials: "same-origin" })
     } catch {
-      // brak dostępu do localStorage — i tak przechodzimy do logowania
+      // brak sieci — ciasteczko zostanie, ale i tak przechodzimy do logowania
     }
     setGracz(null)
-    router.push("/login")
+    router.push("/logowanie")
+    router.refresh()
   }, [router])
 
-  return { gracz, wczytano, wyloguj }
+  return { gracz, wczytano, wyloguj, odswiez }
 }

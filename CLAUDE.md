@@ -64,6 +64,18 @@ Required env (`.env.local`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_A
 - Nigdy nie używaj git push --force ani nie przepisuj historii.
 - Nie merguj pull requestów – merge robi człowiek po review.
 - Wiadomości commitów po polsku, krótko: "Dodaj...", "Popraw...", "Usuń...".
+## Nowy wygląd appki — jeden branch `wyglad-v2`
+
+Przebudowa appki w nowym wyglądzie (prototyp Claude Design; kod w `components/vm/*`, `app/nowy-wyglad.css`,
+nowe ekrany typu `app/pulpit`, `app/finanse`, `app/ogloszenia`, dane przez `lib/db.ts`) idzie **w całości na
+jednym branchu `wyglad-v2`** z jednym PR do `main` (#278; zastąpił #277 z branchu `wyglad`,
+który jest w nim w całości — na `wyglad` już nie commituj). Dla tej pracy to wyjątek od zasady
+„jedno zadanie = jeden branch”:
+- Nie zakładaj nowych branchy pod kolejne ekrany nowego wyglądu — commituj i pushuj na `wyglad-v2`
+  (jeden commit na ekran/zmianę, opis po polsku).
+- Przed pracą: `git switch wyglad-v2 && git pull`. Build i `npx tsc --noEmit` przed każdym commitem — bez zmian.
+- Zmiany niezwiązane z nowym wyglądem (poprawki starej appki) dalej idą osobnymi branchami z `main`.
+
 ## Współpraca dwóch osób (i ich sesji Claude)
 
 Nad repo pracują dwie osoby, każda z własnym Claude. Sesje nie widzą się nawzajem — jedynym wspólnym kanałem jest GitHub: ten plik, commity i pull requesty. Dlatego wszystko, co druga strona ma wiedzieć, musi trafić do jednego z nich.

@@ -1,0 +1,201 @@
+/**
+ * Mecze i zapisy — logika serwerowa nowej wersji appki
+ *
+ * Co to jest: zapytania SQL do pulpitu (lista meczów ze składami) oraz zapis i wypis zawodnika
+ * w transakcji. Jedyne miejsce, które w nowej wersji zmienia `match_registrations`.
+ * Eksportuje: typy MeczPulpitu/ZawodnikWSkladzie, pobierzMeczePulpitu(idGracza),
+ * zapiszNaMecz(idMeczu, idGracza), wypiszZMeczu(idMeczu, idGracza), BladZapisu.
+ * Używany przez: app/api/pulpit/route.ts, app/api/mecze/[id]/zapis/route.ts, app/pulpit/page.tsx.
+ * Uwagi (reguły przeniesione ze starego kodu, components/dashboard/match-detail.tsx):
+ * - Skład = pierwsze `capacity` zapisów wg created_at, reszta to rezerwa.
+ * - Zapis do składu z wystarczającym depozytem od razu go zużywa (paid_from_credit + wpis -składka
+ *   w player_credit_ledger). Rezerwa depozytu nie zużywa — nie wiadomo, czy zagra.
+ * - Wypis z miejsca opłaconego depozytem oddaje składkę do depozytu (+składka w ledgerze).
+ * - Nowy zapis bez depozytu ma is_paid = false (gotówka zbierana na hali). Stary kod wstawiał
+ *   is_paid = true każdemu, przez co rozliczenie meczu pokazywało wpłaty, których nie było.
+ * - Tabela nie ma unikalnego klucza (mecz, zawodnik), więc zapis i wypis biorą blokadę na mecz
+ *   (pg_advisory_xact_lock) — dwa szybkie kliknięcia nie wstawią dwóch wierszy i nie przepełnią składu.
+ * - „Odwołany” rozpoznajemy po nazwie statusu (w bazie id 2 „Odwołany”), tak jak isMatchCancelled
+ *   w lib/data.ts. Zapis/wypis możliwy do rozpoczęcia meczu (czas Europe/Warsaw).
+ */
+import type postgres from "postgres"
+import { sql } from "@/lib/db"
+import { czyJestZgloszenie } from "@/lib/zgloszenia"
+
+// wyslane: zawodnik zgłosił wpłatę („Oznacz jako wysłane”), admin jeszcze nie potwierdził (lib/finanse.ts).
+export type ZawodnikWSkladzie = { id: string; nazwa: string; zaplacone: boolean; wyslane: boolean; ja: boolean }
+
+export type MeczPulpitu = {
+  id: string
+  data: string // RRRR-MM-DD
+  start: string | null // GG:MM
+  koniec: string | null
+  poczatekIso: string // moment rozpoczęcia (strefa Europe/Warsaw) do odliczania
+  miejsce: string
+  tytul: string | null
+  pojemnosc: number
+  skladka: number
+  odwolany: boolean
+  rozliczony: boolean
+  rozpoczety: boolean
+  sklad: ZawodnikWSkladzie[]
+  rezerwa: ZawodnikWSkladzie[]
+  moj: "sklad" | "rezerwa" | null
+}
+
+export class BladZapisu extends Error {
+  constructor(public status: number, message: string) {
+    super(message)
+  }
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+export const czyUuid = (s: string) => UUID.test(s)
+
+// Tytuł z bazy bywa po prostu datą (stary formularz wpisywał ją domyślnie) — wtedy traktujemy
+// mecz jako „bez tytułu”, a ekran pokazuje np. „Mecz piątkowy”, jak w prototypie.
+function czystyTytul(tytul: string | null, data: string): string | null {
+  const t = tytul?.trim()
+  return t && t !== data ? t : null
+}
+
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
+type Tx = postgres.TransactionSql<{}>
+
+type WierszMeczu = {
+  id: string; data: string; start: string | null; koniec: string | null; poczatek_iso: string; miejsce: string | null
+  tytul: string | null; pojemnosc: number; skladka: number; odwolany: boolean; rozliczony: boolean; rozpoczety: boolean
+}
+
+// Funkcja, a nie stała: fragment SQL powstaje dopiero przy zapytaniu (build nie łączy się z bazą),
+// i z tym samym klientem co zapytanie (także wewnątrz transakcji).
+const kolumnyMeczu = (t: typeof sql | Tx) => t`
+  m.id,
+  to_char(m.date, 'YYYY-MM-DD') as data,
+  to_char(m.time_start, 'HH24:MI') as start,
+  to_char(m.time_end, 'HH24:MI') as koniec,
+  to_char(((m.date + coalesce(m.time_start, time '19:00')) at time zone 'Europe/Warsaw') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as poczatek_iso,
+  m.location as miejsce,
+  m.title as tytul,
+  coalesce(m.capacity, m.max_players, 12)::int as pojemnosc,
+  coalesce(m.price_per_player, 0)::float8 as skladka,
+  coalesce(s.name ilike '%odwo%', false) as odwolany,
+  coalesce(m.is_settled, false) as rozliczony,
+  (m.date + coalesce(m.time_start, time '00:00')) <= (now() at time zone 'Europe/Warsaw') as rozpoczety
+`
+
+/** Mecze od roku wstecz w przód, ze składem i rezerwą, z perspektywy zalogowanego zawodnika. */
+export async function pobierzMeczePulpitu(idGracza: string): Promise<MeczPulpitu[]> {
+  // poczatek_iso: godzina meczu w Polsce przeliczona jawnie na UTC ("Z"), niezależnie od strefy sesji bazy.
+  const mecze = await sql<WierszMeczu[]>`
+    select ${kolumnyMeczu(sql)}
+    from matches m
+    left join matches_status s on s.id = m.status_id
+    where m.date >= (now() at time zone 'Europe/Warsaw')::date - 366
+    order by m.date, m.time_start nulls last
+  `
+  if (mecze.length === 0) return []
+
+  // Kolumna zgłoszenia wpłaty dochodzi migracją (supabase/zgloszenie-wplaty-migration.sql) — bez niej „false”.
+  const kolWyslane = (await czyJestZgloszenie()) ? sql`r.payment_reported_at is not null` : sql`false`
+  const zapisy = await sql<{ match_id: string; player_id: string; nazwa: string | null; zaplacone: boolean; wyslane: boolean }[]>`
+    select r.match_id, r.player_id, p.full_name as nazwa, coalesce(r.is_paid, false) as zaplacone, ${kolWyslane} as wyslane
+    from match_registrations r
+    join players p on p.id = r.player_id
+    where r.match_id = any(${mecze.map((m) => m.id)}::uuid[])
+    order by r.created_at nulls last, r.id
+  `
+  const wgMeczu = new Map<string, ZawodnikWSkladzie[]>()
+  for (const z of zapisy) {
+    const lista = wgMeczu.get(z.match_id) ?? []
+    // Drugi zapis tej samej osoby (stary kod potrafił je wstawić) pomijamy, żeby nie zajmował miejsca.
+    if (!lista.some((x) => x.id === z.player_id)) lista.push({ id: z.player_id, nazwa: z.nazwa?.trim() || "Zawodnik", zaplacone: z.zaplacone, wyslane: z.wyslane && !z.zaplacone, ja: z.player_id === idGracza })
+    wgMeczu.set(z.match_id, lista)
+  }
+
+  return mecze.map((m) => {
+    const lista = m.odwolany ? [] : wgMeczu.get(m.id) ?? []
+    const sklad = lista.slice(0, m.pojemnosc)
+    const rezerwa = lista.slice(m.pojemnosc)
+    return {
+      id: m.id,
+      data: m.data,
+      start: m.start,
+      koniec: m.koniec,
+      poczatekIso: m.poczatek_iso,
+      miejsce: m.miejsce?.trim() || "Hala Sportowa ESCO Jaworze",
+      tytul: czystyTytul(m.tytul, m.data),
+      pojemnosc: m.pojemnosc,
+      skladka: m.skladka,
+      odwolany: m.odwolany,
+      rozliczony: m.rozliczony,
+      rozpoczety: m.rozpoczety,
+      sklad,
+      rezerwa,
+      moj: sklad.some((z) => z.ja) ? "sklad" : rezerwa.some((z) => z.ja) ? "rezerwa" : null,
+    }
+  })
+}
+
+async function meczDoZmiany(tx: Tx, idMeczu: string) {
+  await tx`select pg_advisory_xact_lock(hashtext(${idMeczu}))`
+  const [m] = await tx<(WierszMeczu & { data_pl: string })[]>`
+    select ${kolumnyMeczu(tx)}, to_char(m.date, 'DD.MM.YYYY') as data_pl
+    from matches m left join matches_status s on s.id = m.status_id
+    where m.id = ${idMeczu}
+  `
+  if (!m) throw new BladZapisu(404, "Nie ma takiego meczu.")
+  if (m.odwolany) throw new BladZapisu(409, "Mecz jest odwołany.")
+  if (m.rozliczony) throw new BladZapisu(409, "Mecz jest już rozliczony.")
+  if (m.rozpoczety) throw new BladZapisu(409, "Mecz już się rozpoczął — zapis i wypis są zamknięte.")
+  return m
+}
+
+/** Zapis na mecz. Zwraca, gdzie trafił zawodnik i czy składkę pokrył depozyt. Powtórny zapis nic nie zmienia. */
+export async function zapiszNaMecz(idMeczu: string, idGracza: string) {
+  return sql.begin(async (tx) => {
+    const m = await meczDoZmiany(tx, idMeczu)
+    const zapisani = await tx<{ player_id: string }[]>`
+      select player_id from match_registrations where match_id = ${idMeczu} order by created_at nulls last, id
+    `
+    const ids = [...new Set(zapisani.map((z) => z.player_id))]
+    const juz = ids.indexOf(idGracza)
+    if (juz >= 0) return { miejsce: juz < m.pojemnosc ? ("sklad" as const) : ("rezerwa" as const), zDepozytu: false }
+
+    const naRezerwe = ids.length >= m.pojemnosc
+    const [saldo] = await tx<{ balance: number }[]>`select coalesce(balance, 0)::float8 as balance from player_balances where id = ${idGracza}`
+    const zDepozytu = !naRezerwe && m.skladka > 0 && (saldo?.balance ?? 0) >= m.skladka
+
+    await tx`
+      insert into match_registrations (match_id, player_id, is_paid, paid_from_credit)
+      values (${idMeczu}, ${idGracza}, ${zDepozytu}, ${zDepozytu})
+    `
+    if (zDepozytu) {
+      await tx`
+        insert into player_credit_ledger (player_id, amount, reason, match_id, created_by)
+        values (${idGracza}, ${-m.skladka}, ${"Wykorzystano depozyt — mecz " + m.data_pl}, ${idMeczu}, ${idGracza})
+      `
+    }
+    return { miejsce: naRezerwe ? ("rezerwa" as const) : ("sklad" as const), zDepozytu }
+  })
+}
+
+/** Wypis z meczu. Gdy miejsce było opłacone depozytem — zwrot składki do depozytu. */
+export async function wypiszZMeczu(idMeczu: string, idGracza: string) {
+  return sql.begin(async (tx) => {
+    const m = await meczDoZmiany(tx, idMeczu)
+    const usuniete = await tx<{ paid_from_credit: boolean }[]>`
+      delete from match_registrations where match_id = ${idMeczu} and player_id = ${idGracza}
+      returning coalesce(paid_from_credit, false) as paid_from_credit
+    `
+    if (usuniete.length === 0) return { zwrot: false }
+    const zwrot = usuniete.some((u) => u.paid_from_credit) && m.skladka > 0
+    if (zwrot) {
+      await tx`
+        insert into player_credit_ledger (player_id, amount, reason, match_id, created_by)
+        values (${idGracza}, ${m.skladka}, ${"Zwrot depozytu — wypisano z meczu " + m.data_pl}, ${idMeczu}, ${idGracza})
+      `
+    }
+    return { zwrot }
+  })
+}

@@ -9,13 +9,16 @@
  * a na telefonie dolny pasek zakładek zamiast zakładek w nagłówku.
  * Eksportuje: AppShell, typ WynikWyszukiwania.
  * Props: `children` (treść ekranu), `aktywna` (wymuszenie zakładki; domyślnie z adresu),
- * `szukaj` (funkcja dająca wyniki z danych ekranu, np. mecze i zawodnicy — łączone z listą
- * sekcji), `licznikOgloszen` (liczba nowych ogłoszeń przy zakładce), `gracz` (tylko dla
- * strony podglądu — zastępuje sesję z localStorage), `tlo` (rysunek hali, domyślnie włączony).
+ * `tryb` ("admin" = zakładki panelu admina z ZAKLADKI_ADMIN), `szukaj` (funkcja dająca wyniki z danych ekranu, np. mecze i zawodnicy — łączone z listą
+ * sekcji), `licznikOgloszen` (liczba nowych ogłoszeń przy zakładce), `licznikRozliczen` (mecze do
+ * rozliczenia przy zakładce „Mecze” admina, klasa .cnt), `licznikAkceptacji` (konta do akceptacji przy zakładce „Zawodnicy” admina), `gracz` (tylko dla
+ * strony podglądu — zastępuje sesję z localStorage), `tlo` (rysunek hali, domyślnie włączony;
+ * użytkownik może go wyłączyć w Ustawieniach — localStorage KLUCZ_TLA, zdarzenie ZDARZENIE_TLA).
  * Używany przez: nowe ekrany (każdy owija się w <AppShell>), app/podglad/page.tsx.
  * Uwagi: układ i zachowanie jak w prototypie — nagłówek chowa się przy przewijaniu w dół
  * i wraca przy przewijaniu w górę, wyszukiwarka otwiera się jako panel pod nagłówkiem
  * (Esc zamyka, strzałki + Enter wybierają wynik). Ustawienia i wylogowanie są w menu konta.
+ * Admin widzi przełącznik Zawodnik/Admin (na telefonie ukryty — wtedy link w menu konta).
  * Prototyp nie miał widoku na telefon; dolny pasek (jak w obecnej appce) dopasowano w tym
  * samym stylu. Zakładki prowadzą na obecne adresy, więc do czasu przepisania danego ekranu
  * otwiera się jego stara wersja.
@@ -23,25 +26,40 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
-import { ArrowRight, BarChart3, CalendarDays, CreditCard, LogOut, Megaphone, Search, Settings2, User, Users, Wallet, X, type LucideIcon } from "lucide-react"
+import { ArrowRight, BarChart3, CalendarDays, CreditCard, LayoutDashboard, LogOut, Megaphone, Search, Settings2, Trophy, User, Users, Wallet, X, type LucideIcon } from "lucide-react"
 import { EscoLogo } from "./esco-logo"
 import { Awatar, ToastProvider, useBlokadaPrzewijania } from "./ui"
 import { czyAdmin, nazwaGracza, useSesja, type SesjaGracza } from "./use-sesja"
 import { fuzzySearchMatch, normalizeSearchText } from "@/lib/utils"
 
-type KluczZakladki = "mecze" | "zawodnicy" | "ogloszenia" | "finanse" | "statystyki"
+type KluczZakladki = "mecze" | "zawodnicy" | "ogloszenia" | "finanse" | "statystyki" | "admin" | "admin-mecze" | "admin-zawodnicy" | "admin-ogloszenia" | "admin-finanse" | "admin-sezon"
+
+/** Klucz localStorage i zdarzenie przełącznika „Grafika hali w tle” (Ustawienia → Wygląd). Wygoda jednej przeglądarki, jak motyw. */
+export const KLUCZ_TLA = "vm_tlo"
+export const ZDARZENIE_TLA = "vm-tlo"
 
 const ZAKLADKI: { k: KluczZakladki; l: string; href: string; ikona: LucideIcon }[] = [
-  { k: "mecze", l: "Mecze", href: "/", ikona: CalendarDays },
-  { k: "zawodnicy", l: "Zawodnicy", href: "/players", ikona: Users },
-  { k: "ogloszenia", l: "Ogłoszenia", href: "/announcements", ikona: Megaphone },
-  { k: "finanse", l: "Finanse", href: "/finances", ikona: Wallet },
-  { k: "statystyki", l: "Statystyki", href: "/stats", ikona: BarChart3 },
+  { k: "mecze", l: "Mecze", href: "/pulpit", ikona: CalendarDays },
+  { k: "zawodnicy", l: "Zawodnicy", href: "/zawodnicy", ikona: Users },
+  { k: "ogloszenia", l: "Ogłoszenia", href: "/ogloszenia", ikona: Megaphone },
+  { k: "finanse", l: "Finanse", href: "/finanse", ikona: Wallet },
+  { k: "statystyki", l: "Statystyki", href: "/statystyki", ikona: BarChart3 },
 ]
 
-function zakladkaZAdresu(sciezka: string): KluczZakladki | null {
+// Zakładki panelu admina — tylko ekrany, które już istnieją w nowym wyglądzie (reszta ukryta do czasu).
+const ZAKLADKI_ADMIN: typeof ZAKLADKI = [
+  { k: "admin", l: "Pulpit", href: "/admin", ikona: LayoutDashboard },
+  { k: "admin-mecze", l: "Mecze", href: "/admin/mecze", ikona: CalendarDays },
+  { k: "admin-zawodnicy", l: "Zawodnicy", href: "/admin/zawodnicy", ikona: Users },
+  { k: "admin-ogloszenia", l: "Ogłoszenia", href: "/admin/ogloszenia", ikona: Megaphone },
+  { k: "admin-finanse", l: "Finanse", href: "/admin/finanse", ikona: Wallet },
+  { k: "admin-sezon", l: "Sezon", href: "/admin/sezon", ikona: Trophy },
+]
+
+function zakladkaZAdresu(sciezka: string, lista: typeof ZAKLADKI): KluczZakladki | null {
   if (sciezka === "/") return "mecze"
-  return ZAKLADKI.find((z) => z.href !== "/" && sciezka.startsWith(z.href))?.k ?? null
+  // Pulpit admina tylko pod dokładnym adresem — inaczej łapałby każdą podstronę /admin/….
+  return lista.find((z) => z.href !== "/" && (z.href === "/admin" ? sciezka === z.href : sciezka.startsWith(z.href)))?.k ?? null
 }
 
 // ───────── Wyszukiwarka ─────────
@@ -59,18 +77,18 @@ export type WynikWyszukiwania = {
 
 // Sekcje appki — znajdują się zawsze, nawet zanim ekran dostarczy własne dane.
 const SEKCJE: WynikWyszukiwania[] = [
-  { id: "s-najblizszy", rodzaj: "sekcja", tytul: "Najbliższy mecz", sciezka: ["Mecze"], href: "/", slowa: "termin sklad zapis" },
-  { id: "s-terminarz", rodzaj: "sekcja", tytul: "Terminarz meczów", sciezka: ["Mecze", "Terminarz"], href: "/", slowa: "harmonogram terminy lista kalendarz kolejne rozegrane odwolane" },
-  { id: "s-nieobecnosc", rodzaj: "sekcja", tytul: "Zgłoś nieobecność", sciezka: ["Mecze", "Terminarz"], href: "/", slowa: "urlop wypisanie okres" },
-  { id: "s-zawodnicy", rodzaj: "sekcja", tytul: "Zawodnicy", sciezka: ["Zawodnicy"], href: "/players", slowa: "staly sklad rezerwa gracze" },
-  { id: "s-ogloszenia", rodzaj: "sekcja", tytul: "Ogłoszenia", sciezka: ["Ogłoszenia"], href: "/announcements", slowa: "komunikaty turniej komentarze" },
-  { id: "s-platnosci", rodzaj: "sekcja", tytul: "Moje płatności", sciezka: ["Finanse", "Moje płatności"], href: "/finances", slowa: "skladki zaplacone dlug zaleglosc do zaplaty" },
-  { id: "s-sposob", rodzaj: "sekcja", tytul: "Sposób płatności", sciezka: ["Finanse", "Sposób płatności"], href: "/finances", slowa: "blik przelew konto iban gotowka" },
-  { id: "s-ranking", rodzaj: "sekcja", tytul: "Ranking frekwencji", sciezka: ["Statystyki", "Ranking"], href: "/stats", slowa: "podium mvp frekwencja" },
-  { id: "s-sezony", rodzaj: "sekcja", tytul: "Sezony", sciezka: ["Statystyki", "Sezony"], href: "/stats", slowa: "archiwum poprzedni sezon" },
-  { id: "s-profil", rodzaj: "sekcja", tytul: "Profil zawodnika", sciezka: ["Ustawienia", "Profil"], href: "/settings", slowa: "telefon email haslo imie nazwisko" },
-  { id: "s-powiadomienia", rodzaj: "sekcja", tytul: "Powiadomienia push", sciezka: ["Ustawienia", "Powiadomienia"], href: "/settings", slowa: "telefon push przypomnienie" },
-  { id: "s-motyw", rodzaj: "sekcja", tytul: "Motyw i tło", sciezka: ["Ustawienia", "Wygląd"], href: "/settings", slowa: "ciemny jasny tlo hala" },
+  { id: "s-najblizszy", rodzaj: "sekcja", tytul: "Najbliższy mecz", sciezka: ["Mecze"], href: "/pulpit#najblizszy", slowa: "termin sklad zapis" },
+  { id: "s-terminarz", rodzaj: "sekcja", tytul: "Terminarz meczów", sciezka: ["Mecze", "Terminarz"], href: "/pulpit#terminarz", slowa: "harmonogram terminy lista kalendarz kolejne rozegrane odwolane" },
+  { id: "s-nieobecnosc", rodzaj: "sekcja", tytul: "Zgłoś nieobecność", sciezka: ["Mecze", "Terminarz"], href: "/pulpit#terminarz", slowa: "urlop wypisanie okres" },
+  { id: "s-zawodnicy", rodzaj: "sekcja", tytul: "Zawodnicy", sciezka: ["Zawodnicy"], href: "/zawodnicy", slowa: "staly sklad rezerwa gracze" },
+  { id: "s-ogloszenia", rodzaj: "sekcja", tytul: "Ogłoszenia", sciezka: ["Ogłoszenia"], href: "/ogloszenia", slowa: "komunikaty turniej komentarze" },
+  { id: "s-platnosci", rodzaj: "sekcja", tytul: "Moje płatności", sciezka: ["Finanse", "Moje płatności"], href: "/finanse#f-hist", slowa: "skladki zaplacone dlug zaleglosc do zaplaty" },
+  { id: "s-sposob", rodzaj: "sekcja", tytul: "Sposób płatności", sciezka: ["Finanse", "Sposób płatności"], href: "/finanse#f-pay", slowa: "blik przelew konto iban gotowka" },
+  { id: "s-ranking", rodzaj: "sekcja", tytul: "Ranking frekwencji", sciezka: ["Statystyki", "Ranking"], href: "/statystyki", slowa: "podium mvp frekwencja" },
+  { id: "s-sezony", rodzaj: "sekcja", tytul: "Sezony", sciezka: ["Statystyki", "Sezony"], href: "/statystyki", slowa: "archiwum poprzedni sezon" },
+  { id: "s-profil", rodzaj: "sekcja", tytul: "Profil zawodnika", sciezka: ["Ustawienia", "Profil"], href: "/ustawienia", slowa: "telefon email haslo imie nazwisko" },
+  { id: "s-powiadomienia", rodzaj: "sekcja", tytul: "Powiadomienia push", sciezka: ["Ustawienia", "Powiadomienia"], href: "/ustawienia", slowa: "telefon push przypomnienie" },
+  { id: "s-motyw", rodzaj: "sekcja", tytul: "Motyw i tło", sciezka: ["Ustawienia", "Wygląd"], href: "/ustawienia", slowa: "ciemny jasny tlo hala" },
 ]
 
 const POPULARNE = ["Najbliższy mecz", "Terminarz meczów", "Moje płatności", "Ranking frekwencji", "Zgłoś nieobecność"]
@@ -250,21 +268,29 @@ export function AppShell({
   aktywna,
   szukaj,
   licznikOgloszen = 0,
+  licznikRozliczen = 0,
+  licznikAkceptacji = 0,
   gracz: graczPodgladu,
   tlo = true,
+  tryb = "zawodnik",
 }: {
   children: ReactNode
   aktywna?: KluczZakladki | null
   szukaj?: (q: string) => WynikWyszukiwania[]
   licznikOgloszen?: number
+  licznikRozliczen?: number
+  licznikAkceptacji?: number
   gracz?: SesjaGracza
   tlo?: boolean
+  tryb?: "zawodnik" | "admin"
 }) {
   const sciezka = usePathname()
   const sesja = useSesja()
   const gracz = graczPodgladu ?? sesja.gracz
   const wczytano = !!graczPodgladu || sesja.wczytano
-  const biezaca = aktywna === undefined ? zakladkaZAdresu(sciezka) : aktywna
+  const admin = tryb === "admin"
+  const zakladki = admin ? ZAKLADKI_ADMIN : ZAKLADKI
+  const biezaca = aktywna === undefined ? zakladkaZAdresu(sciezka, zakladki) : aktywna
 
   const [szukajOtwarte, setSzukajOtwarte] = useState(false)
   const [menuKonta, setMenuKonta] = useState(false)
@@ -300,27 +326,38 @@ export function AppShell({
     return () => window.removeEventListener("keydown", onKey)
   }, [])
 
+  // Tło hali można wyłączyć w Ustawieniach; czytamy po montażu (SSR rysuje domyślnie z tłem).
+  const [tloWlaczone, setTloWlaczone] = useState(true)
+  useEffect(() => {
+    const czytaj = () => { try { setTloWlaczone(localStorage.getItem(KLUCZ_TLA) !== "0") } catch { /* tryb prywatny — zostaje tło */ } }
+    czytaj()
+    window.addEventListener(ZDARZENIE_TLA, czytaj)
+    return () => window.removeEventListener(ZDARZENIE_TLA, czytaj)
+  }, [])
+
   const zamknijSzukaj = useCallback(() => setSzukajOtwarte(false), [])
   const nazwa = nazwaGracza(gracz)
 
   return (
     <div className="vm">
       <ToastProvider>
-        {tlo ? <TloHali /> : null}
+        {tlo && tloWlaczone ? <TloHali /> : null}
 
         <header className={`hdr ${schowany && !szukajOtwarte ? "hid" : ""}`} onFocus={() => setSchowany(false)} onKeyDown={(e) => { if (e.key === "Escape") setMenuKonta(false) }}>
           <div className="hdri">
-            <Link href="/" className="brand" aria-label="ESCO VolleyManager, strona główna">
+            <Link href={admin ? "/admin" : "/"} className="brand" aria-label={admin ? "ESCO VolleyManager, panel admina: pulpit" : "ESCO VolleyManager, strona główna"}>
               <span className="brlogo"><EscoLogo /></span>
               <span className="brsep" aria-hidden="true" />
               <span className="brtx"><b>VOLLEY</b>MANAGER</span>
             </Link>
 
-            <nav className="hnav" aria-label="Główna nawigacja">
-              {ZAKLADKI.map((z) => (
+            <nav className="hnav" aria-label={admin ? "Sekcje panelu admina" : "Główna nawigacja"}>
+              {zakladki.map((z) => (
                 <Link key={z.k} href={z.href} className={`nl ${biezaca === z.k ? "on" : ""}`} aria-current={biezaca === z.k ? "page" : undefined}>
                   {z.l}
                   {z.k === "ogloszenia" && licznikOgloszen > 0 ? <span className="nlb" aria-label={`${licznikOgloszen} nowe`}>{licznikOgloszen}</span> : null}
+                  {z.k === "admin-mecze" && licznikRozliczen > 0 ? <span className="cnt" aria-label={`Do rozliczenia: ${licznikRozliczen}`}>{licznikRozliczen}</span> : null}
+                  {z.k === "admin-zawodnicy" && licznikAkceptacji > 0 ? <span className="cnt" aria-label={`Do akceptacji: ${licznikAkceptacji}`}>{licznikAkceptacji}</span> : null}
                 </Link>
               ))}
             </nav>
@@ -337,6 +374,13 @@ export function AppShell({
                 <Search className="i i20" aria-hidden="true" />
               </button>
 
+              {czyAdmin(gracz) ? (
+                <div role="group" aria-label="Widok aplikacji" className="seg hseg">
+                  {admin ? <Link href="/pulpit" className="sg">Zawodnik</Link> : <span className="sg on" aria-current="page">Zawodnik</span>}
+                  {admin ? <span className="sg on" aria-current="page">Admin</span> : <Link href="/admin" className="sg">Admin</Link>}
+                </div>
+              ) : null}
+
               {gracz ? (
                 <div style={{ position: "relative" }}>
                   <button type="button" className="ub" aria-label={`Konto: ${nazwa}`} aria-expanded={menuKonta} aria-haspopup="true" onClick={() => { setSzukajOtwarte(false); setMenuKonta((v) => !v) }}>
@@ -348,7 +392,16 @@ export function AppShell({
                         <span style={{ fontWeight: 500 }}>{nazwa}</span>
                         <span className="ddd">{gracz.email ?? (czyAdmin(gracz) ? "Administrator" : "Zawodnik")}</span>
                       </div>
-                      <Link href="/settings" className="ddi" onClick={() => setMenuKonta(false)}>
+                      {czyAdmin(gracz) ? (
+                        <Link href={admin ? "/pulpit" : "/admin"} className="ddi" onClick={() => setMenuKonta(false)}>
+                          <LayoutDashboard className="i i18" aria-hidden="true" style={{ color: "var(--tx3)" }} />
+                          <span className="ddl">
+                            <span className="ddt">{admin ? "Widok zawodnika" : "Panel admina"}</span>
+                            <span className="ddd">{admin ? "Mecze, zapisy i płatności" : "Zarządzanie meczami i zawodnikami"}</span>
+                          </span>
+                        </Link>
+                      ) : null}
+                      <Link href={admin ? "/admin/ustawienia" : "/ustawienia"} className="ddi" onClick={() => setMenuKonta(false)}>
                         <Settings2 className="i i18" aria-hidden="true" style={{ color: "var(--tx3)" }} />
                         <span className="ddl">
                           <span className="ddt">Ustawienia</span>
@@ -363,7 +416,7 @@ export function AppShell({
                   ) : null}
                 </div>
               ) : wczytano ? (
-                <Link href="/login" className="pillb">Zaloguj się</Link>
+                <Link href="/logowanie" className="pillb">Zaloguj się</Link>
               ) : null}
             </div>
           </div>
@@ -375,18 +428,21 @@ export function AppShell({
 
         <main className="vmain">{children}</main>
 
-        <nav className="bnav" aria-label="Główna nawigacja">
-          {ZAKLADKI.map((z) => {
+        {/* Jedna zakładka (panel admina na start) nie potrzebuje dolnego paska. */}
+        {zakladki.length > 1 ? <nav className="bnav" aria-label={admin ? "Sekcje panelu admina" : "Główna nawigacja"}>
+          {zakladki.map((z) => {
             const Ikona = z.ikona
             return (
               <Link key={z.k} href={z.href} className={`bni ${biezaca === z.k ? "on" : ""}`} aria-current={biezaca === z.k ? "page" : undefined}>
                 <span className="bnic"><Ikona className="i i20" aria-hidden="true" /></span>
                 {z.l}
                 {z.k === "ogloszenia" && licznikOgloszen > 0 ? <span className="nlb" aria-label={`${licznikOgloszen} nowe`}>{licznikOgloszen}</span> : null}
+                  {z.k === "admin-mecze" && licznikRozliczen > 0 ? <span className="cnt" aria-label={`Do rozliczenia: ${licznikRozliczen}`}>{licznikRozliczen}</span> : null}
+                  {z.k === "admin-zawodnicy" && licznikAkceptacji > 0 ? <span className="cnt" aria-label={`Do akceptacji: ${licznikAkceptacji}`}>{licznikAkceptacji}</span> : null}
               </Link>
             )
           })}
-        </nav>
+        </nav> : null}
       </ToastProvider>
     </div>
   )

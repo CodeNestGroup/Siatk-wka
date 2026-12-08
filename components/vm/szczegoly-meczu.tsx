@@ -1,0 +1,186 @@
+"use client"
+
+/**
+ * Szczegóły meczu — pełnoekranowe okno nad pulpitem (nowy wygląd)
+ *
+ * Co to jest: okno z prototypu (Main.dc.html, „md”): po lewej karta meczu (rodzaj, tytuł, data,
+ * hala z mapą, składka, miejsca, uwaga o zapisach, zapis/wypis, kalendarz, WhatsApp), po prawej
+ * „Skład główny” z listą miejsc i rezerwą. Przy rozegranym meczu lista pokazuje, kto zapłacił,
+ * a nad nią podsumowanie składek, pod nią głosowanie na MVP; przy odwołanym zamiast listy jest informacja.
+ * Eksportuje: SzczegolyMeczu({ mecz, najblizszy, przeszly, trwa, onPrzelacz, onZamknij }).
+ * Używany przez: app/pulpit/pulpit-ekran.tsx (kliknięcie wiersza terminarza, ?mecz=<id>).
+ * Uwagi:
+ * - Zapis/wypis robi rodzic (ten sam przelacz co w karcie i terminarzu) — okno dostaje świeży
+ *   obiekt meczu po każdej zmianie, więc lista od razu pokazuje nowy skład.
+ * - Esc i tło zamykają okno, fokus trafia na „Zamknij”, a po zamknięciu wraca na wiersz terminarza.
+ * - Przy rozegranym meczu pod listą jest głosowanie na MVP (components/vm/glosowanie-mvp.tsx).
+ * - „Zapłać” (rozegrany, nieopłacony mecz) prowadzi do /finanse?zaplac=<id> — tam jest okno płatności.
+ */
+import { useEffect, useRef, useState } from "react"
+import Link from "next/link"
+import { ArrowRight, Banknote, CalendarPlus, Clock, Info, Send, UserMinus, UserPlus, X } from "lucide-react"
+import type { MeczPulpitu } from "@/lib/mecze"
+import { GlosowanieMvp } from "./glosowanie-mvp"
+import { ListaSkladu } from "./sklad-boisko"
+import { useBlokadaPrzewijania } from "./ui"
+import { MONG, WD, godziny, krotkieMiejsce, mapy, plikIcs, tekstSkladu, tytulMeczu, zl } from "./mecz-format"
+
+type Props = {
+  mecz: MeczPulpitu
+  najblizszy: boolean
+  przeszly: boolean
+  trwa: boolean
+  onPrzelacz: () => void
+  onZamknij: () => void
+}
+
+export function SzczegolyMeczu({ mecz: m, najblizszy, przeszly, trwa, onPrzelacz, onZamknij }: Props) {
+  const zamknij = useRef<HTMLButtonElement>(null)
+  const [info, setInfo] = useState(false)
+  const [lider, setLider] = useState<string | null>(null)
+  useBlokadaPrzewijania(true)
+
+  // Esc nasłuchujemy na dokumencie, nie na oknie: przycisk zapisu jest na chwilę wyłączany
+  // (disabled), fokus spada wtedy na <body> i zdarzenie z klawiatury nie trafia do okna.
+  const zamknijRef = useRef(onZamknij)
+  zamknijRef.current = onZamknij
+  useEffect(() => {
+    const naKlawisz = (e: KeyboardEvent) => { if (e.key === "Escape") zamknijRef.current() }
+    document.addEventListener("keydown", naKlawisz)
+    return () => document.removeEventListener("keydown", naKlawisz)
+  }, [])
+
+  useEffect(() => {
+    const poprzedni = document.activeElement as HTMLElement | null
+    const t = window.setTimeout(() => zamknij.current?.focus({ preventScroll: true }), 40)
+    return () => {
+      window.clearTimeout(t)
+      poprzedni?.focus?.({ preventScroll: true })
+    }
+  }, [])
+
+  const d = new Date(m.data + "T12:00:00")
+  const data = WD[d.getDay()] + ", " + d.getDate() + " " + MONG[d.getMonth()]
+  const rodzaj = m.odwolany ? "Mecz odwołany" : przeszly ? "Mecz rozegrany" : najblizszy ? "Najbliższy mecz" : "Kolejny mecz"
+  const uwaga = m.odwolany
+    ? "Mecz został odwołany. Składka nie zostanie naliczona."
+    : przeszly
+      ? "Mecz rozegrany. Składki rozlicza administrator po meczu."
+      : "Zapis i wypisanie możliwe do rozpoczęcia meczu."
+  const moj = m.moj !== null
+  const aktywny = !m.odwolany && !przeszly && !m.rozliczony
+  const tglTxt = moj ? "Wypisz się" : m.sklad.length >= m.pojemnosc ? "Zapisz się na rezerwę" : "Zapisz się"
+  const oplaceni = m.sklad.filter((z) => z.zaplacone).length
+  const ja = m.sklad.find((z) => z.ja)
+  const doZaplaty = przeszly && !m.odwolany && !!ja && !ja.zaplacone && !ja.wyslane && m.skladka > 0
+  const tytul = tytulMeczu(m)
+
+  return (
+    <div
+      className="ov mdo"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="mdh"
+    >
+      <button type="button" className="ovb" aria-label="Zamknij szczegóły meczu" tabIndex={-1} onClick={onZamknij} style={{ position: "fixed" }} />
+      <button ref={zamknij} type="button" className="xb xbf" onClick={onZamknij} aria-label="Zamknij szczegóły meczu (Esc)" title="Zamknij (Esc)">
+        <X className="i i24" aria-hidden="true" />
+      </button>
+      <div className="mdw">
+        <div className="mdk">
+          <section className="card mdl" aria-labelledby="mdh">
+            <div className="tk">
+              <p className="tkl">{rodzaj}</p>
+              <h2 id="mdh" className="tkh">{tytul}</h2>
+              <p className="tkd" style={{ textDecoration: m.odwolany ? "line-through" : "none" }}>
+                <span>{data}</span>{godziny(m) ? <span className="tm">{godziny(m)}</span> : null}
+              </p>
+            </div>
+            <dl className="hdl">
+              <div className="hdc lnk">
+                <dt>Gdzie</dt>
+                <dd className="num big txt" title={m.miejsce}>
+                  <a className="hdla" href={mapy(m.miejsce)} target="_blank" rel="noopener noreferrer" aria-label={`${m.miejsce}. Otwiera Mapy Google w nowej karcie.`}>{krotkieMiejsce(m.miejsce)}</a>
+                </dd>
+                <dd className="sub">Kliknij, aby przejść do map</dd>
+              </div>
+              <div className="hdc">
+                <dt>Składka</dt>
+                <dd className="num big">{zl(m.skladka)}<span className="unit">zł</span></dd>
+                <dd className="sub">za mecz</dd>
+              </div>
+              <div className="hdc">
+                <dt>Ilość miejsc</dt>
+                <dd className="num big">{m.odwolany ? 0 : m.sklad.length}<span className="unit">/{m.pojemnosc}</span></dd>
+                <dd className="sub">{m.odwolany ? "Mecz odwołany" : m.rezerwa.length ? `Rezerwa: ${m.rezerwa.length}` : "Bez rezerwy"}</dd>
+              </div>
+            </dl>
+            <p className="mut" style={{ margin: 0, fontSize: 14, display: "flex", gap: 8, alignItems: "flex-start" }}>
+              <Clock className="i" aria-hidden="true" style={{ marginTop: 3 }} />{uwaga}
+            </p>
+            {doZaplaty ? (
+              <div className="hact">
+                <Link href={`/finanse?zaplac=${m.id}`} className="b1">
+                  Zapłać {zl(m.skladka)} zł<span className="bw"><ArrowRight className="i" aria-hidden="true" /></span>
+                </Link>
+              </div>
+            ) : przeszly && ja?.wyslane && !ja.zaplacone ? (
+              <p className="mut" style={{ margin: 0, fontSize: 14 }}>Twoja wpłata czeka na potwierdzenie administratora.</p>
+            ) : null}
+            {aktywny ? (
+              <div className="hact">
+                <button type="button" className={`tgl ${moj ? "tgl-out" : "tgl-in"}`} onClick={onPrzelacz} disabled={trwa} aria-live="polite">
+                  {moj ? <UserMinus className="i i18" aria-hidden="true" /> : <UserPlus className="i i18" aria-hidden="true" />}
+                  <span>{trwa ? "Zapisywanie…" : tglTxt}</span>
+                </button>
+                <button type="button" className="b2" onClick={() => plikIcs(m)}>
+                  <CalendarPlus className="i" aria-hidden="true" />Do kalendarza
+                </button>
+                <a className="lk" href={"https://wa.me/?text=" + encodeURIComponent(tekstSkladu(m))} target="_blank" rel="noopener noreferrer">
+                  <Send className="i" aria-hidden="true" />Udostępnij w WhatsApp
+                </a>
+              </div>
+            ) : null}
+          </section>
+
+          <section className="card mdr" aria-labelledby="sk">
+            <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+              <h2 id="sk" className="h3">Skład główny</h2>
+              <span className="num" style={{ fontSize: 22 }}>{m.odwolany ? 0 : m.sklad.length}<span className="mut3">/{m.pojemnosc}</span></span>
+              <button type="button" className="ib" style={{ marginLeft: "auto" }} onClick={() => setInfo((v) => !v)} aria-expanded={info} aria-label="Zasada kolejności powołań">
+                <Info className="i i18" aria-hidden="true" />
+              </button>
+            </div>
+            {info ? (
+              <p className="mut" style={{ margin: "12px 0 0", padding: "12px 14px", borderRadius: 10, background: "var(--sk)", fontSize: 14 }}>
+                Zawodnicy stałego składu są powoływani automatycznie według kolejności #1–#{m.pojemnosc}. Po wypisaniu się zawodnika jego miejsce zajmuje pierwsza osoba z rezerwy (R1). Pozostali zawodnicy mogą zapisać się na wolne miejsca lub na listę rezerwową.
+              </p>
+            ) : null}
+            {przeszly && !m.odwolany ? (
+              <p className="mut" style={{ margin: "12px 0 0", fontSize: 14, display: "flex", alignItems: "center", gap: 8 }}>
+                <Banknote className="i" aria-hidden="true" />
+                Opłacono {oplaceni} z {m.sklad.length}, zebrano {zl(oplaceni * m.skladka)} zł z {zl(m.sklad.length * m.skladka)} zł
+              </p>
+            ) : null}
+            {m.odwolany ? (
+              <p className="mut3" style={{ margin: "16px 0 0", padding: 16, border: "1.5px dashed var(--ln2)", borderRadius: 10, fontSize: 15 }}>
+                Mecz został odwołany, skład nie jest zbierany.
+              </p>
+            ) : (
+              <div className="mtab">
+                <ListaSkladu mecz={m} etykieta="Lista zawodników" platnosci={przeszly} mvp={lider} />
+                <div className="leg" aria-hidden="true">
+                  <span><i className="lg me" />Ty</span>
+                  <span><i className="lg pl" />Zajęte miejsce</span>
+                  <span><i className="lg free" />Wolne miejsce</span>
+                  <span><i className="lg res" />Rezerwa</span>
+                </div>
+              </div>
+            )}
+            {przeszly && !m.odwolany ? <GlosowanieMvp idMeczu={m.id} onLider={setLider} /> : null}
+          </section>
+        </div>
+      </div>
+    </div>
+  )
+}

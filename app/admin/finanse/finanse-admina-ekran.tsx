@@ -1,0 +1,319 @@
+"use client"
+
+/**
+ * Ekran Finanse w panelu admina — nowa wersja appki
+ *
+ * Co to jest: widok 1:1 z prototypu Claude Design (Admin.dc.html, zakładka „Finanse”): stan kasy
+ * (4 liczby), „Do załatwienia” (mecze do rozliczenia i zaległe składki), depozyty zawodników
+ * oraz historia operacji z filtrem wpływy/wydatki, kategorią, szukaniem i eksportem CSV.
+ * Okno operacji: dodawanie, edycja i usuwanie (zawsze przez okno potwierdzenia z listą zmian).
+ * Eksportuje: FinanseAdminaEkran({ poczatkowe, ja }).
+ * Używany przez: app/admin/finanse/page.tsx.
+ * Uwagi:
+ * - „Rozlicz” prowadzi do meczu na ekranie Mecze (tam jest rozliczenie), depozyt — do karty zawodnika.
+ * - „Zapłacone” przy meczu już rozliczonym dopisuje wpływ w kasie (decyzja Mateusza) — mówi o tym okno.
+ * - Zamknięcie edytowanej operacji ze zmianami pyta o ich odrzucenie (jak w prototypie; nowej — nie).
+ * - Po zapisie API odsyła świeże dane; router.refresh() odświeża liczniki w AppShell.
+ */
+import { useState } from "react"
+import Link from "next/link"
+import { useRouter } from "next/navigation"
+import { Check, ChevronRight, Download, Plus, Search, X } from "lucide-react"
+import { Awatar, PrzyciskGlowny, useBlokadaPrzewijania, useToast } from "@/components/vm/ui"
+import { fmtD } from "@/components/vm/mecz-format"
+import type { DaneFinansowAdmina, KodKategorii, Operacja } from "@/lib/admin-finanse"
+import { OknoPotwierdzenia, Wybierak, norm, plural, type Potwierdzenie } from "../mecze/formularz-meczu"
+
+const KAT: { id: KodKategorii; l: string }[] = [
+  { id: "mecz", l: "Składki" }, { id: "hala", l: "Hala" }, { id: "sprzet", l: "Sprzęt" },
+  { id: "sponsor", l: "Sponsor" }, { id: "depozyt", l: "Depozyty" }, { id: "inne", l: "Inne" },
+]
+const katL = (k: KodKategorii) => KAT.find((c) => c.id === k)?.l ?? "Inne"
+const MIESIAC_MIEJSCOWNIK = ["styczniu", "lutym", "marcu", "kwietniu", "maju", "czerwcu", "lipcu", "sierpniu", "wrześniu", "październiku", "listopadzie", "grudniu"]
+const PRZELEW = "Przelew na konto"
+
+const kw = (n: number) => (n < 0 ? "−" : "") + Math.abs(n).toLocaleString("pl-PL", { maximumFractionDigits: 2 }) + " zł"
+const dataPelna = (iso: string) => iso.split("-").reverse().join(".")
+
+type Typ = "all" | "in" | "out"
+type Formularz = { typ: "in" | "out"; t: string; amt: string; d: string; kat: KodKategorii; kto: string }
+type OknoOp = { id: string | null; f: Formularz }
+type Dlg = { k: "opsave" } | { k: "opdel" } | { k: "odiscard" } | { k: "paid"; idMeczu: string; idGracza: string }
+
+export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinansowAdmina; ja: string }) {
+  const router = useRouter()
+  const pokaz = useToast()
+  const [dane, setDane] = useState(poczatkowe)
+  const [ff, setFf] = useState<Typ>("all")
+  const [fcat, setFcat] = useState<"all" | KodKategorii>("all")
+  const [ffo, setFfo] = useState(false)
+  const [q, setQ] = useState("")
+  const [ow, setOw] = useState<OknoOp | null>(null)
+  const [dlg, setDlg] = useState<Dlg | null>(null)
+  const [zajety, setZajety] = useState(false)
+  useBlokadaPrzewijania(!!ow && !dlg)
+
+  // ───── Stan kasy ─────
+  const ops = dane.operacje
+  const miesiac = dane.dzis.slice(0, 7)
+  const saldo = ops.reduce((a, o) => a + o.kwota, 0)
+  const wMies = ops.filter((o) => o.data.startsWith(miesiac))
+  const wplywy = wMies.filter((o) => o.kwota > 0).reduce((a, o) => a + o.kwota, 0)
+  const wydatki = -wMies.filter((o) => o.kwota < 0).reduce((a, o) => a + o.kwota, 0)
+  const doZebrania = dane.zalegle.reduce((a, u) => a + u.kwota, 0)
+  const mc = MIESIAC_MIEJSCOWNIK[Number(dane.dzis.slice(5, 7)) - 1]
+  const kpis = [
+    { l: "Stan kasy", v: kw(saldo), s: "Dostępny budżet zespołu", cls: "" },
+    { l: "Wpływy w " + mc, v: kw(wplywy), s: "Składki, partnerzy i depozyty", cls: "" },
+    { l: "Wydatki w " + mc, v: kw(wydatki), s: "Hala i sprzęt", cls: "" },
+    { l: "Do zebrania", v: kw(doZebrania), s: dane.zalegle.length + " " + plural(dane.zalegle.length, "zaległa składka", "zaległe składki", "zaległych składek"), cls: doZebrania ? "bad" : "" },
+  ]
+  const todoN = dane.doRozliczenia.length + dane.zalegle.length
+  const depT = dane.depozyty.reduce((a, d) => a + d.saldo, 0)
+
+  // ───── Historia operacji ─────
+  const pasujeTyp = (o: Operacja) => ff === "all" || (ff === "in" ? o.kwota > 0 : o.kwota < 0)
+  const slowa = norm(q).trim().split(/\s+/).filter(Boolean)
+  const lista = ops.filter((o) => pasujeTyp(o) && (fcat === "all" || o.kat === fcat)
+    && slowa.every((w) => norm([o.tytul, katL(o.kat), o.kto, fmtD(o.data), String(Math.abs(o.kwota))].join(" ")).includes(w)))
+  const opcjeKat: { id: "all" | KodKategorii; l: string; n: number }[] = [{ id: "all" as const, l: "Wszystkie kategorie", n: ops.filter(pasujeTyp).length }]
+    .concat(KAT.map((c) => ({ id: c.id, l: c.l, n: ops.filter((o) => pasujeTyp(o) && o.kat === c.id).length })) as never[])
+  const biezaca = opcjeKat.find((c) => c.id === fcat) ?? opcjeKat[0]
+
+  function eksportCsv() {
+    const bezpieczne = (s: string) => (/^[=+\-@\t\r]/.test(s) ? "'" + s : s) // bez formuł w arkuszu
+    const wiersze = [["Data", "Tytuł", "Kategoria", "Kto zbierał lub płacił", "Kwota (zł)"]]
+      .concat(lista.map((o) => [o.data, bezpieczne(o.tytul), katL(o.kat), bezpieczne(o.kto), String(o.kwota).replace(".", ",")]))
+    const txt = "﻿" + wiersze.map((r) => r.map((c) => `"${c.replace(/"/g, '""')}"`).join(";")).join("\r\n")
+    const a = document.createElement("a")
+    a.href = URL.createObjectURL(new Blob([txt], { type: "text/csv;charset=utf-8" }))
+    a.download = "operacje.csv"
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+    pokaz("ok", `Plik operacje.csv (${lista.length} ${plural(lista.length, "operacja", "operacje", "operacji")}) został pobrany.`)
+  }
+
+  // ───── Okno operacji ─────
+  const orig = ow?.id ? ops.find((o) => o.id === ow.id) ?? null : null
+  const f = ow?.f
+  const kwotaF = (x: Formularz) => (x.typ === "out" ? -1 : 1) * Math.round((Number(x.amt) || 0) * 100) / 100
+  const ktoL = (x: Formularz) => (x.typ === "out" ? "Kto płacił" : "Kto zbierał")
+  function roznice(): { l: string; a?: string; b: string }[] {
+    if (!f) return []
+    const nv = { t: f.t.trim(), amt: kw(kwotaF(f)), kat: katL(f.kat), kto: f.kto || "nie podano", d: dataPelna(f.d) }
+    if (!orig) return [{ l: "Tytuł", b: nv.t }, { l: "Kwota", b: nv.amt }, { l: "Kategoria", b: nv.kat }, { l: ktoL(f), b: nv.kto }, { l: "Data", b: nv.d }]
+    const r: { l: string; a?: string; b: string }[] = []
+    if (orig.tytul !== nv.t) r.push({ l: "Tytuł", a: orig.tytul, b: nv.t })
+    if (orig.kwota !== kwotaF(f)) r.push({ l: "Kwota", a: kw(orig.kwota), b: nv.amt })
+    if (orig.kat !== f.kat) r.push({ l: "Kategoria", a: katL(orig.kat), b: nv.kat })
+    if ((orig.kto || "") !== (f.kto || "")) r.push({ l: ktoL(f), a: orig.kto || "nie podano", b: nv.kto })
+    if (orig.data !== f.d) r.push({ l: "Data", a: dataPelna(orig.data), b: nv.d })
+    return r
+  }
+  const diff = roznice()
+  const owF = (p: Partial<Formularz>) => setOw((s) => (s ? { ...s, f: { ...s.f, ...p } } : s))
+  const owOpen = (o: Operacja | null) => setOw({
+    id: o?.id ?? null,
+    f: o ? { typ: o.kwota < 0 ? "out" : "in", t: o.tytul, amt: String(Math.abs(o.kwota)), d: o.data, kat: o.kat, kto: o.kto }
+      : { typ: "out", t: "", amt: "", d: dane.dzis, kat: "hala", kto: ja },
+  })
+  const zamknijOw = () => (orig && diff.length ? setDlg({ k: "odiscard" }) : setOw(null))
+  const zapisDis = !f || !(f.t.trim() && Number(f.amt) > 0 && f.d && (!orig || diff.length))
+  const osobyOpcje = [{ id: PRZELEW, t: PRZELEW }].concat(dane.osoby.map((o) => ({ id: o.nazwa, t: o.nazwa, d: o.admin ? "Administrator" : "" })) as never[])
+
+  // ───── Zapis ─────
+  async function wyslij(url: string, method: string, body: unknown, ok: (j: Record<string, unknown>) => void) {
+    setZajety(true)
+    try {
+      const r = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) })
+      const j = await r.json().catch(() => ({}))
+      if (!r.ok) { pokaz("err", j.blad || "Nie udało się zapisać zmian."); setDlg(null); return }
+      setDane(j.dane)
+      ok(j)
+      router.refresh()
+    } catch {
+      pokaz("err", "Brak połączenia. Spróbuj ponownie.")
+      setDlg(null)
+    } finally {
+      setZajety(false)
+    }
+  }
+
+  function okno(): Potwierdzenie | null {
+    if (!dlg) return null
+    if (dlg.k === "paid") {
+      const u = dane.zalegle.find((x) => x.idMeczu === dlg.idMeczu && x.idGracza === dlg.idGracza)
+      if (!u) return null
+      return {
+        kicker: "Do załatwienia", tytul: "Oznaczyć składkę jako zapłaconą?",
+        linie: [`${u.nazwa}, mecz ${dataPelna(u.data)}, ${kw(u.kwota)}.`],
+        uwaga: u.rozliczony ? `Mecz jest już rozliczony, więc ${kw(u.kwota)} trafi do kasy jako nowy wpływ.` : "Kwota trafi do kasy przy rozliczeniu meczu.",
+        nie: "Anuluj", tak: "Zapłacone",
+        onTak: () => wyslij("/api/admin/finanse/zaplacone", "POST", { idMeczu: u.idMeczu, idGracza: u.idGracza }, (j) => {
+          setDlg(null)
+          pokaz("ok", `${u.nazwa}: składka opłacona.` + (Number(j.wplyw) > 0 ? ` Do kasy wpłynęło ${kw(Number(j.wplyw))}.` : ""))
+        }),
+      }
+    }
+    if (dlg.k === "odiscard") {
+      return { kicker: "Edycja operacji", tytul: "Odrzucić niezapisane zmiany?", linie: ["Zmiany w operacji nie zostały zapisane."], nie: "Wróć do operacji", tak: "Odrzuć zmiany", niebezpieczne: true, onTak: () => { setDlg(null); setOw(null) } }
+    }
+    if (!ow || !f) return null
+    if (dlg.k === "opdel" && orig) {
+      const auto = orig.kat === "mecz" || orig.kat === "depozyt"
+      return {
+        kicker: "Edycja operacji", tytul: "Usunąć operację?",
+        linie: [`„${orig.tytul}”, ${kw(orig.kwota)}, ${dataPelna(orig.data)}.`, `Stan kasy zmieni się o ${kw(-orig.kwota)}. Tej operacji nie można cofnąć.`],
+        uwaga: auto ? (orig.kat === "mecz" ? "Usunięcie nie cofa rozliczenia meczu ani statusu składek." : "Usunięcie nie zmienia depozytu zawodnika.") : undefined,
+        nie: "Wróć do operacji", tak: "Usuń operację", niebezpieczne: true,
+        onTak: () => wyslij(`/api/admin/finanse/${orig.id}`, "DELETE", undefined, () => { setDlg(null); setOw(null); pokaz("ok", "Operacja została usunięta.") }),
+      }
+    }
+    const zmiana = orig ? kwotaF(f) - orig.kwota : kwotaF(f)
+    const body = { typ: f.typ, tytul: f.t.trim(), kwota: Math.abs(kwotaF(f)), data: f.d, kat: f.kat, kto: f.kto }
+    return {
+      kicker: orig ? "Edycja operacji" : "Nowa operacja", tytul: orig ? "Zapisać zmiany w operacji?" : "Dodać operację?",
+      diff, uwaga: "Stan kasy zmieni się o " + kw(zmiana) + ".", nie: "Wróć do operacji", tak: "Zatwierdź",
+      onTak: () => wyslij(orig ? `/api/admin/finanse/${orig.id}` : "/api/admin/finanse", orig ? "PATCH" : "POST", body, () => {
+        setDlg(null); setOw(null)
+        pokaz("ok", orig ? "Zapisano zmiany w operacji." : "Dodano operację: " + body.tytul + ".")
+      }),
+    }
+  }
+
+  return (
+    <>
+      <h1 className="sr">Panel admina: Finanse</h1>
+      <div className="fn">
+        <section className="card kp" aria-label="Stan kasy">
+          <dl className="zst z4">
+            {kpis.map((k) => (
+              <div key={k.l}><dt className="mut3">{k.l}</dt><dd className={`num kv ${k.cls}`}>{k.v}</dd><dd className="mut3 ks">{k.s}</dd></div>
+            ))}
+          </dl>
+        </section>
+
+        <div className="fnr">
+          <section className="card pcd" aria-labelledby="tdh">
+            <div className="lch"><h3 id="tdh" className="h3">Do załatwienia</h3>{todoN ? <span className="cnt">{todoN}</span> : null}</div>
+            <div>
+              {dane.doRozliczenia.map((m) => (
+                <div className="tdr" key={m.id}>
+                  <span className="dot bad" />
+                  <span className="trn"><b>Mecz {fmtD(m.data)} czeka na rozliczenie</b><small>{m.niezaplacone ? m.niezaplacone + " " + plural(m.niezaplacone, "osoba nie zapłaciła", "osoby nie zapłaciły", "osób nie zapłaciło") : "Wszyscy zapłacili"}</small></span>
+                  <span className="tn">{kw(m.zebrane)}</span>
+                  <Link className="b2 sm" href={`/admin/mecze?mecz=${m.id}`}>Rozlicz</Link>
+                </div>
+              ))}
+              {dane.zalegle.map((u) => (
+                <div className="tdr" key={u.idMeczu + u.idGracza}>
+                  <span className="dot wait" />
+                  <span className="trn"><b>{u.nazwa}</b><small>Składka za mecz {fmtD(u.data)}</small></span>
+                  <span className="tn">{kw(u.kwota)}</span>
+                  <button type="button" className="b2 sm" onClick={() => setDlg({ k: "paid", idMeczu: u.idMeczu, idGracza: u.idGracza })}>Zapłacone</button>
+                </div>
+              ))}
+            </div>
+            {!todoN ? <p className="mut3" style={{ margin: 0 }}>Wszystko rozliczone.</p> : null}
+          </section>
+
+          <section className="card pcd" aria-labelledby="dph">
+            <div className="lch"><h3 id="dph" className="h3">Depozyty zawodników</h3><span className="sp" /><span className="num tn" style={{ fontSize: 20 }}>{kw(depT)}</span></div>
+            <div>
+              {dane.depozyty.map((d) => (
+                <div className="tdr" key={d.id}>
+                  <Awatar nazwa={d.nazwa} rozmiar="sm" />
+                  <Link className="olk trn" href={`/admin/zawodnicy?zawodnik=${d.id}`}>{d.nazwa}</Link>
+                  <span className="tn">{kw(d.saldo)}</span>
+                </div>
+              ))}
+            </div>
+            {!dane.depozyty.length ? <p className="mut3" style={{ margin: 0 }}>Nikt nie ma teraz depozytu.</p> : null}
+          </section>
+        </div>
+
+        <section className="card pcd" aria-labelledby="hih">
+          <div className="lch">
+            <h3 id="hih" className="h3">Historia operacji</h3><span className="sp" />
+            <button type="button" className="b2 sm" onClick={eksportCsv}><Download className="i" aria-hidden="true" /> Eksport CSV</button>
+            <PrzyciskGlowny ikona={Plus} onClick={() => owOpen(null)}>Dodaj operację</PrzyciskGlowny>
+          </div>
+          <div className="lcf">
+            <div className="seg" role="tablist" aria-label="Rodzaj operacji">
+              {([{ id: "all", l: "Wszystkie" }, { id: "in", l: "Wpływy" }, { id: "out", l: "Wydatki" }] as { id: Typ; l: string }[]).map((x) => (
+                <button key={x.id} type="button" role="tab" aria-selected={ff === x.id} className={`sg ${ff === x.id ? "on" : ""}`} onClick={() => setFf(x.id)}>{x.l}</button>
+              ))}
+            </div>
+            <div className={`ofl ${ffo ? "open" : ""}`}>
+              <button type="button" className="oflb" aria-expanded={ffo} aria-controls="ffo" aria-label={`Kategoria operacji: ${biezaca.l}. ${ffo ? "Zwiń" : "Rozwiń"} listę`} onClick={() => setFfo((v) => !v)}>
+                {biezaca.l}<span className="scn">{biezaca.n}</span><ChevronRight className="i i18 oflc" aria-hidden="true" />
+              </button>
+              <div className="ofo" id="ffo" role="group" aria-label="Kategorie operacji" aria-hidden={!ffo}>
+                {opcjeKat.filter((c) => c.id !== fcat).map((c, i) => (
+                  <button key={c.id} type="button" className="ofi" style={{ ["--i" as string]: i }} tabIndex={ffo ? 0 : -1} onClick={() => { setFcat(c.id); setFfo(false) }}>
+                    {c.l}<span className="scn">{c.n}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+            <label className="sq grow">
+              <Search className="i i18" aria-hidden="true" />
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Szukaj operacji" aria-label="Szukaj operacji" autoComplete="off" />
+            </label>
+          </div>
+          <div role="table" aria-label="Operacje kasowe" className="otb">
+            <div role="row" className="otr oth"><span role="columnheader">Data</span><span role="columnheader">Tytuł</span><span role="columnheader">Kategoria</span><span role="columnheader">Kto zbierał lub płacił</span><span role="columnheader" className="r">Kwota</span></div>
+            {lista.map((o) => (
+              <div role="row" className="otr" key={o.id}>
+                <span role="cell" className="tn mut">{dataPelna(o.data)}</span>
+                <span role="cell"><button type="button" className="olk" onClick={() => owOpen(o)}>{o.tytul || "Bez tytułu"}</button></span>
+                <span role="cell" className="mut">{katL(o.kat)}</span>
+                <span role="cell" className="mut">{o.kto || "nie podano"}</span>
+                <span role="cell" className={`tn r ${o.kwota > 0 ? "pos" : ""}`}>{(o.kwota > 0 ? "+" : "") + kw(o.kwota)}</span>
+              </div>
+            ))}
+            {!lista.length ? <p className="mut3 emp">Brak operacji dla wybranych filtrów.</p> : null}
+          </div>
+        </section>
+      </div>
+
+      {ow && f && !dlg ? (
+        <div className="ov" role="dialog" aria-modal="true" aria-labelledby="owh" onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); zamknijOw() } }}>
+          <button type="button" className="ovb" aria-label="Zamknij okno operacji" tabIndex={-1} onClick={zamknijOw} />
+          <section className="card dlg owd">
+            <button type="button" className="xb xbc" onClick={zamknijOw} aria-label="Zamknij okno operacji"><X className="i i20" aria-hidden="true" /></button>
+            <div style={{ paddingRight: 48 }}><p className="tkl">{orig ? "Edycja operacji" : "Nowa operacja"}</p><h2 id="owh" className="dgt">{orig ? orig.tytul : "Dodaj operację"}</h2></div>
+            <div className="seg" role="group" aria-label="Rodzaj operacji" style={{ alignSelf: "flex-start" }}>
+              <button type="button" className={`sg ${f.typ === "in" ? "on" : ""}`} aria-pressed={f.typ === "in"} onClick={() => owF({ typ: "in" })}>Wpływ</button>
+              <button type="button" className={`sg ${f.typ === "out" ? "on" : ""}`} aria-pressed={f.typ === "out"} onClick={() => owF({ typ: "out" })}>Wydatek</button>
+            </div>
+            <div className="edf two">
+              <label className="fl wide">Tytuł<input className="in" autoFocus={!orig} value={f.t} maxLength={120} onChange={(e) => owF({ t: e.target.value })} placeholder="Np. Wynajem hali: styczeń" /></label>
+              <label className="fl">Kwota (zł)<input className="in" type="number" min="0" step="0.01" inputMode="decimal" value={f.amt} onChange={(e) => owF({ amt: e.target.value })} placeholder="0" /></label>
+              <label className="fl">Data<input className="in" type="date" value={f.d} onChange={(e) => { if (e.target.value) owF({ d: e.target.value }) }} /></label>
+              <div className="fl wide"><span>Kategoria</span>
+                <div className="pills" role="group" aria-label="Kategoria">
+                  {KAT.map((c) => <button key={c.id} type="button" className={`pill sm ${f.kat === c.id ? "on" : ""}`} aria-pressed={f.kat === c.id} onClick={() => owF({ kat: c.id })}>{c.l}</button>)}
+                </div>
+              </div>
+              <div className="fl wide"><span>{ktoL(f)}</span>
+                <Wybierak
+                  tryb="pole" opcje={osobyOpcje} wybrana={f.kto} ph="Szukaj osoby" brak="Nikt nie pasuje do wpisanego tekstu." aria="Osoba"
+                  etykieta={f.kto || "Wybierz osobę"} podpis={dane.osoby.find((o) => o.nazwa === f.kto)?.admin ? "Administrator" : ""}
+                  onWybierz={(id) => owF({ kto: id })}
+                />
+              </div>
+            </div>
+            <div className="pwf">
+              {orig ? <button type="button" className="b2 sm dng" onClick={() => setDlg({ k: "opdel" })}>Usuń operację</button> : null}
+              <span className="sp" />
+              <button type="button" className="b2" onClick={zamknijOw}>Anuluj</button>
+              <PrzyciskGlowny ikona={Check} disabled={zapisDis} onClick={() => setDlg({ k: "opsave" })}>Zapisz</PrzyciskGlowny>
+            </div>
+          </section>
+        </div>
+      ) : null}
+      <OknoPotwierdzenia dane={okno()} onZamknij={() => setDlg(null)} zajety={zajety} />
+    </>
+  )
+}

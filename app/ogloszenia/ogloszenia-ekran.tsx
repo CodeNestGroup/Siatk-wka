@@ -1,0 +1,384 @@
+"use client"
+
+/**
+ * Ogłoszenia — ekran (nowy wygląd)
+ *
+ * Co to jest: zakładka „Ogłoszenia” z prototypu (Main.dc.html, widok „ogl”): rozwijany filtr kategorii,
+ * lista ogłoszeń (przypięte, „Nowe”, liczba komentarzy) i szczegóły wybranego ogłoszenia z tablicą
+ * korkową, blokiem „Zapisy” na powiązany mecz i komentarzami.
+ * Eksportuje: OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera }).
+ * Używany przez: app/ogloszenia/page.tsx.
+ * Uwagi:
+ * - Ogłoszenie oglądane przez ~1,2 s zostaje oznaczone jako przeczytane (jak w prototypie) przez
+ *   /api/ogloszenia/[id]/przeczytane; potem router.refresh() odświeża licznik przy zakładce.
+ * - Blok „Zapisy” jest tylko przy ogłoszeniu powiązanym z meczem, który jeszcze się nie zaczął
+ *   i nie jest odwołany. Zapis/wypis idzie tym samym API co na pulpicie (/api/mecze/[id]/zapis).
+ * - Wybrane ogłoszenie jest w adresie jako ?o=<id>, żeby dało się podać link do ogłoszenia.
+ * - Daty formatujemy w strefie Europe/Warsaw, żeby serwer i przeglądarka pokazały to samo.
+ * - Na wąskim ekranie (jedna kolumna) lista nie jest przyklejona i po wyborze przewijamy do szczegółów.
+ * - Ankiet z prototypu nie ma — baza nie ma na nie tabel (dojdą z panelem admina).
+ */
+import { useEffect, useRef, useState } from "react"
+import { useRouter } from "next/navigation"
+import { ChevronRight, Pin, Send } from "lucide-react"
+import type { Komentarz, KodKategorii, Ogloszenia, Ogloszenie } from "@/lib/ogloszenia"
+import type { MeczPulpitu } from "@/lib/mecze"
+import { Awatar, PrzyciskGlowny, useToast } from "@/components/vm/ui"
+import { MONG, WD, fmtD, godziny, zl } from "@/components/vm/mecz-format"
+
+const KOLOR: Record<KodKategorii, string> = { imp: "#EF4444", gen: "var(--ink)", cancel: "#8F99C6", inv: "#F59E0B" }
+const ETYKIETA_FILTRA: Partial<Record<KodKategorii, string>> = { imp: "Ważne", cancel: "Odwołane", inv: "Zaproszenia" }
+const NA_KARTCE: Record<KodKategorii, string> = { imp: "WAŻNE", gen: "OGÓLNE", cancel: "ODWOŁANE", inv: "ZAPROSZENIE" }
+const odm = (n: number, a: string, b: string, c: string) => (n === 1 ? a : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? b : c)
+const lKom = (n: number) => n + " " + odm(n, "komentarz", "komentarze", "komentarzy")
+
+// ── Daty w strefie Europe/Warsaw ──
+const czesciDaty = new Intl.DateTimeFormat("pl-PL", { timeZone: "Europe/Warsaw", year: "numeric", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+function wWarszawie(iso: string) {
+  const c = Object.fromEntries(czesciDaty.formatToParts(new Date(iso)).map((p) => [p.type, p.value]))
+  return { r: Number(c.year), m: Number(c.month), d: Number(c.day), g: `${c.hour}:${c.minute}` }
+}
+// „2 grudnia, 21:14” (rok tylko, gdy inny niż bieżący)
+const kiedyOgl = (iso: string, rokTeraz: number) => { const x = wWarszawie(iso); return `${x.d} ${MONG[x.m - 1]}${x.r !== rokTeraz ? " " + x.r : ""}, ${x.g}` }
+// „3.12, 08:12”
+const kiedyKom = (iso: string, rokTeraz: number) => { const x = wWarszawie(iso); return `${x.d}.${String(x.m).padStart(2, "0")}${x.r !== rokTeraz ? "." + x.r : ""}, ${x.g}` }
+
+// Zawijanie tytułu na kartce tablicy: maks. n linii po max znaków, nadmiar kończy wielokropek.
+function zawin(t: string, max: number, n: number) {
+  const out: string[] = []
+  let cur = ""
+  t.split(" ").forEach((w) => { if (!cur) cur = w; else if ((cur + " " + w).length <= max) cur += " " + w; else { out.push(cur); cur = w } })
+  if (cur) out.push(cur)
+  if (out.length > n) { out.length = n; out[n - 1] = out[n - 1].replace(/[,.:;]$/, "").slice(0, max - 1) + "…" }
+  return out
+}
+
+// Tablica ogłoszeń 3D w tym samym rzucie co boisko; przednia kartka pokazuje wybrane ogłoszenie.
+const BRD = (() => {
+  const r1 = (n: number) => Math.round(n * 10) / 10
+  const S = 16, X0 = 22, Y0 = 170
+  const p = (x: number, y: number, z: number) => [X0 + (x - y) * 0.866 * S, Y0 + (x + y) * 0.5 * S - z * S]
+  const q = (x: number, y: number, z: number) => { const v = p(x, y, z); return r1(v[0]) + " " + r1(v[1]) }
+  const pg = (a: number[][]) => "M" + a.map((v) => q(v[0], v[1], v[2])).join("L") + "Z"
+  const fy = (x0: number, x1: number, z0: number, z1: number, y: number) => pg([[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]])
+  const fx = (y0: number, y1: number, z0: number, z1: number, x: number) => pg([[x, y0, z0], [x, y1, z0], [x, y1, z1], [x, y0, z1]])
+  const fz = (x0: number, x1: number, y0: number, y1: number, z: number) => pg([[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]])
+  const sg = (x0: number, x1: number, z: number, y: number) => "M" + q(x0, y, z) + "L" + q(x1, y, z)
+  const tm = (x: number, z: number, y: number) => { const v = p(x, y, z); return "matrix(0.866 0.5 0 1 " + r1(v[0]) + " " + r1(v[1]) + ")" }
+  const W = 13, T = 0.5, Z0 = 2.3, Z1 = 9.8, F = 0.5, N = 0.06
+  const foot = (a: number, b: number) => fz(a, b, -0.9, 0.8, 0.28) + fy(a, b, 0, 0.28, 0.8) + fx(-0.9, 0.8, 0, 0.28, b)
+  const piny = [[4.2, 8.72], [9.8, 9], [10.25, 5.3], [3.2, 3.92]].map((c) => { const v = p(c[0], N, c[1]); return { x: r1(v[0]), y: r1(v[1]) } })
+  return {
+    sh: pg([[-0.3, -1.1, 0], [W + 0.3, -1.1, 0], [W + 0.3, 1.1, 0], [-0.3, 1.1, 0]]),
+    legs: fy(1.2, 1.8, 0, Z0, 0) + fy(W - 1.8, W - 1.2, 0, Z0, 0) + foot(0.6, 2.4) + foot(W - 2.4, W - 0.6),
+    legsR: fx(-T, 0, 0, Z0, 1.8) + fx(-T, 0, 0, Z0, W - 1.2),
+    side: fx(-T, 0, Z0, Z1, W), top: fz(0, W, -T, 0, Z1), frame: fy(0, W, Z0, Z1, 0), cork: fy(F, W - F, Z0 + F, Z1 - F, 0.02),
+    n1: fy(1.3, 7.1, 4.4, 8.9, N), n1s: fy(1.3, 7.1, 8.5, 8.9, N),
+    t: [tm(1.75, 7.75, N), tm(1.75, 6.95, N), tm(1.75, 6.2, N), tm(1.75, 5.45, N), tm(1.75, 4.75, N)],
+    n2: fy(7.7, 11.9, 6.1, 9.2, N), n2l: sg(8.2, 11.3, 8.15, N) + sg(8.2, 10.6, 7.45, N) + sg(8.2, 11, 6.75, N),
+    n3: fy(8.3, 12.2, 3.1, 5.5, N), n3l: sg(8.8, 11.6, 4.65, N) + sg(8.8, 10.8, 3.95, N),
+    n4: fy(1.4, 5, 2.95, 4.1, N), n4l: sg(1.9, 4.4, 3.55, N),
+    piny,
+  }
+})()
+
+function Tablica({ a, klasa }: { a: Ogloszenie; klasa: string }) {
+  const linie = zawin(a.tytul, 13, 3)
+  const [imie, nazwisko] = a.autor.split(" ")
+  const podpis = imie + (nazwisko ? " " + nazwisko.charAt(0) + "." : "")
+  const naKartce = a.kategoria.kod === "gen" && a.kategoria.nazwa !== "Ogólne" ? a.kategoria.nazwa.toUpperCase() : NA_KARTCE[a.kategoria.kod]
+  const [p1, p2, p3, p4] = BRD.piny
+  return (
+    <figure className={`obrd ${klasa}`} aria-hidden="true">
+      <svg viewBox="0 0 232 292">
+        <path d={BRD.sh} className="bsh" />
+        <path d={BRD.legsR} className="bdk" />
+        <path d={BRD.legs} className="bwd" />
+        <path d={BRD.side} className="bdk" />
+        <path d={BRD.top} className="blt" />
+        <path d={BRD.frame} className="bwd" />
+        <path d={BRD.cork} className="bck" />
+        <g className="bn bn4"><path d={BRD.n4} style={{ fill: "#BFDBFE" }} /><path d={BRD.n4l} className="bnl" /><circle cx={p4.x} cy={p4.y} r="3.4" className="bpin" /></g>
+        <g className="bn bn3"><path d={BRD.n3} style={{ fill: "#FFFFFF" }} /><path d={BRD.n3l} className="bnl" /><circle cx={p3.x} cy={p3.y} r="3.4" className="bpin" /></g>
+        <g className="bn bn2"><path d={BRD.n2} style={{ fill: "#FDE68A" }} /><path d={BRD.n2l} className="bnl" /><circle cx={p2.x} cy={p2.y} r="3.4" className="bpin" /></g>
+        <g className="bna">
+          <path d={BRD.n1} style={{ fill: "#FFFFFF" }} />
+          <path d={BRD.n1s} style={{ fill: KOLOR[a.kategoria.kod] }} />
+          <text className="bnt bnc" transform={BRD.t[0]}>{naKartce}</text>
+          <text className="bnt" transform={BRD.t[1]}>{linie[0] ?? ""}</text>
+          <text className="bnt" transform={BRD.t[2]}>{linie[1] ?? ""}</text>
+          <text className="bnt" transform={BRD.t[3]}>{linie[2] ?? ""}</text>
+          <text className="bnt bna2" transform={BRD.t[4]}>{podpis}</text>
+          <circle cx={p1.x} cy={p1.y} r="4" className="bpin" />
+        </g>
+      </svg>
+    </figure>
+  )
+}
+
+const otwartyDoZapisu = (m: MeczPulpitu | undefined): m is MeczPulpitu => !!m && !m.odwolany && !m.rozpoczety && !m.rozliczony
+
+export function OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera }: { poczatkowe: Ogloszenia; poczatkowoWybrane: string | null; terazSerwera: string }) {
+  const toast = useToast()
+  const router = useRouter()
+  const rokTeraz = wWarszawie(terazSerwera).r
+  const [ogloszenia, setOgloszenia] = useState(poczatkowe.ogloszenia)
+  const [mecze, setMecze] = useState(poczatkowe.mecze)
+  const [kat, setKat] = useState<number | "all">("all")
+  const [filtrOtwarty, setFiltrOtwarty] = useState(false)
+  const [wybrane, setWybrane] = useState<string | null>(poczatkowoWybrane)
+  const [szkic, setSzkic] = useState("")
+  const [klucz, setKlucz] = useState(0) // przełącza animację szczegółów i kartki przy zmianie ogłoszenia
+  const [przeczytane, setPrzeczytane] = useState<Set<string>>(() => new Set())
+  const [wysylam, setWysylam] = useState(false)
+  const [trwaZapis, setTrwaZapis] = useState(false)
+  const szczegoly = useRef<HTMLElement>(null)
+
+  // ── Filtr kategorii ──
+  const OPCJE = [
+    { id: "all" as const, l: "Wszystkie", kod: null as KodKategorii | null },
+    ...poczatkowe.kategorie.map((k) => ({ id: k.id, l: ETYKIETA_FILTRA[k.kod] ?? k.nazwa, kod: k.kod })),
+  ]
+  const ile = (id: number | "all") => (id === "all" ? ogloszenia.length : ogloszenia.filter((a) => a.kategoria.id === id).length)
+  const biezaca = OPCJE.find((o) => o.id === kat) ?? OPCJE[0]
+  const lista = ogloszenia.filter((a) => kat === "all" || a.kategoria.id === kat)
+  const pokazane = lista.find((a) => a.id === wybrane) ?? lista[0] ?? null
+  const czyNowe = (a: Ogloszenie) => a.nowe && !przeczytane.has(a.id)
+
+  function ustawAdres(id: string | null) {
+    const url = new URL(window.location.href)
+    if (id) url.searchParams.set("o", id)
+    else url.searchParams.delete("o")
+    // null (a nie history.state) — tak Next synchronizuje swój router z nowym adresem; inaczej
+    // router.refresh() po oznaczeniu jako przeczytane przywracał adres bez ?o=.
+    window.history.replaceState(null, "", url.pathname + url.search + url.hash)
+  }
+
+  function wybierzKategorie(id: number | "all") {
+    setKat(id)
+    setWybrane(null)
+    setFiltrOtwarty(false)
+    setKlucz((k) => k + 1)
+    ustawAdres(null)
+  }
+
+  function wybierz(a: Ogloszenie) {
+    if (a.id === pokazane?.id) return
+    setWybrane(a.id)
+    setSzkic("")
+    setKlucz((k) => k + 1)
+    ustawAdres(a.id)
+    // Jedna kolumna (telefon): szczegóły są pod listą — przewijamy do nich, inaczej klik „nic nie robi”.
+    if (window.matchMedia("(max-width: 900px)").matches) {
+      requestAnimationFrame(() => szczegoly.current?.scrollIntoView({ behavior: "smooth", block: "start" }))
+    }
+  }
+
+  // ── Oznaczanie jako przeczytane po ~1,2 s oglądania ──
+  const idPokazanego = pokazane?.id ?? null
+  const nowePokazane = pokazane ? czyNowe(pokazane) : false
+  useEffect(() => {
+    if (!idPokazanego || !nowePokazane) return
+    const t = setTimeout(() => {
+      setPrzeczytane((s) => new Set(s).add(idPokazanego))
+      void fetch(`/api/ogloszenia/${idPokazanego}/przeczytane`, { method: "POST" })
+        .then((r) => { if (r.ok) router.refresh() })
+        .catch(() => {})
+    }, 1200)
+    return () => clearTimeout(t)
+  }, [idPokazanego, nowePokazane, router])
+
+  // ── Komentarze ──
+  async function dodajKomentarz() {
+    const t = szkic.trim()
+    if (!t || !pokazane || wysylam) return
+    setWysylam(true)
+    try {
+      const r = await fetch(`/api/ogloszenia/${pokazane.id}/komentarze`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tresc: t }) })
+      const dane = (await r.json().catch(() => null)) as { blad?: string; komentarze?: Komentarz[] } | null
+      if (!r.ok || !dane?.komentarze) {
+        toast("err", dane?.blad ?? "Nie udało się dodać komentarza. Spróbuj ponownie.")
+        if (r.status === 401) window.location.assign("/logowanie?dalej=" + encodeURIComponent(`/ogloszenia?o=${pokazane.id}`))
+        return
+      }
+      const nowe = dane.komentarze
+      setOgloszenia((lista) => lista.map((a) => (a.id === pokazane.id ? { ...a, komentarze: nowe } : a)))
+      setSzkic("")
+      toast("ok", "Komentarz został dodany.")
+    } catch {
+      toast("err", "Brak połączenia z serwerem. Sprawdź internet i spróbuj ponownie.")
+    } finally {
+      setWysylam(false)
+    }
+  }
+
+  // ── Zapis na powiązany mecz ──
+  async function przelacz(m: MeczPulpitu, cofanie = false) {
+    if (trwaZapis) return
+    const wypis = m.moj !== null
+    setTrwaZapis(true)
+    try {
+      const r = await fetch(`/api/mecze/${m.id}/zapis`, { method: wypis ? "DELETE" : "POST" })
+      const dane = (await r.json().catch(() => null)) as { blad?: string; mecze?: MeczPulpitu[]; wynik?: { miejsce?: "sklad" | "rezerwa"; zDepozytu?: boolean; zwrot?: boolean } } | null
+      if (!r.ok || !dane?.mecze) {
+        toast("err", dane?.blad ?? "Nie udało się zapisać zmiany. Spróbuj ponownie.")
+        if (r.status === 401) window.location.assign("/logowanie?dalej=/ogloszenia")
+        return
+      }
+      const powiazane = new Set(mecze.map((x) => x.id))
+      const swieze = dane.mecze.filter((x) => powiazane.has(x.id))
+      setMecze(swieze)
+      if (cofanie) return
+      const po = swieze.find((x) => x.id === m.id)
+      const kiedy = fmtD(m.data)
+      let tekst: string
+      if (wypis) tekst = `Wypisanie z meczu ${kiedy} zostało zarejestrowane.` + (dane.wynik?.zwrot ? " Składka wróciła do depozytu." : "")
+      else if (dane.wynik?.miejsce === "rezerwa") tekst = `Jesteś na rezerwie R${(po?.rezerwa.findIndex((z) => z.ja) ?? -1) + 1} meczu ${kiedy}.`
+      else tekst = `Zapis na mecz ${kiedy} został przyjęty.` + (dane.wynik?.zDepozytu ? " Składkę pokrył depozyt." : "")
+      toast("ok", tekst, po ? { cofnij: () => void przelacz(po, true) } : undefined)
+    } catch {
+      toast("err", "Brak połączenia z serwerem. Sprawdź internet i spróbuj ponownie.")
+    } finally {
+      setTrwaZapis(false)
+    }
+  }
+
+  const mecz = pokazane?.idMeczu ? mecze.find((m) => m.id === pokazane.idMeczu) : undefined
+  const zapisy = otwartyDoZapisu(mecz) ? mecz : null
+  const akapity = pokazane ? pokazane.tresc.split(/\n+/).map((x) => x.trim()).filter(Boolean) : []
+  const anim = klucz % 2 ? "oa" : "ob"
+  const pinKlasa = klucz % 2 ? "pa" : "pb"
+
+  return (
+    <>
+      <div className="ohd">
+        <h2 className="h2">Ogłoszenia</h2>
+        <div className={`ofl ${filtrOtwarty ? "open" : ""}`}>
+          <button
+            type="button"
+            className="oflb"
+            aria-expanded={filtrOtwarty}
+            aria-controls="ofo"
+            aria-label={`Kategoria: ${biezaca.l}. ${filtrOtwarty ? "Zwiń" : "Rozwiń"} listę kategorii`}
+            onClick={() => setFiltrOtwarty((v) => !v)}
+          >
+            {biezaca.kod ? <span className="ofld" style={{ background: KOLOR[biezaca.kod] }} aria-hidden="true" /> : null}
+            {biezaca.l}
+            <span className="scn">{ile(biezaca.id)}</span>
+            <ChevronRight className="i i18 oflc" aria-hidden="true" />
+          </button>
+          <div className="ofo" id="ofo" role="group" aria-label="Kategorie ogłoszeń" aria-hidden={!filtrOtwarty}>
+            {OPCJE.filter((o) => o.id !== biezaca.id).map((o, i) => (
+              <button key={o.id} type="button" className="ofi" style={{ ["--i" as string]: i }} tabIndex={filtrOtwarty ? 0 : -1} onClick={() => wybierzKategorie(o.id)}>
+                {o.kod ? <span className="ofld" style={{ background: KOLOR[o.kod] }} aria-hidden="true" /> : null}
+                {o.l}
+                <span className="scn">{ile(o.id)}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="ogl">
+        <div className="olist" role="list" aria-label="Lista ogłoszeń">
+          {lista.map((a) => {
+            const n = a.komentarze.length
+            const wl = a.id === pokazane?.id
+            return (
+              <div key={a.id} role="listitem">
+                <button type="button" className={`orow ${wl ? "on" : ""}`} aria-current={wl ? "true" : undefined} onClick={() => wybierz(a)}>
+                  <span className="orh">
+                    <span className="ofld" style={{ background: KOLOR[a.kategoria.kod] }} aria-hidden="true" />
+                    <span>{a.kategoria.nazwa}</span>
+                    {a.przypiete ? <Pin className="i orp" role="img" aria-label="Przypięte" /> : null}
+                    {czyNowe(a) ? <span className="onew">Nowe</span> : null}
+                  </span>
+                  <span className="ort">{a.tytul}</span>
+                  <span className="orm">{a.autor} · {kiedyOgl(a.kiedy, rokTeraz)} · {n ? lKom(n) : "bez komentarzy"}</span>
+                </button>
+              </div>
+            )
+          })}
+          {lista.length === 0 ? <p className="mut3" style={{ margin: 0, padding: "16px 4px" }}>Brak ogłoszeń w tej kategorii.</p> : null}
+        </div>
+
+        {pokazane ? (
+          <article ref={szczegoly} className={`card ord ${anim}`} aria-labelledby="ordh">
+            <div className="ordt">
+              <div className="ordl">
+                <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                  <span className="lbl" style={{ display: "inline-flex", alignItems: "center", gap: 7 }}>
+                    <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: "50%", background: KOLOR[pokazane.kategoria.kod] }} />
+                    {pokazane.kategoria.nazwa}
+                  </span>
+                  {pokazane.przypiete ? <span className="chip">Przypięte</span> : null}
+                </div>
+                <h3 id="ordh" className="ordh">{pokazane.tytul}</h3>
+                <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 14, fontSize: 13 }}>
+                  <Awatar nazwa={pokazane.autor} rozmiar="sm" />
+                  <span style={{ lineHeight: 1.3 }}>
+                    <span style={{ display: "block", fontWeight: 500, fontSize: 14 }}>{pokazane.autor}</span>
+                    <span className="mut3">{kiedyOgl(pokazane.kiedy, rokTeraz)}</span>
+                  </span>
+                </div>
+                <div className="ordb">
+                  {akapity.map((t, i) => <p key={i}>{t}</p>)}
+                </div>
+              </div>
+              <Tablica a={pokazane} klasa={pinKlasa} />
+            </div>
+
+            {zapisy ? (
+              <div className="orv">
+                <div className="orvt">
+                  <span className="orvh">Zapisy: {zapisy.tytul || "mecz"}, {WD[new Date(zapisy.data + "T12:00:00").getDay()]} {fmtD(zapisy.data)}</span>
+                  <span className="mut3" style={{ fontSize: 14 }}>{[godziny(zapisy), "składka " + zl(zapisy.skladka) + " zł"].filter(Boolean).join(" · ")}</span>
+                </div>
+                <div className="orvb">
+                  <span className="num" style={{ fontSize: 28, lineHeight: 1 }}>{zapisy.sklad.length}<span className="mut3">/{zapisy.pojemnosc}</span></span>
+                  <span className="orvbar" aria-hidden="true"><span style={{ width: Math.min(100, Math.round((zapisy.sklad.length / Math.max(zapisy.pojemnosc, 1)) * 100)) + "%" }} /></span>
+                  <span className="orvav">
+                    {zapisy.sklad.slice(-6).reverse().map((z) => <Awatar key={z.id} nazwa={z.nazwa} rozmiar="sm" />)}
+                    {zapisy.sklad.length > 6 ? <span className="orvm">+{zapisy.sklad.length - 6}</span> : null}
+                  </span>
+                </div>
+                <div className="hact">
+                  <button type="button" className={`tgl ${zapisy.moj ? "tgl-out" : "tgl-in"}`} onClick={() => void przelacz(zapisy)} disabled={trwaZapis} aria-live="polite">
+                    <span>{zapisy.moj ? "Wypisz się" : zapisy.sklad.length >= zapisy.pojemnosc ? "Zapisz się na rezerwę" : "Zapisz się"}</span>
+                  </button>
+                  <button type="button" className="lk" onClick={() => router.push(`/pulpit?mecz=${zapisy.id}`)}>Pokaż listę zapisanych</button>
+                </div>
+              </div>
+            ) : null}
+
+            <div className="ocm">
+              <h4 className="h3" style={{ margin: 0, fontSize: 16 }}>{pokazane.komentarze.length ? lKom(pokazane.komentarze.length) : "Brak komentarzy"}</h4>
+              {pokazane.komentarze.map((c) => (
+                <div key={c.id} style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
+                  <Awatar nazwa={c.autor} rozmiar="sm" />
+                  <span style={{ minWidth: 0, lineHeight: 1.4 }}>
+                    <span style={{ fontSize: 14, fontWeight: 500 }}>{c.autor}</span>
+                    <span className="mut3" style={{ fontSize: 12, marginLeft: 8 }}>{kiedyKom(c.kiedy, rokTeraz)}</span>
+                    <span style={{ display: "block", fontSize: 15, overflowWrap: "anywhere", whiteSpace: "pre-line" }}>{c.tresc}</span>
+                  </span>
+                </div>
+              ))}
+              <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+                <input
+                  className="in"
+                  value={szkic}
+                  onChange={(e) => setSzkic(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); void dodajKomentarz() } }}
+                  placeholder="Napisz komentarz"
+                  aria-label="Treść komentarza"
+                  maxLength={1000}
+                />
+                <PrzyciskGlowny style={{ flex: "none" }} ikona={Send} onClick={() => void dodajKomentarz()} disabled={wysylam}>Dodaj</PrzyciskGlowny>
+              </div>
+            </div>
+          </article>
+        ) : null}
+      </div>
+    </>
+  )
+}
