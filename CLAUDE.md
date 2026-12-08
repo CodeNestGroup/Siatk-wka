@@ -35,7 +35,7 @@ Required env (`.env.local`): `DATABASE_URL` (Postgres w Supabase, pooler), `SESS
 - Roster = first `capacity` registrations by `created_at`; the rest is the waitlist.
 - Deposits: `player_credit_ledger` is append-only (positive = top-up, negative = spent on a match); view `player_balances` aggregates it. `match_registrations.paid_from_credit` marks fees paid from deposit so they aren't counted twice in a match's cash settlement.
 - Seasons: `seasons.closed_at IS NULL` = the active season; new matches get `season_id` of the active one; `/stats` filters by season.
-- Read/unread state (tab badges, e.g. new announcements) is per-player in the DB (`notification_reads`, `lib/notifications.ts`), not localStorage.
+- Read/unread state (tab badges, e.g. new announcements) is per-player in the DB (`notification_reads`, `lib/admin-ogloszenia.ts`, `lib/ogloszenia.ts`), not localStorage.
 
 **Push notifications.** Browser side: `lib/push.ts` (used by `/ustawienia`) (subscribe → `/api/push/subscribe`; `notifyPush` → `/api/push/send`, session required). Server side: `lib/push-server.ts` `sendPushToAll` (VAPID via `web-push`, prunes 404/410 subscriptions, supports `excludePlayerId`/`onlyPlayerIds`). Cron routes in `app/api/cron/*` read data via `lib/db.ts` and call `sendPushToAll` directly; schedules live in `vercel.json` (Vercel Hobby = at most once per day each), auth via `Authorization: Bearer $CRON_SECRET`, and "today" is computed in `Europe/Warsaw`.
 
