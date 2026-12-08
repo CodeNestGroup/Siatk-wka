@@ -18,26 +18,28 @@ There is no test suite. `npm run lint` runs `eslint .`, but ESLint is not instal
 
 To test from a phone on the LAN, the Mac's IP must be listed in `allowedDevOrigins` in `next.config.mjs`.
 
-Required env (`.env.local`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`; for push/cron also `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `CRON_SECRET`.
+Required env (`.env.local`): `DATABASE_URL` (Postgres w Supabase, pooler), `SESSION_SECRET` (min. 32 znaki, podpis ciasteczka sesji); for push/cron also `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `CRON_SECRET`. The same are set on Vercel (functions run in `fra1`, next to the database — `vercel.json`).
 
 ## Architecture
 
-**Almost everything is client-side.** Pages under `app/*/page.tsx` are large `"use client"` components (1–2.4k lines each; `app/page.tsx` is the dashboard/matches view) that query Supabase directly from the browser via the single anon-key client in `lib/supabase.ts`. There is no server data layer; the only server code is `app/api/*`.
+**Server-side data, thin client.** Each screen is `app/<ekran>/page.tsx` (server component: session guard + first data load, `export const dynamic = "force-dynamic"`) plus a client `*-ekran.tsx`. SQL lives in `lib/<ekran>.ts` (`lib/mecze.ts`, `lib/finanse.ts`, `lib/admin-*.ts`, …) and goes through `lib/db.ts` (postgres.js, `DATABASE_URL`, `prepare: false`, server-only). Client mutations call `app/api/*` route handlers, which re-check the session. Admin panel: `app/admin/*` + `app/api/admin/*`. Each screen has `loading.tsx` (`components/vm/ladowanie-ekranu.tsx`) so tab switches show a skeleton at once.
+- **Run queries one after another, not in `Promise.all`** — parallel queries through the Supabase pooler used to hang connections and the whole server.
+- The browser never talks to the database. The old client-side app (anon-key Supabase client, `localStorage` session `volley_user`) was removed; `supabase/odbierz-prawa-anon-public.sql` revokes anon/authenticated rights in `public`.
 
-**Custom auth, not Supabase Auth.** Login goes through the RPCs `verify_login` / `set_player_password` (security definer, bcrypt hashing via DB trigger). The session is the player row stored in `localStorage` under `volley_user`; each page reads it and returns `null` if absent — that is the only guard. Admin check: `role === "admin" || is_admin || role_id === 1`. Since everything runs on the anon key, real access control must live in Supabase RLS/grants, not in the app.
-- The `players.password` column is revoked from anon (`supabase/harden-anon-access.sql`): **never `select("*")` from `players`** — always list columns explicitly, or the whole query fails.
+**Auth (custom, not Supabase Auth).** `POST /api/auth/logowanie` checks the password with the DB function `verify_login` (bcrypt in Postgres; hashing via trigger on `players.password`) and blocks deactivated accounts (`player_status_id = 2`). The session is an HMAC-signed httpOnly cookie `vm_sesja` (`lib/sesja.ts`, `SESSION_SECRET`, 30 days); `pobierzZalogowanego()` reads it and loads the player. Pages redirect to `/logowanie?dalej=…` without a session. Admin = `role_id === 1` (`czyAdminRola`). Client side, `components/vm/use-sesja.ts` only mirrors `/api/auth/ja` for the header — real checks are on the server.
+- The server connects as `postgres` and can read `players.password`: **never select or return that column** — always list columns explicitly.
 
-**Data shapes.** `lib/data.ts` defines `Match`/`Player` and helpers (`mainRoster`, `waitlist`, `paidCount`, `isMatchCancelled`, `getActiveSeasonId`, …). Two shapes coexist in the `Match` type: camelCase from `getMatches()` and raw snake_case rows (`time_start`, `max_players`, `price_per_player`) that `app/page.tsx` and `match-detail.tsx` use directly from `select("*")`. Helpers are deliberately defensive about both (`players`/`registrations`, `paid`/`is_paid`). Use `isMatchCancelled` everywhere so list and detail views agree.
+**UI.** New look only: `components/vm/*` (AppShell, ui.tsx, mecz-format.ts, …), styles in `app/nowy-wyglad.css` (add new rules before the `prefers-reduced-motion` block). `/` and the old addresses (`/login`, `/finances`, `/announcements`, `/players`, `/stats`, `/settings`) are just redirects to the new screens.
 
 **Domain rules worth knowing:**
 - Roster = first `capacity` registrations by `created_at`; the rest is the waitlist.
 - Deposits: `player_credit_ledger` is append-only (positive = top-up, negative = spent on a match); view `player_balances` aggregates it. `match_registrations.paid_from_credit` marks fees paid from deposit so they aren't counted twice in a match's cash settlement.
 - Seasons: `seasons.closed_at IS NULL` = the active season; new matches get `season_id` of the active one; `/stats` filters by season.
-- Read/unread state for the bell and sidebar dots is per-player in the DB (`notification_reads`, `lib/notifications.ts`), not localStorage.
+- Read/unread state (tab badges, e.g. new announcements) is per-player in the DB (`notification_reads`, `lib/notifications.ts`), not localStorage.
 
-**Push notifications.** Browser side: `lib/push.ts` (subscribe → `/api/push/subscribe`; `notifyPush` fire-and-forget → `/api/push/send`). Server side: `lib/push-server.ts` `sendPushToAll` (VAPID via `web-push`, prunes 404/410 subscriptions, supports `excludePlayerId`/`onlyPlayerIds`). Cron routes in `app/api/cron/*` call `sendPushToAll` directly; schedules live in `vercel.json` (Vercel Hobby = at most once per day each), auth via `Authorization: Bearer $CRON_SECRET`, and "today" is computed in `Europe/Warsaw`.
+**Push notifications.** Browser side: `lib/push.ts` (used by `/ustawienia`) (subscribe → `/api/push/subscribe`; `notifyPush` → `/api/push/send`, session required). Server side: `lib/push-server.ts` `sendPushToAll` (VAPID via `web-push`, prunes 404/410 subscriptions, supports `excludePlayerId`/`onlyPlayerIds`). Cron routes in `app/api/cron/*` read data via `lib/db.ts` and call `sendPushToAll` directly; schedules live in `vercel.json` (Vercel Hobby = at most once per day each), auth via `Authorization: Bearer $CRON_SECRET`, and "today" is computed in `Europe/Warsaw`.
 
-**PWA.** `public/sw.js` is intentionally minimal — never caches Supabase requests (network-first navigations, cached images only); bump `CACHE_NAME` when changing caching. The iOS-specific metadata in `app/layout.tsx` (`appleWebApp`, `apple-mobile-web-app-capable`, `viewportFit`) is required for standalone mode — don't remove it. The Android APK is hosted in GitHub Releases, not in the repo (`public/downloads/*.apk` is git/vercel-ignored, >100MB).
+**PWA.** `public/sw.js` is intentionally minimal — never caches API/data requests (network-first navigations, cached images only); bump `CACHE_NAME` when changing caching. The iOS-specific metadata in `app/layout.tsx` (`appleWebApp`, `apple-mobile-web-app-capable`, `viewportFit`) is required for standalone mode — don't remove it. The Android APK is hosted in GitHub Releases, not in the repo (`public/downloads/*.apk` is git/vercel-ignored, >100MB); `/logowanie` links to it (`components/vm/instalacja-appki.tsx`).
 
 ## Database migrations
 
@@ -46,7 +48,7 @@ Required env (`.env.local`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_A
 ## Conventions
 
 - Each source file starts with a Polish header comment: *Co to jest / Eksportuje / robi / Używany przez / Uwagi*. Keep it updated when changing a file's role, and follow the pattern for new files. Inline comments explain the *why* (often a past bug).
-- Import alias `@/*` → repo root. UI primitives in `components/ui`, app components in `components/dashboard`, `cn()` from `lib/utils.ts`.
+- Import alias `@/*` → repo root. UI: `components/vm` (new look; `components/ui` = old shadcn primitives), `cn()` from `lib/utils.ts`.
 - `engine/`, `js/`, `phpMyBackupPro/` are untracked local leftovers, not part of the app; `engine/env.local` is not covered by `.gitignore` — don't commit it.
 
 
@@ -64,17 +66,9 @@ Required env (`.env.local`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_A
 - Nigdy nie używaj git push --force ani nie przepisuj historii.
 - Nie merguj pull requestów – merge robi człowiek po review.
 - Wiadomości commitów po polsku, krótko: "Dodaj...", "Popraw...", "Usuń...".
-## Nowy wygląd appki — jeden branch `wyglad-v2`
+## Nowy wygląd appki
 
-Przebudowa appki w nowym wyglądzie (prototyp Claude Design; kod w `components/vm/*`, `app/nowy-wyglad.css`,
-nowe ekrany typu `app/pulpit`, `app/finanse`, `app/ogloszenia`, dane przez `lib/db.ts`) idzie **w całości na
-jednym branchu `wyglad-v2`** z jednym PR do `main` (#278; zastąpił #277 z branchu `wyglad`,
-który jest w nim w całości — na `wyglad` już nie commituj). Dla tej pracy to wyjątek od zasady
-„jedno zadanie = jeden branch”:
-- Nie zakładaj nowych branchy pod kolejne ekrany nowego wyglądu — commituj i pushuj na `wyglad-v2`
-  (jeden commit na ekran/zmianę, opis po polsku).
-- Przed pracą: `git switch wyglad-v2 && git pull`. Build i `npx tsc --noEmit` przed każdym commitem — bez zmian.
-- Zmiany niezwiązane z nowym wyglądem (poprawki starej appki) dalej idą osobnymi branchami z `main`.
+Przebudowa na nowy wygląd jest zakończona (#278 zmergowany do `main`, stara appka wycofana). Branch `wyglad-v2` nie jest już używany — każda zmiana idzie normalnie: osobny branch z `main` i PR.
 
 ## Współpraca dwóch osób (i ich sesji Claude)
 
