@@ -553,6 +553,8 @@
 .vm .tk.nt .tkd{margin-top:12px;font-size:29px}
 .vm .tk.nt .tkd .tm{font-size:24px}
 .vm .tkcd{display:flex;align-items:center;gap:8px;margin-top:18px;flex-wrap:wrap}
+/* Napis „Do meczu” w osobnej linii, żeby 4 pola (dni/godz./min/sek.) mieściły się w jednym rzędzie */
+.vm .tkcd>.mut3{flex-basis:100%}
 .vm .hdc .big.txt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .vm .rw8{display:flex;flex-direction:column;gap:14px;min-width:0}
 .vm .rvp{position:relative;height:392px;overflow:hidden;border-radius:16px;touch-action:pan-y}
@@ -657,6 +659,10 @@
 .vm .hdc.lnk .sub{color:var(--ink);font-weight:500;text-decoration:none}
 .vm .tmh{display:block;padding:22px 24px 0}
 .vm .tbar{display:flex;align-items:center;gap:12px 28px;flex-wrap:wrap;min-height:56px}
+/* „Zgłoś nieobecność” przy terminarzu: do prawej, bez obwódki, sam czerwony tekst */
+.vm .nieob-lk{margin-left:auto;display:inline-flex;align-items:center;gap:8px;padding:8px 4px;border:0;background:none;color:var(--bad);font:inherit;font-size:15px;font-weight:500;cursor:pointer;border-radius:8px}
+.vm .nieob-lk:hover{text-decoration:underline;text-underline-offset:3px}
+.vm .nieob-lk:focus-visible{outline:2px solid var(--bad);outline-offset:2px}
 .vm .ttabs{display:flex;gap:28px}
 .vm .ttab{display:inline-flex;align-items:center;gap:6px;height:48px;font-size:15px;font-weight:500;color:var(--tx2);transition:color .15s}
 .vm .ttab:hover{color:var(--tx)}
