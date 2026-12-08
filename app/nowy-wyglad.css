@@ -1447,11 +1447,18 @@
 .vm .rlist.full .trw{gap:10px}
 .vm .rlist.full .trw.hd{grid-column:1/-1;height:auto;padding-top:8px}
 
+/* Pasek „Brak internetu” (components/vm/siec.tsx) — nad treścią ekranu, w szerokości .vmain */
+.vm .offl{position:relative;max-width:1440px;margin:16px auto -8px;display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:12px;background:color-mix(in srgb,var(--bad) 10%,var(--sf));border:1px solid color-mix(in srgb,var(--bad) 35%,transparent);color:var(--tx);font-size:14px;line-height:1.4}
+.vm .offl .i{flex-shrink:0;width:18px;height:18px;color:var(--bad)}
+@media (max-width:1520px){.vm .offl{margin-left:40px;margin-right:40px}}
+@media (max-width:760px){.vm .offl{margin:12px 16px -4px}}
 /* Płynne przejście między zakładkami: treść ekranu (szkielet z loading.tsx i potem gotowy ekran)
    wjeżdża lekko z dołu. Wypełnienie tylko „backwards”: po animacji .vmain nie trzyma transform
    ani opacity — inaczej tworzyłby kontekst warstw i blok dla position:fixed, a okna i toasty
    z ekranów (patrz komentarz przy .vmain) lądowałyby pod nagłówkiem. */
 .vm .vmain{animation:vmEkran .32s cubic-bezier(.2,.8,.2,1) backwards}
+/* Szkielet ładowania pokazuje się od razu — zanikanie dawało wrażenie pustego ekranu */
+.vm .vmain:has(>.szk-ekran){animation:none}
 @keyframes vmEkran{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 
 @media (prefers-reduced-motion: reduce) {

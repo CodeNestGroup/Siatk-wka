@@ -6,7 +6,9 @@
  * Co to jest: wspólna obudowa każdego przepisanego ekranu. Daje element `.vm` (tokeny
  * i klasy z app/nowy-wyglad.css), tło z rysunkiem hali, stały nagłówek z logo ESCO,
  * zakładkami (Mecze, Zawodnicy, Ogłoszenia, Finanse, Statystyki), wyszukiwarką i menu konta,
- * a na telefonie dolny pasek zakładek zamiast zakładek w nagłówku.
+ * a na telefonie dolny pasek zakładek zamiast zakładek w nagłówku. Pod nagłówkiem Siec (siec.tsx):
+ * pasek „Brak internetu” i odświeżanie pamięci zakładek po zapisie. Zakładki mają prefetch — Next
+ * wczytuje je z danymi w tle, więc pierwsze kliknięcie też jest od razu (pamięć: next.config.mjs).
  * Eksportuje: AppShell, typ WynikWyszukiwania.
  * Props: `children` (treść ekranu), `aktywna` (wymuszenie zakładki; domyślnie z adresu),
  * `tryb` ("admin" = zakładki panelu admina z ZAKLADKI_ADMIN), `szukaj` (funkcja dająca wyniki z danych ekranu — łączone z zawodnikami z /api/szukaj i listą
@@ -26,6 +28,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
+import { Siec } from "./siec"
 import { ArrowRight, BarChart3, CalendarDays, CreditCard, LayoutDashboard, LogOut, Megaphone, Search, Settings2, Trophy, User, Users, Wallet, X, type LucideIcon } from "lucide-react"
 import { EscoLogo } from "./esco-logo"
 import { Awatar, ToastProvider, useBlokadaPrzewijania } from "./ui"
@@ -378,7 +381,7 @@ export function AppShell({
 
             <nav className="hnav" aria-label={admin ? "Sekcje panelu admina" : "Główna nawigacja"}>
               {zakladki.map((z) => (
-                <Link key={z.k} href={z.href} className={`nl ${biezaca === z.k ? "on" : ""}`} aria-current={biezaca === z.k ? "page" : undefined}>
+                <Link key={z.k} href={z.href} prefetch className={`nl ${biezaca === z.k ? "on" : ""}`} aria-current={biezaca === z.k ? "page" : undefined}>
                   {z.l}
                   {z.k === "ogloszenia" && licznikOgloszen > 0 ? <span className="nlb" aria-label={`${licznikOgloszen} nowe`}>{licznikOgloszen}</span> : null}
                   {z.k === "admin-mecze" && licznikRozliczen > 0 ? <span className="cnt" aria-label={`Do rozliczenia: ${licznikRozliczen}`}>{licznikRozliczen}</span> : null}
@@ -451,6 +454,7 @@ export function AppShell({
 
         {szukajOtwarte ? <Wyszukiwarka onZamknij={zamknijSzukaj} szukaj={szukaj} admin={admin} /> : null}
 
+        <Siec />
         <main className="vmain">{children}</main>
 
         {/* Jedna zakładka (panel admina na start) nie potrzebuje dolnego paska. */}
@@ -458,7 +462,7 @@ export function AppShell({
           {zakladki.map((z) => {
             const Ikona = z.ikona
             return (
-              <Link key={z.k} href={z.href} className={`bni ${biezaca === z.k ? "on" : ""}`} aria-current={biezaca === z.k ? "page" : undefined}>
+              <Link key={z.k} href={z.href} prefetch className={`bni ${biezaca === z.k ? "on" : ""}`} aria-current={biezaca === z.k ? "page" : undefined}>
                 <span className="bnic"><Ikona className="i i20" aria-hidden="true" /></span>
                 {z.l}
                 {z.k === "ogloszenia" && licznikOgloszen > 0 ? <span className="nlb" aria-label={`${licznikOgloszen} nowe`}>{licznikOgloszen}</span> : null}
