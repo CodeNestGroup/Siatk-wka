@@ -3,7 +3,7 @@
 /**
  * Logowanie (/logowanie) — nowy wygląd
  *
- * Co to jest: ekran logowania z prototypu („Witaj ponownie.” + animacja boiska zatrzymana na piłce).
+ * Co to jest: ekran logowania z prototypu („Witaj ponownie.” + obracająca się piłka 3D z kropek, components/vm/kula-z-kropek.tsx).
  * Robi: wysyła e-mail i hasło do POST /api/auth/logowanie; serwer ustawia ciasteczko sesji
  * httpOnly, a strona przechodzi pod adres z ?dalej=… (domyślnie /pulpit — zakładka „Mecze”).
  * Zalogowanego od razu przekierowuje dalej.
@@ -18,7 +18,7 @@
  */
 import { useEffect, useRef, useState, type FormEvent } from "react"
 import { ArrowRight, CircleAlert } from "lucide-react"
-import { AnimacjaBoiska } from "@/components/vm/animacja-boiska"
+import { KulaZKropek } from "@/components/vm/kula-z-kropek"
 import { EscoLogo } from "@/components/vm/esco-logo"
 import { RamaGoscia } from "@/components/vm/rama-goscia"
 import { InstalacjaAppki } from "@/components/vm/instalacja-appki"
@@ -180,7 +180,7 @@ export default function LogowaniePage() {
           <InstalacjaAppki />
         </section>
 
-        <AnimacjaBoiska />
+        <KulaZKropek />
       </main>
     </RamaGoscia>
   )
