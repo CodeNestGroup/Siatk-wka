@@ -7,9 +7,18 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 // (nowe API wymagałoby przeszukiwania wydarzeń w zakresie dat zamiast odczytu po id).
 import * as Calendar from 'expo-calendar/legacy';
 import { brand } from '@/constants/app-theme';
+import { computeEventDates } from '@/lib/eventTime';
 
 const CALENDAR_TITLE = 'ESCO VolleyManager';
 const EVENT_MAP_KEY = 'calendar_event_map';
+
+// Kolejka obietnic serializuje odczyt/zapis mapy matchId→eventId, by równoległe dodawanie i usuwanie się nie nadpisywały.
+let mapQueue: Promise<unknown> = Promise.resolve();
+function withMapLock<T>(fn: () => Promise<T>): Promise<T> {
+  const run = mapQueue.then(fn, fn);
+  mapQueue = run.catch(() => undefined);
+  return run;
+}
 
 export type MatchForCalendar = {
   id: string;
@@ -128,18 +137,29 @@ export async function addMatchToCalendar(match: MatchForCalendar): Promise<boole
 
   try {
     const title = match.title?.trim() || 'Trening Siatkówki';
-    const eventId = await Calendar.createEventAsync(calendarId, {
-      title,
-      location: match.location,
-      startDate: new Date(`${match.date}T${match.time_start}`),
-      endDate: new Date(`${match.date}T${match.time_end}`),
-      notes: `${CALENDAR_TITLE} — ${Number(match.price_per_player)} PLN/os.`,
+    const { start, end } = computeEventDates(match.date, match.time_start, match.time_end);
+    return await withMapLock(async () => {
+      const map = await readEventMap();
+      const existingId = map[match.id];
+      if (existingId) {
+        try {
+          await Calendar.getEventAsync(existingId);
+          return true; // wydarzenie już istnieje — nie tworzymy duplikatu
+        } catch {
+          // wydarzenie usunięte ręcznie — tworzymy je od nowa
+        }
+      }
+      const eventId = await Calendar.createEventAsync(calendarId, {
+        title,
+        location: match.location,
+        startDate: start,
+        endDate: end,
+        notes: `${CALENDAR_TITLE} — ${Number(match.price_per_player)} PLN/os.`,
+      });
+      map[match.id] = eventId;
+      await writeEventMap(map);
+      return true;
     });
-
-    const map = await readEventMap();
-    map[match.id] = eventId;
-    await writeEventMap(map);
-    return true;
   } catch (e) {
     console.error('Błąd dodawania meczu do kalendarza:', e);
     return false;
@@ -150,17 +170,42 @@ export async function addMatchToCalendar(match: MatchForCalendar): Promise<boole
 export async function removeMatchFromCalendar(matchId: string): Promise<void> {
   if (Platform.OS === 'web') return;
 
-  const map = await readEventMap();
-  const eventId = map[matchId];
-  if (!eventId) return;
+  await withMapLock(async () => {
+    const map = await readEventMap();
+    const eventId = map[matchId];
+    if (!eventId) return;
 
+    try {
+      await Calendar.deleteEventAsync(eventId);
+    } catch (e) {
+      // Wydarzenie mogło zostać już usunięte ręcznie przez użytkownika w aplikacji kalendarza — to nie jest błąd krytyczny.
+      console.warn('Nie udało się usunąć wydarzenia z kalendarza (mogło już nie istnieć):', e);
+    } finally {
+      delete map[matchId];
+      await writeEventMap(map);
+    }
+  });
+}
+
+/** Sprawdza, czy mecz ma żywe wydarzenie w kalendarzu; martwy wpis w mapie czyści */
+export async function isMatchInCalendar(matchId: string): Promise<boolean> {
+  if (Platform.OS === 'web') return false;
   try {
-    await Calendar.deleteEventAsync(eventId);
+    return await withMapLock(async () => {
+      const map = await readEventMap();
+      const eventId = map[matchId];
+      if (!eventId) return false;
+      try {
+        await Calendar.getEventAsync(eventId);
+        return true;
+      } catch {
+        delete map[matchId];
+        await writeEventMap(map);
+        return false;
+      }
+    });
   } catch (e) {
-    // Wydarzenie mogło zostać już usunięte ręcznie przez użytkownika w aplikacji kalendarza — to nie jest błąd krytyczny.
-    console.warn('Nie udało się usunąć wydarzenia z kalendarza (mogło już nie istnieć):', e);
-  } finally {
-    delete map[matchId];
-    await writeEventMap(map);
+    console.warn('Błąd sprawdzania wydarzenia w kalendarzu:', e);
+    return false;
   }
 }

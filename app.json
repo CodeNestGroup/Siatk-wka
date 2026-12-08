@@ -2,7 +2,7 @@
   "expo": {
     "name": "ESCO VolleyManager",
     "slug": "escovolleymanager",
-    "version": "2.0.1",
+    "version": "2.0.2",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "escovolleymanager",
@@ -19,7 +19,8 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.bartoszbrudny.escovolleymanager",
-      "versionCode": 9
+      "versionCode": 10
+      
     },
     "web": {
       "output": "static",

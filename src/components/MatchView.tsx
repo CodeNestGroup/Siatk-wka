@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Dimensions, ActivityIndicator, Modal } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Dimensions, ActivityIndicator, Modal, Linking } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -8,9 +8,12 @@ import { supabase } from '@/lib/supabase';
 import { formatMatchDate, formatTime, isDateInPast } from '@/lib/format';
 import { getCurrentPlayer, type Player } from '@/lib/player';
 import { afterSignUp, afterCancel } from '@/services/registrationService';
+import { isMatchInCalendar, addMatchToCalendar, removeMatchFromCalendar, ensureCalendarPermission } from '@/services/calendarService';
 import { useAppTheme } from '@/hooks/use-theme';
 import { useItemBadges } from '@/hooks/use-badges';
 import { unwrapRelation } from '@/lib/relations';
+import { openInGoogleMaps } from '@/lib/maps';
+import { showToast } from '@/lib/toast';
 import { canCancelMatch } from '@/lib/match-rules';
 import { radius, space, touch, fontSize, type Palette, fonts } from '@/constants/app-theme';
 import CustomAlert from '@/components/CustomAlert';
@@ -139,6 +142,69 @@ export default function MatchView({
   const [alertTitle, setAlertTitle] = useState('');
   const [alertMessage, setAlertMessage] = useState('');
   const [alertCallback, setAlertCallback] = useState<(() => void) | null>(null);
+
+  // stan wydarzenia w kalendarzu telefonu dla tego meczu
+  const [inCalendar, setInCalendar] = useState(false);
+  const [calendarBusy, setCalendarBusy] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    if (!match?.id) return;
+    isMatchInCalendar(match.id).then((v) => { if (!cancelled) setInCalendar(v); });
+    return () => { cancelled = true; };
+  }, [match?.id]);
+
+  // Dialog usuwania meczu z kalendarza lub prośba o uprawnienia
+  const [calendarDialog, setCalendarDialog] = useState<null | 'remove' | 'permission'>(null);
+
+  const handleCalendarPress = async () => {
+    if (!match || calendarBusy || match.status_id === 2) return;
+    if (inCalendar) {
+      setCalendarDialog('remove');
+      return;
+    }
+    setCalendarBusy(true);
+    try {
+      const granted = await ensureCalendarPermission();
+      if (!granted) {
+        setCalendarDialog('permission');
+        return;
+      }
+      const ok = await addMatchToCalendar({
+        id: match.id,
+        title: match.title,
+        date: match.date,
+        time_start: match.time_start,
+        time_end: match.time_end,
+        location: match.location,
+        price_per_player: match.price_per_player,
+      });
+      if (ok) {
+        setInCalendar(true);
+        showToast('Dodano mecz do kalendarza');
+      } else {
+        showToast('Nie udało się dodać do kalendarza', 'alert-circle');
+      }
+    } catch {
+      showToast('Nie udało się dodać do kalendarza', 'alert-circle');
+    } finally {
+      setCalendarBusy(false);
+    }
+  };
+
+  const confirmRemoveFromCalendar = async () => {
+    setCalendarDialog(null);
+    if (!match) return;
+    setCalendarBusy(true);
+    try {
+      await removeMatchFromCalendar(match.id);
+      setInCalendar(false);
+      showToast('Usunięto mecz z kalendarza');
+    } catch {
+      showToast('Nie udało się usunąć z kalendarza', 'alert-circle');
+    } finally {
+      setCalendarBusy(false);
+    }
+  };
 
   const showAlert = (title: string, message: string, onCloseCallback?: () => void) => {
     setAlertTitle(title);
@@ -512,6 +578,25 @@ export default function MatchView({
       edges={showBack ? ['top', 'bottom', 'left', 'right'] : ['top', 'left', 'right']}
     >
       <CustomAlert visible={alertVisible} title={alertTitle} message={alertMessage} onClose={handleAlertClose} />
+      <CustomAlert
+        visible={calendarDialog === 'remove'}
+        type="info"
+        title="Usunąć mecz z kalendarza?"
+        message="Wydarzenie zniknie z kalendarza w telefonie."
+        confirmText="Usuń"
+        cancelText="Anuluj"
+        onClose={confirmRemoveFromCalendar}
+        onCancel={() => setCalendarDialog(null)}
+      />
+      <CustomAlert
+        visible={calendarDialog === 'permission'}
+        title="Brak dostępu do kalendarza"
+        message="Aby dodać mecz do kalendarza, zezwól aplikacji na dostęp do kalendarza w ustawieniach telefonu."
+        confirmText="Otwórz ustawienia"
+        cancelText="Anuluj"
+        onClose={() => { setCalendarDialog(null); Linking.openSettings(); }}
+        onCancel={() => setCalendarDialog(null)}
+      />
 
       <Animated.View style={styles.flexOne} entering={!showBack ? FadeInDown.duration(340) : undefined}>
         {showBack && (
@@ -572,16 +657,17 @@ export default function MatchView({
               <Text style={[styles.infoValue, isCancelled && styles.textCancelled]} numberOfLines={2}>
                 {match.location}
               </Text>
-              {/* Na razie sam przycisk — logikę (otwarcie map) dopiszemy później. */}
-              <PressableScale
-                onPress={() => {}}
-                style={styles.mapsLink}
-                accessibilityRole="link"
-                accessibilityLabel={`${match.location}. Otwórz w Mapach Google`}
-              >
-                <Text style={styles.mapsLinkText}>Otwórz w Mapach Google</Text>
-                <Ionicons name="arrow-up-outline" size={14} color={c.accent} style={styles.mapsLinkIcon} />
-              </PressableScale>
+              {match.location?.trim() ? (
+                <PressableScale
+                  onPress={async () => { const ok = await openInGoogleMaps(match.location); if (!ok) showToast('Nie udało się otworzyć map', 'alert-circle'); }}
+                  style={styles.mapsLink}
+                  accessibilityRole="link"
+                  accessibilityLabel={`${match.location}. Otwórz w Mapach Google`}
+                >
+                  <Text style={styles.mapsLinkText}>Otwórz w Mapach Google</Text>
+                  <Ionicons name="arrow-up-outline" size={14} color={c.accent} style={styles.mapsLinkIcon} />
+                </PressableScale>
+              ) : null}
             </View>
             <View style={styles.infoRow}>
               <View style={styles.infoCell}>
@@ -724,14 +810,14 @@ export default function MatchView({
         {!isFinished && currentPlayer && (
           <View style={styles.footerBar} onLayout={(e) => setFooterHeight(e.nativeEvent.layout.height)}>
             <View style={styles.footerRow}>
-              {/* Na razie sam przycisk — logikę (dodanie do kalendarza) dopiszemy później. */}
               <PressableScale
-                onPress={() => {}}
-                style={styles.calendarBtn}
+                onPress={handleCalendarPress}
+                style={[styles.calendarBtn, (isCancelled || calendarBusy) && { opacity: 0.5 }]}
                 accessibilityRole="button"
-                accessibilityLabel="Do kalendarza"
+                accessibilityLabel={inCalendar ? 'W kalendarzu' : 'Dodaj do kalendarza'}
+                disabled={isCancelled || calendarBusy}
               >
-                <Ionicons name="calendar-outline" size={20} color={c.ink2} />
+                <Ionicons name={inCalendar ? 'calendar' : 'calendar-outline'} size={20} color={inCalendar ? c.accent : c.ink2} />
               </PressableScale>
               <View style={styles.footerMain}>
                 {myRegistration ? (
