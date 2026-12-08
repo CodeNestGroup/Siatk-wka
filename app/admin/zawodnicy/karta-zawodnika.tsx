@@ -5,7 +5,7 @@
  *
  * Co to jest: podgląd konta (kontakt, w zespole od, statystyki sezonu, depozyt), historia meczów
  * sezonu (ładowana przy pierwszym rozwinięciu), doładowanie depozytu, reset hasła,
- * dezaktywacja/aktywacja i edycja w dwóch zakładkach: Profil (imię, telefon, e-mail) oraz Konto
+ * dezaktywacja/aktywacja, usunięcie (anonimizacja) i edycja w dwóch zakładkach: Profil (imię, telefon, e-mail) oraz Konto
  * (rola, kolejka powołań) — 1:1 z prototypu Claude Design (Admin, okno zawodnika).
  * Eksportuje: KartaZawodnika.
  * Używany przez: app/admin/zawodnicy/zawodnicy-admina-ekran.tsx.
@@ -13,7 +13,7 @@
  * - Potwierdzenia pokazuje rodzic (`potwierdz`); na ten czas karta jest ukryta (`ukryta`), ale
  *   zostaje zamontowana, żeby nie zgubić wpisanych zmian — tak jak w prototypie.
  * - Zamknięcie z niezapisanymi zmianami pyta o ich odrzucenie.
- * - Przycisku „Usuń zawodnika” z prototypu na razie nie ma (twarde usuwanie — do decyzji).
+ * - „Usuń zawodnika” anonimizuje konto (historia meczów i kasy zostaje) — patrz lib/admin-zawodnicy.ts.
  */
 import { useState } from "react"
 import { Check, Pencil, X } from "lucide-react"
@@ -117,6 +117,17 @@ export function KartaZawodnika({
           onTak: () => wyslij(url, { akcja: "dezaktywuj" }, () => pokaz("ok", `Konto ${z.nazwa} zostało dezaktywowane.`)),
         })
   }
+  function usun() {
+    potwierdz({
+      kicker: "Karta zawodnika", tytul: `Usunąć zawodnika: ${z.nazwa}?`, niebezpieczne: true,
+      linie: [
+        "Imię, e-mail, telefon i hasło zostaną usunięte — tego nie da się cofnąć.",
+        "Historia meczów i rozliczeń zostaje jako „Usunięty zawodnik”. Nieopłacone zapisy na nadchodzące mecze znikną.",
+      ],
+      nie: "Wróć", tak: "Usuń zawodnika",
+      onTak: () => wyslij(url, { akcja: "usun" }, () => { onZamknij(); pokaz("ok", `Zawodnik ${z.nazwa} został usunięty.`) }),
+    })
+  }
   function zapisz() {
     if (!f || !diff.length || !f.n.trim()) return
     potwierdz({
@@ -196,6 +207,7 @@ export function KartaZawodnika({
             <div className="pwf">
               <button type="button" className="b2 sm" onClick={resetHasla}>Resetuj hasło</button>
               {z.id !== ja ? <button type="button" className={`b2 sm ${nieaktywny ? "" : "dng"}`} onClick={aktywnosc}>{nieaktywny ? "Aktywuj konto" : "Dezaktywuj konto"}</button> : null}
+              {z.id !== ja ? <button type="button" className="b2 sm dng" onClick={usun}>Usuń zawodnika</button> : null}
               <span className="sp" />
               <PrzyciskGlowny ikona={Pencil} onClick={() => { setF(o); setTab("p") }}>Edytuj</PrzyciskGlowny>
             </div>
