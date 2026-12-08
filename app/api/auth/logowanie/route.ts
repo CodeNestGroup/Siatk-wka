@@ -5,7 +5,7 @@
  * hasło nigdy nie trafia do kodu appki w postaci hasha) i przy sukcesie ustawia ciasteczko
  * sesji httpOnly (lib/sesja.ts).
  * Robi: { email, haslo } → 200 { zawodnik } | 400 brak danych | 401 zły e-mail lub hasło |
- * 403 konto czeka na zatwierdzenie | 429 za dużo prób | 500 błąd serwera.
+ * 403 konto czeka na zatwierdzenie lub jest nieaktywne | 429 za dużo prób | 500 błąd serwera.
  * Używany przez: app/logowanie/page.tsx.
  * Uwagi:
  * - Ten sam komunikat dla „nie ma takiego e-maila” i „złe hasło” — inaczej formularz zdradza,
@@ -62,6 +62,13 @@ export async function POST(request: Request) {
     }
     if (w.error === "pending") {
       return NextResponse.json({ blad: "Twoje konto czeka na zatwierdzenie przez administratora." }, { status: 403 })
+    }
+
+    // verify_login nie sprawdza statusu — dezaktywowane konto (player_status_id = 2) zatrzymujemy tutaj,
+    // dopiero po poprawnym haśle, żeby nie zdradzać, kto ma konto.
+    const [st] = await sql<{ status: number | null }[]>`select player_status_id as status from players where id = ${w.id}`
+    if (st?.status === 2) {
+      return NextResponse.json({ blad: "To konto jest nieaktywne. Skontaktuj się z administratorem." }, { status: 403 })
     }
 
     proby.delete(kluczProby)
