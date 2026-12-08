@@ -1457,6 +1457,8 @@
    ani opacity — inaczej tworzyłby kontekst warstw i blok dla position:fixed, a okna i toasty
    z ekranów (patrz komentarz przy .vmain) lądowałyby pod nagłówkiem. */
 .vm .vmain{animation:vmEkran .32s cubic-bezier(.2,.8,.2,1) backwards}
+/* Szkielet ładowania pokazuje się od razu — zanikanie dawało wrażenie pustego ekranu */
+.vm .vmain:has(>.szk-ekran){animation:none}
 @keyframes vmEkran{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 
 @media (prefers-reduced-motion: reduce) {

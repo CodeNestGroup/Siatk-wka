@@ -14,7 +14,9 @@ const nextConfig = {
   // i pokazuje szkielet. 60 s pamięci = powrót na zakładkę od razu. Po zapisie pamięć czyści
   // router.refresh() z components/vm/siec.tsx.
   experimental: {
-    staleTimes: { dynamic: 60 },
+    // static = ekrany wczytane z góry przez prefetch zakładek (AppShell) — domyślnie 5 min, skracamy
+    // do 60 s, żeby dane od innych osób nie były zbyt stare.
+    staleTimes: { dynamic: 60, static: 60 },
   },
   allowedDevOrigins: ["172.20.10.7"],
 }
