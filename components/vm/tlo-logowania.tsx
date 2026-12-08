@@ -4,7 +4,8 @@
  * Tło logowania: film z pustej hali + hasło obok formularza
  *
  * Co to jest: pełnoszerokie tło ekranu logowania — zapętlony, wyciszony film z hali
- * siatkarskiej (public/video/hala-logowanie.mp4, ~0,8 MB) przyciemniony granatem z palety,
+ * siatkarskiej (public/video/hala-logowanie.mp4, 1280×720, ~4 MB — oryginał bez ponownej kompresji,
+ * bo zmniejszony do 0,8 MB był wyraźnie rozmyty; pobierany tylko na komputerze) przyciemniony granatem z palety,
  * a obok karty logowania sam napis „Do zobaczenia na boisku.” (bez podpisów — tak chciał Mateusz).
  * Eksportuje: TloLogowania() — warstwa tła (wkładana do .glog), HasloLogowania() — tekst
  * po prawej stronie formularza.
