@@ -1235,6 +1235,22 @@
   .vm .ptu{flex-wrap:wrap}
 }
 
+/* ───── Panel admina: Ogłoszenia ───── */
+.vm .bd-pin{background:var(--sk);color:var(--tx2);font-weight:500}
+.vm .fvb{display:block;padding:12px 14px;line-height:1.6}
+.vm .fvb p{margin:0}
+.vm .fvb p+p{margin-top:10px}
+.vm .in.ta{height:auto;min-height:176px;padding:12px;line-height:1.55;resize:vertical}
+.vm .sws{display:flex;flex-direction:column;border-top:1px solid var(--ln)}
+.vm .sws .swr{min-height:56px;border-bottom:1px solid var(--ln)}
+.vm .sws .swr b{font-weight:500;font-size:15px}
+.vm .cmr{display:flex;gap:12px;padding-top:14px;border-top:1px solid var(--ln)}
+.vm .eds .cmr:first-of-type{border-top:0;padding-top:0}
+.vm .cma{margin:0;display:flex;align-items:baseline;gap:10px;font-size:14px}
+.vm .cma b{font-weight:500}
+.vm .cma .mut3{font-size:13px}
+.vm .cmt{margin:4px 0 0;font-size:14px;color:var(--tx2);overflow-wrap:anywhere;white-space:pre-line}
+
 @media (prefers-reduced-motion: reduce) {
   .vm *, .vm *::before, .vm *::after { animation: none !important; transition: none !important; }
 }

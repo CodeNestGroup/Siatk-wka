@@ -1,0 +1,291 @@
+"use client"
+
+/**
+ * Ekran Ogłoszenia w panelu admina — nowa wersja appki
+ *
+ * Co to jest: widok 1:1 z prototypu Claude Design (Admin.dc.html, zakładka „Ogłoszenia”): po lewej
+ * lista z filtrem kategorii i szukaniem, po prawej szczegóły ogłoszenia (podgląd albo edycja: tytuł,
+ * kategoria, powiązany mecz, treść, przypięcie, push) z komentarzami.
+ * Eksportuje: OgloszeniaAdminaEkran({ poczatkowe, og }).
+ * Używany przez: app/admin/ogloszenia/page.tsx.
+ * Uwagi:
+ * - Publikacja i zapis zmian idą przez okno potwierdzenia z listą zmian (OknoPotwierdzenia z ekranu
+ *   Mecze); przejście do innego ogłoszenia z niezapisanymi zmianami pyta o ich odrzucenie.
+ * - Przełącznik push domyślnie włączony dla nowego ogłoszenia, przy edycji wyłączony (decyzja Mateusza).
+ * - Przypięte może być jedno ogłoszenie — okno potwierdzenia mówi, które zostanie odpięte.
+ * - Po zapisie API odsyła świeże dane; router.refresh() odświeża liczniki w AppShell.
+ */
+import { useRef, useState } from "react"
+import { useRouter } from "next/navigation"
+import { ChevronRight, Pencil, Pin, Plus, Search } from "lucide-react"
+import { PrzyciskGlowny, useToast } from "@/components/vm/ui"
+import { MON, WDS, fmtD, krotkieMiejsce } from "@/components/vm/mecz-format"
+import type { DaneOgloszenAdmina, MeczDoOgloszenia, OgloszenieAdmina } from "@/lib/admin-ogloszenia"
+import type { KodKategorii } from "@/lib/ogloszenia"
+import { OknoPotwierdzenia, Wybierak, mdl, norm, plural, type Potwierdzenie } from "../mecze/formularz-meczu"
+
+type Filtr = "all" | KodKategorii
+const CATL: Record<KodKategorii, string> = { imp: "Ważne", cancel: "Odwołanie", inv: "Zaproszenie", gen: "Ogólne" }
+const CATP: { id: Filtr; l: string }[] = [{ id: "all", l: "Wszystkie" }, { id: "imp", l: "Ważne" }, { id: "cancel", l: "Odwołania" }, { id: "inv", l: "Zaproszenia" }, { id: "gen", l: "Ogólne" }]
+const CATC: Record<KodKategorii, string> = { imp: "#EF4444", gen: "var(--ink)", cancel: "#8F99C6", inv: "#F59E0B" }
+const KOLEJNOSC: KodKategorii[] = ["imp", "cancel", "inv", "gen"]
+
+type Szkic = { t: string; kat: number | null; body: string; mecz: string; pin: boolean; push: boolean }
+type Okno = { k: "pub" } | { k: "del" } | { k: "discard"; dalej: string; wyjscie?: boolean }
+const POLA: [keyof Szkic, string][] = [["t", "tytuł"], ["kat", "kategoria"], ["body", "treść"], ["mecz", "mecz"], ["pin", "przypięcie"]]
+
+const lokalnie = (iso: string) => {
+  const d = new Date(iso), p = (n: number) => String(n).padStart(2, "0")
+  return { d, data: `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`, godz: `${p(d.getHours())}:${p(d.getMinutes())}` }
+}
+const kiedy = (iso: string) => { const l = lokalnie(iso); return fmtD(l.data) + ", " + l.godz }
+const inicjaly = (s: string) => s.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("") || "?"
+
+export function OgloszeniaAdminaEkran({ poczatkowe, og }: { poczatkowe: DaneOgloszenAdmina; og: string }) {
+  const router = useRouter()
+  const pokaz = useToast()
+  const [dane, setDane] = useState(poczatkowe)
+  const [kat, setKat] = useState<Filtr>("all")
+  const [afo, setAfo] = useState(false)
+  const [q, setQ] = useState("")
+  const [sel, setSel] = useState<string>(() => (poczatkowe.ogloszenia.some((a) => a.id === og) ? og : poczatkowe.ogloszenia[0]?.id ?? "new"))
+  const [edit, setEdit] = useState(false)
+  const [draft, setDraft] = useState<Szkic | null>(null)
+  const [dlg, setDlg] = useState<Okno | null>(null)
+  const [zajety, setZajety] = useState(false)
+  const prawa = useRef<HTMLDivElement>(null)
+
+  const katGen = dane.kategorie.find((k) => k.kod === "gen")?.id ?? dane.kategorie[0]?.id ?? null
+  const kodKat = (id: number | null) => dane.kategorie.find((k) => k.id === id)?.kod ?? "gen"
+  const pusty = (): Szkic => ({ t: "", kat: katGen, body: "", mecz: "", pin: false, push: true })
+  const szkicZ = (a: OgloszenieAdmina): Szkic => ({ t: a.tytul, kat: a.idKategorii, body: a.tresc, mecz: a.idMeczu ?? "", pin: a.przypiete, push: false })
+
+  const aS = dane.ogloszenia.find((a) => a.id === sel) ?? null
+  const baza = aS ? szkicZ(aS) : pusty()
+  const aC = draft ?? baza
+  const aEditing = edit || !aS
+  const zmienione = draft && aEditing ? POLA.filter(([k]) => (k === "t" || k === "body" ? String(draft[k]).trim() !== String(baza[k]).trim() : draft[k] !== baza[k])) : []
+  const dirty = zmienione.length > 0
+  const ustaw = (p: Partial<Szkic>) => setDraft({ ...aC, ...p })
+  const mecz = (id: string) => dane.mecze.find((m) => m.id === id) ?? null
+  const ml = (id: string) => { const m = mecz(id); return m ? mdl(m.data) + (m.tytul ? ", " + m.tytul : "") + (m.odwolany ? " (odwołany)" : "") : "Bez meczu" }
+  const przewin = () => requestAnimationFrame(() => { if (window.matchMedia("(max-width: 1180px)").matches) prawa.current?.scrollIntoView({ behavior: "smooth", block: "start" }) })
+
+  // ───── Nawigacja (z pytaniem o niezapisane zmiany) ─────
+  function przejdz(dalej: string) {
+    if (dalej === "new") { setSel("new"); setEdit(true); setDraft(pusty()) } else { setSel(dalej); setEdit(false); setDraft(null) }
+    przewin()
+  }
+  const wybierz = (id: string) => (dirty ? setDlg({ k: "discard", dalej: id }) : przejdz(id))
+  const nowe = () => (dirty ? setDlg({ k: "discard", dalej: "new" }) : przejdz("new"))
+  function wyjdz() {
+    const dalej = sel === "new" ? dane.ogloszenia[0]?.id ?? "new" : sel
+    if (dirty) setDlg({ k: "discard", dalej, wyjscie: true })
+    else przejdz(dalej)
+  }
+
+  // ───── Lista ─────
+  const slowa = norm(q).trim().split(/\s+/).filter(Boolean)
+  const trafia = (a: OgloszenieAdmina) => slowa.every((w) => norm([a.tytul, a.tresc, CATL[a.kod], kiedy(a.kiedy)].join(" ")).includes(w))
+  const lista = dane.ogloszenia.filter((a) => (kat === "all" || a.kod === kat) && trafia(a))
+  const ile = (f: Filtr) => (f === "all" ? dane.ogloszenia.length : dane.ogloszenia.filter((a) => a.kod === f).length)
+  const biezacy = CATP.find((c) => c.id === kat) ?? CATP[0]
+
+  // ───── Zapis ─────
+  async function wyslij(url: string, method: string, body: unknown, ok: (j: Record<string, unknown>, d: DaneOgloszenAdmina) => void) {
+    setZajety(true)
+    try {
+      const r = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) })
+      const j = await r.json().catch(() => ({}))
+      if (!r.ok) { pokaz("err", j.blad || "Nie udało się zapisać zmian."); return }
+      setDane(j.dane)
+      ok(j, j.dane)
+      router.refresh()
+    } catch {
+      pokaz("err", "Brak połączenia. Spróbuj ponownie.")
+    } finally {
+      setZajety(false)
+    }
+  }
+
+  function okno(): Potwierdzenie | null {
+    if (!dlg) return null
+    if (dlg.k === "discard") {
+      return {
+        kicker: "Ogłoszenia", tytul: "Odrzucić niezapisane zmiany?", linie: ["Zmiany w edytowanym ogłoszeniu nie zostały opublikowane."],
+        nie: "Wróć do edycji", tak: "Odrzuć zmiany", niebezpieczne: true, onTak: () => { setDlg(null); przejdz(dlg.dalej) },
+      }
+    }
+    if (dlg.k === "del") {
+      if (!aS) return null
+      const n = aS.komentarze.length
+      return {
+        kicker: "Ogłoszenia", tytul: "Usunąć ogłoszenie?",
+        linie: ["„" + aS.tytul + "”", n ? `Usunięte zostaną też komentarze (${n}).` : "Ogłoszenie nie ma komentarzy.", "Tej operacji nie można cofnąć."],
+        nie: "Zostaw", tak: "Usuń ogłoszenie", niebezpieczne: true,
+        onTak: () => wyslij(`/api/admin/ogloszenia/${aS.id}`, "DELETE", undefined, (_j, d) => {
+          setDlg(null); const nast = d.ogloszenia[0]?.id ?? "new"; setSel(nast); setEdit(nast === "new"); setDraft(nast === "new" ? pusty() : null)
+          pokaz("ok", "Ogłoszenie zostało usunięte.")
+        }),
+      }
+    }
+    const tn = (b: boolean) => (b ? "tak" : "nie")
+    const katL = (id: number | null) => CATL[kodKat(id)]
+    const rows: { l: string; a?: string; b: string }[] = []
+    if (!aS) rows.push({ l: "Tytuł", b: aC.t.trim() }, { l: "Kategoria", b: katL(aC.kat) }, { l: "Powiązany mecz", b: ml(aC.mecz) }, { l: "Przypięte", b: tn(aC.pin) })
+    else {
+      if (aC.t.trim() !== baza.t) rows.push({ l: "Tytuł", a: baza.t, b: aC.t.trim() })
+      if (aC.kat !== baza.kat) rows.push({ l: "Kategoria", a: katL(baza.kat), b: katL(aC.kat) })
+      if (aC.body.trim() !== baza.body.trim()) rows.push({ l: "Treść", a: "poprzednia wersja", b: "nowa wersja" })
+      if (aC.mecz !== baza.mecz) rows.push({ l: "Powiązany mecz", a: ml(baza.mecz), b: ml(aC.mecz) })
+      if (aC.pin !== baza.pin) rows.push({ l: "Przypięte", a: tn(baza.pin), b: tn(aC.pin) })
+    }
+    const odpinane = aC.pin ? dane.ogloszenia.find((a) => a.przypiete && a.id !== aS?.id) : undefined
+    const body = { tytul: aC.t.trim(), tresc: aC.body.trim(), idKategorii: aC.kat, idMeczu: aC.mecz || null, przypiete: aC.pin, push: aC.push }
+    return {
+      kicker: aS ? "Edycja ogłoszenia" : "Nowe ogłoszenie", tytul: aS ? "Opublikować zmiany?" : "Opublikować ogłoszenie?", diff: rows,
+      linie: odpinane ? [`Ogłoszenie „${odpinane.tytul}” przestanie być przypięte.`] : undefined,
+      uwaga: aC.push ? "Powiadomienie push dostaną wszyscy aktywni zawodnicy." : "Bez powiadomienia push.",
+      nie: "Wróć do edycji", tak: "Opublikuj",
+      onTak: () => aS
+        ? wyslij(`/api/admin/ogloszenia/${aS.id}`, "PATCH", body, () => { setDlg(null); setEdit(false); setDraft(null); pokaz("ok", "Zapisano zmiany w ogłoszeniu.") })
+        : wyslij("/api/admin/ogloszenia", "POST", body, (j) => {
+          setDlg(null); setSel(String(j.id)); setEdit(false); setDraft(null); setKat("all"); setQ("")
+          pokaz("ok", "Ogłoszenie zostało opublikowane" + (aC.push ? ". Zawodnicy dostali powiadomienie." : "."))
+        }),
+    }
+  }
+
+  // ───── Szczegóły ─────
+  const kodC = kodKat(aC.kat)
+  const akapity = aC.body.split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean)
+  const opcjeMeczow = dane.mecze.filter((m) => m.nadchodzacy || m.id === aC.mecz)
+  const opis = (m: MeczDoOgloszenia) => `${m.start}–${m.koniec}, ${krotkieMiejsce(m.miejsce)}${m.odwolany ? ", odwołany" : ""}`
+  const wybrany = mecz(aC.mecz)
+  const kategorieEd = KOLEJNOSC.map((k) => dane.kategorie.find((c) => c.kod === k)).filter((c): c is DaneOgloszenAdmina["kategorie"][number] => !!c)
+
+  return (
+    <>
+      <h1 className="sr">Panel admina: Ogłoszenia</h1>
+      <div className="ck2">
+        <section className="card lc" aria-labelledby="oh">
+          <div className="lch"><h2 id="oh" className="h2">Ogłoszenia</h2><span className="sp" /><PrzyciskGlowny ikona={Plus} className={sel === "new" ? "on" : ""} onClick={nowe}>Nowe ogłoszenie</PrzyciskGlowny></div>
+          <div className="lcf">
+            <div className={`ofl ${afo ? "open" : ""}`}>
+              <button type="button" className="oflb" aria-expanded={afo} aria-controls="afo" aria-label={`Kategoria ogłoszeń: ${biezacy.l}. ${afo ? "Zwiń" : "Rozwiń"} listę`} onClick={() => setAfo((v) => !v)}>
+                {biezacy.id !== "all" ? <span className="ofld" style={{ background: CATC[biezacy.id] }} aria-hidden="true" /> : null}
+                {biezacy.l}
+                <span className="scn">{ile(biezacy.id)}</span>
+                <ChevronRight className="i i18 oflc" aria-hidden="true" />
+              </button>
+              <div className="ofo" id="afo" role="group" aria-label="Kategorie ogłoszeń" aria-hidden={!afo}>
+                {CATP.filter((c) => c.id !== kat).map((c, i) => (
+                  <button key={c.id} type="button" className="ofi" style={{ ["--i" as string]: i }} tabIndex={afo ? 0 : -1} onClick={() => { setKat(c.id); setAfo(false) }}>
+                    {c.id !== "all" ? <span className="ofld" style={{ background: CATC[c.id] }} aria-hidden="true" /> : null}
+                    {c.l}
+                    <span className="scn">{ile(c.id)}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+          <div className="lcf">
+            <label className="sq">
+              <Search className="i i18" aria-hidden="true" />
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Szukaj ogłoszenia" aria-label="Szukaj ogłoszenia" autoComplete="off" />
+            </label>
+          </div>
+          <div role="list" className="mls" aria-label="Lista ogłoszeń">
+            {lista.map((a) => {
+              const { d } = lokalnie(a.kiedy), n = a.komentarze.length, on = a.id === sel
+              return (
+                <div role="listitem" className="mli" key={a.id}>
+                  <button type="button" className={`mrw ${on ? "on" : ""}`} aria-current={on ? "true" : undefined} onClick={() => wybierz(a.id)}>
+                    <span className="mdn"><span className="num">{d.getDate()}</span><span className="mdw">{WDS[d.getDay()]}<br />{MON[d.getMonth()]}</span></span>
+                    <span className="mtt"><b>{a.tytul}</b><small><span className="ofld" style={{ background: CATC[a.kod] }} aria-hidden="true" />{CATL[a.kod]}, {n ? n + " " + plural(n, "komentarz", "komentarze", "komentarzy") : "bez komentarzy"}</small></span>
+                    {a.przypiete ? <span className="bd bd-pin"><Pin className="i" aria-hidden="true" /> Przypięte</span> : null}
+                  </button>
+                </div>
+              )
+            })}
+            {lista.length === 0 ? <p className="mut3 emp">{slowa.length ? "Żadne ogłoszenie nie pasuje do wpisanego tekstu." : "W tej kategorii nie ma ogłoszeń."}</p> : null}
+          </div>
+        </section>
+
+        <div className="rc" ref={prawa}>
+          <section className="card ed" aria-labelledby="aeh">
+            <div className="edh">
+              <h2 id="aeh" className="h2 sm">{aS ? "Szczegóły ogłoszenia" : "Nowe ogłoszenie"}</h2>
+              <span className="sst"><span className="ofld" style={{ background: CATC[kodC] }} aria-hidden="true" />{CATL[kodC]}</span>
+              {aEditing && aS ? <span className="edc">Edycja</span> : null}
+              <span className="sp" />
+              {!aEditing ? <button type="button" className="b2" onClick={() => { setEdit(true); setDraft(aS ? szkicZ(aS) : null) }}><Pencil className="i i18" aria-hidden="true" /> Edytuj</button> : null}
+              {aEditing && aS ? <span className="mut3 edd">{dirty ? "Zmienione: " + zmienione.map((z) => z[1]).join(", ") : "Bez zmian"}</span> : null}
+            </div>
+
+            {!aEditing && aS ? (
+              <div className="edf f4">
+                <div className="fl s4"><span>Tytuł</span><span className="fv"><span className="fvt">{aC.t}</span></span></div>
+                <div className="fl s2"><span>Kategoria</span><span className="fv"><span className="fvt"><span className="ofld" style={{ background: CATC[kodC] }} aria-hidden="true" />{CATL[kodC]}</span></span></div>
+                <div className="fl s2"><span>Powiązany mecz</span><span className="fv"><span className="fvt">{ml(aC.mecz)}</span></span></div>
+                <div className="fl s2"><span>Publikacja</span><span className="fv"><span className="fvt">{kiedy(aS.kiedy)}</span></span></div>
+                <div className="fl s2"><span>Przypięte</span><span className="fv"><span className="fvt">{aC.pin ? "Tak, na stronie głównej" : "Nie"}</span></span></div>
+                <div className="fl s4"><span>Treść</span><div className="fv fvb">{akapity.map((p, i) => <p key={i}>{p}</p>)}</div></div>
+              </div>
+            ) : (
+              <div className="edf f4">
+                <label className="fl s4">Tytuł<input className="in" value={aC.t} maxLength={200} onChange={(e) => ustaw({ t: e.target.value })} placeholder="Krótki, konkretny tytuł" /></label>
+                <div className="fl s4"><span>Kategoria</span>
+                  <div className="seg" role="group" aria-label="Kategoria" style={{ alignSelf: "flex-start" }}>
+                    {kategorieEd.map((c) => (
+                      <button key={c.id} type="button" className={`sg ${aC.kat === c.id ? "on" : ""}`} aria-pressed={aC.kat === c.id} onClick={() => ustaw({ kat: c.id })}>
+                        <span className="ofld" style={{ background: CATC[c.kod] }} aria-hidden="true" />{CATL[c.kod]}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="fl s4"><span>Powiązany mecz</span>
+                  <Wybierak
+                    tryb="pole" aria="Powiązany mecz" etykieta={ml(aC.mecz)} podpis={wybrany ? opis(wybrany) : ""} wybrana={aC.mecz}
+                    pierwsza={{ id: "", t: "Bez meczu" }}
+                    opcje={opcjeMeczow.map((m) => ({ id: m.id, t: mdl(m.data) + (m.tytul ? ", " + m.tytul : ""), d: opis(m) }))}
+                    ph="Szukaj meczu po dacie albo nazwie" brak="Żaden mecz nie pasuje do wpisanego tekstu."
+                    onWybierz={(id) => ustaw({ mecz: id })}
+                  />
+                </div>
+                <label className="fl s4">Treść<textarea className="in ta" rows={7} value={aC.body} maxLength={5000} onChange={(e) => ustaw({ body: e.target.value })} placeholder="Pusta linia oddziela akapity." /></label>
+                <div className="sws s4">
+                  <button type="button" role="switch" className="swr" aria-checked={aC.pin} onClick={() => ustaw({ pin: !aC.pin })}><b>Przypnij na stronie głównej</b><span className={`sw ${aC.pin ? "on" : ""}`} aria-hidden="true" /></button>
+                  <button type="button" role="switch" className="swr" aria-checked={aC.push} onClick={() => ustaw({ push: !aC.push })}><b>Wyślij powiadomienie push</b><span className={`sw ${aC.push ? "on" : ""}`} aria-hidden="true" /></button>
+                </div>
+              </div>
+            )}
+
+            {aS && aS.komentarze.length > 0 ? (
+              <div className="eds">
+                <div className="edsh"><h3 className="h3">Komentarze</h3><span className="num">{aS.komentarze.length}</span></div>
+                {aS.komentarze.map((c) => (
+                  <div className="cmr" key={c.id}>
+                    <span className="av sm"><span className="avi">{inicjaly(c.autor)}</span></span>
+                    <div><p className="cma"><b>{c.autor}</b><span className="mut3">{kiedy(c.kiedy)}</span></p><p className="cmt">{c.tresc}</p></div>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+
+            {aEditing ? (
+              <div className="edft">
+                {aS ? <button type="button" className="b2 dng" onClick={() => setDlg({ k: "del" })}>Usuń ogłoszenie</button> : null}
+                <span className="sp" />
+                <button type="button" className="b2" disabled={!dirty} onClick={() => setDraft(aS ? szkicZ(aS) : pusty())}>Resetuj</button>
+                <button type="button" className="b2" onClick={wyjdz}>Wyjdź</button>
+                <PrzyciskGlowny disabled={!(dirty && aC.t.trim() && aC.body.trim() && aC.kat !== null)} onClick={() => setDlg({ k: "pub" })}>{aS ? "Zapisz zmiany" : "Opublikuj"}</PrzyciskGlowny>
+              </div>
+            ) : null}
+          </section>
+        </div>
+      </div>
+      <OknoPotwierdzenia dane={okno()} onZamknij={() => setDlg(null)} zajety={zajety} />
+    </>
+  )
+}

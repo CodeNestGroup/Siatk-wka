@@ -19,7 +19,7 @@ export type PulpitAdmina = {
   nadchodzace: MeczPulpitu[] // od najbliższego
   doRozliczenia: { id: string; data: string; zalegle: number }[]
   oczekujacy: { nazwa: string; od: string /* ISO */ }[]
-  ogloszenie: { tytul: string; od: string; komentarze: number; ostatni: { autor: string; tresc: string; od: string } | null } | null
+  ogloszenie: { id: string; tytul: string; od: string; komentarze: number; ostatni: { autor: string; tresc: string; od: string } | null } | null
   kasa: { saldo: number; wplywy: number; wydatki: number; miesiac: number /* 0–11 */ }
   sezon: { nazwa: string; od: string | null; rozegrane: number } | null
 }
@@ -77,7 +77,7 @@ export async function pobierzPulpitAdmina(idAdmina: string): Promise<PulpitAdmin
       .reverse()
       .map((m) => ({ id: m.id, data: m.data, zalegle: m.skladka > 0 ? m.sklad.filter((z) => !z.zaplacone).length : 0 })),
     oczekujacy: oczekujacy.map((o) => ({ nazwa: o.nazwa, od: new Date(o.od).toISOString() })),
-    ogloszenie: ogl ? { tytul: ogl.tytul, od: new Date(ogl.od).toISOString(), komentarze: ogl.komentarze, ostatni } : null,
+    ogloszenie: ogl ? { id: ogl.id, tytul: ogl.tytul, od: new Date(ogl.od).toISOString(), komentarze: ogl.komentarze, ostatni } : null,
     kasa: kasa ?? { saldo: 0, wplywy: 0, wydatki: 0, miesiac: 0 },
     sezon: sezon ?? null,
   }

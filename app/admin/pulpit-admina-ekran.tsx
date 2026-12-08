@@ -49,6 +49,7 @@ export function PulpitAdminaEkran({ dane }: { dane: PulpitAdmina }) {
       linie: ogloszenie
         ? [{ a: ogloszenie.komentarze + " " + plural(ogloszenie.komentarze, "komentarz", "komentarze", "komentarzy"), b: kiedy(ogloszenie.od) }].concat(ogloszenie.ostatni ? [{ a: ogloszenie.ostatni.autor + ": " + ogloszenie.ostatni.tresc, b: kiedy(ogloszenie.ostatni.od) }] : [])
         : [],
+      href: ogloszenie ? "/admin/ogloszenia?og=" + ogloszenie.id : "/admin/ogloszenia", dalej: ogloszenie ? "Otwórz ogłoszenie" : "Przejdź do ogłoszeń",
     },
     { k: "Do rozliczenia", n: due, t: due ? due + " " + plural(due, "mecz czeka", "mecze czekają", "meczów czeka") + " na rozliczenie" : "Wszystko rozliczone", linie: doRozliczenia.slice(0, 3).map((m) => ({ a: "Mecz " + fmtD(m.data), b: m.zalegle + " " + plural(m.zalegle, "zaległa składka", "zaległe składki", "zaległych składek") })), href: "/admin/mecze?filtr=due", dalej: "Przejdź do meczów" },
     { k: "Zapisy na kolejne mecze", n: 0, t: nadchodzace.length + " " + plural(nadchodzace.length, "mecz w planie", "mecze w planie", "meczów w planie"), linie: nadchodzace.slice(0, 3).map((m) => ({ a: WDS[dzienTyg(m.data)] + " " + fmtD(m.data) + (m.tytul ? ", " + m.tytul : ""), b: m.sklad.length + "/" + m.pojemnosc + (m.rezerwa.length ? " + " + m.rezerwa.length : "") })), href: "/admin/mecze?filtr=up", dalej: "Przejdź do meczów" },

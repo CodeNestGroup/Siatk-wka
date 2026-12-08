@@ -6,7 +6,7 @@
  * dodawanie komentarza i oznaczanie ogłoszenia jako przeczytanego.
  * Eksportuje: typy Ogloszenie/Komentarz/Ogloszenia/KodKategorii, pobierzOgloszenia(idGracza),
  * pobierzKomentarze(idOgloszenia), dodajKomentarz(...), oznaczPrzeczytane(...),
- * liczbaNowychOgloszen(idGracza), MAKS_KOMENTARZ.
+ * liczbaNowychOgloszen(idGracza), kodKategorii(nazwa), MAKS_KOMENTARZ.
  * Używany przez: app/ogloszenia/page.tsx, app/api/ogloszenia/[id]/*, strony nowej appki (licznik przy zakładce).
  * Uwagi:
  * - „Przeczytane” to ten sam stan co dzwonek starej appki: notification_reads z kluczem
@@ -48,7 +48,7 @@ export type Ogloszenia = {
 }
 
 // Nazwy z bazy → kod koloru/etykiety z prototypu.
-function kodKategorii(nazwa: string | null): KodKategorii {
+export function kodKategorii(nazwa: string | null): KodKategorii {
   const n = (nazwa ?? "").toLowerCase()
   if (n.includes("ważne") || n.includes("wazne")) return "imp"
   if (n.includes("odwoł") || n.includes("odwol")) return "cancel"
