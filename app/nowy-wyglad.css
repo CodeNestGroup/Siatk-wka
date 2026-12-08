@@ -1397,9 +1397,15 @@
   .vm .stage.gst svg.jtd-boisko{max-height:170px}
   .vm .jtd-h{font-size:24px}
 }
-/* Logowanie: piłka 3D z kropek (components/vm/kula-z-kropek.tsx) — kwadratowy Canvas w scenie. */
-.vm .stage.gst canvas.kula-kropek{display:block;width:100%;max-width:600px;aspect-ratio:1/1;height:auto;touch-action:pan-y}
-@media (max-width:900px){.vm .stage.gst canvas.kula-kropek{max-width:320px}}
+/* Logowanie: piłka 3D (components/vm/pilka-3d.tsx) — kwadratowy Canvas w scenie. */
+.vm .stage.gst canvas.pilka-3d{display:block;width:100%;max-width:600px;aspect-ratio:1/1;height:auto;touch-action:pan-y}
+@media (max-width:900px){.vm .stage.gst canvas.pilka-3d{max-width:320px}}
+/* Przejście logowanie → rejestracja: granatowa scena płynnie zmienia się w scenę rejestracji
+   (cross-document View Transitions; starsze przeglądarki po prostu przechodzą bez animacji). */
+@view-transition{navigation:auto}
+.vm .stage.gst{view-transition-name:scena-goscia}
+::view-transition-group(scena-goscia){animation-duration:.5s;animation-timing-function:cubic-bezier(.2,.8,.2,1)}
+@media (prefers-reduced-motion:reduce){@view-transition{navigation:none}}
 @media (prefers-reduced-motion:reduce){
   .vm .jtd-linie path{animation:none;stroke-dashoffset:0}
   .vm .jtd-x,.vm .jtd-y,.vm .jtd-obrot,.vm .jtd-cien{animation:none}

@@ -7,7 +7,7 @@
  * na stronę akcja rozgrywa się od rozegrania do wyskoku i zatrzymuje na piłce (p = 0.58),
  * tak jak na ekranie logowania w projekcie.
  * Eksportuje: AnimacjaBoiska({ zatrzymajNa?, czasMs? }).
- * Używany przez: obecnie nigdzie (logowanie ma od teraz components/vm/kula-z-kropek.tsx).
+ * Używany przez: obecnie nigdzie (logowanie ma od teraz components/vm/pilka-3d.tsx).
  * Uwagi: czysto dekoracyjna (aria-hidden). Przy „ogranicz ruch” w systemie od razu pokazuje
  * klatkę końcową. Geometria: components/vm/scena-boiska.ts.
  */
