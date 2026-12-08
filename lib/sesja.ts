@@ -10,6 +10,8 @@
  * Uwagi:
  * - Dane zawodnika (rola, imię) zawsze czytamy świeżo z bazy, nie z ciasteczka — zmiana roli
  *   albo zablokowanie konta (role_id = 3) działa od razu, bez wylogowania.
+ * - Konto nieaktywne (player_status_id = 2, „Dezaktywuj” w panelu admina) też traci dostęp od razu —
+ *   wcześniej dezaktywowany zawodnik dalej korzystał z appki do końca 30-dniowej sesji.
  * - Admin to wyłącznie role_id = 1. Stary ekran logowania dawał admina każdemu, kto miał
  *   „mateusz” w adresie e-mail — tego celowo nie przenosimy.
  * - SESSION_SECRET musi być w .env.local i na Vercelu; bez niego logowanie zwraca błąd.
@@ -88,9 +90,10 @@ export async function pobierzZalogowanego(): Promise<Zalogowany | null> {
   const id = odczytajTokenSesji(c.get(NAZWA_CIASTECZKA)?.value)
   if (!id) return null
   // Bez select * — kolumna password ma nigdy nie opuszczać bazy.
-  const [g] = await sql<Omit<Zalogowany, "admin">[]>`
-    select id, full_name, email, phone, role_id from players where id = ${id}
+  const [w] = await sql<(Omit<Zalogowany, "admin"> & { status: number | null })[]>`
+    select id, full_name, email, phone, role_id, player_status_id as status from players where id = ${id}
   `
-  if (!g || g.role_id === 3) return null
+  if (!w || w.role_id === 3 || w.status === 2) return null
+  const { status: _status, ...g } = w
   return { ...g, admin: czyAdminRola(g.role_id) }
 }
