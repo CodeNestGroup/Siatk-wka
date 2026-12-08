@@ -401,7 +401,7 @@ export function AppShell({
                           </span>
                         </Link>
                       ) : null}
-                      <Link href="/ustawienia" className="ddi" onClick={() => setMenuKonta(false)}>
+                      <Link href={admin ? "/admin/ustawienia" : "/ustawienia"} className="ddi" onClick={() => setMenuKonta(false)}>
                         <Settings2 className="i i18" aria-hidden="true" style={{ color: "var(--tx3)" }} />
                         <span className="ddl">
                           <span className="ddt">Ustawienia</span>

@@ -6,14 +6,17 @@
  * Co to jest: ekran „Ustawienia” z prototypu (Main.dc.html, widok „ust”): profil z autozapisem
  * po wyjściu z pola, zmiana hasła z miernikiem siły, powiadomienia, wygląd (motyw + tło hali)
  * i depozyt z eksportem moich meczów do CSV.
- * Eksportuje: UstawieniaEkran({ poczatkowe, idGracza }).
- * Używany przez: app/ustawienia/page.tsx.
+ * Eksportuje: UstawieniaEkran({ poczatkowe, idGracza, trybAdmina }).
+ * Używany przez: app/ustawienia/page.tsx, app/admin/ustawienia/page.tsx (trybAdmina).
  * Uwagi:
  * - Zapis: PATCH /api/ustawienia (profil, powiadomienia), POST /api/ustawienia/haslo.
  * - Względem prototypu (ustalone z Mateuszem): bez zdjęcia profilowego (brak kolumny w bazie),
  *   tylko 2 przełączniki powiadomień, które mają kolumny, za to dodatkowy przełącznik
  *   „Powiadomienia na tym urządzeniu” (subskrypcja Web Push — bez niej telefon nic nie dostanie);
  *   karta „Administracja” widoczna tylko dla admina, prowadzi do /admin.
+ * - trybAdmina (/admin/ustawienia, prototyp Admin.dc.html, widok „ust”): bez karty depozytu, opis zaczyna się
+ *   od „Administrator”, a ostatnia karta „Widok zawodnika” prowadzi do /pulpit. Powiadomienia te same co u
+ *   zawodnika — 4 admińskich przełączników z prototypu nie ma w bazie ani w wysyłce (decyzja Mateusza).
  * - Po zapisie profilu wysyłamy zdarzenie ZDARZENIE_SESJI, żeby nagłówek odświeżył imię.
  */
 import { useEffect, useRef, useState } from "react"
@@ -38,7 +41,7 @@ function useZapisano(): [string, () => void] {
   return [tekst, () => { setTekst("✓ Zapisano"); window.clearTimeout(t.current); t.current = window.setTimeout(() => setTekst(""), 2500) }]
 }
 
-export function UstawieniaEkran({ poczatkowe, idGracza }: { poczatkowe: Ustawienia; idGracza: string }) {
+export function UstawieniaEkran({ poczatkowe, idGracza, trybAdmina = false }: { poczatkowe: Ustawienia; idGracza: string; trybAdmina?: boolean }) {
   const toast = useToast()
   const { wybor, ustaw } = useMotyw()
 
@@ -171,11 +174,15 @@ export function UstawieniaEkran({ poczatkowe, idGracza }: { poczatkowe: Ustawien
   }
 
   const od = poczatkowe.odKiedy ? new Date(poczatkowe.odKiedy + "T12:00:00") : null
-  const opis = [
+  const opis = (trybAdmina ? [
+    "Administrator",
+    poczatkowe.pozycja != null ? `stały skład #${poczatkowe.pozycja}` : null,
+  ] : [
     poczatkowe.pozycja != null ? `Stały skład #${poczatkowe.pozycja}` : "Zawodnik",
     poczatkowe.admin ? "administrator" : null,
+  ]).concat([
     od ? `w zespole od ${MONG[od.getMonth()]} ${od.getFullYear()}` : null,
-  ].filter(Boolean).join(", ")
+  ]).filter(Boolean).join(", ")
 
   return (
     <>
@@ -256,16 +263,21 @@ export function UstawieniaEkran({ poczatkowe, idGracza }: { poczatkowe: Ustawien
           <Przelacznik wlaczony={tlo} onZmiana={przelaczTlo} etykieta="Grafika hali w tle" opis="Po wyłączeniu tło strony jest jednolite." gornaLinia />
         </section>
 
-        <section className="card" aria-labelledby="u5" style={{ padding: 24, display: "flex", flexWrap: "wrap", alignItems: "center", gap: "16px 24px" }}>
+        {trybAdmina ? null : <section className="card" aria-labelledby="u5" style={{ padding: 24, display: "flex", flexWrap: "wrap", alignItems: "center", gap: "16px 24px" }}>
           <div style={{ flex: "1 1 200px" }}>
             <h3 id="u5" className="h3">Mój depozyt</h3>
             <p className="mut" style={{ margin: "4px 0 0", fontSize: 14 }}>Wpłaty z góry na kolejne mecze. Doładowanie przyjmuje administrator.</p>
           </div>
           <div className="num" style={{ fontSize: 40, lineHeight: 1 }}>{zl(poczatkowe.depozyt)}</div>
           <button type="button" className="b2" onClick={csv} disabled={!poczatkowe.mecze.length}><Download className="i" aria-hidden="true" />Moje statystyki (.csv)</button>
-        </section>
+        </section>}
 
-        {poczatkowe.admin ? (
+        {trybAdmina ? (
+          <section className="card" aria-labelledby="u6" style={{ padding: 24, display: "flex", alignItems: "center", gap: "16px 24px", flexWrap: "wrap" }}>
+            <h3 id="u6" className="h3" style={{ flex: "1 1 200px" }}>Widok zawodnika</h3>
+            <Link href="/pulpit" className="pillb">Otwórz aplikację zawodnika</Link>
+          </section>
+        ) : poczatkowe.admin ? (
           <section className="card" aria-labelledby="u6" style={{ padding: 24, display: "flex", alignItems: "center", gap: "16px 24px", flexWrap: "wrap" }}>
             <div style={{ flex: "1 1 200px" }}>
               <h3 id="u6" className="h3">Administracja</h3>
