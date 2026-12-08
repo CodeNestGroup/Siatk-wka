@@ -26,13 +26,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
-import { ArrowRight, BarChart3, CalendarDays, CreditCard, LayoutDashboard, LogOut, Megaphone, Search, Settings2, User, Users, Wallet, X, type LucideIcon } from "lucide-react"
+import { ArrowRight, BarChart3, CalendarDays, CreditCard, LayoutDashboard, LogOut, Megaphone, Search, Settings2, Trophy, User, Users, Wallet, X, type LucideIcon } from "lucide-react"
 import { EscoLogo } from "./esco-logo"
 import { Awatar, ToastProvider, useBlokadaPrzewijania } from "./ui"
 import { czyAdmin, nazwaGracza, useSesja, type SesjaGracza } from "./use-sesja"
 import { fuzzySearchMatch, normalizeSearchText } from "@/lib/utils"
 
-type KluczZakladki = "mecze" | "zawodnicy" | "ogloszenia" | "finanse" | "statystyki" | "admin" | "admin-mecze" | "admin-zawodnicy" | "admin-ogloszenia" | "admin-finanse"
+type KluczZakladki = "mecze" | "zawodnicy" | "ogloszenia" | "finanse" | "statystyki" | "admin" | "admin-mecze" | "admin-zawodnicy" | "admin-ogloszenia" | "admin-finanse" | "admin-sezon"
 
 /** Klucz localStorage i zdarzenie przełącznika „Grafika hali w tle” (Ustawienia → Wygląd). Wygoda jednej przeglądarki, jak motyw. */
 export const KLUCZ_TLA = "vm_tlo"
@@ -53,6 +53,7 @@ const ZAKLADKI_ADMIN: typeof ZAKLADKI = [
   { k: "admin-zawodnicy", l: "Zawodnicy", href: "/admin/zawodnicy", ikona: Users },
   { k: "admin-ogloszenia", l: "Ogłoszenia", href: "/admin/ogloszenia", ikona: Megaphone },
   { k: "admin-finanse", l: "Finanse", href: "/admin/finanse", ikona: Wallet },
+  { k: "admin-sezon", l: "Sezon", href: "/admin/sezon", ikona: Trophy },
 ]
 
 function zakladkaZAdresu(sciezka: string, lista: typeof ZAKLADKI): KluczZakladki | null {

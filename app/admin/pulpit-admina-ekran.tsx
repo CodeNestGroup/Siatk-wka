@@ -54,7 +54,7 @@ export function PulpitAdminaEkran({ dane }: { dane: PulpitAdmina }) {
     { k: "Do rozliczenia", n: due, t: due ? due + " " + plural(due, "mecz czeka", "mecze czekają", "meczów czeka") + " na rozliczenie" : "Wszystko rozliczone", linie: doRozliczenia.slice(0, 3).map((m) => ({ a: "Mecz " + fmtD(m.data), b: m.zalegle + " " + plural(m.zalegle, "zaległa składka", "zaległe składki", "zaległych składek") })), href: "/admin/mecze?filtr=due", dalej: "Przejdź do meczów" },
     { k: "Zapisy na kolejne mecze", n: 0, t: nadchodzace.length + " " + plural(nadchodzace.length, "mecz w planie", "mecze w planie", "meczów w planie"), linie: nadchodzace.slice(0, 3).map((m) => ({ a: WDS[dzienTyg(m.data)] + " " + fmtD(m.data) + (m.tytul ? ", " + m.tytul : ""), b: m.sklad.length + "/" + m.pojemnosc + (m.rezerwa.length ? " + " + m.rezerwa.length : "") })), href: "/admin/mecze?filtr=up", dalej: "Przejdź do meczów" },
     { k: "Stan kasy", n: 0, t: kwota(kasa.saldo), linie: [{ a: "Wpływy w " + MIESIAC_MIEJSCOWNIK[kasa.miesiac], b: kwota(kasa.wplywy) }, { a: "Wydatki w " + MIESIAC_MIEJSCOWNIK[kasa.miesiac], b: kwota(-kasa.wydatki) }], href: "/admin/finanse", dalej: "Przejdź do finansów" },
-    { k: "Sezon", n: 0, t: sezon ? sezon.nazwa : "Brak aktywnego sezonu", linie: sezon ? [{ a: "Rozegrane mecze", b: String(sezon.rozegrane) }].concat(sezon.od ? [{ a: "Trwa od", b: dfull(sezon.od) }] : []) : [] },
+    { k: "Sezon", n: 0, t: sezon ? sezon.nazwa : "Brak aktywnego sezonu", linie: sezon ? [{ a: "Rozegrane mecze", b: String(sezon.rozegrane) }].concat(sezon.od ? [{ a: "Trwa od", b: dfull(sezon.od) }] : []) : [], href: "/admin/sezon", dalej: "Przejdź do sezonu" },
   ]
 
   return (

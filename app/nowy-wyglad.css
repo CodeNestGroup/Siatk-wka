@@ -351,7 +351,7 @@
 /* Dolny pasek zakładek — tylko na telefonie */
 .vm .bnav {
   display: none; position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
-  grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px;
+  grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; /* 5 zakładek zawodnika, 6 w panelu admina */
   padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
   background: var(--sf); border-top: 1px solid var(--ln); box-shadow: 0 -10px 24px -18px var(--drop);
 }
@@ -1288,6 +1288,44 @@
 @media (max-width:520px){.vm .zst.z4>div{padding:14px 12px}
 .vm .zst.z4>div:nth-child(odd){padding-left:0}
 .vm .kp .zst .kv{font-size:22px}}
+
+/* ───── Sezon w panelu admina (/admin/sezon) ───── */
+.vm .sz2{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:24px;align-items:start}
+.vm .szcol{display:flex;flex-direction:column;gap:24px;min-width:0}
+.vm .szc2{padding:36px 40px;display:flex;flex-direction:column;gap:24px;border-radius:24px}
+.vm .szhd{display:flex;align-items:flex-start;gap:16px 24px;flex-wrap:wrap}
+.vm .szhd .tkh.sm{margin-top:8px;font-size:36px}
+.vm .szc2 .zst .kv{margin-top:4px;font-size:28px;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vm .szc2 .zst .ks{margin-top:4px;font-size:13px}
+.vm .eda{display:flex;align-items:center;gap:12px 16px;flex-wrap:wrap}
+.vm .szs{display:flex;flex-direction:column;gap:18px}
+.vm .sz2 .szg{gap:18px 26px}
+.vm .sz2 .szx{width:26px;height:26px;border-radius:7px}
+.vm .sz2 .leg .szx{width:12px;height:12px;border-radius:3px;animation:none}
+.vm .szx.due{background:var(--bad);border-color:var(--bad)}
+.vm a.szx{cursor:pointer;transition:box-shadow .15s}
+.vm a.szx:hover,.vm a.szx:focus-visible{box-shadow:0 0 0 3px color-mix(in srgb,var(--ink) 22%,transparent)}
+.vm .rkl{display:flex;flex-direction:column;max-height:452px;overflow:auto;scrollbar-width:thin;margin:0 -6px;padding:0 6px}
+.vm .rkr{display:grid;grid-template-columns:26px minmax(0,1.2fr) minmax(80px,1fr) 72px 44px;align-items:center;gap:12px;min-height:52px;border-top:1px solid var(--ln)}
+.vm .rkb{height:6px}
+.vm .rkv{font-size:14px;text-align:right;white-space:nowrap}
+.vm .rkp{font-size:13px;text-align:right}
+.vm .szpl{display:flex;flex-direction:column}
+.vm .szp{border-top:1px solid var(--ln)}
+.vm .szpb{width:100%;display:flex;align-items:center;gap:12px;min-height:60px;padding:8px 0;text-align:left}
+.vm .szpb .tn{font-size:14px;white-space:nowrap}
+.vm .szpb .szch{color:var(--tx3);transition:transform .18s ease;flex:none}
+.vm .szp.on .szch{transform:rotate(180deg)}
+.vm .szd{margin:0 0 14px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px;padding:14px;border-radius:10px;background:var(--sf2)}
+.vm .szd dt{font-size:13px;color:var(--tx3)}
+.vm .szd dd{margin:2px 0 0;font-size:14px;font-weight:500}
+@media (max-width:1180px){.vm .sz2{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:760px){
+.vm .szd{grid-template-columns:minmax(0,1fr)}
+.vm .rkr{grid-template-columns:26px minmax(0,1fr) 64px}
+.vm .rkr .rkb,.vm .rkr .rkp{display:none}
+}
+@media (max-width:520px){.vm .szc2{padding:24px 20px}.vm .szhd .tkh.sm{font-size:30px}.vm .szc2 .zst .kv{font-size:22px}}
 
 @media (prefers-reduced-motion: reduce) {
   .vm *, .vm *::before, .vm *::after { animation: none !important; transition: none !important; }
