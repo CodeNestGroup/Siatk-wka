@@ -13,11 +13,7 @@
  */
 import { Check } from "lucide-react"
 
-const KROKI = [
-  { t: "Załóż konto", d: "Imię i nazwisko, e-mail i hasło. Zajmie minutę." },
-  { t: "Admin akceptuje", d: "Zalogujesz się, gdy administrator zatwierdzi konto." },
-  { t: "Zapisuj się na mecze", d: "Skład i rezerwa, przypomnienia, depozyt, głosowanie na MVP." },
-]
+const KROKI = ["Załóż konto", "Admin akceptuje", "Zapisuj się na mecze"]
 
 export function JakToDziala({ gotowe = false }: { gotowe?: boolean }) {
   const biezacy = gotowe ? 1 : 0
@@ -25,6 +21,7 @@ export function JakToDziala({ gotowe = false }: { gotowe?: boolean }) {
     <section className="stage gst" aria-labelledby="jtd-tytul">
       <div className="jtd">
         <svg className="jtd-boisko" viewBox="0 0 600 330" role="img" aria-label="Animacja: piłka odbijana nad siatką">
+          <defs><clipPath id="jtd-pilka"><circle cx="100" cy="70" r="18" /></clipPath></defs>
           <g className="jtd-linie" fill="none" stroke="currentColor" strokeLinecap="round">
             <path pathLength={1} d="M20 300H580" strokeWidth="3" />
             <path pathLength={1} d="M200 300v10M400 300v10" strokeWidth="3" />
@@ -40,10 +37,20 @@ export function JakToDziala({ gotowe = false }: { gotowe?: boolean }) {
           <g className="jtd-x">
             <ellipse className="jtd-cien" cx="100" cy="301" rx="18" ry="4" />
             <g className="jtd-y">
+              {/* Piłka jak prawdziwa siatkówka: żółta z trzema niebieskimi panelami w spirali (bez logo). */}
               <g className="jtd-obrot">
-                <circle cx="100" cy="70" r="16" fill="#FFD12A" />
-                <path d="M86 62c9 4 19 4 28 0M86 78c9-4 19-4 28 0M100 54c-6 10-6 22 0 32" fill="none" stroke="#C2410C" strokeWidth="2" strokeLinecap="round" />
+                <circle cx="100" cy="70" r="18" fill="#FFD12A" />
+                <g clipPath="url(#jtd-pilka)" fill="none" strokeLinecap="round">
+                  {[0, 120, 240].map((k) => (
+                    <g key={k} transform={`rotate(${k} 100 70)`}>
+                      <path d="M100 70C104 60 112 55 121 55" stroke="#2442D6" strokeWidth="8" />
+                      <path d="M100 70C92 73 87 81 87 91" stroke="#B88A00" strokeWidth="1" opacity=".55" />
+                    </g>
+                  ))}
+                </g>
+                <circle cx="100" cy="70" r="18" fill="none" stroke="#0A1240" strokeWidth="1.5" />
               </g>
+              <ellipse cx="94" cy="63" rx="6" ry="4" fill="#fff" opacity=".35" transform="rotate(-30 94 63)" />
             </g>
           </g>
         </svg>
@@ -55,9 +62,9 @@ export function JakToDziala({ gotowe = false }: { gotowe?: boolean }) {
             {KROKI.map((k, i) => {
               const stan = i < biezacy ? "ok" : i === biezacy ? "on" : ""
               return (
-                <li key={k.t} className={stan} aria-current={i === biezacy ? "step" : undefined}>
+                <li key={k} className={stan} aria-current={i === biezacy ? "step" : undefined}>
                   <span className="jtd-nr" aria-hidden="true">{stan === "ok" ? <Check className="i" /> : i + 1}</span>
-                  <span><b>{k.t}</b><small>{k.d}</small></span>
+                  <b>{k}</b>
                 </li>
               )
             })}
