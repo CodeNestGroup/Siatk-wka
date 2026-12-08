@@ -13,11 +13,7 @@
  */
 import { Check } from "lucide-react"
 
-const KROKI = [
-  { t: "Załóż konto", d: "Imię i nazwisko, e-mail i hasło. Zajmie minutę." },
-  { t: "Admin akceptuje", d: "Zalogujesz się, gdy administrator zatwierdzi konto." },
-  { t: "Zapisuj się na mecze", d: "Skład i rezerwa, przypomnienia, depozyt, głosowanie na MVP." },
-]
+const KROKI = ["Załóż konto", "Admin akceptuje", "Zapisuj się na mecze"]
 
 export function JakToDziala({ gotowe = false }: { gotowe?: boolean }) {
   const biezacy = gotowe ? 1 : 0
@@ -66,9 +62,9 @@ export function JakToDziala({ gotowe = false }: { gotowe?: boolean }) {
             {KROKI.map((k, i) => {
               const stan = i < biezacy ? "ok" : i === biezacy ? "on" : ""
               return (
-                <li key={k.t} className={stan} aria-current={i === biezacy ? "step" : undefined}>
+                <li key={k} className={stan} aria-current={i === biezacy ? "step" : undefined}>
                   <span className="jtd-nr" aria-hidden="true">{stan === "ok" ? <Check className="i" /> : i + 1}</span>
-                  <span><b>{k.t}</b><small>{k.d}</small></span>
+                  <b>{k}</b>
                 </li>
               )
             })}
