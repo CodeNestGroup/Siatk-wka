@@ -56,7 +56,7 @@ export function JakToDziala({ gotowe = false }: { gotowe?: boolean }) {
         </svg>
 
         <div className="jtd-tx">
-          <span className="jtd-lbl">Jak to działa</span>
+          <span className="jtd-lbl">Jak to działa?</span>
           <h2 id="jtd-tytul" className="jtd-h">Od rejestracji do pierwszego meczu</h2>
           <ol className="jtd-kroki">
             {KROKI.map((k, i) => {
