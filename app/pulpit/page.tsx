@@ -23,7 +23,9 @@ export default async function PulpitPage({ searchParams }: { searchParams: Promi
   const ja = await pobierzZalogowanego()
   // Link do konkretnego meczu ma zadziałać także po zalogowaniu — przekazujemy go w ?dalej=.
   if (!ja) redirect("/logowanie?dalej=" + encodeURIComponent(otwarty ? `/pulpit?mecz=${otwarty}` : "/pulpit"))
-  const [mecze, noweOgloszenia] = await Promise.all([pobierzMeczePulpitu(ja.id), liczbaNowychOgloszen(ja.id)])
+  // Po kolei, nie Promise.all — równoległe zapytania przez pooler Supabase potrafiły zawiesić serwer.
+  const mecze = await pobierzMeczePulpitu(ja.id)
+  const noweOgloszenia = await liczbaNowychOgloszen(ja.id)
 
   return (
     <AppShell aktywna="mecze" licznikOgloszen={noweOgloszenia}>

@@ -24,7 +24,9 @@ export default async function FinansePage({ searchParams }: { searchParams: Prom
   const doZaplaty = typeof zaplac === "string" && czyUuid(zaplac) ? zaplac : null
   const ja = await pobierzZalogowanego()
   if (!ja) redirect("/logowanie?dalej=" + encodeURIComponent(doZaplaty ? `/finanse?zaplac=${doZaplaty}` : "/finanse"))
-  const [finanse, noweOgloszenia] = await Promise.all([pobierzFinanse(ja.id), liczbaNowychOgloszen(ja.id)])
+  // Po kolei, nie Promise.all — równoległe zapytania przez pooler Supabase potrafiły zawiesić serwer.
+  const finanse = await pobierzFinanse(ja.id)
+  const noweOgloszenia = await liczbaNowychOgloszen(ja.id)
 
   return (
     <AppShell aktywna="finanse" licznikOgloszen={noweOgloszenia}>

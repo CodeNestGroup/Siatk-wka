@@ -22,7 +22,9 @@ export default async function OgloszeniaPage({ searchParams }: { searchParams: P
   const wybrane = typeof o === "string" && czyUuid(o) ? o : null
   const ja = await pobierzZalogowanego()
   if (!ja) redirect("/logowanie?dalej=" + encodeURIComponent(wybrane ? `/ogloszenia?o=${wybrane}` : "/ogloszenia"))
-  const [dane, nowe] = await Promise.all([pobierzOgloszenia(ja.id), liczbaNowychOgloszen(ja.id)])
+  // Po kolei, nie Promise.all — równoległe zapytania przez pooler Supabase potrafiły zawiesić serwer.
+  const dane = await pobierzOgloszenia(ja.id)
+  const nowe = await liczbaNowychOgloszen(ja.id)
 
   return (
     <AppShell aktywna="ogloszenia" licznikOgloszen={nowe}>
