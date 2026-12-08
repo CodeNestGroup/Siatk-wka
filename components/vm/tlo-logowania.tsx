@@ -5,7 +5,7 @@
  *
  * Co to jest: pełnoszerokie tło ekranu logowania — zapętlony, wyciszony film z hali
  * siatkarskiej (public/video/hala-logowanie.mp4, ~0,8 MB) przyciemniony granatem z palety,
- * a obok karty logowania hasło „Do zobaczenia na boisku.”.
+ * a obok karty logowania sam napis „Do zobaczenia na boisku.” (bez podpisów — tak chciał Mateusz).
  * Eksportuje: TloLogowania() — warstwa tła (wkładana do .glog), HasloLogowania() — tekst
  * po prawej stronie formularza.
  * Używany przez: app/logowanie/page.tsx, app/rejestracja/page.tsx (tam bez HasloLogowania —
@@ -47,9 +47,7 @@ export function TloLogowania() {
 export function HasloLogowania() {
   return (
     <div className="glog-haslo">
-      <span className="glog-lbl">Grupa siatkarska ESCO Jaworze</span>
       <h2 className="glog-h">Do zobaczenia<br />na boisku.</h2>
-      <p className="glog-p">Zaloguj się, zapisz na najbliższy mecz i sprawdź, kto gra.</p>
     </div>
   )
 }
