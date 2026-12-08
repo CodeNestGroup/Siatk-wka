@@ -6,7 +6,7 @@
  * Eksportuje: typy MeczPulpitu/ZawodnikWSkladzie, pobierzMeczePulpitu(idGracza),
  * zapiszNaMecz(idMeczu, idGracza), wypiszZMeczu(idMeczu, idGracza), BladZapisu.
  * Używany przez: app/api/pulpit/route.ts, app/api/mecze/[id]/zapis/route.ts, app/pulpit/page.tsx.
- * Uwagi (reguły przeniesione ze starego kodu, components/dashboard/match-detail.tsx):
+ * Uwagi (reguły przeniesione ze starego kodu, starej appki (usunięty components/dashboard/match-detail.tsx)):
  * - Skład = pierwsze `capacity` zapisów wg created_at, reszta to rezerwa.
  * - Zapis do składu z wystarczającym depozytem od razu go zużywa (paid_from_credit + wpis -składka
  *   w player_credit_ledger). Rezerwa depozytu nie zużywa — nie wiadomo, czy zagra.

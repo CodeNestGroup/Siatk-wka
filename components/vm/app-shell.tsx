@@ -345,7 +345,7 @@ export function AppShell({
 
         <header className={`hdr ${schowany && !szukajOtwarte ? "hid" : ""}`} onFocus={() => setSchowany(false)} onKeyDown={(e) => { if (e.key === "Escape") setMenuKonta(false) }}>
           <div className="hdri">
-            <Link href={admin ? "/admin" : "/"} className="brand" aria-label={admin ? "ESCO VolleyManager, panel admina: pulpit" : "ESCO VolleyManager, strona główna"}>
+            <Link href={admin ? "/admin" : "/pulpit"} className="brand" aria-label={admin ? "ESCO VolleyManager, panel admina: pulpit" : "ESCO VolleyManager, strona główna"}>
               <span className="brlogo"><EscoLogo /></span>
               <span className="brsep" aria-hidden="true" />
               <span className="brtx"><b>VOLLEY</b>MANAGER</span>

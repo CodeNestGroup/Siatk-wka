@@ -2,7 +2,7 @@
 // być zawsze aktualne), tylko: (1) pozwala appce "zainstalować się" jako PWA (Android/Chrome
 // tego wymaga), (2) gdy zabraknie sieci, pokazuje ostatnio załadowaną stronę zamiast białego
 // błędu przeglądarki, (3) cache'uje obrazy/ikony żeby appka otwierała się szybciej.
-const CACHE_NAME = "volleymanager-shell-v2"
+const CACHE_NAME = "volleymanager-shell-v3"
 
 self.addEventListener("install", () => {
   self.skipWaiting()

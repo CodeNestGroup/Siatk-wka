@@ -9,8 +9,7 @@
  * Eksportuje: typ SesjaGracza, useSesja() → { gracz, wczytano, wyloguj, odswiez }, nazwaGracza,
  * inicjaly, czyAdmin.
  * Używany przez: components/vm/app-shell.tsx (menu konta), nowe ekrany.
- * Uwagi: stare ekrany dalej używają `volley_user` w localStorage — obie sesje są niezależne,
- * dopóki stare ekrany nie znikną. `wczytano` odróżnia „jeszcze nie sprawdzono” od „brak sesji”,
+ * Uwagi: `wczytano` odróżnia „jeszcze nie sprawdzono” od „brak sesji”,
  * żeby nie przekierowywać na logowanie przy pierwszym renderze.
  */
 import { useCallback, useEffect, useState } from "react"
