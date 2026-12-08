@@ -45,3 +45,6 @@ example
 
 # release signing (keystore + passwords) — never commit, back up separately
 /credentials/
+
+# Pliki robocze lokalnego modelu (LM Studio)
+.lokalne/
