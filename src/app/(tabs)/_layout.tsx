@@ -185,6 +185,7 @@ export default function TabsLayout() {
       key={isDark ? 'dark' : 'light'}
       tabBar={(props: any) => <BottomTabBar {...props} />}
       tabBarPosition="bottom"
+      initialRouteName="index"
       screenOptions={{
         swipeEnabled: true,
         animationEnabled: true,

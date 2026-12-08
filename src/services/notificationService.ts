@@ -42,7 +42,11 @@ export async function syncMatchNotifications(matches: Array<{ id: string; title:
  * powielona w kilku ekranach — teraz jest w jednym miejscu.
  */
 export async function resyncNotificationsForPlayer(playerId: string): Promise<void> {
-  const { data: matchesData } = await supabase.from('matches').select('*');
+  const fromDate = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+  const { data: matchesData } = await supabase
+    .from('matches')
+    .select('id, title, date, time_start, location, status_id')
+    .gte('date', fromDate);
   const { data: regsData } = await supabase
     .from('match_registrations')
     .select('match_id, player_id')

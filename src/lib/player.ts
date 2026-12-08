@@ -26,7 +26,7 @@ export async function getCurrentPlayer(): Promise<Player | null> {
 
     const { data, error } = await supabase
       .from('players')
-      .select('*, roles:role_id ( name )')
+      .select('id, full_name, email, phone, role_id, calendar_sync_enabled, roles:role_id ( name )')
       .eq('id', savedPlayerId)
       .maybeSingle();
 
@@ -34,7 +34,7 @@ export async function getCurrentPlayer(): Promise<Player | null> {
       return null;
     }
 
-    return data as Player;
+    return data as unknown as Player;
   } catch (err) {
     console.error('Błąd podczas pobierania aktywnego gracza:', err);
     return null;

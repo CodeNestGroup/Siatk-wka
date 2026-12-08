@@ -155,6 +155,7 @@ export default function MatchView({
     }
   };
 
+  const loadedOnceRef = useRef(false);
   const loadData = useCallback(async (silent?: boolean) => {
     // Odświeżenie po zapisie/wypisie (silent=true) nie pokazuje pełnoekranowego spinnera —
     // inaczej podmieniało całe drzewo na <ActivityIndicator>, odmontowując ToastHost i ucinając
@@ -236,12 +237,13 @@ export default function MatchView({
     }
 
     setLoading(false);
+    loadedOnceRef.current = true;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [matchId]);
 
   useFocusEffect(
     useCallback(() => {
-      loadData();
+      loadData(loadedOnceRef.current);
     }, [loadData])
   );
 
@@ -640,6 +642,7 @@ export default function MatchView({
           ref={horizontalScrollRef}
           horizontal
           pagingEnabled
+          nestedScrollEnabled
           showsHorizontalScrollIndicator={false}
           onMomentumScrollEnd={handleScrollEnd}
           contentOffset={{ x: minPage * SCREEN_WIDTH, y: 0 }}

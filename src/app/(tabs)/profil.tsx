@@ -157,7 +157,7 @@ export default function ProfilScreen() {
         .from('players')
         .select(
           `
-          *,
+          id, full_name, email, phone, notif_match_reminders, calendar_sync_enabled,
           roles:role_id ( name ),
           player_status:player_status_id ( name )
         `
