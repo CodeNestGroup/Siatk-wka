@@ -18,12 +18,9 @@ import { supabase } from '@/lib/supabase';
 import { ensureCalendarPermission } from '@/services/calendarService';
 import { tapHaptic } from '@/lib/haptics';
 import { useAppTheme, type ThemeMode } from '@/hooks/use-theme';
-import { brand, radius, space, type Palette } from '@/constants/app-theme';
+import { radius, space, touch, fontSize, shadow, type Palette, fonts } from '@/constants/app-theme';
 import CustomAlert from '@/components/CustomAlert';
 import PressableScale from '@/components/ui/PressableScale';
-import Card from '@/components/ui/Card';
-import Pill from '@/components/ui/Pill';
-import Ticket from '@/components/ui/Ticket';
 import PrimaryButton from '@/components/ui/PrimaryButton';
 import DangerButton from '@/components/ui/DangerButton';
 import SegmentButtons from '@/components/ui/SegmentButtons';
@@ -53,28 +50,36 @@ function CustomConfirm({
 }: CustomConfirmProps) {
   return (
     <Modal transparent visible={visible} animationType="fade" onRequestClose={onCancel}>
-      <View style={confirmStyles.overlay}>
+      <View style={[confirmStyles.overlay, { backgroundColor: c.veil }]}>
         <View style={[confirmStyles.alertBox, { backgroundColor: c.card, borderColor: c.line }]}>
-          <View style={[confirmStyles.indicator, { backgroundColor: brand.accent }]} />
-          <Text style={[confirmStyles.title, { color: c.ink }]}>{title}</Text>
+          <View style={[confirmStyles.iconBox, { backgroundColor: destructive ? c.tintR : c.tintB }]}>
+            <Ionicons
+              name={destructive ? 'log-out-outline' : 'help-circle-outline'}
+              size={24}
+              color={destructive ? c.redInk : c.accent}
+            />
+          </View>
+          <Text style={[confirmStyles.title, { color: c.ink }]} accessibilityRole="header">
+            {title}
+          </Text>
           <Text style={[confirmStyles.message, { color: c.ink2 }]}>{message}</Text>
           <View style={confirmStyles.confirmButtonsRow}>
             <PressableScale
-              style={[confirmStyles.confirmButton, { backgroundColor: c.card2, borderColor: c.line }]}
+              style={[confirmStyles.confirmButton, { backgroundColor: c.card, borderColor: c.lineStrong, borderWidth: 1 }]}
               onPress={onCancel}
+              accessibilityRole="button"
             >
               <Text style={[confirmStyles.cancelButtonText, { color: c.ink }]}>{cancelText}</Text>
             </PressableScale>
             <PressableScale
               style={[
                 confirmStyles.confirmButton,
-                destructive
-                  ? { backgroundColor: c.tintR, borderColor: 'rgba(255,90,95,0.35)' }
-                  : { backgroundColor: brand.primary, borderColor: brand.primary },
+                destructive ? { backgroundColor: c.redInk } : { backgroundColor: c.accent },
               ]}
               onPress={onConfirm}
+              accessibilityRole="button"
             >
-              <Text style={destructive ? [confirmStyles.destructiveButtonText, { color: c.redInk }] : confirmStyles.primaryButtonText}>
+              <Text style={[confirmStyles.primaryButtonText, { color: destructive ? c.card : c.onAccent }]}>
                 {confirmText}
               </Text>
             </PressableScale>
@@ -300,7 +305,7 @@ export default function ProfilScreen() {
   if (loadingUser) {
     return (
       <SafeAreaView style={styles.loadingContainer} edges={['bottom', 'left', 'right']}>
-        <ActivityIndicator size="large" color={brand.primary} />
+        <ActivityIndicator size="large" color={c.accent} />
       </SafeAreaView>
     );
   }
@@ -325,16 +330,10 @@ export default function ProfilScreen() {
       />
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-        <Text style={styles.headerTitle}>Profil</Text>
-        <Text style={styles.headerSubtitle}>Twoje dane i ustawienia konta</Text>
+        <Text style={styles.headerTitle} accessibilityRole="header">Profil</Text>
 
-        <Card c={c} isDark={isDark} style={styles.card}>
+        <View style={styles.card}>
           <Text style={styles.cardTitle}>Wygląd i motyw</Text>
-          <Text style={[styles.prefDescription, styles.themeDescription]}>
-            Dopasuj motyw aplikacji lub zostaw zgodny z ustawieniami urządzenia (obecny systemowy:{' '}
-            {isDark ? 'Ciemny' : 'Jasny'}).
-          </Text>
-
           <SegmentButtons
             c={c}
             activeKey={themeMode}
@@ -345,30 +344,28 @@ export default function ProfilScreen() {
               { key: 'dark', label: 'Czarny', icon: 'moon-outline' },
             ]}
           />
-        </Card>
+        </View>
 
-        <Card c={c} isDark={isDark} style={styles.card}>
+        <View style={styles.card}>
           <Text style={styles.cardTitle}>Dane profilu</Text>
 
-          <Ticket style={styles.profileTicket}>
-            <View style={styles.profileHeaderBox}>
-              <View style={styles.profileAvatar}>
-                <Text style={styles.profileAvatarText}>{fullName ? fullName.charAt(0).toUpperCase() : 'P'}</Text>
-              </View>
-              <View style={styles.profileInfoWrap}>
-                <Text style={styles.profileFullName} numberOfLines={1}>
-                  {fullName || 'Gracz'}
-                </Text>
-                <View style={styles.badgesRow}>
-                  <Pill c={c} variant="solidAmber" label={roleName} />
-                  <Pill c={c} variant="solidGreen" label={playerStatusName} />
-                </View>
+          <View style={styles.profileHeaderBox}>
+            <View style={styles.profileAvatar}>
+              <Text style={styles.profileAvatarText}>{fullName ? fullName.charAt(0).toUpperCase() : 'P'}</Text>
+            </View>
+            <View style={styles.profileInfoWrap}>
+              <Text style={styles.profileFullName} numberOfLines={1}>
+                {fullName || 'Gracz'}
+              </Text>
+              <View style={styles.badgesRow}>
+                <Text style={styles.badgeText}>{roleName}</Text>
+                <Text style={styles.badgeText}>{playerStatusName}</Text>
               </View>
             </View>
-          </Ticket>
+          </View>
 
           <View style={styles.inputGroup}>
-            <Text style={styles.label}>Nazwa (Full name)</Text>
+            <Text style={styles.label}>Imię i nazwisko</Text>
             <TextInput style={[styles.input, styles.inputReadOnly]} value={fullName} editable={false} />
           </View>
 
@@ -382,7 +379,7 @@ export default function ProfilScreen() {
           </View>
 
           <View style={styles.inputGroup}>
-            <Text style={styles.label}>Adres email</Text>
+            <Text style={styles.label}>E-mail</Text>
             <TextInput
               style={[styles.input, styles.inputReadOnly]}
               value={showSensitiveData ? email : maskedEmail}
@@ -394,15 +391,16 @@ export default function ProfilScreen() {
             style={styles.revealButton}
             onPressIn={() => setShowSensitiveData(true)}
             onPressOut={() => setShowSensitiveData(false)}
+            accessibilityRole="button"
           >
-            <Ionicons name={showSensitiveData ? 'lock-open-outline' : 'lock-closed-outline'} size={14} color={c.ink2} />
+            <Ionicons name={showSensitiveData ? 'lock-open-outline' : 'lock-closed-outline'} size={16} color={c.ink2} />
             <Text style={styles.revealButtonText}>
               {showSensitiveData ? 'Dane odsłonięte' : 'Przytrzymaj, aby zobaczyć telefon i email'}
             </Text>
           </PressableScale>
-        </Card>
+        </View>
 
-        <Card c={c} isDark={isDark} style={styles.card}>
+        <View style={styles.card}>
           <Text style={styles.cardTitle}>Zmiana hasła</Text>
 
           <View style={styles.inputGroup}>
@@ -442,43 +440,38 @@ export default function ProfilScreen() {
           </View>
 
           <PrimaryButton
+            c={c}
             label={changingPassword ? 'Zmienianie...' : 'Zmień hasło'}
             onPress={handleChangePassword}
             loading={changingPassword}
           />
-        </Card>
+        </View>
 
-        <Card c={c} isDark={isDark} style={styles.card}>
+        <View style={styles.card}>
           <Text style={styles.cardTitle}>Powiadomienia</Text>
 
-          <View style={styles.prefRow}>
-            <View style={styles.prefTextWrap}>
-              <Text style={styles.prefLabel}>Przypomnienia o meczach</Text>
-              <Text style={styles.prefDescription}>24h przed meczem</Text>
-            </View>
+          <View style={[styles.prefRow, styles.prefRowDivider]}>
+            <Text style={styles.prefLabel}>Przypomnienia o meczach</Text>
             <Switch
               value={notifMatchReminders}
               onValueChange={toggleMatchReminders}
-              trackColor={{ false: c.line, true: brand.primary }}
-              thumbColor="#FFFFFF"
+              trackColor={{ false: c.ink3, true: c.accent }}
+              thumbColor={notifMatchReminders ? c.onAccent : '#FFFFFF'}
+              accessibilityLabel="Przypomnienia o meczach"
             />
           </View>
 
-          <View style={styles.prefDivider} />
-
           <View style={styles.prefRow}>
-            <View style={styles.prefTextWrap}>
-              <Text style={styles.prefLabel}>Dodawaj mecze do kalendarza</Text>
-              <Text style={styles.prefDescription}>Zapis i wypis aktualizują wydarzenie w kalendarzu telefonu</Text>
-            </View>
+            <Text style={styles.prefLabel}>Dodawaj mecze do kalendarza</Text>
             <Switch
               value={calendarSyncEnabled}
               onValueChange={toggleCalendarSync}
-              trackColor={{ false: c.line, true: brand.primary }}
-              thumbColor="#FFFFFF"
+              trackColor={{ false: c.ink3, true: c.accent }}
+              thumbColor={calendarSyncEnabled ? c.onAccent : '#FFFFFF'}
+              accessibilityLabel="Dodawaj mecze do kalendarza"
             />
           </View>
-        </Card>
+        </View>
 
         <DangerButton label="Wyloguj się" onPress={handleLogoutPress} c={c} style={styles.logoutButton} />
       </ScrollView>
@@ -487,94 +480,79 @@ export default function ProfilScreen() {
 }
 
 const confirmStyles = StyleSheet.create({
-  overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.75)', justifyContent: 'center', alignItems: 'center', padding: 24 },
+  overlay: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 },
   alertBox: {
     width: '100%',
-    maxWidth: 360,
+    maxWidth: 342,
     borderRadius: radius.xl,
     borderWidth: 1,
     padding: 24,
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.4,
-    shadowRadius: 15,
-    elevation: 8,
+    alignItems: 'flex-start',
+    ...shadow(false).sheet,
   },
-  indicator: { width: 48, height: 6, borderRadius: 3, marginBottom: 16 },
-  title: { fontSize: 22, fontWeight: '800', marginBottom: 10, textAlign: 'center' },
-  message: { fontSize: 16, textAlign: 'center', marginBottom: 24, lineHeight: 22 },
-  confirmButtonsRow: { flexDirection: 'row', gap: 12, width: '100%' },
-  confirmButton: { flex: 1, paddingVertical: 14, borderRadius: radius.lg, alignItems: 'center', borderWidth: 1 },
-  cancelButtonText: { fontSize: 15, fontWeight: '800' },
-  primaryButtonText: { color: '#FFFFFF', fontSize: 15, fontWeight: '900' },
-  destructiveButtonText: { fontSize: 15, fontWeight: '800' },
+  iconBox: { width: 48, height: 48, borderRadius: radius.lg, alignItems: 'center', justifyContent: 'center' },
+  title: { fontSize: 20, lineHeight: 26, fontFamily: fonts.sansMedium, marginTop: 12 },
+  message: { fontFamily: fonts.sans, fontSize: 15, lineHeight: 22, marginTop: 8 },
+  confirmButtonsRow: { flexDirection: 'row', gap: 10, width: '100%', marginTop: 22 },
+  confirmButton: { flex: 1, minHeight: 48, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  cancelButtonText: { fontSize: 15, fontFamily: fonts.sansMedium },
+  primaryButtonText: { fontSize: 15, fontFamily: fonts.sansSemiBold },
 });
 
 const getStyles = (c: Palette) =>
   StyleSheet.create({
     safeArea: { flex: 1, backgroundColor: c.bg },
     loadingContainer: { flex: 1, backgroundColor: c.bg, alignItems: 'center', justifyContent: 'center' },
-    scrollContent: { paddingHorizontal: space.screen, paddingTop: 12, paddingBottom: 40 },
+    scrollContent: { paddingHorizontal: space.screen, paddingTop: 8, paddingBottom: 24 },
 
-    headerTitle: { fontSize: 24, fontWeight: '800', color: c.ink },
-    headerSubtitle: { fontSize: 12.5, color: c.ink3, marginTop: 4, marginBottom: 20, fontWeight: '500' },
+    headerTitle: { fontFamily: fonts.display, fontSize: 32, lineHeight: 35, letterSpacing: -0.64, color: c.ink, paddingHorizontal: 4, marginBottom: space.lg },
 
-    card: { marginBottom: space.gap },
-    cardTitle: { fontSize: 16, fontWeight: '800', color: c.ink, marginBottom: 14 },
+    card: { paddingVertical: 20, borderBottomWidth: 1, borderBottomColor: c.line, marginBottom: space.gap },
+    cardTitle: { fontSize: fontSize.lead, lineHeight: 22, fontFamily: fonts.sansMedium, color: c.ink, marginBottom: 14 },
 
-    themeDescription: { marginBottom: 14 },
-
-    profileTicket: { marginBottom: 16 },
-    profileHeaderBox: { flexDirection: 'row', alignItems: 'center', padding: 14 },
+    profileHeaderBox: { flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 16 },
     profileAvatar: {
-      width: 48,
-      height: 48,
-      borderRadius: radius.lg,
-      backgroundColor: brand.primary,
+      width: 56,
+      height: 56,
+      borderRadius: radius.lg + 2,
+      backgroundColor: c.accent,
       alignItems: 'center',
       justifyContent: 'center',
-      marginRight: 12,
     },
-    profileAvatarText: { color: '#FFFFFF', fontSize: 20, fontWeight: '800' },
-    profileInfoWrap: { flex: 1 },
-    profileFullName: { fontSize: 16, fontWeight: '800', color: brand.ticketInk, marginBottom: 7 },
-    badgesRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+    profileAvatarText: { color: c.onAccent, fontSize: 26, fontFamily: fonts.displayMedium },
+    profileInfoWrap: { flex: 1, gap: 6 },
+    profileFullName: { fontSize: 22, lineHeight: 25, fontFamily: fonts.display, color: c.ink, letterSpacing: -0.22 },
+    badgesRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+    badgeText: { fontSize: fontSize.body, fontFamily: fonts.sansSemiBold, color: c.ink2 },
 
     inputGroup: { marginBottom: 14 },
-    label: { fontSize: 13, fontWeight: '700', color: c.ink, marginBottom: 6 },
+    label: { fontSize: fontSize.body, fontFamily: fonts.sansMedium, color: c.ink, marginBottom: 6 },
     input: {
+      height: 48,
       borderWidth: 1,
-      borderColor: c.line,
-      borderRadius: radius.md,
-      paddingHorizontal: 14,
-      paddingVertical: Platform.OS === 'ios' ? 12 : 10,
-      fontSize: 15,
-      backgroundColor: c.card2,
+      borderColor: c.field,
+      borderRadius: radius.sm,
+      paddingHorizontal: 12,
+      fontSize: fontSize.bodyLg,
+      backgroundColor: c.card,
       color: c.ink,
-      fontWeight: '500',
+      fontFamily: fonts.sans,
     },
-    inputReadOnly: { color: c.ink2, opacity: 0.9 },
+    inputReadOnly: { color: c.ink2, backgroundColor: c.card2, borderColor: c.line },
 
     revealButton: {
       flexDirection: 'row',
-      backgroundColor: c.card2,
-      borderWidth: 1,
-      borderColor: c.line,
-      borderRadius: radius.md,
-      paddingVertical: 12,
+      minHeight: touch.min,
       alignItems: 'center',
       justifyContent: 'center',
       gap: 6,
       marginTop: 4,
     },
-    revealButtonText: { color: c.ink2, fontSize: 13, fontWeight: '800' },
+    revealButtonText: { color: c.ink2, fontSize: fontSize.body, fontFamily: fonts.sansMedium },
 
-    logoutButton: { marginTop: 4, marginBottom: 20 },
+    logoutButton: { marginTop: 4, marginBottom: 8 },
 
-    prefRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 4 },
-    prefDivider: { height: 1, backgroundColor: c.line, marginVertical: 10 },
-    prefTextWrap: { flex: 1, paddingRight: 12 },
-    prefLabel: { fontSize: 14, fontWeight: '700', color: c.ink, marginBottom: 2 },
-    prefDescription: { fontSize: 12, color: c.ink2, lineHeight: 16, fontWeight: '500' },
+    prefRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 56, paddingVertical: 12 },
+    prefRowDivider: { borderBottomWidth: 1, borderBottomColor: c.line },
+    prefLabel: { flex: 1, paddingRight: 12, fontSize: fontSize.bodyLg, lineHeight: 22, fontFamily: fonts.sansMedium, color: c.ink },
   });

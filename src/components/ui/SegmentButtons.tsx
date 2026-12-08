@@ -8,11 +8,10 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
-import { brand, radius, shadow, type Palette } from '@/constants/app-theme';
+import { brand, fonts, fontSize, motion, radius, space, touch, type Palette } from '@/constants/app-theme';
 import { tapHaptic } from '@/lib/haptics';
 
 const EASING = Easing.bezier(0.2, 0.8, 0.2, 1);
-const PRIMARY_SHADOW = shadow(false).primary;
 
 export type SegmentOption = { key: string; label: string; icon?: keyof typeof Ionicons.glyphMap };
 
@@ -25,7 +24,7 @@ type Props = {
 
 export default function SegmentButtons({ options, activeKey, onChange, c }: Props) {
   return (
-    <View style={styles.row}>
+    <View style={[styles.row, { backgroundColor: c.sunken }]}>
       {options.map((opt) => (
         <SegmentButton
           key={opt.key}
@@ -56,23 +55,26 @@ function SegmentButton({
   const progress = useSharedValue(active ? 1 : 0);
 
   useEffect(() => {
-    progress.value = withTiming(active ? 1 : 0, { duration: 240, easing: EASING });
+    progress.value = withTiming(active ? 1 : 0, { duration: motion.enterMin, easing: EASING });
   }, [active, progress]);
 
+  // Animowany styl segmentu: tło i cień
   const animatedStyle = useAnimatedStyle(() => ({
-    backgroundColor: interpolateColor(progress.value, [0, 1], [c.card, brand.primary]),
-    borderColor: interpolateColor(progress.value, [0, 1], [c.line, brand.primary]),
-    shadowOpacity: progress.value * PRIMARY_SHADOW.shadowOpacity,
-    elevation: progress.value * PRIMARY_SHADOW.elevation,
+    backgroundColor: interpolateColor(progress.value, [0, 1], [c.sunken, c.card]),
+    shadowOpacity: progress.value * 0.1,
+    elevation: progress.value,
   }));
 
+  // Animowany kolor tekstu
   const textStyle = useAnimatedStyle(() => ({
-    color: interpolateColor(progress.value, [0, 1], [c.ink2, '#FFFFFF']),
+    color: interpolateColor(progress.value, [0, 1], [c.ink2, c.ink]),
   }));
 
   return (
     <Pressable
       style={styles.flex}
+      accessibilityRole="button"
+      accessibilityState={{ selected: active }}
       onPress={() => {
         tapHaptic();
         onPress();
@@ -81,16 +83,17 @@ function SegmentButton({
       <Animated.View
         style={[
           styles.btn,
+          // Stałe style cienia segmentu
           {
-            shadowColor: PRIMARY_SHADOW.shadowColor,
-            shadowOffset: PRIMARY_SHADOW.shadowOffset,
-            shadowRadius: PRIMARY_SHADOW.shadowRadius,
+            shadowColor: brand.ticketBase,
+            shadowOffset: { width: 0, height: 1 },
+            shadowRadius: 2,
           },
           animatedStyle,
         ]}
       >
         <View style={styles.contentRow}>
-          {icon && <Ionicons name={icon} size={13} color={active ? '#FFFFFF' : c.ink2} />}
+          {icon && <Ionicons name={icon} size={16} color={active ? c.ink : c.ink2} />}
           <Animated.Text style={[styles.text, textStyle]} numberOfLines={1}>
             {label}
           </Animated.Text>
@@ -101,16 +104,34 @@ function SegmentButton({
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', gap: 9 },
-  flex: { flex: 1 },
-  btn: {
+  // Kontener główny: szyna segmentów
+  row: {
+    flexDirection: 'row',
+    gap: 2,
+    padding: 3,
     borderRadius: radius.md,
-    borderWidth: 1,
-    paddingVertical: 13,
-    paddingHorizontal: 4,
+  },
+  // Przycisk zewnętrzny (dotykowy)
+  flex: {
+    flex: 1,
+  },
+  // Animowany widok segmentu
+  btn: {
+    borderRadius: radius.md - 3,
+    minHeight: touch.min,
+    paddingHorizontal: space.sm,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  contentRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  text: { fontSize: 12.5, fontWeight: '800' },
+  // Wiersz zawartości (ikona + tekst)
+  contentRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm - 2,
+  },
+  // Styl tekstu
+  text: {
+    fontFamily: fonts.sansMedium,
+    fontSize: fontSize.button,
+  },
 });

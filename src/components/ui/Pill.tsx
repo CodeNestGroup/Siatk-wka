@@ -1,6 +1,6 @@
 import React from 'react';
 import { Text, View, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
-import { brand, radius, type Palette } from '@/constants/app-theme';
+import { brand, light, fonts, fontSize, radius, space, type Palette } from '@/constants/app-theme';
 
 export type PillVariant =
   | 'blue'
@@ -11,7 +11,8 @@ export type PillVariant =
   | 'solidAmber'
   | 'solidBlue'
   | 'solidGreen'
-  | 'solidGold';
+  | 'solidGold'
+  | 'purple';
 
 type Props = {
   label: string;
@@ -23,33 +24,41 @@ type Props = {
 function colorsFor(variant: PillVariant, c: Palette): { bg: string; fg: string } {
   switch (variant) {
     case 'blue':
-      return { bg: c.tintB, fg: c.priInk };
+      return { bg: 'transparent', fg: c.accent };
     case 'amber':
-      return { bg: c.tintA, fg: c.amberInk };
+      return { bg: 'transparent', fg: c.amberInk };
     case 'green':
-      return { bg: c.tintG, fg: c.greenInk };
+      return { bg: 'transparent', fg: c.greenInk };
     case 'red':
-      return { bg: c.tintR, fg: c.redInk };
-    case 'solidAmber':
-      return { bg: brand.accent, fg: '#4A2D00' };
-    case 'solidBlue':
-      return { bg: brand.primary, fg: '#FFFFFF' };
-    case 'solidGreen':
-      return { bg: brand.success, fg: '#04281D' };
-    case 'solidGold':
-      // Ten sam żółty co widget "Najbliższe spotkanie" na stronie WWW klubu.
-      return { bg: brand.ticketAccent, fg: '#0B1120' };
+      return { bg: 'transparent', fg: c.redInk };
+    case 'purple':
+      return { bg: 'transparent', fg: c.reserveInk };
     case 'neutral':
+      return { bg: 'transparent', fg: c.ink2 };
+    case 'solidAmber':
+      return { bg: brand.accent, fg: light.ink };
+    case 'solidGold':
+      return { bg: brand.accent, fg: light.ink };
+    case 'solidBlue':
+      return { bg: c.accent, fg: c.onAccent };
+    case 'solidGreen':
+      return { bg: brand.success, fg: brand.onPrimary };
     default:
-      return { bg: 'rgba(148,163,184,0.18)', fg: c.ink2 };
+      return { bg: 'transparent', fg: c.ink2 };
   }
+}
+
+function isSolid(variant: PillVariant): boolean {
+  return variant.startsWith('solid');
 }
 
 export default function Pill({ label, variant = 'neutral', c, style }: Props) {
   const { bg, fg } = colorsFor(variant, c);
+  const solid = isSolid(variant);
+
   return (
-    <View style={[styles.pill, { backgroundColor: bg }, style]}>
-      <Text style={[styles.text, { color: fg }]} numberOfLines={1}>
+    <View style={[styles.pill, { backgroundColor: bg }, solid && styles.pillSolid, style]}>
+      <Text style={[styles.text, { color: fg }, solid && styles.textSolid]} numberOfLines={1}>
         {label}
       </Text>
     </View>
@@ -57,16 +66,23 @@ export default function Pill({ label, variant = 'neutral', c, style }: Props) {
 }
 
 const styles = StyleSheet.create({
+  // Wspólny styl kontenera
   pill: {
-    borderRadius: radius.pill,
-    paddingVertical: 4,
-    paddingHorizontal: 9,
     alignSelf: 'flex-start',
   },
+  // Dodatkowe style dla wariantów solid (wypełniona pigułka)
+  pillSolid: {
+    borderRadius: radius.pill,
+    paddingVertical: space.xs,
+    paddingHorizontal: space.md - 2,
+  },
+  // Wspólny styl tekstu
   text: {
-    fontSize: 9.5,
-    fontWeight: '800',
-    letterSpacing: 0.6,
-    textTransform: 'uppercase',
+    fontFamily: fonts.sansSemiBold,
+    fontSize: fontSize.body,
+  },
+  // Dodatkowe style dla tekstu w wariantach solid
+  textSolid: {
+    fontSize: fontSize.caption,
   },
 });

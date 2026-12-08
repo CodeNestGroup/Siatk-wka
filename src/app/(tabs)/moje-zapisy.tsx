@@ -13,11 +13,10 @@ import { removeMatchFromCalendar } from '@/services/calendarService';
 import { successHaptic } from '@/lib/haptics';
 import { showToast } from '@/lib/toast';
 import { useAppTheme } from '@/hooks/use-theme';
-import { brand, space, radius, type Palette } from '@/constants/app-theme';
+import { space, radius, fontSize, type Palette, fonts } from '@/constants/app-theme';
 import CustomAlert from '@/components/CustomAlert';
 import PressableScale from '@/components/ui/PressableScale';
-import Card from '@/components/ui/Card';
-import Pill, { type PillVariant } from '@/components/ui/Pill';
+import EmptyBox from '@/components/EmptyBox';
 import DateChip from '@/components/ui/DateChip';
 import SegmentButtons from '@/components/ui/SegmentButtons';
 import Chip from '@/components/ui/Chip';
@@ -98,60 +97,71 @@ function RegistrationCard({
   const finished = isMatchFinished(match.date, match.time_end, match.time_start);
   const { weekday } = formatMatchDate(match.date);
 
-  let statusLabel = 'NADCHODZĄCY';
-  let statusVariant: PillVariant = 'blue';
+  let statusLabel = 'Nadchodzący';
+  let statusColor = c.accent;
   if (isCancelled) {
-    statusLabel = 'ODWOŁANY';
-    statusVariant = 'red';
+    statusLabel = 'Odwołany';
+    statusColor = c.redInk;
   } else if (finished) {
-    statusLabel = 'ZAKOŃCZONY';
-    statusVariant = 'neutral';
+    statusLabel = 'Zakończony';
+    statusColor = c.ink3;
   }
+  const mainColor = isWaitlist ? c.reserveInk : c.greenInk;
+  const paidColor = reg.is_paid ? c.greenInk : c.redInk;
 
   return (
-    <PressableScale onPress={onPress} onLongPress={onLongPress} delayLongPress={420} style={styles.wrap}>
-      <Card
-        c={c}
-        isDark={isDark}
-        danger={isCancelled}
-        style={isSelectionMode && isSelected ? styles.cardSelected : undefined}
-      >
-        <View style={styles.mainRow}>
-          {isSelectionMode && (
-            <View style={[styles.checkbox, isSelected && styles.checkboxChecked]}>
-              {isSelected && <Ionicons name="checkmark" size={16} color="#FFFFFF" />}
-            </View>
-          )}
-          <DateChip date={match.date} width={48} height={54} c={c} />
-          <View style={styles.infoCol}>
-            <Text style={[styles.title, isCancelled && styles.titleCancelled]} numberOfLines={1}>
-              {title}
-            </Text>
-            <Text style={styles.meta} numberOfLines={1}>
-              {weekday} · {formatTime(match.time_start)}–{formatTime(match.time_end)} · {match.location}
-            </Text>
-            <View style={styles.pillsRow}>
-              <Pill c={c} variant={statusVariant} label={statusLabel} />
-              {!isCancelled && (
-                <Pill c={c} variant={isWaitlist ? 'amber' : 'green'} label={isWaitlist ? 'REZERWA' : 'SKŁAD GŁÓWNY'} />
-              )}
-              <Pill c={c} variant={reg.is_paid ? 'green' : 'amber'} label={reg.is_paid ? 'OPŁACONE' : 'NIEOPŁACONE'} />
+    <PressableScale
+      onPress={onPress}
+      onLongPress={onLongPress}
+      delayLongPress={420}
+      style={[styles.wrap, isSelectionMode && isSelected && styles.cardSelected]}
+      accessibilityRole="button"
+      accessibilityState={isSelectionMode ? { selected: isSelected } : undefined}
+    >
+      <View style={styles.mainRow}>
+        {isSelectionMode && (
+          <View style={[styles.checkbox, isSelected && styles.checkboxChecked]}>
+            {isSelected && <Ionicons name="checkmark" size={16} color={c.onAccent} />}
+          </View>
+        )}
+        <DateChip date={match.date} c={c} />
+        <View style={styles.infoCol}>
+          <Text style={[styles.status, { color: statusColor }]}>{statusLabel}</Text>
+          <Text style={[styles.title, isCancelled && styles.titleCancelled]} numberOfLines={2}>
+            {title}
+          </Text>
+          <Text style={styles.meta} numberOfLines={1}>
+            {weekday} · {formatTime(match.time_start)}–{formatTime(match.time_end)}
+          </Text>
+          <Text style={styles.meta} numberOfLines={1}>
+            {match.location}
+          </Text>
+          <View style={styles.pillsRow}>
+            {!isCancelled && (
+              <View style={styles.badge}>
+                <Ionicons name={isWaitlist ? 'time-outline' : 'checkmark-circle-outline'} size={16} color={mainColor} />
+                <Text style={[styles.badgeText, { color: mainColor }]}>{isWaitlist ? 'Rezerwa' : 'Skład główny'}</Text>
+              </View>
+            )}
+            <View style={styles.badge}>
+              <Ionicons name={reg.is_paid ? 'card-outline' : 'alert-circle-outline'} size={16} color={paidColor} />
+              <Text style={[styles.badgeText, { color: paidColor }]}>{reg.is_paid ? 'Opłacone' : 'Nieopłacone'}</Text>
             </View>
           </View>
         </View>
+      </View>
 
-        {!isSelectionMode && activeTab === 'active' && !isCancelled && (
-          <View style={styles.footerWrap}>
-            <DangerButton
-              label="Wypisz się z meczu"
-              onPress={() => onCancel(reg)}
-              loading={cancelling}
-              c={c}
-              icon="exit-outline"
-            />
-          </View>
-        )}
-      </Card>
+      {!isSelectionMode && activeTab === 'active' && !isCancelled && (
+        <View style={styles.footerWrap}>
+          <DangerButton
+            label="Wypisz się z meczu"
+            onPress={() => onCancel(reg)}
+            loading={cancelling}
+            c={c}
+            icon="exit-outline"
+          />
+        </View>
+      )}
     </PressableScale>
   );
 }
@@ -429,7 +439,7 @@ export default function MojeZapisyScreen() {
   if (loading) {
     return (
       <SafeAreaView style={styles.loadingContainer} edges={['bottom', 'left', 'right']}>
-        <ActivityIndicator size="large" color={brand.primary} />
+        <ActivityIndicator size="large" color={c.accent} />
       </SafeAreaView>
     );
   }
@@ -445,13 +455,10 @@ export default function MojeZapisyScreen() {
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={brand.primary} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.accent} />}
         ListHeaderComponent={
           <View>
-            <Text style={styles.headerTitle}>Moje zapisy</Text>
-            <Text style={styles.headerSubtitle}>
-              Mecze, na które się zapisałeś (przytrzymaj kafelek, aby zaznaczyć wiele)
-            </Text>
+            <Text style={styles.headerTitle} accessibilityRole="header">Moje zapisy</Text>
 
             {errorMsg && (
               <View style={styles.errorBox}>
@@ -534,6 +541,7 @@ export default function MojeZapisyScreen() {
         }
         ListEmptyComponent={
           <View style={styles.emptyState}>
+            <EmptyBox c={c} />
             <Text style={styles.emptyText}>
               {paymentFilter !== 'all'
                 ? 'Brak zapisów spełniających wybrany filtr płatności.'
@@ -583,31 +591,31 @@ const getStyles = (c: Palette) =>
     loadingContainer: { flex: 1, backgroundColor: c.bg, alignItems: 'center', justifyContent: 'center' },
     listContent: { paddingHorizontal: space.screen, paddingTop: 12, paddingBottom: 32 },
 
-    headerTitle: { fontSize: 24, fontWeight: '800', color: c.ink },
-    headerSubtitle: { fontSize: 12.5, color: c.ink3, marginTop: 4, marginBottom: 4, fontWeight: '500' },
+    headerTitle: { fontFamily: fonts.display, fontSize: 32, lineHeight: 35, letterSpacing: -0.64, color: c.ink, paddingHorizontal: 4 },
+    headerSubtitle: { fontFamily: fonts.sans, fontSize: fontSize.small, color: c.ink3, marginTop: 4, marginBottom: 4, paddingHorizontal: 4 },
     segmentWrap: { marginTop: 12, marginBottom: 6 },
     paymentFilterRow: { flexDirection: 'row', gap: 8, marginBottom: 6 },
 
-    errorBox: { backgroundColor: c.tintR, borderRadius: 16, padding: 14, marginTop: 14, borderWidth: 1, borderColor: brand.danger },
-    errorText: { color: c.redInk, fontSize: 13, fontWeight: '600' },
-    warnBox: { backgroundColor: c.tintA, borderRadius: 16, padding: 14, marginTop: 14, borderWidth: 1, borderColor: brand.accent },
-    warnText: { color: c.amberInk, fontSize: 13, fontWeight: '600' },
+    errorBox: { backgroundColor: c.tintR, borderRadius: 16, padding: 14, marginTop: 14, borderWidth: 1, borderColor: c.redInk },
+    errorText: { color: c.ink, fontSize: fontSize.body, fontFamily: fonts.sans },
+    warnBox: { backgroundColor: c.tintA, borderRadius: 16, padding: 14, marginTop: 14, borderWidth: 1, borderColor: c.amberInk },
+    warnText: { color: c.ink, fontSize: fontSize.body, fontFamily: fonts.sans },
 
     selectionToolbar: {
-      backgroundColor: c.tintB,
-      borderRadius: radius.xl,
+      backgroundColor: c.selected,
+      borderRadius: radius.md,
       borderWidth: 1,
-      borderColor: 'rgba(44,75,255,0.35)',
+      borderColor: c.line,
       padding: 14,
       marginTop: 14,
     },
     selectionTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
-    selectionCount: { fontSize: 13, fontWeight: '800', color: c.priInk },
-    cancelSelectionText: { fontSize: 12.5, fontWeight: '800', color: c.ink2 },
+    selectionCount: { fontSize: fontSize.body, fontFamily: fonts.sansSemiBold, color: c.ink },
+    cancelSelectionText: { fontSize: fontSize.body, fontFamily: fonts.sansMedium, color: c.accent, textDecorationLine: 'underline' },
     rangeRow: { gap: 8 },
 
-    emptyState: { paddingVertical: 40, alignItems: 'center' },
-    emptyText: { fontSize: 15, color: c.ink2, fontWeight: '500' },
+    emptyState: { alignItems: 'center', gap: 14, paddingVertical: 32, paddingHorizontal: 12 },
+    emptyText: { fontFamily: fonts.sans, fontSize: fontSize.bodyLg, lineHeight: 24, color: c.ink2, textAlign: 'center' },
 
     bulkFooter: {
       padding: space.screen,
@@ -620,25 +628,29 @@ const getStyles = (c: Palette) =>
 
 const getCardStyles = (c: Palette) =>
   StyleSheet.create({
-    wrap: { marginBottom: space.gap },
-    cardSelected: { borderColor: brand.primary, backgroundColor: c.tintB },
-    mainRow: { flexDirection: 'row', alignItems: 'center' },
+    wrap: { paddingVertical: space.lg, borderBottomWidth: 1, borderBottomColor: c.line },
+    cardSelected: { backgroundColor: c.selected },
+    mainRow: { flexDirection: 'row', alignItems: 'flex-start' },
     checkbox: {
-      width: 26,
-      height: 26,
-      borderRadius: radius.xs,
+      width: 24,
+      height: 24,
+      borderRadius: radius.tag,
       borderWidth: 2,
-      borderColor: brand.primary,
+      borderColor: c.field,
       alignItems: 'center',
       justifyContent: 'center',
-      marginRight: 10,
-      backgroundColor: c.card2,
+      marginRight: 12,
+      marginTop: 1,
+      backgroundColor: c.card,
     },
-    checkboxChecked: { backgroundColor: brand.primary },
+    checkboxChecked: { backgroundColor: c.accent, borderColor: c.accent },
     infoCol: { flex: 1, marginLeft: 12 },
-    title: { fontSize: 14.5, fontWeight: '800', color: c.ink, marginBottom: 3 },
-    titleCancelled: { textDecorationLine: 'line-through', color: c.ink2 },
-    meta: { fontSize: 11.5, fontWeight: '600', color: c.ink2, marginBottom: 6 },
-    pillsRow: { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
-    footerWrap: { marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: c.line },
+    status: { fontFamily: fonts.sansSemiBold, fontSize: fontSize.caption, letterSpacing: 0.96, textTransform: 'uppercase', marginBottom: 2 },
+    title: { fontFamily: fonts.sansMedium, fontSize: fontSize.bodyLg, lineHeight: 22, color: c.ink, marginBottom: 2 },
+    titleCancelled: { textDecorationLine: 'line-through', color: c.ink3 },
+    meta: { fontFamily: fonts.sans, fontSize: fontSize.small, lineHeight: 19, color: c.ink3 },
+    pillsRow: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 4, marginTop: 8 },
+    badge: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+    badgeText: { fontFamily: fonts.sansSemiBold, fontSize: fontSize.body },
+    footerWrap: { marginTop: 12 },
   });

@@ -9,11 +9,12 @@ import { getCurrentPlayer, type Player } from '@/lib/player';
 import { syncMatchNotifications } from '@/services/notificationService';
 import { useAppTheme } from '@/hooks/use-theme';
 import { useItemBadges } from '@/hooks/use-badges';
-import { brand, space, type Palette } from '@/constants/app-theme';
+import { Ionicons } from '@expo/vector-icons';
+import { fonts, fontSize, radius, space, type Palette } from '@/constants/app-theme';
 import CustomAlert from '@/components/CustomAlert';
 import PressableScale from '@/components/ui/PressableScale';
-import Card from '@/components/ui/Card';
-import Pill, { type PillVariant } from '@/components/ui/Pill';
+
+import EmptyBox from '@/components/EmptyBox';
 import DateChip from '@/components/ui/DateChip';
 import SegmentButtons from '@/components/ui/SegmentButtons';
 
@@ -152,7 +153,7 @@ export default function ScheduleScreen() {
   if (loading && matches.length === 0) {
     return (
       <SafeAreaView style={styles.loadingContainer} edges={['bottom', 'left', 'right']}>
-        <ActivityIndicator size="large" color={brand.primary} />
+        <ActivityIndicator size="large" color={c.accent} />
       </SafeAreaView>
     );
   }
@@ -166,11 +167,10 @@ export default function ScheduleScreen() {
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={brand.primary} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.accent} />}
         ListHeaderComponent={
           <View>
-            <Text style={styles.headerTitle}>Terminarz Meczów</Text>
-            <Text style={styles.headerSubtitle}>Wszystkie nadchodzące i archiwalne spotkania</Text>
+            <Text style={styles.headerTitle} accessibilityRole="header">Terminarz</Text>
 
             <View style={styles.segmentWrap}>
               <SegmentButtons
@@ -187,6 +187,7 @@ export default function ScheduleScreen() {
         }
         ListEmptyComponent={
           <View style={styles.emptyState}>
+            <EmptyBox c={c} />
             <Text style={styles.emptyText}>
               {activeTab === 'upcoming' ? 'Brak nadchodzących meczów.' : 'Brak zakończonych meczów.'}
             </Text>
@@ -200,46 +201,66 @@ export default function ScheduleScreen() {
           const currentSigned = item.totalRegistrationsCount ?? 0;
           const { weekday } = formatMatchDate(item.date);
 
-          let statusLabel = 'NADCHODZĄCY';
-          let statusVariant: PillVariant = 'blue';
+          let statusLabel = 'Nadchodzący';
+          let statusColor = c.accent;
           if (isCancelled) {
-            statusLabel = 'ODWOŁANY';
-            statusVariant = 'red';
+            statusLabel = 'Odwołany';
+            statusColor = c.redInk;
           } else if (finished) {
-            statusLabel = 'ZAKOŃCZONY';
-            statusVariant = 'neutral';
+            statusLabel = 'Zakończony';
+            statusColor = c.ink3;
           }
 
           const isNew = badges.isNew(item.id, item.created_at);
+          const fill = Math.max(0, Math.min(1, capacityLimit > 0 ? currentSigned / capacityLimit : 0));
 
           return (
-            <PressableScale onPress={() => handlePress(item)} style={styles.rowWrap}>
-              <Card c={c} isDark={isDark} danger={isCancelled}>
-                <View style={styles.rowMain}>
-                  <DateChip date={item.date} width={52} height={58} dot={isNew} c={c} />
-                  <View style={styles.rowInfo}>
-                    <View style={styles.pillsRow}>
-                      <Pill c={c} variant={statusVariant} label={statusLabel} />
+            <PressableScale
+              onPress={() => handlePress(item)}
+              style={styles.rowWrap}
+              accessibilityRole="button"
+              accessibilityLabel={`${title}, ${statusLabel}, ${currentSigned} z ${capacityLimit} w składzie`}
+            >
+              <View style={styles.rowMain}>
+                <DateChip date={item.date} dot={isNew} c={c} />
+                <View style={styles.rowInfo}>
+                  <Text style={[styles.status, { color: statusColor }]}>{statusLabel}</Text>
+                  <Text style={[styles.title, isCancelled && styles.titleCancelled]} numberOfLines={2}>
+                    {title}
+                  </Text>
+                  <Text style={styles.meta} numberOfLines={1}>
+                    {weekday} · {formatTime(item.time_start)}–{formatTime(item.time_end)}
+                  </Text>
+                  <Text style={styles.meta} numberOfLines={1}>
+                    {item.location}
+                  </Text>
+                  {((!isCancelled && currentPlayer && item.isRegistered) || isNew) && (
+                    <View style={styles.badgesRow}>
                       {!isCancelled && currentPlayer && item.isRegistered && (
-                        <Pill c={c} variant="green" label="JESTEŚ W SKŁADZIE" />
+                        <View style={styles.badge}>
+                          <Ionicons name="checkmark-circle-outline" size={16} color={c.greenInk} />
+                          <Text style={[styles.badgeText, { color: c.greenInk }]}>Jesteś w składzie</Text>
+                        </View>
                       )}
-                      {isNew && <Pill c={c} variant="amber" label="NOWY" />}
+                      {isNew && (
+                        <View style={styles.badge}>
+                          <Ionicons name="sparkles-outline" size={16} color={c.accent} />
+                          <Text style={[styles.badgeText, { color: c.accent }]}>Nowy</Text>
+                        </View>
+                      )}
                     </View>
-                    <Text style={[styles.title, isCancelled && styles.titleCancelled]} numberOfLines={1}>
-                      {title}
-                    </Text>
-                    <Text style={styles.meta} numberOfLines={1}>
-                      {weekday} · {formatTime(item.time_start)}–{formatTime(item.time_end)} · {item.location}
-                    </Text>
-                  </View>
-                  <View style={styles.countCol}>
-                    <Text style={styles.countValue}>
-                      {currentSigned}/{capacityLimit}
-                    </Text>
-                    <Text style={styles.countLabel}>SKŁAD</Text>
+                  )}
+                </View>
+                <View style={styles.countCol}>
+                  <Text style={styles.countValue}>
+                    {currentSigned}/{capacityLimit}
+                  </Text>
+                  <Text style={styles.countLabel}>skład</Text>
+                  <View style={styles.bar}>
+                    <View style={[styles.barFill, { width: `${Math.round(fill * 100)}%` }]} />
                   </View>
                 </View>
-              </Card>
+              </View>
             </PressableScale>
           );
         }}
@@ -254,21 +275,25 @@ const getStyles = (c: Palette) =>
     loadingContainer: { flex: 1, backgroundColor: c.bg, alignItems: 'center', justifyContent: 'center' },
     listContent: { paddingHorizontal: space.screen, paddingTop: 12, paddingBottom: 32 },
 
-    headerTitle: { fontSize: 24, fontWeight: '800', color: c.ink },
-    headerSubtitle: { fontSize: 12.5, color: c.ink3, marginTop: 4, marginBottom: 4, fontWeight: '500' },
+    headerTitle: { fontFamily: fonts.display, fontSize: 32, lineHeight: 35, letterSpacing: -0.64, color: c.ink, paddingHorizontal: 4 },
     segmentWrap: { marginTop: 16, marginBottom: 6 },
 
-    rowWrap: { marginBottom: space.gap },
-    rowMain: { flexDirection: 'row', alignItems: 'center' },
+    rowWrap: { paddingVertical: space.lg, borderBottomWidth: 1, borderBottomColor: c.line },
+    rowMain: { flexDirection: 'row', alignItems: 'flex-start' },
     rowInfo: { flex: 1, marginLeft: 12, marginRight: 10 },
-    pillsRow: { flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginBottom: 6 },
-    title: { fontSize: 14.5, fontWeight: '800', color: c.ink, marginBottom: 3 },
-    titleCancelled: { textDecorationLine: 'line-through', color: c.ink2 },
-    meta: { fontSize: 11.5, fontWeight: '600', color: c.ink2 },
+    status: { fontFamily: fonts.sansSemiBold, fontSize: fontSize.caption, letterSpacing: 0.96, textTransform: 'uppercase', marginBottom: 2 },
+    title: { fontFamily: fonts.sansMedium, fontSize: fontSize.bodyLg, lineHeight: 22, color: c.ink, marginBottom: 2 },
+    titleCancelled: { textDecorationLine: 'line-through', color: c.ink3 },
+    meta: { fontFamily: fonts.sans, fontSize: fontSize.small, lineHeight: 19, color: c.ink3 },
+    badgesRow: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 4, marginTop: 8 },
+    badge: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+    badgeText: { fontFamily: fonts.sansSemiBold, fontSize: fontSize.body },
     countCol: { alignItems: 'flex-end' },
-    countValue: { fontSize: 15, fontWeight: '800', color: c.priInk },
-    countLabel: { fontSize: 9.5, fontWeight: '800', letterSpacing: 0.6, color: c.ink3, marginTop: 2 },
+    countValue: { fontFamily: fonts.display, fontSize: 22, color: c.ink },
+    countLabel: { fontFamily: fonts.sans, fontSize: fontSize.caption, color: c.ink3, marginTop: 2 },
+    bar: { width: 48, height: 4, borderRadius: 2, backgroundColor: c.sunken, marginTop: 6, overflow: 'hidden' },
+    barFill: { height: 4, borderRadius: 2, backgroundColor: c.accent },
 
-    emptyState: { paddingVertical: 40, alignItems: 'center' },
-    emptyText: { fontSize: 15, color: c.ink2, fontWeight: '500' },
+    emptyState: { alignItems: 'center', gap: 14, paddingVertical: 32, paddingHorizontal: 12 },
+    emptyText: { fontFamily: fonts.sans, fontSize: fontSize.bodyLg, lineHeight: 24, color: c.ink2, textAlign: 'center' },
   });

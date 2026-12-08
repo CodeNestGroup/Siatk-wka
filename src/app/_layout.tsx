@@ -5,12 +5,26 @@ import { Platform, Linking } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import * as Notifications from 'expo-notifications';
+import { useFonts } from 'expo-font';
 import CustomAlert from '@/components/CustomAlert';
 import { useAppTheme } from '@/hooks/use-theme';
+import { fonts } from '@/constants/app-theme';
 
 export default function RootLayout() {
   const router = useRouter();
   const { c } = useAppTheme();
+
+  // Czcionki nowego wyglądu (Inter + Instrument Sans). Ładują się w tle: do czasu załadowania
+  // tekst używa czcionki systemowej, renderowanie ani nawigacja nie są blokowane.
+  useFonts({
+    [fonts.sans]: require('../../assets/fonts/Inter-Regular.ttf'),
+    [fonts.sansMedium]: require('../../assets/fonts/Inter-Medium.ttf'),
+    [fonts.sansSemiBold]: require('../../assets/fonts/Inter-SemiBold.ttf'),
+    [fonts.sansBold]: require('../../assets/fonts/Inter-Bold.ttf'),
+    [fonts.display]: require('../../assets/fonts/InstrumentSans-Regular.ttf'),
+    [fonts.displayMedium]: require('../../assets/fonts/InstrumentSans-Medium.ttf'),
+    [fonts.displaySemiBold]: require('../../assets/fonts/InstrumentSans-SemiBold.ttf'),
+  });
 
   // Stan alertu – scentralizowane zarządzanie komunikatami dla użytkownika z użyciem CustomAlert.tsx
   const [alert, setAlert] = useState<{

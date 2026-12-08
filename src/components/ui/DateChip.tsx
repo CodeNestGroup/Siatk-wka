@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { formatDateChip } from '@/lib/format';
-import { brand, radius, type Palette } from '@/constants/app-theme';
+import { fonts, fontSize, radius, type Palette } from '@/constants/app-theme';
 
 type Props = {
   date: string;
@@ -11,40 +11,43 @@ type Props = {
   c: Palette;
 };
 
-export default function DateChip({ date, width = 52, height = 58, dot, c }: Props) {
+export default function DateChip({ date, width = 34, height, dot, c }: Props) {
   const { day, monthAbbr } = formatDateChip(date);
-  // Zamiast osobnych stałych wariantów (spec wymieniał kilka rozmiarów: 46×50, 52×58, 56×62…)
-  // skalujemy czcionki proporcjonalnie do 52×58 — każdy ekran może podać dowolny width/height
-  // i wygląda spójnie, bez mnożenia niemal identycznych wariantów komponentu.
-  const scale = Math.min(width / 52, height / 58);
-  const dayFontSize = Math.round(22 * scale);
-  const labelFontSize = Math.max(7.5, Math.round(8.5 * scale * 10) / 10);
 
   return (
-    <View style={[styles.box, { width, height, borderRadius: radius.lg }]}>
-      <Text style={[styles.label, { fontSize: labelFontSize }]}>{monthAbbr}</Text>
-      <Text style={[styles.day, { fontSize: dayFontSize }]}>{day}</Text>
-      {dot && <View style={[styles.dot, { borderColor: c.card }]} />}
+    <View style={[styles.container, { width, height }]}>
+      <Text style={[styles.dayText, { color: c.ink }]}>{day}</Text>
+      <Text style={[styles.monthText, { color: c.ink3 }]}>{monthAbbr}</Text>
+      {dot && <View style={[styles.dot, { borderColor: c.card, backgroundColor: c.accent }]} />}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  box: {
-    backgroundColor: '#0F172A',
-    alignItems: 'center',
-    justifyContent: 'center',
+  container: {
+    alignItems: 'flex-start',
+    justifyContent: 'flex-start',
+    gap: 3,
+    paddingTop: 1,
   },
-  label: { fontWeight: '800', letterSpacing: 1, marginBottom: 2, color: brand.ticketLabel },
-  day: { fontWeight: '800', color: '#FFFFFF' },
+  dayText: {
+    fontFamily: fonts.sansSemiBold,
+    fontSize: fontSize.bodyLg - 1,
+    lineHeight: 17,
+    fontVariant: ['tabular-nums'],
+  },
+  monthText: {
+    fontFamily: fonts.sansMedium,
+    fontSize: fontSize.micro,
+    letterSpacing: 0.44,
+  },
   dot: {
     position: 'absolute',
     top: -4,
     right: -4,
-    width: 11,
-    height: 11,
-    borderRadius: 5.5,
-    backgroundColor: brand.accent,
+    width: 10,
+    height: 10,
+    borderRadius: radius.pill,
     borderWidth: 2,
   },
 });

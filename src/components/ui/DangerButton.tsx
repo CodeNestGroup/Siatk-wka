@@ -2,7 +2,7 @@ import React from 'react';
 import { Text, View, StyleSheet, ActivityIndicator, type StyleProp, type ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import PressableScale from './PressableScale';
-import { radius, type Palette } from '@/constants/app-theme';
+import { radius, space, touch, fonts, fontSize, type Palette } from '@/constants/app-theme';
 
 type Props = {
   label: string;
@@ -27,9 +27,11 @@ export default function DangerButton({
     <PressableScale
       onPress={onPress}
       disabled={disabled || loading}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: !!(disabled || loading) }}
       style={[
         styles.btn,
-        { backgroundColor: c.tintR, borderColor: 'rgba(255,90,95,0.35)' },
+        { backgroundColor: 'transparent', borderColor: c.redInk },
         (disabled || loading) && styles.disabled,
         style,
       ]}
@@ -38,7 +40,7 @@ export default function DangerButton({
         <ActivityIndicator color={c.redInk} />
       ) : (
         <View style={styles.row}>
-          <Ionicons name={icon} size={17} color={c.redInk} />
+          <Ionicons name={icon} size={18} color={c.redInk} />
           <Text style={[styles.text, { color: c.redInk }]}>{label}</Text>
         </View>
       )}
@@ -48,13 +50,14 @@ export default function DangerButton({
 
 const styles = StyleSheet.create({
   btn: {
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    paddingVertical: 14,
+    borderRadius: radius.pill,
+    borderWidth: 1.5,
+    minHeight: touch.min + 2,
+    paddingHorizontal: space.xl - 2,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  disabled: { opacity: 0.6 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 9 },
-  text: { fontSize: 14, fontWeight: '800' },
+  disabled: { opacity: 0.45 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.sm + 2 },
+  text: { fontFamily: fonts.sansSemiBold, fontSize: fontSize.button },
 });

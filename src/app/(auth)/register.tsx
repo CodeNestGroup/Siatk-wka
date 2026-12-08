@@ -7,16 +7,17 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
-  Image,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { supabase } from '@/lib/supabase';
 import { useHumanCheck } from '@/lib/antiBot';
 import { useAppTheme } from '@/hooks/use-theme';
-import { brand, radius, space, type Palette } from '@/constants/app-theme';
+import { Ionicons } from '@expo/vector-icons';
+import { radius, space, touch, fontSize, type Palette, fonts } from '@/constants/app-theme';
+import EscoLogo from '@/components/EscoLogo';
+import PasswordStrength, { isPasswordStrong } from '@/components/PasswordStrength';
 import CustomAlert from '@/components/CustomAlert';
-import Card from '@/components/ui/Card';
 import PressableScale from '@/components/ui/PressableScale';
 import PrimaryButton from '@/components/ui/PrimaryButton';
 import SliderCaptcha from '@/components/SliderCaptcha';
@@ -77,11 +78,10 @@ export default function RegisterScreen() {
       return;
     }
 
-    const passwordRegex = /^(?=.*[A-Z])(?=.*\d)(?=.*[\W_]).{6,}$/;
-    if (!passwordRegex.test(password)) {
+    if (!isPasswordStrong(password)) {
       showAlert(
         'Błąd',
-        'Hasło musi mieć co najmniej 6 znaków, zawierać jedną wielką literę, jedną cyfrę oraz jeden znak specjalny.',
+        'Hasło musi mieć co najmniej 8 znaków, zawierać jedną wielką literę, jedną cyfrę oraz jeden znak specjalny.',
         'error'
       );
       return;
@@ -190,21 +190,31 @@ export default function RegisterScreen() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <PressableScale style={styles.backButton} onPress={() => router.back()} hitSlop={12}>
-            <Text style={styles.backButtonText}>‹ Wstecz</Text>
-          </PressableScale>
-
-          <View style={styles.header}>
-            <View style={styles.logoSquare}>
-              <Image source={require('@/assets/images/icon.png')} style={styles.logoImage} resizeMode="cover" />
-            </View>
-            <Text style={styles.title}>Dołącz do gry</Text>
-            <Text style={styles.subtitle}>Załóż konto i zapisuj się na mecze</Text>
+          <View style={styles.backRow}>
+            <PressableScale
+              style={styles.backButton}
+              onPress={() => router.back()}
+              hitSlop={12}
+              accessibilityRole="button"
+              accessibilityLabel="Wstecz"
+            >
+              <Ionicons name="chevron-back" size={20} color={c.ink} />
+              <Text style={styles.backButtonText}>Wstecz</Text>
+            </PressableScale>
           </View>
 
-          <Card c={c} isDark={isDark} style={styles.form}>
+          <View style={styles.header}>
+            <EscoLogo c={c} width={80} />
+            <View style={styles.headerDivider} />
+            <Text style={styles.wordmark}>
+              <Text style={{ color: c.accent }}>VOLLEY</Text>MANAGER
+            </Text>
+          </View>
+          <Text accessibilityRole="header" style={styles.srOnly}>Dołącz do gry</Text>
+
+          <View style={styles.form}>
             <View style={styles.inputGroup}>
-              <Text style={styles.label}>Nazwa (Imię i nazwisko)</Text>
+              <Text style={styles.label}>Imię i nazwisko</Text>
               <TextInput
                 style={styles.input}
                 placeholder="Jan Kowalski"
@@ -216,7 +226,7 @@ export default function RegisterScreen() {
             </View>
 
             <View style={styles.inputGroup}>
-              <Text style={styles.label}>Adres E-mail</Text>
+              <Text style={styles.label}>E-mail</Text>
               <TextInput
                 style={styles.input}
                 placeholder="twoj@email.com"
@@ -245,12 +255,13 @@ export default function RegisterScreen() {
               <Text style={styles.label}>Hasło</Text>
               <TextInput
                 style={styles.input}
-                placeholder="Min. 6 znaków, duża litera, cyfra, znak"
+                placeholder="Hasło"
                 placeholderTextColor={c.ink3}
                 secureTextEntry
                 value={password}
                 onChangeText={setPassword}
               />
+              <PasswordStrength c={c} password={password} />
             </View>
 
             <View style={styles.inputGroup}>
@@ -292,15 +303,16 @@ export default function RegisterScreen() {
             </View>
 
             <PrimaryButton
-              label={loading ? 'Tworzenie konta...' : 'ZAREJESTRUJ SIĘ'}
+              c={c}
+              label={loading ? 'Tworzenie konta...' : 'Zarejestruj się'}
               onPress={handleRegister}
               loading={loading}
             />
-          </Card>
+          </View>
 
           <View style={styles.loginRow}>
-            <Text style={styles.loginText}>Masz już konto? </Text>
-            <PressableScale onPress={() => router.back()} hitSlop={8}>
+            <Text style={styles.loginText}>Masz już konto?</Text>
+            <PressableScale onPress={() => router.back()} style={styles.linkHit}>
               <Text style={styles.loginLink}>Zaloguj się</Text>
             </PressableScale>
           </View>
@@ -314,39 +326,44 @@ const getStyles = (c: Palette) =>
   StyleSheet.create({
     safeArea: { flex: 1, backgroundColor: c.bg },
     container: { flex: 1 },
-    scrollContent: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 24, paddingVertical: 24 },
-    backButton: { alignSelf: 'flex-start', paddingVertical: 10, paddingHorizontal: 4, marginBottom: 12 },
-    backButtonText: { color: c.priInk, fontSize: 16, fontWeight: '700' },
-    header: { alignItems: 'center', marginBottom: 24 },
-    logoSquare: {
-      width: 34,
-      height: 34,
-      borderRadius: radius.xs,
-      backgroundColor: brand.primary,
-      alignItems: 'center',
-      justifyContent: 'center',
-      marginBottom: 16,
-      overflow: 'hidden',
-    },
-    logoImage: { width: '100%', height: '100%' },
-    title: { fontSize: 24, fontWeight: '800', color: c.ink, marginBottom: 8, letterSpacing: 0.3 },
-    subtitle: { fontSize: 14.5, color: c.ink2, fontWeight: '500', textAlign: 'center' },
-    form: { padding: space.cardPad },
-    inputGroup: { marginBottom: 16 },
-    label: { fontSize: 13.5, fontWeight: '700', color: c.ink, marginBottom: 7 },
-    input: {
+    scrollContent: { flexGrow: 1, paddingHorizontal: space.screen, paddingBottom: 34 },
+    backRow: { height: 52, justifyContent: 'center' },
+    backButton: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', minHeight: touch.min, marginLeft: -6, paddingHorizontal: 8 },
+    backButtonText: { color: c.ink, fontSize: fontSize.bodyLg, fontFamily: fonts.sansMedium },
+    header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14, marginTop: 12 },
+    headerDivider: { width: 1, height: 24, backgroundColor: c.lineStrong },
+    wordmark: { fontFamily: fonts.displayMedium, fontSize: fontSize.caption, letterSpacing: 3.6, color: c.ink },
+    srOnly: { position: 'absolute', width: 1, height: 1, opacity: 0 },
+    form: {
+      marginTop: 24,
+      padding: 20,
+      borderRadius: radius.xl,
       borderWidth: 1,
       borderColor: c.line,
-      borderRadius: radius.md,
-      paddingHorizontal: 16,
-      paddingVertical: Platform.OS === 'ios' ? 14 : 12,
-      fontSize: 15,
-      backgroundColor: c.card2,
+      backgroundColor: c.card,
+    },
+    inputGroup: { marginBottom: 14 },
+    label: { fontFamily: fonts.sansMedium, fontSize: fontSize.body, color: c.ink, marginBottom: 6 },
+    input: {
+      height: 48,
+      borderWidth: 1,
+      borderColor: c.field,
+      borderRadius: radius.sm,
+      paddingHorizontal: 12,
+      fontFamily: fonts.sans,
+      fontSize: fontSize.bodyLg,
+      backgroundColor: c.card,
       color: c.ink,
     },
     // Poza ekranem i o zerowym rozmiarze — honeypot musi być niewidoczny i niedotykalny dla człowieka.
     honeypot: { position: 'absolute', width: 0, height: 0, overflow: 'hidden', opacity: 0 },
-    loginRow: { flexDirection: 'row', justifyContent: 'center', marginTop: 26 },
-    loginText: { color: c.ink2, fontSize: 14.5 },
-    loginLink: { color: c.priInk, fontSize: 14.5, fontWeight: '800' },
+    linkHit: { minHeight: touch.min, justifyContent: 'center' },
+    loginRow: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, marginTop: 12 },
+    loginText: { color: c.ink2, fontFamily: fonts.sans, fontSize: fontSize.button },
+    loginLink: {
+      color: c.accent,
+      fontSize: fontSize.button,
+      fontFamily: fonts.sansMedium,
+      textDecorationLine: 'underline',
+    },
   });

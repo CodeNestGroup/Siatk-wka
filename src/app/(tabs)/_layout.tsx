@@ -22,7 +22,7 @@ import { syncMatchNotifications } from '@/services/notificationService';
 import { tapHaptic } from '@/lib/haptics';
 import { useAppTheme } from '@/hooks/use-theme';
 import { useBadgeCounts } from '@/hooks/use-badges';
-import { brand, radius, shadow, type Palette } from '@/constants/app-theme';
+import { brand, motion, radius, touch, type Palette } from '@/constants/app-theme';
 
 const { Navigator } = createMaterialTopTabNavigator();
 
@@ -34,7 +34,6 @@ export const MaterialTopTabs = withLayoutContext<
 >(Navigator);
 
 const EASING = Easing.bezier(0.2, 0.8, 0.2, 1);
-const PRIMARY_SHADOW = shadow(false).primary;
 
 const TAB_META: Record<
   string,
@@ -69,19 +68,13 @@ function TabButton({
   const progress = useSharedValue(isFocused ? 1 : 0);
 
   useEffect(() => {
-    progress.value = withTiming(isFocused ? 1 : 0, { duration: 240, easing: EASING });
+    progress.value = withTiming(isFocused ? 1 : 0, { duration: motion.enterMin, easing: EASING });
   }, [isFocused, progress]);
 
   const pillStyle = useAnimatedStyle(() => ({
-    backgroundColor: interpolateColor(progress.value, [0, 1], ['transparent', brand.primary]),
-    transform: [{ translateY: progress.value * -2 }],
-    shadowOpacity: progress.value * PRIMARY_SHADOW.shadowOpacity,
-    elevation: progress.value * PRIMARY_SHADOW.elevation,
+    backgroundColor: interpolateColor(progress.value, [0, 1], ['transparent', c.accent]),
   }));
 
-  const labelStyle = useAnimatedStyle(() => ({
-    color: interpolateColor(progress.value, [0, 1], [c.ink2, c.priInk]),
-  }));
 
   return (
     <Pressable
@@ -90,25 +83,20 @@ function TabButton({
         tapHaptic();
         onPress();
       }}
-      hitSlop={4}
+      accessibilityRole="button"
+      accessibilityLabel={meta.label}
+      accessibilityState={{ selected: isFocused }}
     >
       <Animated.View
         style={[
           styles.pill,
-          {
-            shadowColor: PRIMARY_SHADOW.shadowColor,
-            shadowOffset: PRIMARY_SHADOW.shadowOffset,
-            shadowRadius: PRIMARY_SHADOW.shadowRadius,
-          },
           pillStyle,
         ]}
       >
-        <Ionicons name={isFocused ? meta.active : meta.inactive} size={21} color={isFocused ? '#FFFFFF' : c.ink2} />
-        {showDot && <View style={[styles.dot, { borderColor: c.card }]} />}
+        <Ionicons name={isFocused ? meta.active : meta.inactive} size={24} color={isFocused ? c.onAccent : c.ink2} />
+        {showDot && <View style={[styles.dot, { borderColor: c.card, backgroundColor: c.accent }]} />}
       </Animated.View>
-      <Animated.Text style={[styles.label, labelStyle, isFocused && styles.labelActive]} numberOfLines={1}>
-        {meta.label}
-      </Animated.Text>
+
     </Pressable>
   );
 }
@@ -228,17 +216,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-around',
     width: '100%',
-    paddingTop: 8,
-    paddingBottom: 6,
-    paddingHorizontal: 8,
+    height: 64,
+    paddingHorizontal: 4,
   },
   tabItemWrapper: {
     flex: 1,
     alignItems: 'center',
-    gap: 4,
+    justifyContent: 'center',
+    minHeight: touch.min,
   },
   pill: {
-    width: 52,
+    width: 56,
     height: 32,
     borderRadius: radius.sm,
     justifyContent: 'center',
@@ -246,19 +234,11 @@ const styles = StyleSheet.create({
   },
   dot: {
     position: 'absolute',
-    top: 2,
-    right: 8,
-    width: 9,
-    height: 9,
-    borderRadius: 4.5,
-    backgroundColor: brand.accent,
+    top: 3,
+    right: 12,
+    width: 8,
+    height: 8,
+    borderRadius: radius.pill,
     borderWidth: 2,
-  },
-  label: {
-    fontSize: 9.5,
-    fontWeight: '700',
-  },
-  labelActive: {
-    fontWeight: '800',
   },
 });

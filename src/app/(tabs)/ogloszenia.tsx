@@ -9,10 +9,9 @@ import { unwrapRelation } from '@/lib/relations';
 import { getCategoryMeta } from '@/lib/announcement-category';
 import { useAppTheme } from '@/hooks/use-theme';
 import { useItemBadges } from '@/hooks/use-badges';
-import { brand, space, type Palette } from '@/constants/app-theme';
+import { fonts, fontSize, radius, space, type Palette } from '@/constants/app-theme';
 import PressableScale from '@/components/ui/PressableScale';
-import Card from '@/components/ui/Card';
-import Pill from '@/components/ui/Pill';
+import EmptyBox from '@/components/EmptyBox';
 import Chip from '@/components/ui/Chip';
 
 // Tablica ogłoszeń klubu. Karta jest wyłącznie linkiem do (announcement)/[id] — akcje związane
@@ -55,39 +54,64 @@ function AnnouncementCard({
   const commentCount = unwrapRelation(item.announcement_comments)?.count ?? 0;
 
   return (
-    <PressableScale onPress={onPress} style={styles.wrap}>
-      <Card c={c} isDark={isDark} accent={meta.accent}>
-        <View style={styles.pillsRow}>
-          <Pill c={c} variant={meta.pillVariant} label={meta.label} />
-          {item.is_pinned && <Pill c={c} variant="neutral" label="PRZYPIĘTE" />}
-          {isNew && <Pill c={c} variant="amber" label="NOWE" />}
+    <PressableScale
+      onPress={onPress}
+      style={styles.wrap}
+      accessibilityRole="button"
+      accessibilityLabel={`${item.title}, ${meta.label}${item.is_pinned ? ', przypięte' : ''}${isNew ? ', nowe' : ''}`}
+    >
+      <View style={styles.pillsRow}>
+        <View style={styles.catRow}>
+          <Text style={styles.catText}>{meta.label}</Text>
         </View>
-
-        <View style={styles.titleRow}>
-          {isNew && <View style={styles.newDot} />}
-          <Text style={styles.title} numberOfLines={2}>
-            {item.title}
-          </Text>
-        </View>
-
-        <Text style={styles.content} numberOfLines={3}>
-          {item.content}
-        </Text>
-
-        <View style={styles.footer}>
-          <View style={styles.footerLeft}>
-            <Ionicons name="chatbubble-outline" size={14} color={c.priInk} />
-            <Text style={[styles.footerCommentText, { color: c.priInk }]}>
-              {commentCount > 0 ? `Komentarze (${commentCount})` : 'Skomentuj'}
-            </Text>
+        {item.is_pinned && (
+          <View style={styles.catRow}>
+            <Ionicons name="pin-outline" size={14} color={c.ink3} />
+            <Text style={[styles.catText, { color: c.ink3 }]}>Przypięte</Text>
           </View>
-          <Text style={styles.footerMeta} numberOfLines={1}>
-            {authorName} · {formatRelativeDate(item.created_at)}
+        )}
+        {isNew && <Text style={styles.newChip}>Nowe</Text>}
+      </View>
+
+      <View style={styles.titleRow}>
+        {isNew && <View style={styles.newDot} />}
+        <Text style={styles.title} numberOfLines={2}>
+          {item.title}
+        </Text>
+      </View>
+
+      <Text style={styles.content} numberOfLines={3}>
+        {item.content}
+      </Text>
+
+      <View style={styles.footer}>
+        <View style={styles.footerLeft}>
+          <Ionicons name="chatbubble-outline" size={16} color={c.accent} />
+          <Text style={[styles.footerCommentText, { color: c.accent }]}>
+            {commentCount > 0 ? `Komentarze (${commentCount})` : 'Skomentuj'}
           </Text>
         </View>
-      </Card>
+        <Text style={styles.footerMeta} numberOfLines={1}>
+          {authorName} · {formatRelativeDate(item.created_at)}
+        </Text>
+      </View>
     </PressableScale>
   );
+}
+
+function categoryDot(variant: string, c: Palette): string {
+  switch (variant) {
+    case 'amber':
+      return c.amberInk;
+    case 'blue':
+      return c.accent;
+    case 'red':
+      return c.redInk;
+    case 'green':
+      return c.greenInk;
+    default:
+      return c.ink3;
+  }
 }
 
 export default function AnnouncementsScreen() {
@@ -152,6 +176,9 @@ export default function AnnouncementsScreen() {
     if (cat) uniqueCategoriesMap.set(cat.id, cat.name);
   });
 
+  const categoryVariants = new Map<number, string>();
+  uniqueCategoriesMap.forEach((name, id) => categoryVariants.set(id, getCategoryMeta(name).pillVariant));
+
   const availableFilters = [
     { key: 'all' as const, label: 'Wszystkie' },
     ...Array.from(uniqueCategoriesMap.entries()).map(([id, name]) => ({ key: id, label: name })),
@@ -162,7 +189,7 @@ export default function AnnouncementsScreen() {
   if (loading) {
     return (
       <SafeAreaView style={styles.loadingContainer} edges={['bottom', 'left', 'right']}>
-        <ActivityIndicator size="large" color={brand.primary} />
+        <ActivityIndicator size="large" color={c.accent} />
       </SafeAreaView>
     );
   }
@@ -174,11 +201,10 @@ export default function AnnouncementsScreen() {
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={brand.primary} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.accent} />}
         ListHeaderComponent={
           <View>
-            <Text style={styles.headerTitle}>Tablica ogłoszeń</Text>
-            <Text style={styles.headerSubtitle}>Ważne komunikaty dla całego zespołu</Text>
+            <Text style={styles.headerTitle} accessibilityRole="header">Ogłoszenia</Text>
 
             {errorMsg && (
               <View style={styles.errorBox}>
@@ -194,7 +220,12 @@ export default function AnnouncementsScreen() {
                 showsHorizontalScrollIndicator={false}
                 contentContainerStyle={styles.filterRow}
                 renderItem={({ item }) => (
-                  <Chip label={item.label} active={filter === item.key} onPress={() => setFilter(item.key)} c={c} />
+                  <Chip
+                    label={item.label}
+                    active={filter === item.key}
+                    onPress={() => setFilter(item.key)}
+                    c={c}
+                  />
                 )}
               />
             )}
@@ -202,6 +233,7 @@ export default function AnnouncementsScreen() {
         }
         ListEmptyComponent={
           <View style={styles.emptyState}>
+            <EmptyBox c={c} />
             <Text style={styles.emptyText}>
               {announcements.length === 0 ? 'Brak ogłoszeń.' : 'Brak ogłoszeń spełniających kryteria.'}
             </Text>
@@ -225,45 +257,71 @@ const getStyles = (c: Palette) =>
   StyleSheet.create({
     safeArea: { flex: 1, backgroundColor: c.bg },
     loadingContainer: { flex: 1, backgroundColor: c.bg, alignItems: 'center', justifyContent: 'center' },
-    listContent: { paddingHorizontal: space.screen, paddingTop: 12, paddingBottom: 32 },
+    listContent: { paddingHorizontal: space.screen, paddingTop: 8, paddingBottom: 24 },
 
-    headerTitle: { fontSize: 24, fontWeight: '800', color: c.ink },
-    headerSubtitle: { fontSize: 12.5, color: c.ink3, marginTop: 4, marginBottom: 18, fontWeight: '500' },
+    headerTitle: {
+      fontFamily: fonts.display,
+      fontSize: 32,
+      lineHeight: 35,
+      letterSpacing: -0.64,
+      color: c.ink,
+      paddingHorizontal: 4,
+      paddingBottom: space.lg,
+    },
 
     errorBox: {
+      flexDirection: 'row',
       backgroundColor: c.tintR,
-      borderRadius: 16,
-      padding: 14,
-      marginBottom: 14,
+      borderRadius: radius.md,
+      paddingVertical: 12,
+      paddingHorizontal: 14,
+      marginBottom: space.gap,
       borderWidth: 1,
-      borderColor: brand.danger,
+      borderColor: c.redInk,
     },
-    errorText: { color: c.redInk, fontSize: 13, fontWeight: '600' },
+    errorText: { color: c.ink, fontFamily: fonts.sans, fontSize: fontSize.body, lineHeight: 20 },
 
-    filterRow: { gap: 8, paddingBottom: 18 },
+    filterRow: { gap: 8, paddingBottom: space.gap },
 
-    emptyState: { paddingVertical: 40, alignItems: 'center' },
-    emptyText: { fontSize: 14, color: c.ink2, fontWeight: '500' },
+    emptyState: { alignItems: 'center', gap: 14, paddingVertical: 32, paddingHorizontal: 12 },
+    emptyText: { fontFamily: fonts.sans, fontSize: fontSize.bodyLg, lineHeight: 24, color: c.ink2, textAlign: 'center' },
   });
 
 const getCardStyles = (c: Palette) =>
   StyleSheet.create({
-    wrap: { marginBottom: space.gap },
-    pillsRow: { flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginBottom: 8 },
-    titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 5 },
-    newDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: brand.accent },
-    title: { fontSize: 15.5, fontWeight: '800', color: c.ink, flex: 1 },
-    content: { fontSize: 13, fontWeight: '500', color: c.ink2, lineHeight: 19, marginBottom: 12 },
+    wrap: {
+      padding: space.lg,
+      marginBottom: 8,
+      borderBottomWidth: 1,
+      borderBottomColor: c.line,
+    },
+    pillsRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14, rowGap: 6, minHeight: 28, marginBottom: 8 },
+    catRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+    dot: { width: 8, height: 8, borderRadius: 4 },
+    catText: {
+      fontFamily: fonts.sansSemiBold,
+      fontSize: fontSize.caption,
+      letterSpacing: 0.96,
+      textTransform: 'uppercase',
+      color: c.ink2,
+    },
+    newChip: { fontFamily: fonts.sansSemiBold, fontSize: fontSize.caption, color: c.accent },
+    titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginBottom: 8 },
+    newDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: c.accent, marginTop: 8 },
+    title: { fontFamily: fonts.sansMedium, fontSize: fontSize.lead, lineHeight: 23, color: c.ink, flex: 1 },
+    content: { fontFamily: fonts.sans, fontSize: 15, lineHeight: 22, color: c.ink2, marginBottom: 8 },
     footer: {
       flexDirection: 'row',
-      justifyContent: 'space-between',
+      flexWrap: 'wrap',
       alignItems: 'center',
+      columnGap: 12,
+      rowGap: 4,
       borderTopWidth: 1,
       borderTopColor: c.line,
-      paddingTop: 10,
-      gap: 8,
+      marginTop: 4,
+      paddingTop: space.md,
     },
     footerLeft: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-    footerCommentText: { fontSize: 12, fontWeight: '700' },
-    footerMeta: { fontSize: 11.5, color: c.ink3, fontWeight: '600', flexShrink: 1 },
+    footerCommentText: { fontFamily: fonts.sansMedium, fontSize: fontSize.body, lineHeight: 20 },
+    footerMeta: { marginLeft: 'auto', fontFamily: fonts.sans, fontSize: fontSize.small, lineHeight: 20, color: c.ink3, flexShrink: 1 },
   });

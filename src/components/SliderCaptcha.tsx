@@ -10,12 +10,11 @@ import Animated, {
   interpolateColor,
 } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
-import { brand, radius, shadow, type Palette } from '@/constants/app-theme';
+import { fonts, fontSize, radius, type Palette } from '@/constants/app-theme';
 import { successHaptic } from '@/lib/haptics';
 
 const HANDLE_SIZE = 44;
-const TRACK_HEIGHT = 50;
-const PRIMARY_SHADOW = shadow(false).primary;
+const TRACK_HEIGHT = 56;
 // Dociągnięcie do co najmniej tej części toru liczy się jako potwierdzenie — nie trzeba
 // dojechać idealnie do samej krawędzi piksel w piksel.
 const SUCCESS_THRESHOLD = 0.92;
@@ -81,12 +80,12 @@ export default function SliderCaptcha({ onVerified, c }: Props) {
 
   const handleStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: translateX.value }],
-    backgroundColor: interpolateColor(verified.value ? 1 : 0, [0, 1], [brand.primary, brand.success]),
+    backgroundColor: interpolateColor(verified.value ? 1 : 0, [0, 1], [c.accent, c.greenInk]),
   }));
 
   const fillStyle = useAnimatedStyle(() => ({
     width: translateX.value + HANDLE_SIZE / 2,
-    backgroundColor: interpolateColor(verified.value ? 1 : 0, [0, 1], [c.tintB, c.tintG]),
+    backgroundColor: interpolateColor(verified.value ? 1 : 0, [0, 1], [c.tintG, c.tintG]),
   }));
 
   const labelStyle = useAnimatedStyle(() => ({
@@ -94,22 +93,22 @@ export default function SliderCaptcha({ onVerified, c }: Props) {
   }));
 
   const trackAnimatedStyle = useAnimatedStyle(() => ({
-    borderColor: interpolateColor(verified.value ? 1 : 0, [0, 1], [c.line, 'rgba(16,185,129,0.4)']),
+    borderColor: interpolateColor(verified.value ? 1 : 0, [0, 1], [c.lineStrong, c.lineStrong]),
   }));
 
   return (
     <Animated.View
-      style={[styles.track, { backgroundColor: c.card2 }, trackAnimatedStyle]}
+      style={[styles.track, { backgroundColor: c.sunken }, trackAnimatedStyle]}
       onLayout={onLayout}
     >
       <Animated.View style={[styles.fill, fillStyle]} />
-      <Animated.Text style={[styles.label, { color: c.ink2 }, labelStyle]} numberOfLines={1}>
+      <Animated.Text style={[styles.label, { color: c.ink2 }, labelStyle]} numberOfLines={2}>
         Przesuń, aby potwierdzić że jesteś człowiekiem
       </Animated.Text>
       {trackWidth > 0 && (
         <GestureDetector gesture={pan}>
-          <Animated.View style={[styles.handle, PRIMARY_SHADOW, handleStyle]}>
-            <Ionicons name={iconVerified ? 'checkmark' : 'chevron-forward'} size={20} color="#FFFFFF" />
+          <Animated.View style={[styles.handle, handleStyle]}>
+            <Ionicons name={iconVerified ? 'checkmark' : 'chevron-forward'} size={20} color={c.onAccent} />
           </Animated.View>
         </GestureDetector>
       )}
@@ -120,7 +119,7 @@ export default function SliderCaptcha({ onVerified, c }: Props) {
 const styles = StyleSheet.create({
   track: {
     height: TRACK_HEIGHT,
-    borderRadius: radius.lg,
+    borderRadius: radius.md,
     borderWidth: 1,
     overflow: 'hidden',
     justifyContent: 'center',
@@ -132,17 +131,20 @@ const styles = StyleSheet.create({
     bottom: 0,
   },
   label: {
-    textAlign: 'center',
-    fontSize: 12.5,
-    fontWeight: '700',
+    textAlign: 'left',
+    fontFamily: fonts.sans,
+    fontSize: fontSize.body,
+    lineHeight: 18,
+    paddingLeft: HANDLE_SIZE + 16,
+    paddingRight: 12,
   },
   handle: {
     position: 'absolute',
     left: 0,
-    top: 3,
+    top: 5,
     width: HANDLE_SIZE,
     height: HANDLE_SIZE,
-    borderRadius: HANDLE_SIZE / 2,
+    borderRadius: radius.sm,
     alignItems: 'center',
     justifyContent: 'center',
   },

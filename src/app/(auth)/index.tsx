@@ -8,7 +8,6 @@ import {
   Platform,
   ScrollView,
   Switch,
-  Image,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -16,9 +15,10 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '@/lib/supabase';
 import { syncMatchNotifications } from '@/services/notificationService';
 import { useAppTheme } from '@/hooks/use-theme';
-import { brand, radius, space, type Palette } from '@/constants/app-theme';
+import { Ionicons } from '@expo/vector-icons';
+import { radius, space, touch, fontSize, type Palette, fonts } from '@/constants/app-theme';
+import EscoLogo from '@/components/EscoLogo';
 import CustomAlert from '@/components/CustomAlert';
-import Card from '@/components/ui/Card';
 import PressableScale from '@/components/ui/PressableScale';
 import PrimaryButton from '@/components/ui/PrimaryButton';
 
@@ -161,22 +161,24 @@ export default function LoginScreen() {
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.header}>
-            <View style={styles.logoSquare}>
-              <Image source={require('@/assets/images/icon.png')} style={styles.logoImage} resizeMode="cover" />
-            </View>
-            <Text style={styles.title}>ESCO VolleyManager</Text>
-            <Text style={styles.subtitle}>Zaloguj się do swojego konta</Text>
+            <EscoLogo c={c} />
+            <View style={styles.headerDivider} />
+            <Text style={styles.wordmark}>
+              <Text style={{ color: c.accent }}>VOLLEY</Text>MANAGER
+            </Text>
           </View>
+          <Text accessibilityRole="header" style={styles.srOnly}>Zaloguj się</Text>
 
-          <Card c={c} isDark={isDark} style={styles.form}>
+          <View style={styles.form}>
             <View style={styles.inputGroup}>
-              <Text style={styles.label}>Adres E-mail</Text>
+              <Text style={styles.label}>E-mail</Text>
               <TextInput
                 style={styles.input}
                 placeholder="twoj@email.com"
                 placeholderTextColor={c.ink3}
                 keyboardType="email-address"
                 autoCapitalize="none"
+                autoComplete="email"
                 value={email}
                 onChangeText={setEmail}
               />
@@ -185,7 +187,7 @@ export default function LoginScreen() {
             <View style={styles.inputGroup}>
               <View style={styles.labelRow}>
                 <Text style={styles.label}>Hasło</Text>
-                <PressableScale onPress={() => setShowForgotHelp((v) => !v)} disableHaptic>
+                <PressableScale onPress={() => setShowForgotHelp((v) => !v)} disableHaptic style={styles.linkHit}>
                   <Text style={styles.forgotLink}>Zapomniałeś hasła?</Text>
                 </PressableScale>
               </View>
@@ -195,11 +197,13 @@ export default function LoginScreen() {
                 placeholderTextColor={c.ink3}
                 secureTextEntry
                 autoCapitalize="none"
+                autoComplete="current-password"
                 value={password}
                 onChangeText={setPassword}
               />
               {showForgotHelp && (
                 <View style={styles.forgotBox}>
+                  <Ionicons name="information-circle-outline" size={18} color={c.accent} style={{ marginTop: 2 }} />
                   <Text style={styles.forgotBoxText}>
                     Skontaktuj się z administratorem klubu — ustawi Ci nowe hasło startowe, którym się zalogujesz.
                   </Text>
@@ -212,17 +216,18 @@ export default function LoginScreen() {
               <Switch
                 value={rememberMe}
                 onValueChange={setRememberMe}
-                trackColor={{ false: c.line, true: brand.primary }}
-                thumbColor="#FFFFFF"
+                trackColor={{ false: c.ink3, true: c.accent }}
+                thumbColor={rememberMe ? c.onAccent : '#FFFFFF'}
+                accessibilityLabel="Pozostań zalogowany"
               />
             </View>
 
-            <PrimaryButton label={loading ? 'Logowanie...' : 'ZALOGUJ SIĘ'} onPress={handleLogin} loading={loading} />
-          </Card>
+            <PrimaryButton c={c} label={loading ? 'Logowanie...' : 'Zaloguj się'} onPress={handleLogin} loading={loading} />
+          </View>
 
           <View style={styles.registerRow}>
-            <Text style={styles.registerText}>Nie masz konta? </Text>
-            <PressableScale onPress={() => router.push('/(auth)/register')}>
+            <Text style={styles.registerText}>Nie masz konta?</Text>
+            <PressableScale onPress={() => router.push('/(auth)/register')} style={styles.linkHit}>
               <Text style={styles.registerLink}>Zarejestruj się</Text>
             </PressableScale>
           </View>
@@ -236,46 +241,59 @@ const getStyles = (c: Palette) =>
   StyleSheet.create({
     safeArea: { flex: 1, backgroundColor: c.bg },
     container: { flex: 1 },
-    scrollContent: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 24, paddingVertical: 32 },
-    header: { alignItems: 'center', marginBottom: 28 },
-    logoSquare: {
-      width: 34,
-      height: 34,
-      borderRadius: radius.xs,
-      backgroundColor: brand.primary,
-      alignItems: 'center',
-      justifyContent: 'center',
-      marginBottom: 16,
-      overflow: 'hidden',
-    },
-    logoImage: { width: '100%', height: '100%' },
-    title: { fontSize: 26, fontWeight: '800', color: c.ink, marginBottom: 8, letterSpacing: 0.3 },
-    subtitle: { fontSize: 14.5, color: c.ink2, fontWeight: '500', textAlign: 'center' },
-    form: { padding: space.cardPad },
-    inputGroup: { marginBottom: 16 },
-    label: { fontSize: 13.5, fontWeight: '700', color: c.ink, marginBottom: 7 },
-    labelRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-    forgotLink: { fontSize: 12.5, fontWeight: '700', color: c.priInk, marginBottom: 7 },
-    forgotBox: {
-      marginTop: 10,
-      padding: 12,
-      borderRadius: radius.md,
-      backgroundColor: c.tintB,
-    },
-    forgotBoxText: { fontSize: 12.5, fontWeight: '600', color: c.ink, lineHeight: 18 },
-    input: {
+    scrollContent: { flexGrow: 1, paddingHorizontal: space.screen, paddingTop: 32, paddingBottom: 34 },
+    header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14, marginBottom: 52 },
+    headerDivider: { width: 1, height: 31, backgroundColor: c.lineStrong },
+    wordmark: { fontFamily: fonts.displayMedium, fontSize: fontSize.body, letterSpacing: 4.2, color: c.ink },
+    srOnly: { position: 'absolute', width: 1, height: 1, opacity: 0 },
+    form: {
+      padding: 20,
+      borderRadius: radius.xl,
       borderWidth: 1,
       borderColor: c.line,
+      backgroundColor: c.card,
+    },
+    inputGroup: { marginBottom: 16 },
+    label: { fontFamily: fonts.sansMedium, fontSize: fontSize.body, color: c.ink, marginBottom: 6 },
+    labelRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+    linkHit: { minHeight: touch.min, justifyContent: 'center' },
+    forgotLink: {
+      fontFamily: fonts.sansMedium,
+      fontSize: fontSize.body,
+      color: c.accent,
+      textDecorationLine: 'underline',
+    },
+    forgotBox: {
+      flexDirection: 'row',
+      gap: 10,
+      marginTop: 12,
+      paddingVertical: 12,
+      paddingHorizontal: 14,
       borderRadius: radius.md,
-      paddingHorizontal: 16,
-      paddingVertical: 14,
-      fontSize: 15,
-      backgroundColor: c.card2,
+      backgroundColor: c.selected,
+      borderWidth: 1,
+      borderColor: c.line,
+    },
+    forgotBoxText: { flex: 1, fontFamily: fonts.sans, fontSize: fontSize.body, lineHeight: 20, color: c.ink },
+    input: {
+      height: 48,
+      borderWidth: 1,
+      borderColor: c.field,
+      borderRadius: radius.sm,
+      paddingHorizontal: 12,
+      fontFamily: fonts.sans,
+      fontSize: fontSize.bodyLg,
+      backgroundColor: c.card,
       color: c.ink,
     },
-    rememberRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18, marginTop: 4 },
-    rememberText: { fontSize: 14, color: c.ink, fontWeight: '600' },
-    registerRow: { flexDirection: 'row', justifyContent: 'center', marginTop: 26 },
-    registerText: { color: c.ink2, fontSize: 14.5 },
-    registerLink: { color: c.priInk, fontSize: 14.5, fontWeight: '800' },
+    rememberRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 56, marginBottom: 4 },
+    rememberText: { fontFamily: fonts.sansMedium, fontSize: fontSize.button, color: c.ink },
+    registerRow: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, marginTop: 12 },
+    registerText: { fontFamily: fonts.sans, color: c.ink2, fontSize: fontSize.button },
+    registerLink: {
+      fontFamily: fonts.sansMedium,
+      color: c.accent,
+      fontSize: fontSize.button,
+      textDecorationLine: 'underline',
+    },
   });

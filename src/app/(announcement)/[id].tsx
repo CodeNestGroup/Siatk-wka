@@ -17,21 +17,15 @@ import { supabase } from '@/lib/supabase';
 import { formatMatchDate, formatTime, isDateInPast } from '@/lib/format';
 import { unwrapRelation } from '@/lib/relations';
 import { getCategoryMeta } from '@/lib/announcement-category';
-import { canCancelMatch } from '@/lib/match-rules';
 import { getCurrentPlayer, type Player } from '@/lib/player';
-import { afterSignUp, afterCancel } from '@/services/registrationService';
 import { fetchComments, addComment, deleteComment, type Comment } from '@/services/commentService';
 import { showToast } from '@/lib/toast';
 import { useAppTheme } from '@/hooks/use-theme';
-import { brand, dark as darkPalette, radius, space, type Palette } from '@/constants/app-theme';
+import { radius, space, touch, fontSize, type Palette, fonts } from '@/constants/app-theme';
 import CustomAlert from '@/components/CustomAlert';
 import PressableScale from '@/components/ui/PressableScale';
-import Ticket from '@/components/ui/Ticket';
 import DateChip from '@/components/ui/DateChip';
 import Pill from '@/components/ui/Pill';
-import Card from '@/components/ui/Card';
-import PrimaryButton from '@/components/ui/PrimaryButton';
-import DangerButton from '@/components/ui/DangerButton';
 import ToastHost from '@/components/ui/Toast';
 
 type LinkedMatch = {
@@ -74,22 +68,37 @@ function formatDateTime(iso: string): string {
   });
 }
 
-function Avatar({ name, size }: { name: string; size: number }) {
+function Avatar({ name, size, c }: { name: string; size: number; c: Palette }) {
   const initial = (name || '?').trim().charAt(0).toUpperCase() || '?';
   return (
     <View
       style={{
         width: size,
         height: size,
-        borderRadius: size * 0.32,
-        backgroundColor: brand.primary,
+        borderRadius: size > 40 ? 16 : 10,
+        backgroundColor: c.accent,
         alignItems: 'center',
         justifyContent: 'center',
       }}
     >
-      <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: size * 0.42 }}>{initial}</Text>
+      <Text style={{ color: c.onAccent, fontFamily: fonts.sansSemiBold, fontSize: 14 }}>{initial}</Text>
     </View>
   );
+}
+
+function dotFor(variant: string, c: Palette): string {
+  switch (variant) {
+    case 'amber':
+      return c.amberInk;
+    case 'blue':
+      return c.accent;
+    case 'red':
+      return c.redInk;
+    case 'green':
+      return c.greenInk;
+    default:
+      return c.ink3;
+  }
 }
 
 type AlertState = {
@@ -111,11 +120,9 @@ export default function AnnouncementDetailScreen() {
   const styles = useMemo(() => getStyles(c), [c]);
 
   const [announcement, setAnnouncement] = useState<AnnouncementDetail | null>(null);
-  const [matchRegs, setMatchRegs] = useState<{ player_id: string }[]>([]);
   const [comments, setComments] = useState<Comment[]>([]);
   const [currentPlayer, setCurrentPlayer] = useState<Player | null>(null);
   const [loading, setLoading] = useState(true);
-  const [matchActionLoading, setMatchActionLoading] = useState(false);
 
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
@@ -185,17 +192,6 @@ export default function AnnouncementDetailScreen() {
     const ann = annRes.data as unknown as AnnouncementDetail;
     setAnnouncement(ann);
 
-    const linkedMatch = unwrapRelation(ann.matches);
-    if (linkedMatch) {
-      const { data: regsData } = await supabase
-        .from('match_registrations')
-        .select('player_id')
-        .eq('match_id', linkedMatch.id);
-      setMatchRegs(regsData ?? []);
-    } else {
-      setMatchRegs([]);
-    }
-
     try {
       const commentsData = await fetchComments(id);
       setComments(commentsData);
@@ -216,7 +212,7 @@ export default function AnnouncementDetailScreen() {
   if (loading || !announcement) {
     return (
       <SafeAreaView style={styles.loadingContainer} edges={['top', 'bottom', 'left', 'right']}>
-        <ActivityIndicator size="large" color={brand.primary} />
+        <ActivityIndicator size="large" color={c.accent} />
         <CustomAlert
           visible={alertState.visible}
           title={alertState.title}
@@ -237,63 +233,9 @@ export default function AnnouncementDetailScreen() {
   const linkedMatch = unwrapRelation(announcement.matches);
 
   const matchIsCancelled = linkedMatch?.status_id === 2;
-  const matchIsFinished = linkedMatch ? isDateInPast(linkedMatch.date) || matchIsCancelled : false;
-  const matchCapacity = linkedMatch ? linkedMatch.capacity ?? linkedMatch.max_players : 0;
-  const matchIsFull = matchRegs.length >= matchCapacity;
-  const myMatchReg = linkedMatch
-    ? matchRegs.find((r) => String(r.player_id) === String(currentPlayer?.id))
-    : undefined;
-  const matchIsCancellable = linkedMatch ? canCancelMatch(linkedMatch.date, linkedMatch.time_start) : false;
   const matchWeekday = linkedMatch ? formatMatchDate(linkedMatch.date).weekday : '';
-  const isUserInMain =
-    !!myMatchReg && matchRegs.slice(0, matchCapacity).some((r) => String(r.player_id) === String(currentPlayer?.id));
 
   const myComment = comments.find((cm) => cm.author_id === currentPlayer?.id);
-
-  const handleMatchSignUp = async () => {
-    if (!linkedMatch || !currentPlayer) return;
-    if (matchIsCancelled) {
-      showAlert('Błąd', 'Nie można zapisać się na odwołany mecz.');
-      return;
-    }
-    setMatchActionLoading(true);
-    const { error } = await supabase
-      .from('match_registrations')
-      .insert({ match_id: linkedMatch.id, player_id: currentPlayer.id });
-    setMatchActionLoading(false);
-    if (error) {
-      showAlert('Błąd', error.message);
-      return;
-    }
-    await afterSignUp(linkedMatch, currentPlayer, { isFull: matchIsFull });
-    loadAll(true);
-  };
-
-  const handleMatchCancel = async () => {
-    if (!linkedMatch || !currentPlayer) return;
-    if (matchIsCancelled) {
-      showAlert('Błąd', 'Nie można wypisać się z odwołanego meczu.');
-      return;
-    }
-    if (!matchIsCancellable) {
-      showAlert('Błąd', 'Nie można wypisać się na mniej niż 2 godziny przed meczem.');
-      return;
-    }
-    const willPromote = isUserInMain && matchRegs.length > matchCapacity;
-    setMatchActionLoading(true);
-    const { error } = await supabase
-      .from('match_registrations')
-      .delete()
-      .eq('match_id', linkedMatch.id)
-      .eq('player_id', currentPlayer.id);
-    setMatchActionLoading(false);
-    if (error) {
-      showAlert('Błąd', error.message);
-      return;
-    }
-    await afterCancel(linkedMatch, currentPlayer, { willPromote });
-    loadAll(true);
-  };
 
   const handleSend = async () => {
     if (!currentPlayer || !draft.trim() || sending) return;
@@ -350,20 +292,25 @@ export default function AnnouncementDetailScreen() {
         ]}
       >
         <View style={styles.commentHeaderRow}>
-          <Avatar name={name} size={32} />
+          <Avatar name={name} size={32} c={c} />
           <View style={styles.commentAuthorCol}>
             <View style={styles.commentAuthorRow}>
               <Text style={styles.commentAuthorName} numberOfLines={1}>
                 {name}
               </Text>
-              {kind === 'own' && <Pill c={c} variant="green" label="TY" />}
-              {kind === 'admin' && <Pill c={c} variant="blue" label="ADMIN" />}
+              {kind === 'own' && <Pill c={c} variant="green" label="Ty" />}
+              {kind === 'admin' && <Pill c={c} variant="blue" label="Admin" />}
             </View>
             <Text style={styles.commentDate}>{formatDateTime(cm.created_at)}</Text>
           </View>
           {kind === 'own' && (
-            <PressableScale onPress={() => confirmDeleteComment(cm)} style={[styles.trashBtn, { backgroundColor: c.tintR }]}>
-              <Ionicons name="trash-outline" size={16} color={c.redInk} />
+            <PressableScale
+              onPress={() => confirmDeleteComment(cm)}
+              style={[styles.trashBtn, { backgroundColor: c.tintR }]}
+              accessibilityRole="button"
+              accessibilityLabel="Usuń komentarz"
+            >
+              <Ionicons name="trash-outline" size={18} color={c.redInk} />
             </PressableScale>
           )}
         </View>
@@ -385,11 +332,10 @@ export default function AnnouncementDetailScreen() {
       />
 
       <View style={styles.topBar}>
-        <PressableScale onPress={() => router.back()} style={styles.backBtn}>
-          <Ionicons name="chevron-back" size={20} color={c.ink} />
+        <PressableScale onPress={() => router.back()} style={styles.backBtn} accessibilityRole="button" accessibilityLabel="Wróć">
+          <Ionicons name="chevron-back" size={22} color={c.ink} />
         </PressableScale>
-        <Text style={styles.topBarTitle}>SZCZEGÓŁY OGŁOSZENIA</Text>
-        <View style={styles.backBtnSpacer} />
+        <Text style={styles.topBarTitle} numberOfLines={1} accessibilityRole="header">Szczegóły ogłoszenia</Text>
       </View>
 
       <KeyboardAvoidingView
@@ -403,16 +349,23 @@ export default function AnnouncementDetailScreen() {
           showsVerticalScrollIndicator={false}
         >
           <Animated.View entering={FadeInDown.duration(340)}>
-            <Card c={c} isDark={isDark} accent={meta.accent}>
+            <View style={styles.article}>
               <View style={styles.pillsRow}>
-                <Pill c={c} variant={meta.pillVariant} label={meta.label} />
-                {announcement.is_pinned && <Pill c={c} variant="neutral" label="PRZYPIĘTE" />}
+                <View style={styles.catRow}>
+                  <Text style={styles.catText}>{meta.label}</Text>
+                </View>
+                {announcement.is_pinned && (
+                  <View style={styles.catRow}>
+                    <Ionicons name="pin-outline" size={14} color={c.ink3} />
+                    <Text style={[styles.catText, { color: c.ink3 }]}>Przypięte</Text>
+                  </View>
+                )}
               </View>
 
               <Text style={styles.title}>{announcement.title}</Text>
 
               <View style={styles.authorRow}>
-                <Avatar name={authorName} size={32} />
+                <Avatar name={authorName} size={32} c={c} />
                 <View style={styles.authorTextCol}>
                   <Text style={styles.authorName} numberOfLines={1}>
                     {authorName}
@@ -424,7 +377,7 @@ export default function AnnouncementDetailScreen() {
               <View style={styles.hairline} />
 
               <Text style={styles.content}>{announcement.content}</Text>
-            </Card>
+            </View>
 
             {linkedMatch && (
               <>
@@ -440,53 +393,27 @@ export default function AnnouncementDetailScreen() {
                     }
                   }}
                 >
-                  <Ticket style={styles.miniTicketWrap}>
-                    <View style={styles.miniTicketRow}>
-                      <DateChip date={linkedMatch.date} width={46} height={50} c={darkPalette} />
-                      <View style={styles.miniTicketCol}>
-                        <Text style={styles.miniTicketLabel}>POWIĄZANY MECZ</Text>
-                        <Text
-                          style={[styles.miniTicketTitle, matchIsCancelled && styles.miniTicketTitleCancelled]}
-                          numberOfLines={1}
-                        >
-                          {linkedMatch.title?.trim() || 'Trening Siatkówki'}
-                        </Text>
-                        <Text style={styles.miniTicketMeta} numberOfLines={1}>
-                          {matchWeekday} · {formatTime(linkedMatch.time_start)}–{formatTime(linkedMatch.time_end)}
-                        </Text>
-                      </View>
-                      <Ionicons name="chevron-forward" size={18} color={brand.ticketLabel} />
+                  <View style={styles.miniTicketRow}>
+                    <DateChip date={linkedMatch.date} c={c} />
+                    <View style={styles.miniTicketCol}>
+                      <Text style={styles.miniTicketLabel}>Powiązany mecz</Text>
+                      <Text
+                        style={[styles.miniTicketTitle, matchIsCancelled && styles.miniTicketTitleCancelled]}
+                        numberOfLines={1}
+                      >
+                        {linkedMatch.title?.trim() || 'Trening Siatkówki'}
+                      </Text>
+                      <Text style={styles.miniTicketMeta} numberOfLines={1}>
+                        {matchWeekday} · {formatTime(linkedMatch.time_start)}–{formatTime(linkedMatch.time_end)}
+                      </Text>
                     </View>
-                  </Ticket>
+                    <Ionicons name="chevron-forward" size={20} color={c.ink3} />
+                  </View>
                 </PressableScale>
-
-                <View style={styles.matchActionWrap}>
-                  {matchIsFinished ? (
-                    <Pill c={c} variant={matchIsCancelled ? 'red' : 'neutral'} label={matchIsCancelled ? 'Mecz odwołany' : 'Mecz zakończony'} />
-                  ) : !currentPlayer ? null : myMatchReg ? (
-                    matchIsCancellable ? (
-                      <DangerButton
-                        label="Wypisz się z meczu"
-                        onPress={handleMatchCancel}
-                        loading={matchActionLoading}
-                        c={c}
-                        icon="exit-outline"
-                      />
-                    ) : (
-                      <Text style={styles.lockedText}>Wypis zablokowany (&lt; 2h przed meczem)</Text>
-                    )
-                  ) : (
-                    <PrimaryButton
-                      label={matchIsFull ? 'Zapisz się na listę rezerwową' : 'Zapisz się na mecz'}
-                      onPress={handleMatchSignUp}
-                      loading={matchActionLoading}
-                    />
-                  )}
-                </View>
               </>
             )}
 
-            <Text style={styles.sectionHeading}>KOMENTARZE ({comments.length})</Text>
+            <Text style={styles.sectionHeading}>Komentarze ({comments.length})</Text>
             {comments.length === 0 ? (
               <Text style={styles.emptyText}>Brak komentarzy — bądź pierwszy.</Text>
             ) : (
@@ -498,13 +425,13 @@ export default function AnnouncementDetailScreen() {
         </ScrollView>
 
         <View
-          style={[styles.composerOuter, { backgroundColor: c.bg, borderTopColor: c.line }]}
+          style={[styles.composerOuter, { backgroundColor: c.card, borderTopColor: c.line }]}
           onLayout={(e) => setComposerHeight(e.nativeEvent.layout.height)}
         >
           {myComment ? (
             <View style={[styles.myCommentBar, { backgroundColor: c.tintG }]}>
-              <Ionicons name="checkmark-circle" size={16} color={c.greenInk} />
-              <Text style={[styles.myCommentText, { color: c.greenInk }]}>
+              <Ionicons name="checkmark-circle-outline" size={18} color={c.greenInk} />
+              <Text style={[styles.myCommentText, { color: c.ink }]}>
                 Dodałeś swój komentarz. Możesz go usunąć.
               </Text>
             </View>
@@ -513,7 +440,7 @@ export default function AnnouncementDetailScreen() {
               <TextInput
                 style={[
                   styles.composerInput,
-                  { backgroundColor: c.card2, borderColor: composerFocused ? brand.primary : c.line, color: c.ink },
+                  { backgroundColor: c.card2, borderColor: composerFocused ? c.accent : c.field, color: c.ink },
                 ]}
                 placeholder="Napisz komentarz..."
                 placeholderTextColor={c.ink3}
@@ -527,8 +454,10 @@ export default function AnnouncementDetailScreen() {
                 onPress={handleSend}
                 disabled={sending || !draft.trim()}
                 style={[styles.sendBtn, (sending || !draft.trim()) && styles.sendBtnDisabled]}
+                accessibilityRole="button"
+                accessibilityLabel="Wyślij komentarz"
               >
-                {sending ? <ActivityIndicator color="#FFFFFF" /> : <Ionicons name="paper-plane" size={20} color="#FFFFFF" />}
+                {sending ? <ActivityIndicator color={c.onAccent} /> : <Ionicons name="paper-plane-outline" size={20} color={c.onAccent} />}
               </PressableScale>
             </View>
           )}
@@ -549,101 +478,96 @@ const getStyles = (c: Palette) =>
     topBar: {
       flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: space.screen,
-      paddingTop: 6,
-      paddingBottom: 10,
+      gap: 6,
+      minHeight: 56,
+      paddingLeft: 6,
+      paddingRight: space.screen,
+      paddingVertical: 4,
     },
     backBtn: {
-      width: 38,
-      height: 38,
-      borderRadius: radius.sm,
-      backgroundColor: c.card,
+      width: touch.min,
+      height: touch.min,
+      borderRadius: radius.md,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    backBtnSpacer: { width: 38 },
-    topBarTitle: { fontSize: 12, fontWeight: '800', letterSpacing: 1, color: c.ink3 },
+    topBarTitle: { flex: 1, fontSize: 18, lineHeight: 23, fontFamily: fonts.sansMedium, color: c.ink },
 
-    scrollContent: { paddingHorizontal: space.screen, paddingBottom: 12 },
+    scrollContent: { paddingHorizontal: space.screen, paddingTop: 8, paddingBottom: 12 },
 
-    pillsRow: { flexDirection: 'row', gap: 6, marginBottom: 10 },
-    title: { fontSize: 22, fontWeight: '800', color: c.ink, marginBottom: 14 },
-    authorRow: { flexDirection: 'row', alignItems: 'center', paddingBottom: 14 },
+    article: { paddingTop: 4, paddingBottom: 20, borderBottomWidth: 1, borderBottomColor: c.line },
+    pillsRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14, rowGap: 6, minHeight: 28 },
+    catRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+    catDot: { width: 8, height: 8, borderRadius: 4 },
+    catText: { fontFamily: fonts.sansSemiBold, fontSize: fontSize.caption, letterSpacing: 0.96, textTransform: 'uppercase', color: c.ink2 },
+    title: { fontSize: 26, lineHeight: 30, letterSpacing: -0.52, fontFamily: fonts.display, color: c.ink, marginTop: 12 },
+    authorRow: { flexDirection: 'row', alignItems: 'center', marginTop: 14 },
     authorTextCol: { marginLeft: 10 },
-    authorName: { fontSize: 12.5, fontWeight: '700', color: c.ink },
-    authorDate: { fontSize: 11, fontWeight: '600', color: c.ink3, marginTop: 2 },
-    hairline: { height: 1, backgroundColor: c.line, marginBottom: 14 },
-    content: { fontSize: 14, fontWeight: '500', color: c.ink2, lineHeight: 23 },
+    authorName: { fontSize: fontSize.button, fontFamily: fonts.sansMedium, color: c.ink },
+    authorDate: { fontSize: fontSize.small, fontFamily: fonts.sans, color: c.ink3 },
+    hairline: { height: 1, backgroundColor: c.line, marginVertical: 16 },
+    content: { fontSize: fontSize.bodyLg, fontFamily: fonts.sans, color: c.ink, lineHeight: 26 },
 
-    miniTicketWrap: { marginTop: 14 },
-    miniTicketRow: { flexDirection: 'row', alignItems: 'center', padding: 12, gap: 12 },
-    miniTicketCol: { flex: 1 },
-    miniTicketLabel: { fontSize: 9.5, fontWeight: '800', letterSpacing: 0.8, color: brand.accent },
-    miniTicketTitle: { fontSize: 15, fontWeight: '800', color: brand.ticketInk, marginTop: 2 },
-    miniTicketTitleCancelled: { textDecorationLine: 'line-through', color: brand.ticketMuted },
-    miniTicketMeta: { fontSize: 11.5, fontWeight: '700', color: brand.ticketInk2, marginTop: 2 },
+    miniTicketRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: space.lg, gap: 12, borderBottomWidth: 1, borderBottomColor: c.line, marginTop: 10 },
+    miniTicketCol: { flex: 1, gap: 2 },
+    miniTicketLabel: { fontSize: fontSize.caption, fontFamily: fonts.sansSemiBold, letterSpacing: 0.96, textTransform: 'uppercase', color: c.accent },
+    miniTicketTitle: { fontSize: fontSize.bodyLg, fontFamily: fonts.sansMedium, color: c.ink },
+    miniTicketTitleCancelled: { textDecorationLine: 'line-through', color: c.ink3 },
+    miniTicketMeta: { fontSize: fontSize.small, fontFamily: fonts.sans, color: c.ink3 },
 
-    matchActionWrap: { marginTop: 12 },
-    lockedText: { fontSize: 13, color: c.ink2, fontStyle: 'italic', textAlign: 'center', fontWeight: '700' },
 
     sectionHeading: {
-      fontSize: 12,
-      fontWeight: '800',
-      letterSpacing: 0.8,
+      fontSize: fontSize.caption,
+      fontFamily: fonts.sansMedium,
+      letterSpacing: 0.96,
       color: c.ink3,
       textTransform: 'uppercase',
-      marginTop: 22,
-      marginBottom: 12,
+      marginTop: 24,
+      marginBottom: 8,
     },
-    emptyText: { fontSize: 13, color: c.ink2, fontWeight: '500' },
+    emptyText: { fontSize: fontSize.button, lineHeight: 22, color: c.ink3, fontFamily: fonts.sans },
 
-    commentCard: {
-      backgroundColor: c.card,
-      borderRadius: radius.xl,
-      borderWidth: 1,
-      borderColor: c.line,
-      padding: 13,
-      marginBottom: 10,
-    },
-    commentOwn: { backgroundColor: c.tintG, borderColor: 'rgba(16,185,129,0.4)', borderLeftWidth: 3, borderLeftColor: brand.success },
-    commentAdmin: { backgroundColor: c.tintB, borderColor: 'rgba(44,75,255,0.45)', borderLeftWidth: 3, borderLeftColor: brand.primary },
-    commentHeaderRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 8 },
+    commentCard: { borderBottomWidth: 1, borderBottomColor: c.line, paddingVertical: 14 },
+    commentOwn: {},
+    commentAdmin: {},
+    commentHeaderRow: { flexDirection: 'row', alignItems: 'center', minHeight: touch.min },
     commentAuthorCol: { flex: 1, marginLeft: 10 },
-    commentAuthorRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-    commentAuthorName: { fontSize: 13, fontWeight: '700', color: c.ink, flexShrink: 1 },
-    commentDate: { fontSize: 10.5, fontWeight: '600', color: c.ink3, marginTop: 2 },
-    trashBtn: { width: 32, height: 32, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
-    commentContent: { fontSize: 13, fontWeight: '500', color: c.ink2, lineHeight: 20 },
+    commentAuthorRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    commentAuthorName: { fontSize: fontSize.button, fontFamily: fonts.sansMedium, color: c.ink, flexShrink: 1 },
+    commentDate: { fontSize: fontSize.small, fontFamily: fonts.sans, color: c.ink3 },
+    trashBtn: { width: touch.min, height: touch.min, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
+    commentContent: { fontSize: fontSize.button, fontFamily: fonts.sans, color: c.ink, lineHeight: 22, marginTop: 10 },
 
-    composerOuter: { padding: 14, borderTopWidth: 1 },
+    composerOuter: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12, borderTopWidth: 1 },
     myCommentBar: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 8,
-      borderRadius: radius.lg,
-      paddingVertical: 12,
+      gap: 10,
+      minHeight: touch.min,
+      borderRadius: radius.sm,
+      paddingVertical: 10,
       paddingHorizontal: 14,
     },
-    myCommentText: { fontSize: 12.5, fontWeight: '700', flexShrink: 1 },
+    myCommentText: { fontSize: fontSize.body, lineHeight: 20, fontFamily: fonts.sans, flexShrink: 1 },
     composerRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 10 },
     composerInput: {
       flex: 1,
-      minHeight: 50,
+      minHeight: 48,
       maxHeight: 120,
-      borderRadius: radius.lg,
+      borderRadius: radius.sm,
       borderWidth: 1,
-      paddingHorizontal: 14,
-      paddingVertical: 13,
-      fontSize: 14,
+      paddingHorizontal: 12,
+      paddingVertical: 12,
+      fontFamily: fonts.sans,
+      fontSize: fontSize.bodyLg,
     },
     sendBtn: {
-      width: 52,
-      height: 50,
-      borderRadius: radius.lg,
-      backgroundColor: brand.primary,
+      width: 48,
+      height: 48,
+      borderRadius: radius.pill,
+      backgroundColor: c.accent,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    sendBtnDisabled: { opacity: 0.5 },
+    sendBtnDisabled: { opacity: 0.4 },
   });

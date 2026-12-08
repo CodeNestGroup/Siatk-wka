@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Modal, useColorScheme } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { tapHaptic } from '@/lib/haptics';
+import { Ionicons } from '@expo/vector-icons';
+import { paletteFor, fonts, fontSize, radius, space, touch, shadow } from '@/constants/app-theme';
 
 type CustomAlertProps = {
   visible: boolean;
@@ -29,6 +31,7 @@ export default function CustomAlert({
 
   const isDark = themeMode === 'system' ? systemColorScheme === 'dark' : themeMode === 'dark';
   const styles = getStyles(isDark);
+  const c = paletteFor(isDark);
   const isError = type === 'error';
 
   useEffect(() => {
@@ -56,7 +59,13 @@ export default function CustomAlert({
     >
       <View style={styles.overlay}>
         <View style={styles.alertBox}>
-          <View style={[styles.indicator, isError ? styles.errorIndicator : styles.successIndicator]} />
+          <View style={[styles.iconBox, isError ? styles.iconBoxError : styles.iconBoxOk]}>
+            <Ionicons
+              name={isError ? 'alert-circle-outline' : type === 'success' ? 'checkmark-circle-outline' : 'information-circle-outline'}
+              size={24}
+              color={isError ? c.redInk : type === 'success' ? c.greenInk : c.accent}
+            />
+          </View>
 
           <Text style={styles.title}>{title}</Text>
           <Text style={styles.message}>{message}</Text>
@@ -96,57 +105,55 @@ export default function CustomAlert({
   );
 }
 
-const getStyles = (isDark: boolean) =>
-  StyleSheet.create({
+const getStyles = (isDark: boolean) => {
+  const c = paletteFor(isDark);
+  return StyleSheet.create({
     overlay: {
       flex: 1,
-      backgroundColor: 'rgba(0, 0, 0, 0.6)',
+      backgroundColor: c.veil,
       justifyContent: 'center',
       alignItems: 'center',
-      padding: 20,
+      padding: space.xl,
     },
     alertBox: {
       width: '100%',
-      maxWidth: 340,
-      backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
-      borderRadius: 24,
-      padding: 24,
-      alignItems: 'center',
+      maxWidth: 342,
+      backgroundColor: c.card,
+      borderRadius: radius.xl,
+      padding: space.xl,
+      alignItems: 'flex-start',
       overflow: 'hidden',
       borderWidth: 1,
-      borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : '#E2E8F0',
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 10 },
-      shadowOpacity: isDark ? 0.4 : 0.1,
-      shadowRadius: 12,
-      elevation: 6,
+      borderColor: c.line,
+      ...shadow(isDark).sheet,
     },
-    indicator: {
-      width: 40,
-      height: 4,
-      borderRadius: 2,
-      marginBottom: 16,
+    iconBox: {
+      width: 48,
+      height: 48,
+      borderRadius: radius.md + 2,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
-    errorIndicator: {
-      backgroundColor: '#FF5A5F',
+    iconBoxError: {
+      backgroundColor: c.tintR,
     },
-    successIndicator: {
-      backgroundColor: '#2C4BFF',
+    iconBoxOk: {
+      backgroundColor: c.tintB,
     },
     title: {
-      fontSize: 18,
-      fontWeight: '800',
-      color: isDark ? '#FFFFFF' : '#0F172A',
-      marginBottom: 8,
-      textAlign: 'center',
+      fontFamily: fonts.sansMedium,
+      fontSize: fontSize.numberLg,
+      lineHeight: 26,
+      color: c.ink,
+      marginTop: space.md,
     },
     message: {
-      fontSize: 14,
-      color: isDark ? '#94A3B8' : '#64748B',
-      textAlign: 'center',
-      marginBottom: 24,
-      lineHeight: 20,
-      fontWeight: '500',
+      fontFamily: fonts.sans,
+      fontSize: fontSize.button,
+      lineHeight: 22,
+      color: c.ink2,
+      marginTop: space.sm,
+      marginBottom: space.xl - 2,
     },
     buttonContainer: {
       flexDirection: 'row',
@@ -154,31 +161,30 @@ const getStyles = (isDark: boolean) =>
       width: '100%',
     },
     button: {
-      paddingVertical: 14,
-      borderRadius: 16,
+      minHeight: touch.min + 2,
+      borderRadius: radius.pill,
+      paddingHorizontal: space.lg,
       alignItems: 'center',
       justifyContent: 'center',
     },
     cancelButton: {
       flex: 1,
-      // Poprawiono kontrast w trybie jasnym i ciemnym dla przycisku anulowania / drugorzędnego
-      backgroundColor: isDark ? '#0B1120' : '#F1F5F9',
+      backgroundColor: c.card,
       borderWidth: 1,
-      borderColor: isDark ? '#334155' : '#CBD5E1',
+      borderColor: c.lineStrong,
     },
     cancelButtonText: {
-      // Czytelny kolor tekstu zależny od motywu
-      color: isDark ? '#F1F5F9' : '#334155',
-      fontSize: 15,
-      fontWeight: '700',
+      color: c.ink,
+      fontFamily: fonts.sansMedium,
+      fontSize: fontSize.button,
     },
     actionButton: {
-      // Główny przycisk akcji (np. Wyloguj / Potwierdź) z wyrazistym, spójnym tłem
-      backgroundColor: '#2C4BFF',
+      backgroundColor: c.accent,
     },
     buttonText: {
-      color: '#FFFFFF',
-      fontSize: 15,
-      fontWeight: '800',
+      color: c.onAccent,
+      fontFamily: fonts.sansSemiBold,
+      fontSize: fontSize.button,
     },
   });
+};
