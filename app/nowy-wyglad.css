@@ -1333,6 +1333,12 @@
 .vm .inst-ik { display: grid; place-items: center; width: 38px; height: 38px; flex-shrink: 0; border-radius: 11px; background: color-mix(in srgb, currentColor 8%, transparent); }
 .vm .inst-tx { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; font-size: 13px; }
 .vm .inst-tx .mut3 { font-size: 12px; }
+/* Szkielet ekranu na czas wczytywania (components/vm/ladowanie-ekranu.tsx) */
+.vm .szk-ekran { display: flex; flex-direction: column; gap: 14px; padding-top: 8px; }
+.vm .szk { border-radius: 14px; background: color-mix(in srgb, currentColor 8%, transparent); animation: vmSzk 1.2s ease-in-out infinite; }
+.vm .szk-tytul { height: 28px; width: min(220px, 60%); border-radius: 8px; }
+.vm .szk-karta { height: 110px; }
+@keyframes vmSzk { 0%, 100% { opacity: 1; } 50% { opacity: .5; } }
 
 @media (prefers-reduced-motion: reduce) {
   .vm *, .vm *::before, .vm *::after { animation: none !important; transition: none !important; }

@@ -16,61 +16,60 @@
  * to osobna, mniej pilna sytuacja niż ta, którą łapie ten cron. Sprawdza się codziennie od
  * nowa, więc przypomnienie wraca, dopóki gracz nie doładuje (ta sama filozofia co
  * settlement-reminders — lepiej przypomnieć kilka razy niż zgubić przypomnienie na dobre).
+ * Dane: serwerowa baza przez lib/db.ts (nie klucz anon), więc cron działa też po odebraniu
+ * praw roli anon. Linki w powiadomieniach prowadzą na ekrany nowego wyglądu.
  */
 import { NextResponse } from "next/server"
-import { supabase } from "@/lib/supabase"
-import { isMatchCancelled } from "@/lib/data"
+import { sql } from "@/lib/db"
 import { sendPushToAll } from "@/lib/push-server"
 
+// "Dziś" liczone w polskiej strefie czasowej, niezależnie od godziny UTC, o której odpala się
+// Vercel Cron (i od zmiany czasu lato/zima).
 function todayInWarsaw(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Warsaw" }).format(new Date())
 }
 
-export async function GET(request: Request) {
-  const authHeader = request.headers.get("authorization")
-  if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-  }
+function autoryzowany(request: Request) {
+  return request.headers.get("authorization") === `Bearer ${process.env.CRON_SECRET}`
+}
 
+const blad = (e: unknown) => NextResponse.json({ error: e instanceof Error ? e.message : String(e) }, { status: 500 })
+
+export async function GET(request: Request) {
+  if (!autoryzowany(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   const todayStr = todayInWarsaw()
 
-  // Kilka najbliższych zamiast tylko jednego — żeby nie trafić przypadkiem na odwołany mecz
-  // i zostać bez żadnej ceny odniesienia.
-  const { data: upcomingMatches } = await supabase
-    .from("matches")
-    .select("price_per_player, status_id, matches_status(name)")
-    .gte("date", todayStr)
-    .order("date", { ascending: true })
-    .limit(5)
-
-  const nextMatch = (upcomingMatches || []).find((m) => !isMatchCancelled(m))
-  const threshold = Number(nextMatch?.price_per_player) || 25
-
-  const { data: lowBalances, error } = await supabase
-    .from("player_balances")
-    .select("id, name, balance")
-    .gt("balance", 0)
-    .lt("balance", threshold)
-
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 })
-  }
-
-  if (!lowBalances || lowBalances.length === 0) {
-    return NextResponse.json({ ok: true, threshold, warned: 0, sent: 0 })
+  let threshold: number
+  let niskie: { id: string; balance: number }[]
+  try {
+    // Najbliższy nieodwołany mecz jako cena odniesienia (gdy brak — 25 zł).
+    const [mecz] = await sql<{ cena: number | null }[]>`
+      select m.price_per_player::float8 as cena
+      from matches m left join matches_status s on s.id = m.status_id
+      where m.date >= ${todayStr}::date and not (m.status_id is not distinct from 4 or coalesce(s.name ilike '%odwoł%', false))
+      order by m.date, m.time_start nulls last
+      limit 1
+    `
+    threshold = Number(mecz?.cena) || 25
+    niskie = await sql<{ id: string; balance: number }[]>`
+      select id, balance::float8 as balance from player_balances
+      where balance > 0 and balance < ${threshold}
+    `
+  } catch (e) {
+    return blad(e)
   }
 
   let totalSent = 0
-  for (const player of lowBalances) {
-    const balanceStr = Number(player.balance).toFixed(2).replace(/\.00$/, "")
+  for (const p of niskie) {
+    const balanceStr = Number(p.balance).toFixed(2).replace(/\.00$/, "")
     const { sent } = await sendPushToAll({
       title: "Twój depozyt się kończy",
-      body: `Zostało Ci ${balanceStr} zł — dopłać w Ustawieniach, żeby kolejny zapis znów pokrył się automatycznie.`,
-      url: "/settings",
-      onlyPlayerIds: [player.id]
+      body: `Zostało Ci ${balanceStr} zł — dopłać depozyt, żeby kolejny zapis znów pokrył się automatycznie.`,
+      url: "/finanse",
+      onlyPlayerIds: [p.id],
     })
     totalSent += sent
   }
 
-  return NextResponse.json({ ok: true, threshold, warned: lowBalances.length, sent: totalSent })
+  return NextResponse.json({ ok: true, threshold, warned: niskie.length, sent: totalSent })
 }
