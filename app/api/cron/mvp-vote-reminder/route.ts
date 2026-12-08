@@ -18,63 +18,62 @@
  * wypada wystarczająco długo po typowej godzinie 19:00-21:00, żeby mecz już się skończył.
  * Link w powiadomieniu (`?match=<id>`) korzysta z deep-linku dodanego dla globalnej
  * wyszukiwarki (app/page.tsx) — klik od razu otwiera szczegóły tego meczu z kartą MVP.
+ * Dane: serwerowa baza przez lib/db.ts (nie klucz anon), więc cron działa też po odebraniu
+ * praw roli anon. Linki w powiadomieniach prowadzą na ekrany nowego wyglądu.
  */
 import { NextResponse } from "next/server"
-import { supabase } from "@/lib/supabase"
-import { isMatchCancelled } from "@/lib/data"
+import { sql } from "@/lib/db"
 import { sendPushToAll } from "@/lib/push-server"
 
+// "Dziś" liczone w polskiej strefie czasowej, niezależnie od godziny UTC, o której odpala się
+// Vercel Cron (i od zmiany czasu lato/zima).
 function todayInWarsaw(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Warsaw" }).format(new Date())
 }
 
-export async function GET(request: Request) {
-  const authHeader = request.headers.get("authorization")
-  if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-  }
+function autoryzowany(request: Request) {
+  return request.headers.get("authorization") === `Bearer ${process.env.CRON_SECRET}`
+}
 
+const blad = (e: unknown) => NextResponse.json({ error: e instanceof Error ? e.message : String(e) }, { status: 500 })
+
+export async function GET(request: Request) {
+  if (!autoryzowany(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   const todayStr = todayInWarsaw()
 
-  const { data: matches, error } = await supabase
-    .from("matches")
-    .select("id, date, location, max_players, status_id, matches_status(name)")
-    .eq("date", todayStr)
-
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 })
+  type Wiersz = { id: string; miejsce: string | null; sklad: string[] }
+  let mecze: Wiersz[]
+  try {
+    // Skład = pierwszych `pojemność` zapisów według created_at (reszta to rezerwa).
+    mecze = await sql<Wiersz[]>`
+      select m.id, m.location as miejsce,
+        coalesce((
+          select array_agg(r.player_id order by r.created_at)
+          from (
+            select player_id, created_at from match_registrations
+            where match_id = m.id
+            order by created_at
+            limit coalesce(m.capacity, m.max_players, 12)
+          ) r
+        ), '{}') as sklad
+      from matches m left join matches_status s on s.id = m.status_id
+      where m.date = ${todayStr}::date and not (m.status_id is not distinct from 4 or coalesce(s.name ilike '%odwoł%', false))
+    `
+  } catch (e) {
+    return blad(e)
   }
-
-  const todaysMatches = (matches || []).filter((m) => !isMatchCancelled(m))
-
-  if (todaysMatches.length === 0) {
-    return NextResponse.json({ ok: true, matches: 0, sent: 0 })
-  }
-
-  const { data: allRegs } = await supabase
-    .from("match_registrations")
-    .select("match_id, player_id, created_at")
-    .in("match_id", todaysMatches.map((m) => m.id))
-    .order("created_at", { ascending: true })
 
   let totalSent = 0
-  for (const match of todaysMatches) {
-    const capacity = Number(match.max_players || 12)
-    const rosterPlayerIds = (allRegs || [])
-      .filter((r) => r.match_id === match.id)
-      .slice(0, capacity)
-      .map((r) => r.player_id)
-
-    if (rosterPlayerIds.length === 0) continue
-
+  for (const m of mecze) {
+    if (m.sklad.length === 0) continue
     const { sent } = await sendPushToAll({
       title: "Zagłosuj na MVP dzisiejszego meczu! 🏆",
-      body: match.location ? `Kto błyszczał dziś w ${match.location}? Oddaj głos.` : "Kto dziś błyszczał? Oddaj głos.",
-      url: `/?match=${match.id}`,
-      onlyPlayerIds: rosterPlayerIds
+      body: m.miejsce ? `Kto błyszczał dziś w ${m.miejsce}? Oddaj głos.` : "Kto dziś błyszczał? Oddaj głos.",
+      url: `/pulpit?mecz=${m.id}`,
+      onlyPlayerIds: m.sklad,
     })
     totalSent += sent
   }
 
-  return NextResponse.json({ ok: true, matches: todaysMatches.length, sent: totalSent })
+  return NextResponse.json({ ok: true, matches: mecze.length, sent: totalSent })
 }
