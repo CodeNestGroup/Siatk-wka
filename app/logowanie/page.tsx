@@ -7,6 +7,7 @@
  * Robi: wysyła e-mail i hasło do POST /api/auth/logowanie; serwer ustawia ciasteczko sesji
  * httpOnly, a strona przechodzi pod adres z ?dalej=… (domyślnie /pulpit — zakładka „Mecze”).
  * Zalogowanego od razu przekierowuje dalej.
+ * Pod formularzem: InstalacjaAppki (link do .apk na Androida albo instrukcja PWA na iOS).
  * Używany przez: AppShell („Zaloguj się”), wylogowanie (components/vm/use-sesja.ts).
  * Uwagi:
  * - Stary ekran /login zostaje, dopóki stare ekrany działają — obie sesje są niezależne.
@@ -21,6 +22,7 @@ import { ArrowRight, CircleAlert } from "lucide-react"
 import { AnimacjaBoiska } from "@/components/vm/animacja-boiska"
 import { EscoLogo } from "@/components/vm/esco-logo"
 import { RamaGoscia } from "@/components/vm/rama-goscia"
+import { InstalacjaAppki } from "@/components/vm/instalacja-appki"
 
 const DOMYSLNIE_DALEJ = "/pulpit"
 const POPRAWNY_MAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
@@ -176,6 +178,7 @@ export default function LogowaniePage() {
           <p className="mut" style={{ margin: 0, fontSize: 15 }}>
             Nie masz konta? <a className="lk" href="/login">Załóż konto</a>
           </p>
+          <InstalacjaAppki />
         </section>
 
         <AnimacjaBoiska />
