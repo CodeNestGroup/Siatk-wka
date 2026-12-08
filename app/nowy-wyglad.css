@@ -1365,6 +1365,45 @@
   .vm .absf>*{flex:1 1 100%;justify-content:center}
 }
 
+/* ───────── Rejestracja: scena „Jak to działa” (components/vm/jak-to-dziala.tsx) ───────── */
+.vm .jtd{width:100%;max-width:560px;display:flex;flex-direction:column;gap:28px;color:#fff}
+.vm .stage.gst svg.jtd-boisko{width:100%;height:auto;max-height:300px;color:rgba(255,255,255,.55);overflow:visible}
+.vm .jtd-glowa{fill:rgba(255,255,255,.55)}
+.vm .jtd-linie path{stroke-dasharray:1;stroke-dashoffset:1;animation:jtdRys 1.4s cubic-bezier(.4,0,.2,1) forwards}
+.vm .jtd-linie path:nth-child(n+3){animation-delay:.35s}
+.vm .jtd-linie path:nth-child(n+6){animation-delay:.7s}
+.vm .jtd-x{animation:jtdX 2.4s linear infinite alternate}
+/* Pionowo: z góry w dół z przyspieszeniem; -1.2s = start na dole, przy rękach zawodnika. */
+.vm .jtd-y{animation:jtdY 1.2s cubic-bezier(.45,0,1,.6) -1.2s infinite alternate}
+.vm .jtd-obrot{transform-box:fill-box;transform-origin:center;animation:jtdObr 1.6s linear infinite}
+.vm .jtd-cien{fill:rgba(0,0,0,.45);transform-box:fill-box;transform-origin:center;animation:jtdCien 1.2s cubic-bezier(.45,0,1,.6) -1.2s infinite alternate}
+@keyframes jtdRys{to{stroke-dashoffset:0}}
+@keyframes jtdX{from{transform:translateX(0)}to{transform:translateX(400px)}}
+@keyframes jtdY{from{transform:translateY(0)}to{transform:translateY(185px)}}
+@keyframes jtdObr{to{transform:rotate(360deg)}}
+@keyframes jtdCien{from{transform:scale(.35);opacity:.4}to{transform:scale(1);opacity:1}}
+.vm .jtd-tx{display:flex;flex-direction:column;gap:12px}
+.vm .jtd-lbl{font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:#FFD12A}
+.vm .jtd-h{margin:0;font:400 30px/1.1 var(--vm-display);letter-spacing:-.02em;color:#fff}
+.vm .jtd-kroki{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:10px}
+.vm .jtd-kroki li{display:grid;grid-template-columns:34px minmax(0,1fr);gap:14px;align-items:center;padding:12px 14px;border-radius:14px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);transition:background .3s,border-color .3s}
+.vm .jtd-kroki li.on{background:rgba(255,255,255,.1);border-color:rgba(255,209,42,.5)}
+.vm .jtd-kroki b{display:block;font-weight:600;font-size:15px}
+.vm .jtd-kroki small{display:block;font-size:13px;line-height:1.35;color:rgba(255,255,255,.7)}
+.vm .jtd-nr{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font:600 14px/1 Inter,system-ui,sans-serif;border:1.5px solid rgba(255,255,255,.35)}
+.vm .jtd-kroki li.on .jtd-nr{background:#FFD12A;border-color:#FFD12A;color:#0A1240}
+.vm .jtd-kroki li.ok .jtd-nr{background:#4DB58B;border-color:#4DB58B;color:#fff}
+.vm .stage.gst .jtd-nr svg{width:18px;height:18px;max-height:none}
+@media (max-width:900px){
+  .vm .jtd{gap:16px}
+  .vm .stage.gst svg.jtd-boisko{max-height:170px}
+  .vm .jtd-h{font-size:24px}
+}
+@media (prefers-reduced-motion:reduce){
+  .vm .jtd-linie path{animation:none;stroke-dashoffset:0}
+  .vm .jtd-x,.vm .jtd-y,.vm .jtd-obrot,.vm .jtd-cien{animation:none}
+}
+
 @media (prefers-reduced-motion: reduce) {
   .vm *, .vm *::before, .vm *::after { animation: none !important; transition: none !important; }
 }
