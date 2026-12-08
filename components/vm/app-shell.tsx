@@ -6,7 +6,8 @@
  * Co to jest: wspólna obudowa każdego przepisanego ekranu. Daje element `.vm` (tokeny
  * i klasy z app/nowy-wyglad.css), tło z rysunkiem hali, stały nagłówek z logo ESCO,
  * zakładkami (Mecze, Zawodnicy, Ogłoszenia, Finanse, Statystyki), wyszukiwarką i menu konta,
- * a na telefonie dolny pasek zakładek zamiast zakładek w nagłówku.
+ * a na telefonie dolny pasek zakładek zamiast zakładek w nagłówku. Pod nagłówkiem Siec (siec.tsx):
+ * pasek „Brak internetu” i odświeżanie pamięci zakładek po zapisie.
  * Eksportuje: AppShell, typ WynikWyszukiwania.
  * Props: `children` (treść ekranu), `aktywna` (wymuszenie zakładki; domyślnie z adresu),
  * `tryb` ("admin" = zakładki panelu admina z ZAKLADKI_ADMIN), `szukaj` (funkcja dająca wyniki z danych ekranu — łączone z zawodnikami z /api/szukaj i listą
@@ -26,6 +27,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
+import { Siec } from "./siec"
 import { ArrowRight, BarChart3, CalendarDays, CreditCard, LayoutDashboard, LogOut, Megaphone, Search, Settings2, Trophy, User, Users, Wallet, X, type LucideIcon } from "lucide-react"
 import { EscoLogo } from "./esco-logo"
 import { Awatar, ToastProvider, useBlokadaPrzewijania } from "./ui"
@@ -451,6 +453,7 @@ export function AppShell({
 
         {szukajOtwarte ? <Wyszukiwarka onZamknij={zamknijSzukaj} szukaj={szukaj} admin={admin} /> : null}
 
+        <Siec />
         <main className="vmain">{children}</main>
 
         {/* Jedna zakładka (panel admina na start) nie potrzebuje dolnego paska. */}
