@@ -3,239 +3,299 @@
 /**
  * Piłka 3D (scena obok formularza logowania)
  *
- * Co to jest: zwykła piłka do siatkówki — panele w pasy, szwy, cieniowanie z połyskiem —
- * płynnie obracająca się w 3D nad granatową sceną. Po wejściu na stronę piłka „wskakuje”
- * z szybkim obrotem, który zwalnia; potem lekko podskakuje (cień pod nią rośnie i maleje)
- * i pochyla się za kursorem / palcem.
- * Po kliknięciu „Załóż konto” (link do /rejestracja) piłka przyspiesza i „wlatuje” w ekran
- * (~0,45 s), dopiero potem przechodzimy na rejestrację; tam granatowa scena przechodzi płynnie
- * w scenę rejestracji (przejście między stronami: @view-transition w nowy-wyglad.css).
+ * Co to jest: realistyczna piłka meczowa do siatkówki renderowana w WebGL (three.js):
+ * żółte panele z wijącą się niebieską wstęgą, wgłębione szwy, faktura w dołeczki, materiał
+ * z połyskiem i odbiciami otoczenia. Piłka obraca się, lekko podskakuje nad miękkim cieniem
+ * i pochyla się za kursorem / palcem. Na start „wskakuje” z szybkim, zwalniającym obrotem.
+ * Po kliknięciu „Załóż konto” (link do /rejestracja) przyspiesza i wlatuje w ekran (~0,45 s),
+ * dopiero potem przechodzimy na rejestrację; granatowa scena przechodzi płynnie w scenę
+ * rejestracji (@view-transition w nowy-wyglad.css).
  * Eksportuje: Pilka3D().
  * Używany przez: app/logowanie/page.tsx.
  * Uwagi:
- * - Bez bibliotek 3D: piłkę rysujemy piksel po pikselu na małym buforze (dla każdego piksela
- *   liczymy normalną kuli, obracamy ją do układu piłki, wybieramy kolor panelu i cieniujemy:
- *   rozproszenie + połysk + niebieska poświata krawędzi). Bufor ma maks. 360 px, więc
- *   klatka to ~100 tys. pikseli — płynnie także na telefonie.
- * - Wzór: piłka meczowa z falującymi panelami — w każdej z 6 grup żółte panele i wygięty
- *   w „S” niebieski pas (na 4 ścianach, razem jedna wstęga), lekka faktura w kropeczki; bez logo i napisów. Panele są lekko
- *   „wypukłe” — przyciemnione przy szwach.
- * - Animacja staje, gdy scena jest poza ekranem albo karta jest w tle; dpr ograniczone do 2.
- * - „Ogranicz ruch” w systemie: jedna nieruchoma klatka.
- * - Czysto dekoracyjna (aria-hidden).
+ * - three.js ładujemy dynamicznym importem, więc trafia tylko do paczki logowania.
+ * - Model nie jest plikiem: kula + tekstury liczone raz przy starcie (kolor i mapa normalnych
+ *   z wysokości: szwy jako rowki, panele lekko wypukłe, dołeczki). Wzór bez logo i napisów.
+ *   Na telefonie tekstura 1024×512, na desktopie 2048×1024.
+ * - Światło: otoczenie RoomEnvironment (bez zewnętrznych plików HDR) + ciepłe światło główne
+ *   i niebieska kontra od tyłu, żeby piłka „siedziała” w granatowej scenie.
+ * - Animacja staje, gdy scena jest poza ekranem albo karta jest w tle. „Ogranicz ruch”:
+ *   jedna nieruchoma klatka, bez wlotu przed rejestracją.
+ * - Czysto dekoracyjna (aria-hidden). Bez WebGL scena zostaje po prostu pusta.
  */
 import { useEffect, useRef } from "react"
 
-const ZOLTY = [255, 206, 24]
-const NIEBIESKI = [30, 58, 196]
-const POL_PASA = 0.36 // połowa szerokości niebieskiego pasa (w układzie ściany: -1..1)
-const FALA = 0.32 // jak mocno pas się wygina
-// Światło z lewej-góry-przodu (układ widoku: x w prawo, y w dół, z do patrzącego).
-const L = (() => {
-  const v = [-0.45, -0.6, 0.66]
-  const d = Math.hypot(v[0], v[1], v[2])
-  return v.map((c) => c / d)
-})()
-const H = (() => {
-  const v = [L[0], L[1], L[2] + 1]
-  const d = Math.hypot(v[0], v[1], v[2])
-  return v.map((c) => c / d)
-})()
+const ZOLTY = [255, 200, 0]
+const NIEBIESKI = [24, 56, 178]
+const POL_PASA = 0.36 // połowa szerokości niebieskiej wstęgi (układ ściany: -1..1)
+const FALA = 0.32 // jak mocno wstęga się wygina
+
+// Wzór piłki dla kierunku (x, y, z) na kuli: czy niebieski i odległość od najbliższego szwu.
+function wzor(x: number, y: number, z: number): [boolean, number] {
+  const ax = Math.abs(x)
+  const ay = Math.abs(y)
+  const az = Math.abs(z)
+  let t: number, s: number, m: number, drugi: number, bok: boolean
+  if (ax >= ay && ax >= az) [t, s, m, drugi, bok] = [y / ax, z / ax, ax, Math.max(ay, az), true]
+  else if (ay >= az) [t, s, m, drugi, bok] = [z / ay, x / ay, ay, Math.max(ax, az), false]
+  else [t, s, m, drugi, bok] = [x / az, y / az, az, Math.max(ax, ay), true]
+  const tf = t + FALA * Math.sin(Math.PI * s)
+  const d = Math.min(Math.abs(Math.abs(tf) - POL_PASA), ((m - drugi) / m) * 0.9)
+  return [bok && Math.abs(tf) < POL_PASA, d]
+}
+
+// Tekstura koloru i mapa normalnych w rzucie walcowym (równoprostokątnym) dla SphereGeometry.
+function teksturyPilki(W: number) {
+  const H = W / 2
+  const kolor = new ImageData(W, H)
+  const normalne = new ImageData(W, H)
+  const wys = new Float32Array(W * H)
+  const k = 44 // gęstość dołeczków
+  for (let j = 0; j < H; j++) {
+    const th = ((j + 0.5) / H) * Math.PI
+    const st = Math.sin(th)
+    const y = Math.cos(th)
+    for (let i = 0; i < W; i++) {
+      const ph = ((i + 0.5) / W) * Math.PI * 2
+      const x = -Math.cos(ph) * st
+      const z = Math.sin(ph) * st
+      const [nieb, d] = wzor(x, y, z)
+      const fx = x * k - Math.floor(x * k) - 0.5
+      const fy = y * k - Math.floor(y * k) - 0.5
+      const fz = z * k - Math.floor(z * k) - 0.5
+      const dolek = Math.max(0, 1 - Math.sqrt(fx * fx + fy * fy + fz * fz) / 0.45)
+      const rowek = Math.exp(-((d / 0.016) ** 2))
+      const w = Math.min(1, d / 0.13)
+      const wypuklosc = 1 - (1 - w) * (1 - w)
+      wys[j * W + i] = wypuklosc * 0.55 - rowek * 0.8 - dolek * dolek * 0.22
+      const c = nieb ? NIEBIESKI : ZOLTY
+      const ciemniej = 1 - rowek * 0.55 - (1 - wypuklosc) * 0.08
+      const o = (j * W + i) * 4
+      kolor.data[o] = c[0] * ciemniej
+      kolor.data[o + 1] = c[1] * ciemniej
+      kolor.data[o + 2] = c[2] * ciemniej
+      kolor.data[o + 3] = 255
+    }
+  }
+  const sila = 2.4 * (W / 2048)
+  for (let j = 0; j < H; j++) {
+    const st = Math.max(0.08, Math.sin(((j + 0.5) / H) * Math.PI))
+    const g = Math.max(0, j - 1) * W
+    const dol = Math.min(H - 1, j + 1) * W
+    for (let i = 0; i < W; i++) {
+      const l = wys[j * W + ((i - 1 + W) % W)]
+      const p = wys[j * W + ((i + 1) % W)]
+      const nx = (-(p - l) / 2 / st) * sila * (2048 / W)
+      const ny = ((wys[dol + i] - wys[g + i]) / 2) * sila * (2048 / W)
+      const dl = Math.hypot(nx, ny, 1)
+      const o = (j * W + i) * 4
+      normalne.data[o] = (nx / dl) * 127.5 + 127.5
+      normalne.data[o + 1] = (ny / dl) * 127.5 + 127.5
+      normalne.data[o + 2] = (1 / dl) * 127.5 + 127.5
+      normalne.data[o + 3] = 255
+    }
+  }
+  return { kolor, normalne }
+}
+
+function plotno(obraz: ImageData) {
+  const c = document.createElement("canvas")
+  c.width = obraz.width
+  c.height = obraz.height
+  c.getContext("2d")?.putImageData(obraz, 0, 0)
+  return c
+}
 
 export function Pilka3D() {
   const ref = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => {
     const cv = ref.current
-    const ctx = cv?.getContext("2d")
-    const bufor = document.createElement("canvas")
-    const bctx = bufor.getContext("2d")
-    if (!cv || !ctx || !bctx) return
-    const spokojnie = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false
+    if (!cv) return
+    let zniszczone = false
+    let sprzataj = () => {}
 
-    let w = 0
-    let h = 0
-    let dpr = 1
-    let S = 0
-    let obraz: ImageData | null = null
-    let yaw = 0.5
-    let tilt = -0.42
-    let celTilt = -0.42
-    let yawDod = 0
-    let celYawDod = 0
-    const start = performance.now() - (spokojnie ? 10_000 : 0)
-    let ost = performance.now()
-    let klatka = 0
-    let naEkranie = true
-    let zoomOd = 0 // czas startu „wlotu” przed przejściem na rejestrację (0 = brak)
+    ;(async () => {
+      const THREE = await import("three")
+      const { RoomEnvironment } = await import("three/examples/jsm/environments/RoomEnvironment.js")
+      if (zniszczone) return
+      const spokojnie = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false
 
-    // Rysuje samą piłkę do bufora S×S dla macierzy obrotu m (widok → piłka).
-    const renderujPilke = (m: number[]) => {
-      if (!obraz) return
-      const px = obraz.data
-      const pol = S / 2
-      for (let j = 0; j < S; j++) {
-        const y = (j + 0.5 - pol) / pol
-        for (let i = 0; i < S; i++) {
-          const o = (j * S + i) * 4
-          const x = (i + 0.5 - pol) / pol
-          const r2 = x * x + y * y
-          const d = Math.sqrt(r2)
-          const alfa = Math.min(1, Math.max(0, (1 - d) * pol + 0.5))
-          if (alfa <= 0) {
-            px[o + 3] = 0
-            continue
-          }
-          const nz = Math.sqrt(Math.max(0, 1 - r2))
-          // Normalna w układzie piłki.
-          const bx = m[0] * x + m[1] * y + m[2] * nz
-          const by = m[3] * x + m[4] * y + m[5] * nz
-          const bz = m[6] * x + m[7] * y + m[8] * nz
-          const ax = Math.abs(bx)
-          const ay = Math.abs(by)
-          const az = Math.abs(bz)
-          // t = położenie w poprzek pasa, s = wzdłuż pasa (oba -1..1 w obrębie ściany).
-          let t: number, s: number, mx: number, drugi: number, bok: boolean
-          if (ax >= ay && ax >= az) [t, s, mx, drugi, bok] = [by / ax, bz / ax, ax, Math.max(ay, az), true]
-          else if (ay >= az) [t, s, mx, drugi, bok] = [bz / ay, bx / ay, ay, Math.max(ax, az), false]
-          else [t, s, mx, drugi, bok] = [bx / az, by / az, az, Math.max(ax, ay), true]
-          const tf = t + FALA * Math.sin(Math.PI * s)
-          const dSc = Math.min(Math.abs(Math.abs(tf) - POL_PASA), ((mx - drugi) / mx) * 0.9)
-          // Niebieski pas tylko na 4 ścianach „równika” — razem tworzą jedną wijącą się
-          // wstęgę na żółtej piłce; na biegunach same żółte panele.
-          const baza = bok && Math.abs(tf) < POL_PASA ? NIEBIESKI : ZOLTY
-          // Wypukłość panelu: ciemniej przy szwie (szew to miękkie zagłębienie, nie kreska).
-          const k = Math.min(1, dSc / 0.1)
-          const fakt = 1 + 0.045 * Math.sin(bx * 170) * Math.sin(by * 170) * Math.sin(bz * 170)
-          const wyp = (0.64 + 0.36 * (1 - (1 - k) * (1 - k) * (1 - k))) * fakt
-          const ndl = x * L[0] + y * L[1] + nz * L[2]
-          const swiatlo = (0.32 + 0.78 * Math.max(0, ndl)) * wyp
-          const ndh = Math.max(0, x * H[0] + y * H[1] + nz * H[2])
-          const polysk = Math.pow(ndh, 48) * 200 * wyp + Math.pow(ndh, 8) * 22
-          const brzeg = Math.pow(1 - nz, 3) * 90
-          px[o] = baza[0] * swiatlo + polysk + brzeg * 0.45
-          px[o + 1] = baza[1] * swiatlo + polysk + brzeg * 0.6
-          px[o + 2] = baza[2] * swiatlo + polysk + brzeg
-          px[o + 3] = alfa * 255
+      let renderer: InstanceType<typeof THREE.WebGLRenderer>
+      try {
+        renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, powerPreference: "high-performance" })
+      } catch {
+        return // brak WebGL — zostaje sama granatowa scena
+      }
+      renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1))
+      renderer.outputColorSpace = THREE.SRGBColorSpace
+      renderer.toneMapping = THREE.NeutralToneMapping
+      renderer.toneMappingExposure = 1
+
+      const scena = new THREE.Scene()
+      const pmrem = new THREE.PMREMGenerator(renderer)
+      const otoczenie = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
+      scena.environment = otoczenie
+
+      const kamera = new THREE.PerspectiveCamera(30, 1, 0.1, 50)
+      kamera.position.set(0, 0.25, 6.4)
+      kamera.lookAt(0, 0, 0)
+
+      const glowne = new THREE.DirectionalLight(0xfff1d6, 2.6)
+      glowne.position.set(-3, 4, 5)
+      const kontra = new THREE.DirectionalLight(0x6f8bff, 4)
+      kontra.position.set(3.5, 1.5, -4)
+      scena.add(glowne, kontra, new THREE.AmbientLight(0x2442d6, 0.25))
+
+      const W = Math.min(window.innerWidth, window.innerHeight) < 700 ? 1024 : 2048
+      const { kolor, normalne } = teksturyPilki(W)
+      const mapa = new THREE.CanvasTexture(plotno(kolor))
+      mapa.colorSpace = THREE.SRGBColorSpace
+      mapa.anisotropy = renderer.capabilities.getMaxAnisotropy()
+      const mapaN = new THREE.CanvasTexture(plotno(normalne))
+      mapaN.anisotropy = mapa.anisotropy
+
+      const kula = new THREE.SphereGeometry(1, 128, 96)
+      const material = new THREE.MeshPhysicalMaterial({
+        map: mapa,
+        normalMap: mapaN,
+        normalScale: new THREE.Vector2(1.2, 1.2),
+        roughness: 0.55,
+        clearcoat: 0.25,
+        clearcoatRoughness: 0.35,
+        envMapIntensity: 0.4,
+      })
+      const pilka = new THREE.Mesh(kula, material)
+      const os = new THREE.Group() // pochylenie osi obrotu + reakcja na kursor
+      os.add(pilka)
+      scena.add(os)
+
+      // Miękki cień na „podłodze” (płaszczyzna z gradientem).
+      const cienC = document.createElement("canvas")
+      cienC.width = cienC.height = 128
+      const cctx = cienC.getContext("2d")
+      if (cctx) {
+        const g = cctx.createRadialGradient(64, 64, 0, 64, 64, 64)
+        g.addColorStop(0, "rgba(0,0,0,0.55)")
+        g.addColorStop(1, "rgba(0,0,0,0)")
+        cctx.fillStyle = g
+        cctx.fillRect(0, 0, 128, 128)
+      }
+      const cienTex = new THREE.CanvasTexture(cienC)
+      const cienMat = new THREE.MeshBasicMaterial({ map: cienTex, transparent: true, depthWrite: false })
+      const cienGeo = new THREE.PlaneGeometry(2.6, 2.6)
+      const cien = new THREE.Mesh(cienGeo, cienMat)
+      cien.rotation.x = -Math.PI / 2
+      cien.position.y = -1.45
+      scena.add(cien)
+
+      let tilt = 0
+      let celTilt = 0
+      let skret = 0
+      let celSkret = 0
+      let yaw = 0.4
+      const start = performance.now() - (spokojnie ? 10_000 : 0)
+      let ost = performance.now()
+      let klatka = 0
+      let naEkranie = true
+      let zoomOd = 0
+
+      const rysuj = (teraz: number) => {
+        const dt = Math.min(0.05, (teraz - ost) / 1000)
+        ost = teraz
+        const czas = (teraz - start) / 1000
+        const e0 = Math.min(1, czas / 1.1)
+        const z = zoomOd ? Math.min(1, (teraz - zoomOd) / 450) : 0
+        if (!spokojnie) {
+          yaw += dt * (0.6 + 8 * (1 - e0) ** 2 + 14 * z)
+          const f = Math.min(1, dt * 3)
+          tilt += (celTilt - tilt) * f
+          skret += (celSkret - skret) * f
         }
+        const c1 = 1.70158
+        const wej = 1 + (c1 + 1) * (e0 - 1) ** 3 + c1 * (e0 - 1) ** 2
+        const skok = spokojnie ? 0 : Math.abs(Math.sin(czas * 1.6)) * e0
+        pilka.rotation.y = yaw
+        os.rotation.set(0.32 + tilt, skret, 0.38)
+        os.position.y = 0.1 + skok * 0.32
+        const sk = Math.max(0.001, wej * (1 + 2.4 * z ** 3))
+        os.scale.setScalar(sk)
+        cien.scale.setScalar(Math.max(0.001, (1 - skok * 0.22) * e0))
+        cienMat.opacity = (1 - skok * 0.35) * e0 * (1 - z)
+        cv.style.opacity = String(1 - z * z)
+        renderer.render(scena, kamera)
       }
-      bctx.putImageData(obraz, 0, 0)
-    }
 
-    const rysuj = (teraz: number) => {
-      const dt = Math.min(0.05, (teraz - ost) / 1000)
-      ost = teraz
-      const czas = (teraz - start) / 1000
-      // Wejście: szybki obrót zwalniający do spokojnego tempa + „wskoczenie” piłki.
-      const e0 = Math.min(1, czas / 1.1)
-      const z = zoomOd ? Math.min(1, (teraz - zoomOd) / 450) : 0
-      if (!spokojnie) {
-        yaw += dt * (0.55 + 7 * Math.pow(1 - e0, 2) + 14 * z)
-        const f = Math.min(1, dt * 3)
-        tilt += (celTilt - tilt) * f
-        yawDod += (celYawDod - yawDod) * f
-      }
-      const c1 = 1.70158
-      const wej = 1 + (c1 + 1) * Math.pow(e0 - 1, 3) + c1 * Math.pow(e0 - 1, 2)
-
-      ctx.clearRect(0, 0, w, h)
-      const R = Math.min(w, h) * 0.32
-      const skok = spokojnie ? 0 : Math.abs(Math.sin(czas * 1.6)) * e0
-      const cx = w / 2
-      const cy = h * 0.46 - skok * R * 0.14
-      const Rw = R * wej * (1 + 2.2 * z * z * z)
-
-      const podloga = h * 0.46 + R * 1.25
-      ctx.globalAlpha = (0.32 - skok * 0.12) * e0
-      ctx.fillStyle = "#000"
-      ctx.beginPath()
-      ctx.ellipse(cx, podloga, R * (0.8 - skok * 0.2), R * 0.13, 0, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.globalAlpha = e0
-      const g = ctx.createRadialGradient(cx, cy, R * 0.6, cx, cy, R * 1.8)
-      g.addColorStop(0, "rgba(255,209,42,0.14)")
-      g.addColorStop(1, "rgba(255,209,42,0)")
-      ctx.fillStyle = g
-      ctx.fillRect(0, 0, w, h)
-      ctx.globalAlpha = 1
-
-      // Macierz widok → piłka = (Rx(tilt)·Ry(yaw))ᵀ.
-      const a = yaw + yawDod
-      const ca = Math.cos(a)
-      const sa = Math.sin(a)
-      const ct = Math.cos(tilt)
-      const st = Math.sin(tilt)
-      renderujPilke([ca, -sa * st, -sa * ct, 0, ct, -st, sa, ca * st, ca * ct])
-      ctx.globalAlpha = 1 - z * z
-      if (Rw > 0) ctx.drawImage(bufor, cx - Rw, cy - Rw, Rw * 2, Rw * 2)
-      ctx.globalAlpha = 1
-    }
-
-    const petla = (t: number) => {
-      rysuj(t)
-      klatka = requestAnimationFrame(petla)
-    }
-    const wznow = () => {
-      cancelAnimationFrame(klatka)
-      klatka = 0
-      if (spokojnie) return rysuj(performance.now())
-      if (naEkranie && !document.hidden) {
-        ost = performance.now()
+      const petla = (t: number) => {
+        rysuj(t)
         klatka = requestAnimationFrame(petla)
       }
-    }
-    const rozmiar = () => {
-      const b = cv.getBoundingClientRect()
-      dpr = Math.min(2, window.devicePixelRatio || 1)
-      w = b.width
-      h = b.height
-      cv.width = Math.round(w * dpr)
-      cv.height = Math.round(h * dpr)
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-      ctx.imageSmoothingQuality = "high"
-      S = Math.max(64, Math.min(360, Math.round(Math.min(w, h) * 0.64 * dpr)))
-      bufor.width = S
-      bufor.height = S
-      obraz = bctx.createImageData(S, S)
-      if (spokojnie || !klatka) rysuj(performance.now())
-    }
-    const ruch = (ev: PointerEvent) => {
-      const b = cv.getBoundingClientRect()
-      const nx = Math.max(-1, Math.min(1, ((ev.clientX - b.left) / b.width - 0.5) * 2))
-      const ny = Math.max(-1, Math.min(1, ((ev.clientY - b.top) / b.height - 0.5) * 2))
-      celTilt = -0.42 + ny * 0.45
-      celYawDod = nx * 0.9
-    }
+      const wznow = () => {
+        cancelAnimationFrame(klatka)
+        klatka = 0
+        if (spokojnie) return rysuj(performance.now())
+        if (naEkranie && !document.hidden) {
+          ost = performance.now()
+          klatka = requestAnimationFrame(petla)
+        }
+      }
+      const rozmiar = () => {
+        const b = cv.getBoundingClientRect()
+        if (!b.width || !b.height) return
+        renderer.setSize(b.width, b.height, false)
+        kamera.aspect = b.width / b.height
+        kamera.updateProjectionMatrix()
+        if (spokojnie || !klatka) rysuj(performance.now())
+      }
+      const ruch = (ev: PointerEvent) => {
+        const b = cv.getBoundingClientRect()
+        celSkret = Math.max(-1, Math.min(1, ((ev.clientX - b.left) / b.width - 0.5) * 2)) * 0.5
+        celTilt = Math.max(-1, Math.min(1, ((ev.clientY - b.top) / b.height - 0.5) * 2)) * 0.35
+      }
+      const klik = (ev: MouseEvent) => {
+        const a = (ev.target as Element | null)?.closest?.('a[href="/rejestracja"]') as HTMLAnchorElement | null
+        if (!a || spokojnie || zoomOd || !klatka || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return
+        ev.preventDefault()
+        zoomOd = performance.now()
+        window.setTimeout(() => window.location.assign(a.href), 450)
+      }
 
-    // „Załóż konto”: najpierw wlot piłki, potem zwykłe przejście na /rejestrację.
-    const klik = (ev: MouseEvent) => {
-      const a = (ev.target as Element | null)?.closest?.('a[href="/rejestracja"]') as HTMLAnchorElement | null
-      if (!a || spokojnie || zoomOd || !klatka || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return
-      ev.preventDefault()
-      zoomOd = performance.now()
-      window.setTimeout(() => window.location.assign(a.href), 450)
-    }
-
-    rozmiar()
-    const ro = new ResizeObserver(rozmiar)
-    ro.observe(cv)
-    const io = new IntersectionObserver(([wpis]) => {
-      naEkranie = wpis.isIntersecting
+      rozmiar()
+      const ro = new ResizeObserver(rozmiar)
+      ro.observe(cv)
+      const io = new IntersectionObserver(([wpis]) => {
+        naEkranie = wpis.isIntersecting
+        wznow()
+      })
+      io.observe(cv)
+      document.addEventListener("visibilitychange", wznow)
+      if (!spokojnie) window.addEventListener("pointermove", ruch, { passive: true })
+      document.addEventListener("click", klik)
       wznow()
-    })
-    io.observe(cv)
-    document.addEventListener("visibilitychange", wznow)
-    if (!spokojnie) window.addEventListener("pointermove", ruch, { passive: true })
-    document.addEventListener("click", klik)
-    wznow()
+
+      sprzataj = () => {
+        cancelAnimationFrame(klatka)
+        ro.disconnect()
+        io.disconnect()
+        document.removeEventListener("visibilitychange", wznow)
+        window.removeEventListener("pointermove", ruch)
+        document.removeEventListener("click", klik)
+        kula.dispose()
+        material.dispose()
+        mapa.dispose()
+        mapaN.dispose()
+        cienGeo.dispose()
+        cienMat.dispose()
+        cienTex.dispose()
+        otoczenie.dispose()
+        pmrem.dispose()
+        renderer.dispose()
+      }
+    })()
 
     return () => {
-      cancelAnimationFrame(klatka)
-      ro.disconnect()
-      io.disconnect()
-      document.removeEventListener("visibilitychange", wznow)
-      window.removeEventListener("pointermove", ruch)
-      document.removeEventListener("click", klik)
+      zniszczone = true
+      sprzataj()
     }
   }, [])
 
