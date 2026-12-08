@@ -1365,6 +1365,13 @@
   .vm .absf>*{flex:1 1 100%;justify-content:center}
 }
 
+/* Pełna lista składu (kreator meczu, podsumowanie, edycja meczu): bez grid-template-rows siatka
+   z grid-auto-flow:column wrzucała każdego zawodnika do osobnej kolumny — numery się sklejały,
+   a nazwiska ucinały do jednej litery. Tu układ wierszami: 2 kolumny, na telefonie 1. */
+.vm .rlist.full{grid-auto-flow:row;grid-template-columns:repeat(auto-fill,minmax(min(240px,100%),1fr));max-height:none;overflow:visible}
+.vm .rlist.full .trw{gap:10px}
+.vm .rlist.full .trw.hd{grid-column:1/-1;height:auto;padding-top:8px}
+
 @media (prefers-reduced-motion: reduce) {
   .vm *, .vm *::before, .vm *::after { animation: none !important; transition: none !important; }
 }

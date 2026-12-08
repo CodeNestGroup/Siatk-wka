@@ -180,7 +180,7 @@ export function KreatorMeczu({ w, setW, dane, zajety, onAnuluj, onDodaj }: {
               <div className="pkh"><span className="lbl">Stały skład</span><span className="mut3">{Math.min(staly.length, capN)} w składzie{staly.length > capN ? `, ${staly.length - capN} na rezerwie` : ""}</span></div>
               <div className="rlist full" role="list">
                 {staly.map((id, k) => (
-                  <div role="listitem" className={`trw ${k < capN ? "" : "res"}`} key={id}><span className={`tno ${k < capN ? "" : "res"}`}>{k < capN ? k + 1 : "R" + (k - capN + 1)}</span><span className="trn"><b>{nazwa(id)}</b></span></div>
+                  <div role="listitem" className={`trw ${k < capN ? "" : "res"}`} key={id}><span className={`tno ${k < capN ? "" : "res"}`}>{k < capN ? k + 1 : "R" + (k - capN + 1)}</span><Awatar nazwa={nazwa(id)} rozmiar="sm" /><span className="trn"><b>{nazwa(id)}</b></span></div>
                 ))}
               </div>
               {staly.length === 0 ? <p className="mut3 emp">Stały skład jest pusty — ustaw go na ekranie Zawodnicy albo wybierz „Niestandardowy”.</p> : null}
