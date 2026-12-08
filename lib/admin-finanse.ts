@@ -1,0 +1,140 @@
+/**
+ * Finanse w panelu admina — logika serwerowa nowej wersji appki (/admin/finanse)
+ *
+ * Co to jest: zapytania SQL do ekranu Finanse admina: operacje kasowe (tabela `transactions`),
+ * mecze do rozliczenia, zaległe składki, depozyty zawodników i lista osób do pola „Kto zbierał/płacił”.
+ * Eksportuje: typy KodKategorii/Operacja/DaneFinansowAdmina/PolaOperacji, pobierzDaneFinansowAdmina(),
+ * sprawdzOperacje(body), dodajOperacje, zmienOperacje, usunOperacje, oznaczZaplacone.
+ * Używany przez: app/admin/finanse/page.tsx, app/api/admin/finanse/**.
+ * Uwagi:
+ * - Wywołujący musi wcześniej sprawdzić, że zalogowany jest adminem (guard w page.tsx / wspolne.ts).
+ * - Kwota w `transactions` jest dodatnia, kierunek daje `type` (income/expense); tu zwracamy kwotę ze znakiem.
+ * - Kategorie w bazie to kody (mecz = Składki, hala, sprzet, depozyt, sponsor, inne); nieznany kod → „inne”.
+ *   Etykiety są w ekranie klienckim (komponenty klienckie importują z lib tylko typy).
+ * - Edycja/usunięcie operacji zmienia tylko kasę — nie cofa rozliczenia meczu ani depozytu (decyzja Mateusza).
+ * - „Zapłacone” przy zaległej składce: is_paid = true; jeśli mecz jest już rozliczony, dopisujemy wpływ
+ *   „Składka: …” (kategoria mecz), bo rozliczenie zaksięgowało wcześniej tylko zebraną wtedy gotówkę.
+ * - Mecze i składy z pobierzDaneMeczowAdmina, żeby skład/rezerwa/status liczyły się jak na ekranie Mecze.
+ * - Bez select * z players — kolumna password nie może opuścić bazy. Zapytania po kolei (bez Promise.all).
+ */
+import { sql } from "@/lib/db"
+import { BladZapisu } from "@/lib/mecze"
+import { pobierzDaneMeczowAdmina } from "@/lib/admin-mecze"
+
+const KODY = ["mecz", "hala", "sprzet", "sponsor", "depozyt", "inne"] as const
+export type KodKategorii = (typeof KODY)[number]
+
+export type Operacja = { id: string; data: string /* RRRR-MM-DD */; tytul: string; kwota: number /* ze znakiem */; kat: KodKategorii; kto: string }
+export type DaneFinansowAdmina = {
+  operacje: Operacja[] // od najnowszej
+  doRozliczenia: { id: string; data: string; niezaplacone: number; zebrane: number }[]
+  zalegle: { idMeczu: string; idGracza: string; nazwa: string; data: string; kwota: number; rozliczony: boolean }[]
+  depozyty: { id: string; nazwa: string; saldo: number }[]
+  osoby: { nazwa: string; admin: boolean }[]
+  dzis: string
+}
+export type PolaOperacji = { typ: "in" | "out"; tytul: string; kwota: number; data: string; kat: KodKategorii; kto: string | null }
+
+const dzisWarszawa = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Warsaw" }).format(new Date())
+const dataPl = (iso: string) => iso.split("-").reverse().join(".")
+
+export async function pobierzDaneFinansowAdmina(): Promise<DaneFinansowAdmina> {
+  const ops = await sql<{ id: string; data: string; tytul: string; kwota: number; kat: string; kto: string }[]>`
+    select id::text, to_char(date, 'YYYY-MM-DD') as data, coalesce(title, '') as tytul,
+      (case when type = 'expense' then -1 else 1 end * coalesce(amount, 0))::float8 as kwota,
+      coalesce(category, 'inne') as kat, coalesce(collected_by, '') as kto
+    from transactions order by date desc nulls last, created_at desc nulls last`
+  const { mecze } = await pobierzDaneMeczowAdmina()
+  const depozyty = await sql<{ id: string; nazwa: string; saldo: number }[]>`
+    select b.id::text, coalesce(nullif(trim(p.full_name), ''), p.email, 'Bez nazwy') as nazwa, b.balance::float8 as saldo
+    from player_balances b join players p on p.id = b.id
+    where b.balance > 0 and p.player_status_id = 1
+    order by b.balance desc, nazwa`
+  const osoby = await sql<{ nazwa: string; admin: boolean }[]>`
+    select coalesce(nullif(trim(full_name), ''), email, 'Bez nazwy') as nazwa, coalesce(role_id = 1, false) as admin
+    from players where player_status_id = 1 order by nazwa`
+
+  const doRozliczenia: DaneFinansowAdmina["doRozliczenia"] = []
+  const zalegle: DaneFinansowAdmina["zalegle"] = []
+  for (const m of mecze) {
+    if (m.status !== "due" && m.status !== "done") continue
+    const sklad = m.osoby.slice(0, m.pojemnosc)
+    const nie = m.skladka > 0 ? sklad.filter((o) => !o.zaplacone) : []
+    if (m.status === "due") doRozliczenia.push({ id: m.id, data: m.data, niezaplacone: nie.length, zebrane: sklad.filter((o) => o.zaplacone && !o.zDepozytu).length * m.skladka })
+    for (const o of nie) zalegle.push({ idMeczu: m.id, idGracza: o.id, nazwa: o.nazwa, data: m.data, kwota: m.skladka, rozliczony: m.status === "done" })
+  }
+  doRozliczenia.sort((a, b) => (a.data < b.data ? -1 : 1))
+  zalegle.sort((a, b) => (a.data < b.data ? -1 : a.data > b.data ? 1 : a.nazwa.localeCompare(b.nazwa, "pl")))
+
+  return {
+    operacje: ops.map((o) => ({ ...o, kat: (KODY as readonly string[]).includes(o.kat) ? (o.kat as KodKategorii) : "inne" })),
+    doRozliczenia,
+    zalegle,
+    depozyty,
+    osoby,
+    dzis: dzisWarszawa(),
+  }
+}
+
+export function sprawdzOperacje(b: Record<string, unknown>): PolaOperacji {
+  const typ = b.typ === "in" ? "in" : b.typ === "out" ? "out" : null
+  const tytul = typeof b.tytul === "string" ? b.tytul.trim() : ""
+  const kwota = Math.round(Number(b.kwota) * 100) / 100
+  const data = typeof b.data === "string" ? b.data : ""
+  const kat = (KODY as readonly string[]).includes(String(b.kat)) ? (b.kat as KodKategorii) : null
+  const kto = typeof b.kto === "string" ? b.kto.trim().slice(0, 100) : ""
+  if (!typ) throw new BladZapisu(400, "Wybierz rodzaj operacji: wpływ albo wydatek.")
+  if (!tytul || tytul.length > 120) throw new BladZapisu(400, "Podaj tytuł operacji (do 120 znaków).")
+  if (!(kwota > 0) || kwota > 100000) throw new BladZapisu(400, "Podaj kwotę od 0,01 do 100 000 zł.")
+  if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(data) || Number.isNaN(Date.parse(data + "T12:00:00Z"))) throw new BladZapisu(400, "Podaj poprawną datę.")
+  if (!kat) throw new BladZapisu(400, "Wybierz kategorię.")
+  return { typ, tytul, kwota, data, kat, kto: kto || null }
+}
+
+const typDb = (t: PolaOperacji["typ"]) => (t === "in" ? "income" : "expense")
+
+export async function dodajOperacje(o: PolaOperacji) {
+  const [w] = await sql<{ id: string }[]>`
+    insert into transactions (date, title, type, amount, collected_by, category)
+    values (${o.data}, ${o.tytul}, ${typDb(o.typ)}, ${o.kwota}, ${o.kto}, ${o.kat})
+    returning id::text`
+  return { id: w.id }
+}
+
+export async function zmienOperacje(id: string, o: PolaOperacji) {
+  const w = await sql`
+    update transactions set date = ${o.data}, title = ${o.tytul}, type = ${typDb(o.typ)}, amount = ${o.kwota},
+      collected_by = ${o.kto}, category = ${o.kat}
+    where id::text = ${id} returning id`
+  if (!w.length) throw new BladZapisu(404, "Tej operacji już nie ma.")
+}
+
+export async function usunOperacje(id: string) {
+  const w = await sql`delete from transactions where id::text = ${id} returning id`
+  if (!w.length) throw new BladZapisu(404, "Tej operacji już nie ma.")
+}
+
+export async function oznaczZaplacone(idMeczu: string, idGracza: string, admin: { nazwa: string }) {
+  if (typeof idMeczu !== "string" || typeof idGracza !== "string" || !idMeczu || !idGracza) throw new BladZapisu(400, "Nieprawidłowe dane.")
+  return sql.begin(async (tx) => {
+    const [m] = await tx<{ rozliczony: boolean; skladka: number; data: string }[]>`
+      select coalesce(is_settled, false) as rozliczony, coalesce(price_per_player, 0)::float8 as skladka, to_char(date, 'YYYY-MM-DD') as data
+      from matches where id::text = ${idMeczu} for update`
+    if (!m) throw new BladZapisu(404, "Tego meczu już nie ma.")
+    const r = await tx`
+      update match_registrations set is_paid = true
+      where match_id::text = ${idMeczu} and player_id::text = ${idGracza} and not coalesce(is_paid, false) returning id`
+    if (!r.length) throw new BladZapisu(409, "Ta składka jest już opłacona albo zawodnik nie jest zapisany na mecz.")
+    const [p] = await tx<{ nazwa: string }[]>`
+      select coalesce(nullif(trim(full_name), ''), email, 'Zawodnik') as nazwa from players where id::text = ${idGracza}`
+    const nazwa = p?.nazwa ?? "Zawodnik"
+    let wplyw = 0
+    if (m.rozliczony && m.skladka > 0) {
+      wplyw = m.skladka
+      await tx`
+        insert into transactions (date, title, type, amount, collected_by, category)
+        values ((now() at time zone 'Europe/Warsaw')::date, ${"Składka: " + nazwa + " (mecz " + dataPl(m.data) + ")"}, 'income', ${wplyw}, ${admin.nazwa}, 'mecz')`
+    }
+    return { nazwa, wplyw }
+  })
+}

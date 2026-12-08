@@ -8,7 +8,7 @@
  * eksportem CSV, formularzem „Dodaj zawodnika” i kartą zawodnika (karta-zawodnika.tsx);
  * 1:1 z prototypu Claude Design (Admin, zakładka „Zawodnicy”).
  * Eksportuje: ZawodnicyAdminaEkran. Props: `poczatkowe` (DaneZawodnikowAdmina z
- * lib/admin-zawodnicy.ts), `widok` (on/off/pend z adresu strony).
+ * lib/admin-zawodnicy.ts), `widok` (on/off/pend z adresu strony), `zawodnik` (id — od razu otwiera jego kartę, link z Finansów admina).
  * Używany przez: app/admin/zawodnicy/page.tsx.
  * Uwagi:
  * - Każda zmiana idzie przez okno potwierdzenia (OknoPotwierdzenia z ekranu Mecze), hasło
@@ -53,13 +53,13 @@ export function OknoHasla({ dane, onZamknij }: { dane: { kto: string; haslo: str
   )
 }
 
-export function ZawodnicyAdminaEkran({ poczatkowe, widok: widokStart }: { poczatkowe: DaneZawodnikowAdmina; widok: string }) {
+export function ZawodnicyAdminaEkran({ poczatkowe, widok: widokStart, zawodnik = "" }: { poczatkowe: DaneZawodnikowAdmina; widok: string; zawodnik?: string }) {
   const router = useRouter()
   const pokaz = useToast()
   const [dane, setDane] = useState(poczatkowe)
   const [widok, setWidok] = useState<Widok>(widokStart === "off" || widokStart === "pend" ? widokStart : "on")
   const [q, setQ] = useState("")
-  const [karta, setKarta] = useState<string | null>(null)
+  const [karta, setKarta] = useState<string | null>(() => (poczatkowe.zawodnicy.some((z) => z.id === zawodnik) ? zawodnik : null))
   const [okno, setOkno] = useState<Potwierdzenie | null>(null)
   const [haslo, setHaslo] = useState<{ kto: string; haslo: string } | null>(null)
   const [np, setNp] = useState({ n: "", mail: "", tel: "" })

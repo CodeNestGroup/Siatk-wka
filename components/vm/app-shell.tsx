@@ -32,7 +32,7 @@ import { Awatar, ToastProvider, useBlokadaPrzewijania } from "./ui"
 import { czyAdmin, nazwaGracza, useSesja, type SesjaGracza } from "./use-sesja"
 import { fuzzySearchMatch, normalizeSearchText } from "@/lib/utils"
 
-type KluczZakladki = "mecze" | "zawodnicy" | "ogloszenia" | "finanse" | "statystyki" | "admin" | "admin-mecze" | "admin-zawodnicy" | "admin-ogloszenia"
+type KluczZakladki = "mecze" | "zawodnicy" | "ogloszenia" | "finanse" | "statystyki" | "admin" | "admin-mecze" | "admin-zawodnicy" | "admin-ogloszenia" | "admin-finanse"
 
 /** Klucz localStorage i zdarzenie przełącznika „Grafika hali w tle” (Ustawienia → Wygląd). Wygoda jednej przeglądarki, jak motyw. */
 export const KLUCZ_TLA = "vm_tlo"
@@ -52,6 +52,7 @@ const ZAKLADKI_ADMIN: typeof ZAKLADKI = [
   { k: "admin-mecze", l: "Mecze", href: "/admin/mecze", ikona: CalendarDays },
   { k: "admin-zawodnicy", l: "Zawodnicy", href: "/admin/zawodnicy", ikona: Users },
   { k: "admin-ogloszenia", l: "Ogłoszenia", href: "/admin/ogloszenia", ikona: Megaphone },
+  { k: "admin-finanse", l: "Finanse", href: "/admin/finanse", ikona: Wallet },
 ]
 
 function zakladkaZAdresu(sciezka: string, lista: typeof ZAKLADKI): KluczZakladki | null {

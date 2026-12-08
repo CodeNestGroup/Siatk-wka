@@ -4,7 +4,7 @@
  * Co to jest: strona serwerowa z guardem — bez sesji przekierowuje na /logowanie, zawodnika
  * bez uprawnień admina na /pulpit. Dane ekranu liczy od razu na serwerze.
  * Robi: pobierzZalogowanego → pobierzDaneZawodnikowAdmina + pobierzLicznikiAdmina → <AppShell tryb="admin"><ZawodnicyAdminaEkran/></AppShell>.
- * Parametry adresu: `widok` (on/off/pend) — widżet „Konta do akceptacji” na pulpicie otwiera `pend`.
+ * Parametry adresu: `widok` (on/off/pend) — widżet „Konta do akceptacji” na pulpicie otwiera `pend`; `zawodnik` (id) otwiera kartę zawodnika — link z „Depozytów” w Finansach admina.
  * Używany przez: zakładkę „Zawodnicy” w AppShell (tryb admin), pulpit admina.
  */
 import { redirect } from "next/navigation"
@@ -24,10 +24,11 @@ export default async function AdminZawodnicyPage({ searchParams }: { searchParam
   const liczniki = await pobierzLicznikiAdmina()
   const sp = await searchParams
   const widok = Array.isArray(sp.widok) ? sp.widok[0] : sp.widok
+  const zawodnik = Array.isArray(sp.zawodnik) ? sp.zawodnik[0] : sp.zawodnik
 
   return (
     <AppShell tryb="admin" licznikRozliczen={liczniki.rozliczenia} licznikAkceptacji={liczniki.akceptacje}>
-      <ZawodnicyAdminaEkran poczatkowe={dane} widok={widok ?? ""} />
+      <ZawodnicyAdminaEkran poczatkowe={dane} widok={widok ?? ""} zawodnik={zawodnik ?? ""} />
     </AppShell>
   )
 }
