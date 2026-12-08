@@ -8,7 +8,7 @@
  * eksportem CSV, formularzem „Dodaj zawodnika” i kartą zawodnika (karta-zawodnika.tsx);
  * 1:1 z prototypu Claude Design (Admin, zakładka „Zawodnicy”).
  * Eksportuje: ZawodnicyAdminaEkran. Props: `poczatkowe` (DaneZawodnikowAdmina z
- * lib/admin-zawodnicy.ts), `widok` (on/off/pend z adresu strony), `zawodnik` (id — od razu otwiera jego kartę, link z Finansów admina).
+ * lib/admin-zawodnicy.ts), `widok` (on/off/pend z adresu strony), `zawodnik` (id — od razu otwiera jego kartę, link z Finansów admina i z wyszukiwarki).
  * Używany przez: app/admin/zawodnicy/page.tsx.
  * Uwagi:
  * - Każda zmiana idzie przez okno potwierdzenia (OknoPotwierdzenia z ekranu Mecze), hasło
@@ -17,7 +17,7 @@
  *   w edycji karty (Konto → Kolejka powołań). Usuwania zawodników też jeszcze nie ma.
  * - Po zapisie API odsyła świeże dane, a router.refresh() odświeża licznik przy zakładce.
  */
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { Check, Download, Plus, Search } from "lucide-react"
 import { Awatar, PrzyciskGlowny, useBlokadaPrzewijania, useToast } from "@/components/vm/ui"
@@ -60,6 +60,8 @@ export function ZawodnicyAdminaEkran({ poczatkowe, widok: widokStart, zawodnik =
   const [widok, setWidok] = useState<Widok>(widokStart === "off" || widokStart === "pend" ? widokStart : "on")
   const [q, setQ] = useState("")
   const [karta, setKarta] = useState<string | null>(() => (poczatkowe.zawodnicy.some((z) => z.id === zawodnik) ? zawodnik : null))
+  // Wynik z wyszukiwarki (Ctrl+K) na tym samym ekranie zmienia tylko ?zawodnik= — useState wyżej by tego nie zauważył.
+  useEffect(() => { if (zawodnik && poczatkowe.zawodnicy.some((z) => z.id === zawodnik)) setKarta(zawodnik) }, [zawodnik]) // eslint-disable-line react-hooks/exhaustive-deps
   const [okno, setOkno] = useState<Potwierdzenie | null>(null)
   const [haslo, setHaslo] = useState<{ kto: string; haslo: string } | null>(null)
   const [np, setNp] = useState({ n: "", mail: "", tel: "" })
