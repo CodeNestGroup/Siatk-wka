@@ -109,7 +109,7 @@ export default function RejestracjaPage() {
   }
 
   return (
-    <RamaGoscia>
+    <RamaGoscia bezNaglowka>
       <main className="gmain">
         <section className="card gkarta" aria-labelledby="rej-tytul">
           <span className="glogo"><EscoLogo /></span>
