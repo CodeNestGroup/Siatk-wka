@@ -10,9 +10,12 @@
  * Uwagi: wydzielone z app/api/push/send/route.ts, żeby cron mógł wysyłać powiadomienia
  * bez robienia HTTP-fetcha do samego siebie (nie ma tam żądania przeglądarki, więc nie
  * ma naturalnego "origin" do zbudowania pełnego URL-a) — to zwykła funkcja w procesie.
+ * - Subskrypcje czytamy i kasujemy przez postgres.js (lib/db.ts), nie kluczem anon — klucz anon nie ma
+ *   już dostępu do `push_subscriptions` (supabase/zabezpiecz-anon-players-push.sql), bo wyciekłyby
+ *   endpointy i klucze wszystkich urządzeń.
  */
 import webpush from "web-push"
-import { supabase } from "@/lib/supabase"
+import { sql } from "@/lib/db"
 
 webpush.setVapidDetails(
   process.env.VAPID_SUBJECT!,
@@ -27,12 +30,16 @@ export async function sendPushToAll(payload: {
   excludePlayerId?: string
   onlyPlayerIds?: string[]
 }): Promise<{ sent: number }> {
-  let query = supabase.from("push_subscriptions").select("*")
-  if (payload.excludePlayerId) query = query.neq("player_id", payload.excludePlayerId)
-  if (payload.onlyPlayerIds) query = query.in("player_id", payload.onlyPlayerIds)
-  const { data: subscriptions, error } = await query
-
-  if (error || !subscriptions) return { sent: 0 }
+  let subscriptions: { endpoint: string; p256dh: string; auth: string }[]
+  try {
+    subscriptions = await sql<{ endpoint: string; p256dh: string; auth: string }[]>`
+      select endpoint, p256dh, auth from push_subscriptions
+      where (${payload.excludePlayerId ?? null}::uuid is null or player_id is distinct from ${payload.excludePlayerId ?? null}::uuid)
+        and (${payload.onlyPlayerIds ?? null}::uuid[] is null or player_id = any(${payload.onlyPlayerIds ?? null}::uuid[]))`
+  } catch (e) {
+    console.error("[push-server]", e instanceof Error ? e.message : e)
+    return { sent: 0 }
+  }
 
   const message = JSON.stringify({ title: payload.title, body: payload.body, url: payload.url || "/" })
   const expiredEndpoints: string[] = []
@@ -53,7 +60,7 @@ export async function sendPushToAll(payload: {
   )
 
   if (expiredEndpoints.length > 0) {
-    await supabase.from("push_subscriptions").delete().in("endpoint", expiredEndpoints)
+    await sql`delete from push_subscriptions where endpoint = any(${expiredEndpoints}::text[])`.catch(() => {})
   }
 
   return { sent: subscriptions.length - expiredEndpoints.length }
