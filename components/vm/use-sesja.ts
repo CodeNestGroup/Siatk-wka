@@ -9,7 +9,8 @@
  * Eksportuje: typ SesjaGracza, useSesja() → { gracz, wczytano, wyloguj, odswiez }, nazwaGracza,
  * inicjaly, czyAdmin.
  * Używany przez: components/vm/app-shell.tsx (menu konta), nowe ekrany.
- * Uwagi: `wczytano` odróżnia „jeszcze nie sprawdzono” od „brak sesji”,
+ * Uwagi: dane sesji są pamiętane w module między stronami (patrz pamiecSesji). `wczytano` odróżnia
+ * „jeszcze nie sprawdzono” od „brak sesji”,
  * żeby nie przekierowywać na logowanie przy pierwszym renderze.
  */
 import { useCallback, useEffect, useState } from "react"
@@ -50,10 +51,19 @@ export function czyAdmin(g: SesjaGracza | null | undefined): boolean {
 /** Zdarzenie okna: „dane zalogowanego się zmieniły” — wysyła je ekran Ustawień po zapisie profilu. */
 export const ZDARZENIE_SESJI = "vm-sesja"
 
+// Pamięć sesji w module: AppShell montuje się od nowa na każdej stronie, więc bez niej nagłówek
+// przez chwilę był pusty (czekał na /api/auth/ja). Teraz od razu pokazuje ostatnie dane,
+// a /api/auth/ja odświeża je w tle. undefined = jeszcze nic nie wczytano w tej karcie.
+let pamiecSesji: SesjaGracza | null | undefined
+
 export function useSesja() {
   const router = useRouter()
-  const [gracz, setGracz] = useState<SesjaGracza | null>(null)
-  const [wczytano, setWczytano] = useState(false)
+  const [gracz, setGraczStan] = useState<SesjaGracza | null>(pamiecSesji ?? null)
+  const [wczytano, setWczytano] = useState(pamiecSesji !== undefined)
+  const setGracz = useCallback((g: SesjaGracza | null) => {
+    pamiecSesji = g
+    setGraczStan(g)
+  }, [])
 
   const odswiez = useCallback(async () => {
     try {
@@ -65,7 +75,7 @@ export function useSesja() {
     } finally {
       setWczytano(true)
     }
-  }, [])
+  }, [setGracz])
 
   useEffect(() => {
     void odswiez()
@@ -84,7 +94,7 @@ export function useSesja() {
     setGracz(null)
     router.push("/logowanie")
     router.refresh()
-  }, [router])
+  }, [router, setGracz])
 
   return { gracz, wczytano, wyloguj, odswiez }
 }
