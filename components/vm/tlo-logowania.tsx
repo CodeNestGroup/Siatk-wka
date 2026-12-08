@@ -8,7 +8,8 @@
  * a obok karty logowania hasło „Do zobaczenia na boisku.”.
  * Eksportuje: TloLogowania() — warstwa tła (wkładana do .glog), HasloLogowania() — tekst
  * po prawej stronie formularza.
- * Używany przez: app/logowanie/page.tsx.
+ * Używany przez: app/logowanie/page.tsx, app/rejestracja/page.tsx (tam bez HasloLogowania —
+ *   po prawej są kroki z components/vm/jak-to-dziala.tsx).
  * Uwagi:
  * - Najpierw zawsze widać klatkę z filmu (public/img/hala-logowanie.webp, ~35 KB) jako obraz.
  *   Film dociągamy dopiero po wyświetleniu strony i tylko na szerokim ekranie (> 900 px),

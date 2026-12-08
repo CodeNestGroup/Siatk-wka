@@ -7,7 +7,8 @@
  * telefon opcjonalnie, hasło ×2). Wysyła dane do POST /api/auth/rejestracja; konto czeka na
  * akceptację admina, więc po sukcesie pokazujemy komunikat i link do logowania (bez sesji).
  * Używany przez: link „Załóż konto” na /logowanie.
- * Obok formularza: JakToDziala (animowane boisko i trzy kroki do pierwszego meczu).
+ * Tło: film z hali jak na logowaniu (TloLogowania), bez górnego paska; karta jak matowe szkło.
+ * Obok formularza: JakToDziala (trzy kroki do pierwszego meczu, biały tekst na filmie).
  * Uwagi:
  * - Reguły hasła z lib/reguly-hasla.ts (te same sprawdza serwer), lista odhacza się na żywo.
  * - Pole „strona” to pułapka na boty: schowane poza ekranem, bez tabulacji i dla czytników
@@ -18,6 +19,7 @@ import { ArrowRight, Check, CircleAlert, CircleCheck } from "lucide-react"
 import { EscoLogo } from "@/components/vm/esco-logo"
 import { JakToDziala } from "@/components/vm/jak-to-dziala"
 import { RamaGoscia } from "@/components/vm/rama-goscia"
+import { TloLogowania } from "@/components/vm/tlo-logowania"
 import { MAIL, BLAD_MAILA, REGULY_HASLA } from "@/lib/reguly-hasla"
 
 const TELEFON = /^\+?[\d\s-]{7,20}$/
@@ -109,7 +111,9 @@ export default function RejestracjaPage() {
   }
 
   return (
-    <RamaGoscia>
+    <RamaGoscia bezNaglowka>
+      <div className="glog">
+      <TloLogowania />
       <main className="gmain">
         <section className="card gkarta" aria-labelledby="rej-tytul">
           <span className="glogo"><EscoLogo /></span>
@@ -210,6 +214,7 @@ export default function RejestracjaPage() {
         </section>
         <JakToDziala gotowe={gotowe} />
       </main>
+      </div>
     </RamaGoscia>
   )
 }

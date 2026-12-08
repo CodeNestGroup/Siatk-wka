@@ -9,7 +9,7 @@
  * Eksportuje: RamaGoscia({ children, prawa?, bezNaglowka? }).
  * Używany przez: app/logowanie/page.tsx.
  * Uwagi: daje klasę `vm` (tokeny i motyw) i ToastProvider, tak jak AppShell.
- * bezNaglowka — logowanie ma film w tle od samej góry ekranu, a logo jest w karcie.
+ * bezNaglowka — logowanie i rejestracja mają film w tle od samej góry ekranu, a logo jest w karcie.
  */
 import type { ReactNode } from "react"
 import { EscoLogo } from "./esco-logo"
