@@ -6,6 +6,8 @@
  * Co to jest: prawdziwe zdjęcie piłki do siatkówki (public/img/pilka-logowanie.webp, wycięte
  * z tła, bez napisów) ożywione CSS-em: piłka kręci się jak przy rotacji w locie, podskakuje
  * nad miękkim cieniem i lekko pochyla się za kursorem / palcem. Na start „wskakuje” z obrotem.
+ * Stoi na białym tle strony, bez granatowej ramki (jak zdjęcie produktu); na telefonie
+ * (≤ 900 px) scena jest ukryta — zostaje sam formularz.
  * Po kliknięciu „Załóż konto” (link do /rejestracja) piłka wlatuje w ekran (~0,45 s), dopiero
  * potem przechodzimy na rejestrację (scena przechodzi płynnie dzięki @view-transition).
  * Eksportuje: Pilka3D().
@@ -68,7 +70,7 @@ export function Pilka3D() {
   }, [])
 
   return (
-    <div className="stage gst" aria-hidden="true">
+    <div className="stage gst pz-scena" aria-hidden="true">
       <div ref={ref} className="pz">
         <div className="pz-skok">
           <div className="pz-kula">

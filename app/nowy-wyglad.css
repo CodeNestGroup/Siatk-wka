@@ -1400,13 +1400,14 @@
 /* Logowanie: zdjęcie piłki ożywione CSS-em (components/vm/pilka-3d.tsx).
    .pz = pochylenie za kursorem (--rx/--ry z JS), .pz-skok = podskok, .pz-obrot = obrót zdjęcia,
    .pz-swiatlo = nieruchomy blask i cień brzegu (żeby światło nie obracało się z piłką). */
-.vm .stage.gst .pz{position:relative;width:min(62%,400px);aspect-ratio:1/1;margin:0 auto 6%;transform:perspective(900px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .5s cubic-bezier(.2,.8,.2,1),opacity .45s ease-in}
-.vm .stage.gst .pz::before{content:"";position:absolute;inset:-35%;background:radial-gradient(closest-side,rgba(255,209,42,.2),rgba(255,209,42,.07) 55%,transparent);pointer-events:none}
+.vm .stage.gst.pz-scena{background:none;border:0;box-shadow:none;border-radius:0;overflow:visible}
+.vm .stage.gst .pz{position:relative;width:min(70%,460px);aspect-ratio:1/1;margin:0 auto 6%;transform:perspective(900px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .5s cubic-bezier(.2,.8,.2,1),opacity .45s ease-in}
+.vm .stage.gst .pz::before{content:"";position:absolute;inset:-35%;background:radial-gradient(closest-side,rgba(255,209,42,.16),rgba(255,209,42,.05) 55%,transparent);pointer-events:none}
 .vm .pz-skok{position:relative;width:100%;height:100%;animation:pz-skok 1.9s infinite}
 .vm .pz-kula{position:relative;width:100%;height:100%;border-radius:50%;overflow:hidden;clip-path:circle(49.6%);animation:pz-wejscie 1.1s cubic-bezier(.34,1.56,.64,1) both;box-shadow:0 0 0 1px rgba(10,18,64,.25)}
 .vm .pz-obrot{display:block;width:100%;height:100%;animation:pz-obrot 11s linear infinite}
 .vm .pz-swiatlo{position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 33% 27%,rgba(255,255,255,.34),rgba(255,255,255,0) 32%),radial-gradient(circle at 46% 42%,transparent 55%,rgba(8,14,60,.38) 100%);box-shadow:inset -14px -20px 36px rgba(8,14,60,.35),inset 0 0 0 2px rgba(111,139,255,.18)}
-.vm .pz-cien{position:absolute;left:18%;right:18%;bottom:-13%;height:9%;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.5),transparent);animation:pz-cien 1.9s infinite}
+.vm .pz-cien{position:absolute;left:18%;right:18%;bottom:-13%;height:9%;border-radius:50%;background:radial-gradient(closest-side,rgba(10,18,64,.32),transparent);animation:pz-cien 1.9s infinite}
 .vm .pz.pz-wlot{transform:perspective(900px) scale(2.6);opacity:0}
 .vm .pz.pz-wlot .pz-obrot{animation-duration:.9s}
 .vm .pz.pz-stop *{animation-play-state:paused}
@@ -1414,7 +1415,7 @@
 @keyframes pz-cien{0%,100%{transform:scale(1);opacity:1;animation-timing-function:cubic-bezier(.3,.6,.5,1)}50%{transform:scale(.78);opacity:.55;animation-timing-function:cubic-bezier(.5,0,.7,.4)}}
 @keyframes pz-obrot{to{transform:rotate(360deg)}}
 @keyframes pz-wejscie{from{transform:scale(.4) rotate(-200deg);opacity:0}to{transform:none;opacity:1}}
-@media (max-width:900px){.vm .stage.gst .pz{width:min(58%,260px);margin:28px auto 44px}}
+@media (max-width:900px){.vm .stage.gst.pz-scena{display:none}}
 @media (prefers-reduced-motion:reduce){.vm .pz *{animation:none!important}.vm .stage.gst .pz{transition:none}}
 /* Przejście logowanie → rejestracja: granatowa scena płynnie zmienia się w scenę rejestracji
    (cross-document View Transitions; starsze przeglądarki po prostu przechodzą bez animacji). */
