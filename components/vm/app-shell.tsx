@@ -9,7 +9,7 @@
  * a na telefonie dolny pasek zakładek zamiast zakładek w nagłówku.
  * Eksportuje: AppShell, typ WynikWyszukiwania.
  * Props: `children` (treść ekranu), `aktywna` (wymuszenie zakładki; domyślnie z adresu),
- * `tryb` ("admin" = zakładki panelu admina z ZAKLADKI_ADMIN), `szukaj` (funkcja dająca wyniki z danych ekranu, np. mecze i zawodnicy — łączone z listą
+ * `tryb` ("admin" = zakładki panelu admina z ZAKLADKI_ADMIN), `szukaj` (funkcja dająca wyniki z danych ekranu — łączone z zawodnikami z /api/szukaj i listą
  * sekcji), `licznikOgloszen` (liczba nowych ogłoszeń przy zakładce), `licznikRozliczen` (mecze do
  * rozliczenia przy zakładce „Mecze” admina, klasa .cnt), `licznikAkceptacji` (konta do akceptacji przy zakładce „Zawodnicy” admina), `gracz` (tylko dla
  * strony podglądu — zastępuje sesję z localStorage), `tlo` (rysunek hali, domyślnie włączony;
@@ -120,11 +120,36 @@ function Podswietlenie({ tekst, zapytanie }: { tekst: string; zapytanie: string 
   )
 }
 
-function Wyszukiwarka({ onZamknij, szukaj }: { onZamknij: () => void; szukaj?: (q: string) => WynikWyszukiwania[] }) {
+// Zawodnicy z /api/szukaj — wczytywani przy pierwszym otwarciu okna i trzymani do przeładowania strony.
+// Bez tego wyszukiwarka znała tylko SEKCJE: „Imię Nazwisko” nic nie znajdowało (żaden ekran nie podawał `szukaj`).
+type ZawodnikIndeksu = { id: string; nazwa: string; status: "on" | "off" | "pend" }
+let indeksZawodnikow: Promise<ZawodnikIndeksu[]> | null = null
+function wczytajZawodnikow() {
+  indeksZawodnikow ??= fetch("/api/szukaj", { cache: "no-store" })
+    .then((r) => (r.ok ? r.json() : { zawodnicy: [] }))
+    .then((d: { zawodnicy?: ZawodnikIndeksu[] }) => d.zawodnicy ?? [])
+    .catch(() => { indeksZawodnikow = null; return [] })
+  return indeksZawodnikow
+}
+const STATUS_ZAWODNIKA: Record<ZawodnikIndeksu["status"], string> = { on: "Aktywny", off: "Nieaktywny", pend: "Czeka na akceptację" }
+
+function Wyszukiwarka({ onZamknij, szukaj, admin }: { onZamknij: () => void; szukaj?: (q: string) => WynikWyszukiwania[]; admin: boolean }) {
   const router = useRouter()
   const pole = useRef<HTMLInputElement>(null)
   const [q, setQ] = useState("")
   const [akt, setAkt] = useState(0)
+  const [zawodnicy, setZawodnicy] = useState<WynikWyszukiwania[]>([])
+
+  useEffect(() => {
+    let zywy = true
+    wczytajZawodnikow().then((lista) => {
+      if (!zywy) return
+      setZawodnicy(lista.map((z) => admin
+        ? { id: "z-" + z.id, rodzaj: "zawodnik", tytul: z.nazwa, opis: STATUS_ZAWODNIKA[z.status], sciezka: ["Zawodnicy"], href: `/admin/zawodnicy?zawodnik=${encodeURIComponent(z.id)}` }
+        : { id: "z-" + z.id, rodzaj: "zawodnik", tytul: z.nazwa, sciezka: ["Zawodnicy"], href: "/zawodnicy" }))
+    })
+    return () => { zywy = false }
+  }, [admin])
 
   useEffect(() => {
     const t = setTimeout(() => pole.current?.focus(), 40)
@@ -134,9 +159,9 @@ function Wyszukiwarka({ onZamknij, szukaj }: { onZamknij: () => void; szukaj?: (
   const wyniki = useMemo(() => {
     const zapytanie = q.trim()
     if (!zapytanie) return []
-    const wszystkie = [...(szukaj ? szukaj(zapytanie) : []), ...SEKCJE]
+    const wszystkie = [...(szukaj ? szukaj(zapytanie) : []), ...zawodnicy, ...SEKCJE]
     return wszystkie.filter((w) => fuzzySearchMatch(tokeny(w), zapytanie)).slice(0, 40)
-  }, [q, szukaj])
+  }, [q, szukaj, zawodnicy])
 
   const aktywny = Math.min(akt, Math.max(wyniki.length - 1, 0))
 
@@ -424,7 +449,7 @@ export function AppShell({
         {menuKonta ? <button type="button" className="ovc" tabIndex={-1} aria-label="Zamknij menu konta" onClick={() => setMenuKonta(false)} /> : null}
         <div className="hsp" aria-hidden="true" />
 
-        {szukajOtwarte ? <Wyszukiwarka onZamknij={zamknijSzukaj} szukaj={szukaj} /> : null}
+        {szukajOtwarte ? <Wyszukiwarka onZamknij={zamknijSzukaj} szukaj={szukaj} admin={admin} /> : null}
 
         <main className="vmain">{children}</main>
 
