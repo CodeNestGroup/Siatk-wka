@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-ESCO VolleyManager — a Polish-language PWA for running a local volleyball group: matches and sign-ups (main roster + waitlist), cash payments and player deposits, announcements, stats/seasons, MVP voting, web-push notifications. Next.js 16 (App Router) + React 19 + Tailwind v4 + shadcn (`base-nova` style, Base UI), backed by Supabase, deployed on Vercel. UI text, code comments and commit messages are in Polish.
+ESCO VolleyManager — a Polish-language PWA for running a local volleyball group: matches and sign-ups (main roster + waitlist), cash payments and player deposits, announcements, stats/seasons, MVP voting, web-push notifications. Next.js 16 (App Router) + React 19 + Tailwind v4 + własne komponenty `components/vm`, backed by Postgres in Supabase, deployed on Vercel. UI text, code comments and commit messages are in Polish.
 
 ## Commands
 
@@ -48,7 +48,7 @@ Required env (`.env.local`): `DATABASE_URL` (Postgres w Supabase, pooler), `SESS
 ## Conventions
 
 - Each source file starts with a Polish header comment: *Co to jest / Eksportuje / robi / Używany przez / Uwagi*. Keep it updated when changing a file's role, and follow the pattern for new files. Inline comments explain the *why* (often a past bug).
-- Import alias `@/*` → repo root. UI: `components/vm` (new look; `components/ui` = old shadcn primitives), `cn()` from `lib/utils.ts`.
+- Import alias `@/*` → repo root. UI components live in `components/vm`, styles in `app/nowy-wyglad.css` (Tailwind is still loaded via `app/globals.css`).
 - `engine/`, `js/`, `phpMyBackupPro/` are untracked local leftovers, not part of the app; `engine/env.local` is not covered by `.gitignore` — don't commit it.
 
 
