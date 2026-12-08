@@ -1,0 +1,62 @@
+/**
+ * POST / DELETE /api/mecze/nieobecnosc — zgłoszenie i cofnięcie nieobecności zalogowanego zawodnika
+ *
+ * Co to jest: POST { mecze: id[] } zgłasza nieobecność na te mecze (wypis, jeśli był zapis, ze zwrotem
+ * depozytu, + ślad w match_absences dla admina). DELETE { mecze: id[], zapisz?: id[] } cofa zgłoszenie;
+ * mecze z `zapisz` (te, z których zgłoszenie wypisało — „Cofnij” w toaście) dostają zapis z powrotem.
+ * Zawodnik zmienia tylko własne zgłoszenia — id gracza bierzemy z sesji, nigdy z treści żądania.
+ * Robi: 200 { wypisane, pominiete, mecze, teraz } | 400 złe dane | 401 bez sesji | 503 brak tabeli | 500.
+ * Używany przez: app/pulpit/pulpit-ekran.tsx (okno „Zgłoś nieobecność”, szczegóły meczu).
+ * Uwagi:
+ * - Jeden mecz = jedna transakcja (lib/mecze.ts), po kolei, nie Promise.all (pooler Supabase).
+ * - Mecz, którego nie da się zmienić (odwołany, rozliczony, rozpoczęty, nie istnieje), trafia do
+ *   `pominiete` zamiast przerywać całość. Ponowny zapis może trafić na rezerwę, jeśli skład się zapełnił.
+ */
+import { NextResponse } from "next/server"
+import { BladZapisu, cofnijNieobecnosc, czyUuid, pobierzMeczePulpitu, zapiszNaMecz, zglosNieobecnosc } from "@/lib/mecze"
+import { pobierzZalogowanego } from "@/lib/sesja"
+import { czyJestNieobecnosc } from "@/lib/zgloszenia"
+
+const listaId = (v: unknown) => (Array.isArray(v) && v.length <= 60 && v.every((x) => typeof x === "string" && czyUuid(x)) ? [...new Set(v as string[])] : null)
+
+async function obsluz(req: Request, akcja: "zglos" | "cofnij") {
+  try {
+    const ja = await pobierzZalogowanego()
+    if (!ja) return NextResponse.json({ blad: "Zaloguj się." }, { status: 401 })
+    const body = (await req.json().catch(() => null)) as { mecze?: unknown; zapisz?: unknown } | null
+    const mecze = listaId(body?.mecze)
+    const zapisz = body?.zapisz === undefined ? [] : listaId(body.zapisz)
+    if (!mecze || mecze.length === 0 || !zapisz) return NextResponse.json({ blad: "Nieprawidłowa lista meczów." }, { status: 400 })
+    if (!(await czyJestNieobecnosc())) return NextResponse.json({ blad: "Zgłaszanie nieobecności nie jest jeszcze włączone." }, { status: 503 })
+
+    const wypisane: string[] = []
+    const pominiete: string[] = []
+    let zwroty = 0
+    for (const id of mecze) {
+      try {
+        if (akcja === "zglos") {
+          const w = await zglosNieobecnosc(id, ja.id)
+          if (w.wypisany) wypisane.push(id)
+          if (w.zwrot) zwroty++
+        } else if (zapisz.includes(id)) await zapiszNaMecz(id, ja.id)
+        else await cofnijNieobecnosc(id, ja.id)
+      } catch (e) {
+        if (!(e instanceof BladZapisu)) throw e
+        pominiete.push(id)
+      }
+    }
+    const lista = await pobierzMeczePulpitu(ja.id)
+    return NextResponse.json({ wypisane, pominiete, zwroty, mecze: lista, teraz: new Date().toISOString() })
+  } catch (e) {
+    console.error(`[mecze/nieobecnosc/${akcja}]`, e instanceof Error ? e.message : e)
+    return NextResponse.json({ blad: akcja === "zglos" ? "Nie udało się zgłosić nieobecności." : "Nie udało się cofnąć zgłoszenia." }, { status: 500 })
+  }
+}
+
+export async function POST(req: Request) {
+  return obsluz(req, "zglos")
+}
+
+export async function DELETE(req: Request) {
+  return obsluz(req, "cofnij")
+}

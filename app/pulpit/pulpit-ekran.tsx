@@ -6,7 +6,7 @@
  * Co to jest: zakładka „Mecze” z prototypu: karta „Najbliższy mecz” (tytuł, data, odliczanie, hala
  * z linkiem do map, składka, liczba miejsc, zapis/wypis, plik do kalendarza) ze składem na boisku
  * oraz „Terminarz” z zakładkami Kolejne / Rozegrane / Odwołane i wyborem okresu.
- * Eksportuje: PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty? }).
+ * Eksportuje: PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty?, nieobecnosci? }).
  * Używany przez: app/pulpit/page.tsx (dane pierwszego widoku liczy serwer).
  * Uwagi:
  * - Zapis/wypis idzie do /api/mecze/[id]/zapis, który zwraca świeżą listę meczów — ekran nie
@@ -16,15 +16,19 @@
  * - Kliknięcie wiersza terminarza otwiera szczegóły meczu (components/vm/szczegoly-meczu.tsx);
  *   otwarty mecz jest w adresie jako ?mecz=<id>.
  * - „Zapłać” przy rozegranym, nieopłaconym meczu prowadzi do /finanse?zaplac=<id> (okno płatności).
- * - Jeszcze nie ma: zgłaszania nieobecności —
- *   wejdą w kolejnych krokach, dlatego tych przycisków tu nie ma.
+ * - Nieobecność: „Zgłoś nieobecność” przy terminarzu otwiera okno z okresem (okno-nieobecnosci.tsx),
+ *   „Nie będę” w karcie najbliższego meczu i w szczegółach zgłasza jeden mecz. Wszystko idzie do
+ *   /api/mecze/nieobecnosc; toast „Cofnij” kasuje zgłoszenie i zapisuje z powrotem na mecze, z których
+ *   zgłoszenie wypisało (wtedy na koniec listy — przy pełnym składzie na rezerwę). Bez migracji
+ *   (`nieobecnosci` = false, z page.tsx) przyciski są ukryte.
  */
 import { useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
-import { CalendarPlus, Check, ChevronDown, CircleAlert, CreditCard, Info, UserMinus, UserPlus } from "lucide-react"
+import { CalendarPlus, CalendarX, Check, ChevronDown, CircleAlert, CreditCard, Info, UserMinus, UserPlus } from "lucide-react"
 import type { MeczPulpitu } from "@/lib/mecze"
 import { SkladBoisko } from "@/components/vm/sklad-boisko"
 import { SzczegolyMeczu } from "@/components/vm/szczegoly-meczu"
+import { OknoNieobecnosci, PrzyciskNieobecnosci, plural } from "@/components/vm/okno-nieobecnosci"
 import { useToast } from "@/components/vm/ui"
 import { MON, MONG, WD, WDS, addDays, addM, dzienTyg, dzisWarszawa, fmtD, godziny, krotkieMiejsce, mapy, pad2, plikIcs, tytulMeczu, zl } from "@/components/vm/mecz-format"
 
@@ -37,7 +41,7 @@ const ZAKRESY: Zakres[] = [
 ]
 type Rodzaj = "next" | "past" | "cancel"
 
-export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty = null }: { poczatkoweMecze: MeczPulpitu[]; terazSerwera: string; poczatkowoOtwarty?: string | null }) {
+export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty = null, nieobecnosci = false }: { poczatkoweMecze: MeczPulpitu[]; terazSerwera: string; poczatkowoOtwarty?: string | null; nieobecnosci?: boolean }) {
   const toast = useToast()
   const [mecze, setMecze] = useState(poczatkoweMecze)
   const [roznica, setRoznica] = useState(() => new Date(terazSerwera).getTime() - Date.now())
@@ -47,6 +51,7 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
   const [zakres, setZakres] = useState<Zakres["id"]>("month")
   const [zakresOtwarty, setZakresOtwarty] = useState(false)
   const przyciskZakresu = useRef<HTMLButtonElement>(null)
+  const [oknoNieob, setOknoNieob] = useState(false)
   const [otwarty, setOtwarty] = useState<string | null>(() => (poczatkowoOtwarty && poczatkoweMecze.some((m) => m.id === poczatkowoOtwarty) ? poczatkowoOtwarty : null))
 
   // Otwarty mecz w adresie (?mecz=<id>): odświeżenie strony albo link z powiadomienia/wyszukiwarki
@@ -98,6 +103,45 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
     }
   }
 
+  // Zgłoszenie (cofnij = false) albo cofnięcie nieobecności; `zapisz` = mecze, na które wrócić z zapisem.
+  async function nieobecnosc(ids: string[], cofnij: false | { zapisz: string[] }) {
+    if (trwa || ids.length === 0) return
+    setTrwa(ids.length === 1 ? ids[0] : "nieobecnosc")
+    try {
+      const r = await fetch("/api/mecze/nieobecnosc", {
+        method: cofnij ? "DELETE" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(cofnij ? { mecze: ids, zapisz: cofnij.zapisz } : { mecze: ids }),
+      })
+      const dane = (await r.json().catch(() => null)) as { blad?: string; mecze?: MeczPulpitu[]; teraz?: string; wypisane?: string[]; pominiete?: string[]; zwroty?: number } | null
+      if (!r.ok || !dane?.mecze) {
+        toast("err", dane?.blad ?? "Nie udało się zapisać zmiany. Spróbuj ponownie.")
+        if (r.status === 401) window.location.assign("/logowanie?dalej=/pulpit")
+        return
+      }
+      setMecze(dane.mecze)
+      if (dane.teraz) setRoznica(new Date(dane.teraz).getTime() - Date.now())
+      const pominiete = dane.pominiete ?? []
+      const brak = pominiete.length ? ` ${pominiete.length} ${plural(pominiete.length, "meczu", "meczów", "meczów")} nie dało się już zmienić.` : ""
+      if (cofnij) {
+        toast("info", "Zgłoszenie nieobecności zostało cofnięte." + (cofnij.zapisz.length ? " Zapis na mecze został przywrócony." : "") + brak)
+        return
+      }
+      setOknoNieob(false)
+      const zgloszone = ids.filter((id) => !pominiete.includes(id))
+      const wypisane = dane.wypisane ?? []
+      if (zgloszone.length === 0) { toast("err", "Nie udało się zgłosić nieobecności — te mecze są już zamknięte."); return }
+      const tekst = (zgloszone.length === 1 ? `Nieobecność na meczu ${fmtD(mecze.find((m) => m.id === zgloszone[0])?.data ?? "")} została zgłoszona.` : `Nieobecność na ${zgloszone.length} meczach została zgłoszona.`)
+        + (wypisane.length ? ` Wypisanie z ${wypisane.length} ${plural(wypisane.length, "meczu", "meczów", "meczów")}.` : "")
+        + (dane.zwroty ? " Składka wróciła do depozytu." : "") + brak
+      toast("ok", tekst, { cofnij: () => void nieobecnosc(zgloszone, { zapisz: wypisane }) })
+    } catch {
+      toast("err", "Brak połączenia z serwerem. Sprawdź internet i spróbuj ponownie.")
+    } finally {
+      setTrwa(null)
+    }
+  }
+
   // ── Terminarz ──
   const zk = ZAKRESY.find((z) => z.id === zakres) ?? ZAKRESY[1]
   const wPrzod = (z: Zakres) => (z.d ? addDays(DZIS, z.d) : addM(DZIS, z.m ?? 1))
@@ -126,7 +170,12 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
 
   return (
     <>
-      {najblizszy ? <KartaNajblizszego m={najblizszy} teraz={teraz} dzis={DZIS} trwa={trwa === najblizszy.id} onPrzelacz={() => void przelacz(najblizszy)} /> : <BrakNajblizszego />}
+      {najblizszy ? (
+        <KartaNajblizszego
+          m={najblizszy} teraz={teraz} dzis={DZIS} trwa={trwa === najblizszy.id} onPrzelacz={() => void przelacz(najblizszy)}
+          onNieobecnosc={nieobecnosci ? (cofnij) => void nieobecnosc([najblizszy.id], cofnij ? { zapisz: [] } : false) : undefined}
+        />
+      ) : <BrakNajblizszego />}
 
       <section id="terminarz" className="card" aria-labelledby="km" style={{ marginTop: 40, padding: 0, overflow: "hidden" }}>
         <div className="tmh">
@@ -139,6 +188,11 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
                 </button>
               ))}
             </div>
+            {nieobecnosci ? (
+              <button type="button" className="b2" onClick={() => setOknoNieob(true)}>
+                <CalendarX className="i" aria-hidden="true" />Zgłoś nieobecność
+              </button>
+            ) : null}
           </div>
         </div>
         <div className="tsc" style={{ minHeight: zakresOtwarty ? 300 : undefined }}>
@@ -202,14 +256,17 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
           przeszly={czyPrzeszly(otwartyMecz)}
           trwa={trwa === otwartyMecz.id}
           onPrzelacz={() => void przelacz(otwartyMecz)}
+          onNieobecnosc={nieobecnosci ? (cofnij) => void nieobecnosc([otwartyMecz.id], cofnij ? { zapisz: [] } : false) : undefined}
           onZamknij={() => otworz(null)}
         />
       ) : null}
+
+      <OknoNieobecnosci otwarte={oknoNieob} mecze={mecze} dzis={DZIS} teraz={teraz} trwa={trwa === "nieobecnosc"} onZglos={(ids) => void nieobecnosc(ids, false)} onZamknij={() => setOknoNieob(false)} />
     </>
   )
 }
 
-function KartaNajblizszego({ m, teraz, dzis, trwa, onPrzelacz }: { m: MeczPulpitu; teraz: number; dzis: string; trwa: boolean; onPrzelacz: () => void }) {
+function KartaNajblizszego({ m, teraz, dzis, trwa, onPrzelacz, onNieobecnosc }: { m: MeczPulpitu; teraz: number; dzis: string; trwa: boolean; onPrzelacz: () => void; onNieobecnosc?: (cofnij: boolean) => void }) {
   const d = new Date(m.data + "T12:00:00")
   const dataDluga = WD[d.getDay()] + ", " + d.getDate() + " " + MONG[d.getMonth()]
   const przedrostek = m.data === dzis ? "Dziś, " : m.data === addDays(dzis, 1) ? "Jutro, " : ""
@@ -268,6 +325,7 @@ function KartaNajblizszego({ m, teraz, dzis, trwa, onPrzelacz }: { m: MeczPulpit
             <button type="button" className="b2" onClick={() => plikIcs(m)}>
               <CalendarPlus className="i" aria-hidden="true" />Do kalendarza
             </button>
+            <PrzyciskNieobecnosci m={m} trwa={trwa} onNieobecnosc={onNieobecnosc} />
           </div>
         </div>
       </div>
@@ -298,6 +356,7 @@ function WierszTerminarza({ m, pierwszy, przeszly, trwa, onPrzelacz, onOtworz }:
   else if (przeszly) odznaka = !wSkladzie ? ["Nieobecność", "bd-abs", null] : wSkladzie.zaplacone || m.skladka <= 0 ? ["Opłacone", "bd-paid", "ok"] : wSkladzie.wyslane ? ["Wpłata wysłana", "bd-sent", null] : ["Do zapłaty", "bd-due", "alert"]
   else if (m.moj === "sklad") odznaka = ["Zapisany", "bd-in", "ok"]
   else if (m.moj === "rezerwa") odznaka = ["Rezerwa R" + (m.rezerwa.findIndex((z) => z.ja) + 1), "bd-res", null]
+  else if (m.nieobecny) odznaka = ["Nieobecność", "bd-abs", null]
   else odznaka = ["Niezapisany", "bd-none", null]
   const mozna = !m.odwolany && !przeszly && !m.rozliczony
   const doZaplaty = !m.odwolany && przeszly && !!wSkladzie && !wSkladzie.zaplacone && !wSkladzie.wyslane && m.skladka > 0
