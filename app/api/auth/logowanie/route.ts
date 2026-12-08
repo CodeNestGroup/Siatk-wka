@@ -56,12 +56,14 @@ export async function POST(request: Request) {
     const [wiersz] = await sql<{ wynik: WynikVerify }[]>`select verify_login(${email}, ${haslo}) as wynik`
     const w = wiersz?.wynik
 
+    // „pending” sprawdzamy najpierw: verify_login zwraca je bez `id`, więc warunek `!w.id` niżej
+    // dawał oczekującym mylące 401 „zły e-mail lub hasło” zamiast informacji o akceptacji.
+    if (w?.error === "pending") {
+      return NextResponse.json({ blad: "Twoje konto czeka na zatwierdzenie przez administratora." }, { status: 403 })
+    }
     if (!w || w.error === "not_found" || w.error === "wrong_password" || !w.id) {
       zapiszNieudana(kluczProby, teraz)
       return NextResponse.json({ blad: "Nieprawidłowy e-mail lub hasło." }, { status: 401 })
-    }
-    if (w.error === "pending") {
-      return NextResponse.json({ blad: "Twoje konto czeka na zatwierdzenie przez administratora." }, { status: 403 })
     }
 
     // verify_login nie sprawdza statusu — dezaktywowane konto (player_status_id = 2) zatrzymujemy tutaj,

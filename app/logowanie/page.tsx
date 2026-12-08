@@ -10,8 +10,7 @@
  * Pod formularzem: InstalacjaAppki (link do .apk na Androida albo instrukcja PWA na iOS).
  * Używany przez: AppShell („Zaloguj się”), wylogowanie (components/vm/use-sesja.ts).
  * Uwagi:
- * - Stary ekran /login zostaje, dopóki stare ekrany działają — obie sesje są niezależne.
- * - „Załóż konto” prowadzi na razie do starej rejestracji (/login), bo nowa jeszcze nie powstała.
+ * - „Załóż konto” prowadzi do /rejestracja (konto czeka potem na akceptację admina).
  * - „Nie pamiętam hasła”: appka nie wysyła jeszcze maili, więc zamiast linku jest informacja,
  *   że hasło resetuje administrator.
  * - ?dalej przyjmujemy tylko jako ścieżkę w tej appce (zaczyna się od jednego „/”), żeby
@@ -176,7 +175,7 @@ export default function LogowaniePage() {
           </form>
 
           <p className="mut" style={{ margin: 0, fontSize: 15 }}>
-            Nie masz konta? <a className="lk" href="/login">Załóż konto</a>
+            Nie masz konta? <a className="lk" href="/rejestracja">Załóż konto</a>
           </p>
           <InstalacjaAppki />
         </section>
