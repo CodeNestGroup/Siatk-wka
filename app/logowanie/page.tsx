@@ -95,7 +95,7 @@ export default function LogowaniePage() {
   }
 
   return (
-    <RamaGoscia>
+    <RamaGoscia bezNaglowka>
       <div className="glog">
       <TloLogowania />
       <main className="gmain">
