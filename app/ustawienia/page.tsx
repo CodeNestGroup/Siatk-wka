@@ -5,7 +5,9 @@
  * i rozegrane mecze (do CSV). Bez sesji przekierowuje na /logowanie (z powrotem tutaj).
  * Robi: pobierzZalogowanego → pobierzUstawienia (+ liczba nowych ogłoszeń) → <AppShell><UstawieniaEkran/></AppShell>.
  * Używany przez: menu konta i wyszukiwarkę w components/vm/app-shell.tsx.
- * Uwagi: stare /settings zostaje bez zmian (m.in. ustawienia admina).
+ * Uwagi:
+ * - Karta „Postaw kawę”: numer BLIK z env KAWA_BLIK_TELEFON (opcjonalnie KAWA_BLIK_ODBIORCA), czytany
+ *   tutaj na serwerze, bo repo jest publiczne. Bez zmiennej karty nie ma.
  */
 import { redirect } from "next/navigation"
 import { AppShell } from "@/components/vm/app-shell"
@@ -22,10 +24,12 @@ export default async function UstawieniaPage() {
   // Po kolei, nie Promise.all — równoległe zapytania przez pooler Supabase potrafiły zawiesić serwer.
   const dane = await pobierzUstawienia(ja.id)
   const noweOgloszenia = await liczbaNowychOgloszen(ja.id)
+  const telefonKawy = process.env.KAWA_BLIK_TELEFON?.trim()
+  const kawa = telefonKawy ? { telefon: telefonKawy, odbiorca: process.env.KAWA_BLIK_ODBIORCA?.trim() || null } : null
 
   return (
     <AppShell aktywna={null} licznikOgloszen={noweOgloszenia}>
-      <UstawieniaEkran poczatkowe={dane} idGracza={ja.id} />
+      <UstawieniaEkran poczatkowe={dane} idGracza={ja.id} kawa={kawa} />
     </AppShell>
   )
 }
