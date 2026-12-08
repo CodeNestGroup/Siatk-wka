@@ -4,7 +4,7 @@
  * Co to jest: odczyt wyników i oddanie (albo zmiana) głosu w `match_mvp_votes`.
  * Eksportuje: typ StanMvp, pobierzStanMvp(idMeczu, idGracza), oddajGlosMvp(idMeczu, idGracza, naKogo).
  * Używany przez: app/api/mecze/[id]/mvp/route.ts.
- * Uwagi (reguły takie jak w starej appce, components/dashboard/match-detail.tsx — obie wersje
+ * Uwagi (reguły takie jak w starej appce, starej appki (usunięty components/dashboard/match-detail.tsx) — obie wersje
  * działają na tej samej bazie, więc muszą liczyć tak samo):
  * - Głosowanie rusza po godzinie KOŃCA meczu (time_end, domyślnie 21:00, czas Europe/Warsaw),
  *   niezależnie od rozliczenia (is_settled bywa klikane dzień później). Nie ma terminu końca.

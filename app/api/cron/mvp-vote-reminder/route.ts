@@ -5,7 +5,7 @@
  * vercel.json), a nie przez przeglądarkę. Sprawdza, czy dziś (wg czasu Europe/Warsaw) był
  * jakiś nieodwołany mecz, i jeśli tak — wysyła push "Zagłosuj na MVP" tylko do graczy z
  * JEGO głównego składu (nie do rezerwy, nie do reszty klubu — patrz `wasInPlayingRoster`
- * w components/dashboard/match-detail.tsx, ta sama zasada co przy samym głosowaniu).
+ * w starej appki (usunięty components/dashboard/match-detail.tsx), ta sama zasada co przy samym głosowaniu).
  * Eksportuje / robi: GET — liczy dzisiejszą datę w polskiej strefie czasowej, pobiera
  * dzisiejsze mecze wraz z ich zapisami (`match_registrations`, posortowane po `created_at`
  * — DOKŁADNIE ten sam sposób wyznaczania składu głównego co `mainRoster()` w lib/data.ts
