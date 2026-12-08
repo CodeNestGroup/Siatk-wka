@@ -17,7 +17,7 @@
  *   otwarty mecz jest w adresie jako ?mecz=<id>.
  * - „Zapłać” przy rozegranym, nieopłaconym meczu prowadzi do /finanse?zaplac=<id> (okno płatności).
  * - Nieobecność: „Zgłoś nieobecność” przy terminarzu otwiera okno z okresem (okno-nieobecnosci.tsx),
- *   „Nie będę” w karcie najbliższego meczu i w szczegółach zgłasza jeden mecz. Wszystko idzie do
+ *   „Nie będę” w szczegółach meczu zgłasza jeden mecz (z karty najbliższego meczu usunięte). Wszystko idzie do
  *   /api/mecze/nieobecnosc; toast „Cofnij” kasuje zgłoszenie i zapisuje z powrotem na mecze, z których
  *   zgłoszenie wypisało (wtedy na koniec listy — przy pełnym składzie na rezerwę). Bez migracji
  *   (`nieobecnosci` = false, z page.tsx) przyciski są ukryte.
@@ -28,7 +28,7 @@ import { CalendarPlus, CalendarX, Check, ChevronDown, CircleAlert, CreditCard, I
 import type { MeczPulpitu } from "@/lib/mecze"
 import { SkladBoisko } from "@/components/vm/sklad-boisko"
 import { SzczegolyMeczu } from "@/components/vm/szczegoly-meczu"
-import { OknoNieobecnosci, PrzyciskNieobecnosci, plural } from "@/components/vm/okno-nieobecnosci"
+import { OknoNieobecnosci, plural } from "@/components/vm/okno-nieobecnosci"
 import { useToast } from "@/components/vm/ui"
 import { MON, MONG, WD, WDS, addDays, addM, dzienTyg, dzisWarszawa, fmtD, godziny, krotkieMiejsce, mapy, pad2, plikIcs, tytulMeczu, zl } from "@/components/vm/mecz-format"
 
@@ -173,7 +173,6 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
       {najblizszy ? (
         <KartaNajblizszego
           m={najblizszy} teraz={teraz} dzis={DZIS} trwa={trwa === najblizszy.id} onPrzelacz={() => void przelacz(najblizszy)}
-          onNieobecnosc={nieobecnosci ? (cofnij) => void nieobecnosc([najblizszy.id], cofnij ? { zapisz: [] } : false) : undefined}
         />
       ) : <BrakNajblizszego />}
 
@@ -266,13 +265,15 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
   )
 }
 
-function KartaNajblizszego({ m, teraz, dzis, trwa, onPrzelacz, onNieobecnosc }: { m: MeczPulpitu; teraz: number; dzis: string; trwa: boolean; onPrzelacz: () => void; onNieobecnosc?: (cofnij: boolean) => void }) {
+function KartaNajblizszego({ m, teraz, dzis, trwa, onPrzelacz }: { m: MeczPulpitu; teraz: number; dzis: string; trwa: boolean; onPrzelacz: () => void }) {
   const d = new Date(m.data + "T12:00:00")
   const dataDluga = WD[d.getDay()] + ", " + d.getDate() + " " + MONG[d.getMonth()]
   const przedrostek = m.data === dzis ? "Dziś, " : m.data === addDays(dzis, 1) ? "Jutro, " : ""
   const data = przedrostek ? przedrostek + dataDluga.charAt(0).toLowerCase() + dataDluga.slice(1).replace(",", "") : dataDluga
   const zostalo = Math.max(0, new Date(m.poczatekIso).getTime() - teraz)
-  const h = Math.floor(zostalo / 3600000)
+  // Dni osobno — „67 godz.” było nieczytelne przy meczu za kilka dni.
+  const dni = Math.floor(zostalo / 86400000)
+  const h = Math.floor((zostalo % 86400000) / 3600000)
   const min = Math.floor((zostalo % 3600000) / 60000)
   const s = Math.floor((zostalo % 60000) / 1000)
   const moj = m.moj !== null
@@ -287,8 +288,9 @@ function KartaNajblizszego({ m, teraz, dzis, trwa, onPrzelacz, onNieobecnosc }: 
           <p className="tkl">Najbliższy mecz</p>
           <h2 id="nm" className="tkh">{tytulMeczu(m)}</h2>
           <p className="tkd"><span>{data}</span>{godziny(m) ? <span className="tm">{godziny(m)}</span> : null}</p>
-          <div className="tkcd" role="timer" aria-label={`Do meczu ${h} godz. ${min} min`}>
+          <div className="tkcd" role="timer" aria-label={`Do meczu ${dni > 0 ? `${dni} ${dni === 1 ? "dzień" : "dni"} ` : ""}${h} godz. ${min} min`}>
             <span className="mut3" style={{ fontSize: 13, marginRight: 4 }}>Do meczu</span>
+            {dni > 0 ? <span className="cdb"><span className="num">{dni}</span><span className="cdl">{dni === 1 ? "dzień" : "dni"}</span></span> : null}
             <span className="cdb"><span className="num">{h}</span><span className="cdl">godz.</span></span>
             <span className="cdb"><span className="num">{pad2(min)}</span><span className="cdl">min</span></span>
             <span className="cdb" aria-hidden="true"><span className="num">{pad2(s)}</span><span className="cdl">sek.</span></span>
@@ -325,7 +327,6 @@ function KartaNajblizszego({ m, teraz, dzis, trwa, onPrzelacz, onNieobecnosc }: 
             <button type="button" className="b2" onClick={() => plikIcs(m)}>
               <CalendarPlus className="i" aria-hidden="true" />Do kalendarza
             </button>
-            <PrzyciskNieobecnosci m={m} trwa={trwa} onNieobecnosc={onNieobecnosc} />
           </div>
         </div>
       </div>
