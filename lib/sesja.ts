@@ -4,7 +4,11 @@
  * Co to jest: tworzenie, sprawdzanie i kasowanie sesji po stronie serwera. Ciasteczko `vm_sesja`
  * zawiera tylko id zawodnika i datę wygaśnięcia, podpisane HMAC-SHA256 kluczem SESSION_SECRET.
  * JavaScript w przeglądarce go nie odczyta (httpOnly), a bez klucza nie da się go podrobić.
- * Eksportuje: NAZWA_CIASTECZKA, utworzTokenSesji, odczytajTokenSesji, ustawSesje, usunSesje,
+ * Podpis obejmuje też odcisk hasha hasła z bazy (md5 z players.password, liczony w SQL; sam hash
+ * nie opuszcza bazy ani nie trafia do ciasteczka). Zmiana lub reset hasła zmienia odcisk, więc
+ * wszystkie wcześniejsze sesje tego konta przestają działać. Wcześniej skradzione ciasteczko
+ * działało do 30 dni nawet po zmianie hasła.
+ * Eksportuje: NAZWA_CIASTECZKA, utworzTokenSesji, poprawnyPodpis, ustawSesje, usunSesje,
  * pobierzZalogowanego (zawodnik z bazy albo null), czyAdminRola.
  * Używany przez: app/api/auth/* i kolejne endpointy nowego API.
  * Uwagi:
@@ -43,22 +47,17 @@ function klucz(): string {
 }
 
 const b64 = (b: Buffer | string) => Buffer.from(b).toString("base64url")
-const podpis = (dane: string) => createHmac("sha256", klucz()).update(dane).digest()
+const podpis = (dane: string, odcisk: string) => createHmac("sha256", klucz()).update(`${dane}.${odcisk}`).digest()
 
-export function utworzTokenSesji(idGracza: string, teraz = Date.now()): string {
+export function utworzTokenSesji(idGracza: string, odcisk: string, teraz = Date.now()): string {
   const dane = b64(JSON.stringify({ id: idGracza, exp: Math.floor(teraz / 1000) + WAZNOSC_S }))
-  return `${dane}.${b64(podpis(dane))}`
+  return `${dane}.${b64(podpis(dane, odcisk))}`
 }
 
-/** Zwraca id zawodnika z poprawnego, niewygasłego tokenu — albo null. */
-export function odczytajTokenSesji(token: string | undefined | null, teraz = Date.now()): string | null {
-  if (!token) return null
-  const [dane, sig] = token.split(".")
-  if (!dane || !sig) return null
-  const oczekiwany = podpis(dane)
-  const podany = Buffer.from(sig, "base64url")
-  // Porównanie w stałym czasie — zwykłe === zdradzałoby po czasie odpowiedzi, ile bajtów się zgadza.
-  if (podany.length !== oczekiwany.length || !timingSafeEqual(podany, oczekiwany)) return null
+/** Id zawodnika z niewygasłego tokenu, jeszcze BEZ sprawdzenia podpisu (do tego potrzebny odcisk z bazy). */
+function idZTokenu(token: string | undefined | null, teraz = Date.now()): string | null {
+  const dane = token?.split(".")[0]
+  if (!dane) return null
   try {
     const { id, exp } = JSON.parse(Buffer.from(dane, "base64url").toString("utf8")) as { id?: unknown; exp?: unknown }
     if (typeof id !== "string" || typeof exp !== "number" || exp * 1000 < teraz) return null
@@ -68,9 +67,22 @@ export function odczytajTokenSesji(token: string | undefined | null, teraz = Dat
   }
 }
 
+/** Czy podpis tokenu zgadza się z kluczem i aktualnym odciskiem hasła konta. */
+export function poprawnyPodpis(token: string, odcisk: string): boolean {
+  const [dane, sig] = token.split(".")
+  if (!dane || !sig) return false
+  const oczekiwany = podpis(dane, odcisk)
+  const podany = Buffer.from(sig, "base64url")
+  // Porównanie w stałym czasie — zwykłe === zdradzałoby po czasie odpowiedzi, ile bajtów się zgadza.
+  return podany.length === oczekiwany.length && timingSafeEqual(podany, oczekiwany)
+}
+
+/** Ustawia świeże ciasteczko sesji. Wołać po zalogowaniu i po zmianie własnego hasła (stare sesje gasną). */
 export async function ustawSesje(idGracza: string) {
+  const [o] = await sql<{ odcisk: string }[]>`select md5(coalesce(password, '')) as odcisk from players where id = ${idGracza}`
+  if (!o) throw new Error("Brak konta dla sesji.")
   const c = await cookies()
-  c.set(NAZWA_CIASTECZKA, utworzTokenSesji(idGracza), {
+  c.set(NAZWA_CIASTECZKA, utworzTokenSesji(idGracza, o.odcisk), {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
@@ -87,13 +99,15 @@ export async function usunSesje() {
 /** Zalogowany zawodnik (świeżo z bazy) albo null, gdy brak sesji, wygasła albo konto nieaktywne. */
 export async function pobierzZalogowanego(): Promise<Zalogowany | null> {
   const c = await cookies()
-  const id = odczytajTokenSesji(c.get(NAZWA_CIASTECZKA)?.value)
-  if (!id) return null
-  // Bez select * — kolumna password ma nigdy nie opuszczać bazy.
-  const [w] = await sql<(Omit<Zalogowany, "admin"> & { status: number | null })[]>`
-    select id, full_name, email, phone, role_id, player_status_id as status from players where id = ${id}
+  const token = c.get(NAZWA_CIASTECZKA)?.value
+  const id = idZTokenu(token)
+  if (!token || !id) return null
+  // Bez select * — kolumna password ma nigdy nie opuszczać bazy; wychodzi tylko jej md5 do podpisu.
+  const [w] = await sql<(Omit<Zalogowany, "admin"> & { status: number | null; odcisk: string })[]>`
+    select id, full_name, email, phone, role_id, player_status_id as status, md5(coalesce(password, '')) as odcisk
+    from players where id = ${id}
   `
-  if (!w || w.role_id === 3 || w.status === 2) return null
-  const { status: _status, ...g } = w
+  if (!w || !poprawnyPodpis(token, w.odcisk) || w.role_id === 3 || w.status === 2) return null
+  const { status: _status, odcisk: _odcisk, ...g } = w
   return { ...g, admin: czyAdminRola(g.role_id) }
 }

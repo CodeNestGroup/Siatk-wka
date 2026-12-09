@@ -18,6 +18,7 @@
  */
 import { NextResponse } from "next/server"
 import { sql } from "@/lib/db"
+import { ipKlienta } from "@/lib/ip-klienta"
 import { MAIL, BLAD_MAILA, REGULY_HASLA } from "@/lib/reguly-hasla"
 
 const OKNO_MS = 60 * 60 * 1000
@@ -47,7 +48,7 @@ export async function POST(request: Request) {
   const haslo = typeof body?.haslo === "string" ? body.haslo : ""
   const pulapka = tekst(body?.strona)
 
-  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "lokalnie"
+  const ip = ipKlienta(request)
   if (policzProbe(ip, Date.now())) {
     return NextResponse.json({ blad: "Za dużo prób rejestracji. Spróbuj ponownie za godzinę." }, { status: 429 })
   }
