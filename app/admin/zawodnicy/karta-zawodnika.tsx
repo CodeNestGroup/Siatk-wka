@@ -4,7 +4,7 @@
  * KartaZawodnika — okno „Karta zawodnika” na ekranie Zawodnicy w panelu admina
  *
  * Co to jest: podgląd konta (kontakt, w zespole od, statystyki sezonu, depozyt), historia meczów
- * sezonu (ładowana przy pierwszym rozwinięciu), doładowanie depozytu, reset hasła,
+ * sezonu (ładowana przy pierwszym rozwinięciu), doładowanie i wypłata depozytu, reset hasła,
  * dezaktywacja/aktywacja, usunięcie (anonimizacja) i edycja w dwóch zakładkach: Profil (imię, telefon, e-mail) oraz Konto
  * (rola, kolejka powołań) — 1:1 z prototypu Claude Design (Admin, okno zawodnika).
  * Eksportuje: KartaZawodnika.
@@ -45,7 +45,7 @@ export function KartaZawodnika({
   const [tab, setTab] = useState<"p" | "k">("p")
   const [hist, setHist] = useState(false)
   const [historia, setHistoria] = useState<WpisHistorii[] | null>(null)
-  const [top, setTop] = useState(false)
+  const [top, setTop] = useState<false | "in" | "out">(false) // panel kwoty: doładowanie / wypłata depozytu
   const [amt, setAmt] = useState("")
   useBlokadaPrzewijania(true)
 
@@ -96,6 +96,16 @@ export function KartaZawodnika({
       kicker: "Depozyt", tytul: `Doładować depozyt: ${z.nazwa}?`, diff: [{ l: "Depozyt", a: zlote(z.depozyt), b: zlote(z.depozyt + a) }],
       linie: [`Wpływ ${zlote(a)} zostanie zapisany w Finansach w kategorii Depozyt.`], nie: "Wróć", tak: "Doładuj",
       onTak: () => wyslij(url, { akcja: "doladuj", kwota: a }, () => { setTop(false); setAmt(""); pokaz("ok", `Doładowano depozyt: ${z.nazwa}, ${zlote(a)}.`) }),
+    })
+  }
+  function wyplac() {
+    const a = Math.round(Number(amt) * 100) / 100
+    if (!(a > 0)) return
+    if (a > z.depozyt) { pokaz("err", `Na depozycie jest tylko ${zlote(z.depozyt)}.`); return }
+    potwierdz({
+      kicker: "Depozyt", tytul: `Wypłacić depozyt: ${z.nazwa}?`, diff: [{ l: "Depozyt", a: zlote(z.depozyt), b: zlote(z.depozyt - a) }],
+      linie: [`Wydatek ${zlote(a)} zostanie zapisany w Finansach w kategorii Depozyt. Oddaj zawodnikowi gotówkę.`], nie: "Wróć", tak: "Wypłać",
+      onTak: () => wyslij(url, { akcja: "wyplac", kwota: a }, () => { setTop(false); setAmt(""); pokaz("ok", `Wypłacono depozyt: ${z.nazwa}, ${zlote(a)}.`) }),
     })
   }
   function resetHasla() {
@@ -187,7 +197,10 @@ export function KartaZawodnika({
             </dl>
             <div className="pwx">
               <button type="button" className="lk" onClick={przelaczHistorie} aria-expanded={hist}>Historia meczów ({rozegrane})</button>
-              <button type="button" className="lk" onClick={() => setTop(!top)} aria-expanded={top}>Doładuj depozyt</button>
+              <button type="button" className="lk" onClick={() => { setTop(top === "in" ? false : "in"); setAmt("") }} aria-expanded={top === "in"}>Doładuj depozyt</button>
+              {z.depozyt > 0 ? (
+                <button type="button" className="lk" onClick={() => { setTop(top === "out" ? false : "out"); setAmt(String(z.depozyt)) }} aria-expanded={top === "out"}>Wypłać depozyt</button>
+              ) : null}
             </div>
             {hist ? (
               <div className="phl" role="list" aria-label="Historia meczów">
@@ -200,8 +213,8 @@ export function KartaZawodnika({
             ) : null}
             {top ? (
               <div className="ptu">
-                <label className="fl">Kwota doładowania (zł)<input className="in" type="number" min="0" value={amt} onChange={(e) => setAmt(e.target.value)} placeholder="Np. 100" /></label>
-                <PrzyciskGlowny ikona={Check} disabled={!(Number(amt) > 0)} onClick={doladuj}>Doładuj</PrzyciskGlowny>
+                <label className="fl">{top === "out" ? "Kwota wypłaty (zł)" : "Kwota doładowania (zł)"}<input className="in" type="number" min="0" max={top === "out" ? z.depozyt : undefined} value={amt} onChange={(e) => setAmt(e.target.value)} placeholder="Np. 100" /></label>
+                <PrzyciskGlowny ikona={Check} disabled={!(Number(amt) > 0)} onClick={top === "out" ? wyplac : doladuj}>{top === "out" ? "Wypłać" : "Doładuj"}</PrzyciskGlowny>
               </div>
             ) : null}
             <div className="pwf">

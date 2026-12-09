@@ -187,6 +187,9 @@ export async function zapiszNaMecz(idMeczu: string, idGracza: string) {
     if (juz >= 0) return { miejsce: juz < m.pojemnosc ? ("sklad" as const) : ("rezerwa" as const), zDepozytu: false }
 
     const naRezerwe = ids.length >= m.pojemnosc
+    // Blokada wiersza gracza: dwa zapisy na różne mecze (inna blokada meczu) albo wypłata depozytu w tym samym
+    // czasie widziały to samo saldo i mogły zejść poniżej zera.
+    await tx`select 1 from players where id = ${idGracza} for update`
     const [saldo] = await tx<{ balance: number }[]>`select coalesce(balance, 0)::float8 as balance from player_balances where id = ${idGracza}`
     const zDepozytu = !naRezerwe && m.skladka > 0 && (saldo?.balance ?? 0) >= m.skladka
 
@@ -237,6 +240,7 @@ export async function awansZRezerwy(
     if (przed.indexOf(id) < pojemnoscPrzed) continue
     let zDepozytu = false
     if (skladka > 0 && !po.oplaceni.has(id)) {
+      await tx`select 1 from players where id = ${id} for update` // jak w zapiszNaMecz
       const [s] = await tx<{ balance: number }[]>`select coalesce(balance, 0)::float8 as balance from player_balances where id = ${id}`
       zDepozytu = (s?.balance ?? 0) >= skladka
     }

@@ -4,7 +4,7 @@
  * Co to jest: lista wszystkich kont (aktywne, nieaktywne, do akceptacji) ze statystykami
  * bieżącego sezonu i depozytem oraz akcje admina na kontach.
  * Eksportuje: typy ZawodnikAdmina/DaneZawodnikowAdmina/WpisHistorii, pobierzDaneZawodnikowAdmina,
- * pobierzHistorie, zatwierdzKonto, odrzucKonto, ustawAktywnosc, doladujDepozyt, resetujHaslo,
+ * pobierzHistorie, zatwierdzKonto, odrzucKonto, ustawAktywnosc, doladujDepozyt, wyplacDepozyt, resetujHaslo,
  * zapiszKarte, dodajZawodnika, sprawdzKarte, sprawdzNowego, usunZawodnika.
  * Używany przez: app/admin/zawodnicy/page.tsx, app/api/admin/zawodnicy/**.
  * Uwagi:
@@ -220,6 +220,29 @@ export async function doladujDepozyt(id: string, kwotaWej: unknown, admin: { id:
   })
 }
 
+/**
+ * Wypłata (oddanie) depozytu zawodnikowi: -kwota w player_credit_ledger i wydatek w transactions (kategoria
+ * „depozyt”). Najwyżej tyle, ile jest na saldzie — bez tego zawodnika z resztką depozytu nie dało się usunąć.
+ * `konto` blokuje wiersz gracza (for update), tak jak zapis na mecz przed zużyciem depozytu.
+ */
+export async function wyplacDepozyt(id: string, kwotaWej: unknown, admin: { id: string; nazwa: string }) {
+  const kwota = Math.round(Number(kwotaWej) * 100) / 100
+  if (!(kwota > 0) || kwota > 10000) throw new BladZapisu(400, "Podaj kwotę od 0,01 do 10 000 zł.")
+  return sql.begin(async (tx) => {
+    const k = await konto(tx, id)
+    const [s] = await tx<{ saldo: number }[]>`select coalesce(balance, 0)::float8 as saldo from player_balances where id = ${id}`
+    const saldo = Math.round((s?.saldo ?? 0) * 100) / 100
+    if (kwota > saldo) throw new BladZapisu(409, `Na depozycie jest tylko ${saldo.toFixed(2).replace(".", ",")} zł.`)
+    await tx`
+      insert into player_credit_ledger (player_id, amount, reason, created_by)
+      values (${id}, ${-kwota}, 'Wypłata depozytu', ${admin.id})`
+    await tx`
+      insert into transactions (date, title, type, amount, collected_by, category)
+      values ((now() at time zone 'Europe/Warsaw')::date, ${"Wypłata depozytu: " + k.nazwa}, 'expense', ${kwota}, ${admin.nazwa}, 'depozyt')`
+    return k.nazwa
+  })
+}
+
 // Bez liter/cyfr łatwych do pomylenia przy przepisywaniu (0/O, 1/l/I).
 const ZNAKI = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 const noweHaslo = () => Array.from({ length: 10 }, () => ZNAKI[randomInt(ZNAKI.length)]).join("")
@@ -236,7 +259,7 @@ export async function usunZawodnika(id: string, idAdmina: string) {
     const [s] = await tx<{ saldo: number }[]>`select coalesce(balance, 0)::float8 as saldo from player_balances where id = ${id}`
     // Depozyt to pieniądze zawodnika (albo jego dług) — najpierw rozliczenie, potem usunięcie.
     if (s && Math.abs(s.saldo) >= 0.01) {
-      throw new BladZapisu(409, `Najpierw rozlicz depozyt zawodnika (saldo ${s.saldo.toFixed(2).replace(".", ",")} zł).`)
+      throw new BladZapisu(409, `Najpierw rozlicz depozyt zawodnika (saldo ${s.saldo.toFixed(2).replace(".", ",")} zł) — „Wypłać depozyt” albo „Doładuj depozyt” na karcie.`)
     }
     await tx`delete from push_subscriptions where player_id = ${id}`
     await tx`delete from player_devices where player_id = ${id}`

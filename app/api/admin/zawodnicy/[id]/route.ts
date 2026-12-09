@@ -3,7 +3,7 @@
  *
  * Co to jest: GET → { historia } (mecze bieżącego sezonu: w składzie / rezerwa / nieobecny);
  * POST body { akcja, ... } → zmiana konta i świeże dane ekranu:
- *   zatwierdz | odrzuc (konto oczekujące), aktywuj | dezaktywuj, doladuj { kwota },
+ *   zatwierdz | odrzuc (konto oczekujące), aktywuj | dezaktywuj, doladuj { kwota }, wyplac { kwota },
  *   haslo (reset, zwraca { haslo }), zapisz { nazwa, email, telefon, rola, kolejka },
  *   usun (anonimizacja konta — szczegóły w lib/admin-zawodnicy.ts).
  * Robi: 200 | 400 złe dane | 404 brak konta | 409 konflikt | 401/403 | 500.
@@ -11,7 +11,7 @@
  * Uwagi: logika i walidacja w lib/admin-zawodnicy.ts.
  */
 import {
-  doladujDepozyt, odrzucKonto, pobierzHistorie, resetujHaslo, sprawdzKarte, usunZawodnika, ustawAktywnosc, zapiszKarte, zatwierdzKonto,
+  doladujDepozyt, wyplacDepozyt, odrzucKonto, pobierzHistorie, resetujHaslo, sprawdzKarte, usunZawodnika, ustawAktywnosc, zapiszKarte, zatwierdzKonto,
 } from "@/lib/admin-zawodnicy"
 import { BladZapisu, czyUuid } from "@/lib/mecze"
 import { obsluzAdmina } from "../wspolne"
@@ -37,6 +37,7 @@ export async function POST(req: Request, ctx: Ctx) {
       case "aktywuj": return { nazwa: await ustawAktywnosc(id, true, ja.id) }
       case "dezaktywuj": return { nazwa: await ustawAktywnosc(id, false, ja.id) }
       case "doladuj": return { nazwa: await doladujDepozyt(id, body.kwota, { id: ja.id, nazwa: ja.full_name?.trim() || "Admin" }) }
+      case "wyplac": return { nazwa: await wyplacDepozyt(id, body.kwota, { id: ja.id, nazwa: ja.full_name?.trim() || "Admin" }) }
       case "haslo": return { haslo: await resetujHaslo(id) }
       case "usun": return { nazwa: await usunZawodnika(id, ja.id) }
       case "zapisz": return { nazwa: await zapiszKarte(id, sprawdzKarte(body), ja.id) }

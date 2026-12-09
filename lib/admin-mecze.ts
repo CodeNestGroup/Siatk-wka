@@ -205,6 +205,7 @@ async function zapisy(tx: Tx, id: string) {
 async function dopisz(tx: Tx, m: { id: string; data: string; skladka: number }, idGracza: string, wSkladzie: boolean, kolejnosc: number, idAdmina: string) {
   let zDep = false
   if (wSkladzie && m.skladka > 0) {
+    await tx`select 1 from players where id = ${idGracza} for update` // jak w zapiszNaMecz (lib/mecze.ts)
     const [s] = await tx<{ balance: number }[]>`select coalesce(balance, 0)::float8 as balance from player_balances where id = ${idGracza}`
     zDep = (s?.balance ?? 0) >= m.skladka
   }
