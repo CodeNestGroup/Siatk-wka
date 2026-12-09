@@ -44,6 +44,7 @@ export function TloLogowania() {
     const zatrzymaj = () => {
       if (v.currentTime < STOP_S) return false
       v.pause()
+      v.classList.add("glog-film-stop") // po zatrzymaniu tło płynnie się rozmywa (CSS)
       v.currentTime = STOP_S
       return true
     }
