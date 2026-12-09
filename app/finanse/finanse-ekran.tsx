@@ -276,7 +276,7 @@ export function FinanseEkran({ poczatkowe, dzisSerwera, poczatkowoZaplac }: { po
                 </span>
                 <span role="cell">
                   {w.status === "nieoplacone" ? (
-                    <PrzyciskGlowny style={{ height: 40 }} onClick={() => otworzPlatnosc(w.idMeczu)} aria-label={`Zapłać za mecz ${dl(w.data)}`}>Zapłać</PrzyciskGlowny>
+                    <PrzyciskGlowny className="bez" style={{ height: 40 }} onClick={() => otworzPlatnosc(w.idMeczu)} aria-label={`Zapłać za mecz ${dl(w.data)}`}>Zapłać</PrzyciskGlowny>
                   ) : <span className="mut3">—</span>}
                 </span>
               </div>

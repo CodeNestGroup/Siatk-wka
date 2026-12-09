@@ -176,7 +176,7 @@ export function ZawodnicyAdminaEkran({ poczatkowe, widok: widokStart, zawodnik =
           <h2 id="zh" className="h2">Zawodnicy</h2>
           <span className="sp" />
           <button type="button" className="b2 sm" onClick={csv}><Download className="i" aria-hidden="true" /> Eksport CSV</button>
-          <PrzyciskGlowny ikona={Plus} className={widok === "add" ? "on" : ""} aria-pressed={widok === "add"} onClick={() => setWidok("add")}>Dodaj zawodnika</PrzyciskGlowny>
+          <button type="button" className={`b2 ${widok === "add" ? "on" : ""}`} aria-pressed={widok === "add"} onClick={() => setWidok("add")}><Plus className="i i18" aria-hidden="true" />Dodaj zawodnika</button>
         </div>
         <div className="lcf">
           <div className="seg" role="tablist" aria-label="Widok listy zawodników">
@@ -234,7 +234,7 @@ export function ZawodnicyAdminaEkran({ poczatkowe, widok: widokStart, zawodnik =
                   <span className="mut3 prw">Prośba z {fmtD(z.od.slice(0, 10))}</span>
                   <span className="prb">
                     <button type="button" className="b2 sm" onClick={() => odrzuc(z)}>Odrzuć</button>
-                    <PrzyciskGlowny className="sm" ikona={Check} onClick={() => zatwierdz(z)}>Zatwierdź</PrzyciskGlowny>
+                    <PrzyciskGlowny className="sm bez" ikona={Check} onClick={() => zatwierdz(z)}>Zatwierdź</PrzyciskGlowny>
                   </span>
                 </div>
               ))}

@@ -313,7 +313,7 @@ function PoprawHale({ hala, zajety, onZapisz }: { hala: string; zajety: boolean;
       <p className="mut3 padf" style={{ justifyContent: "flex-start" }}>Nowa nazwa pojawi się we wszystkich meczach z tą halą, także rozegranych.</p>
       <div className="padf">
         <button type="button" className="b2 sm" onClick={() => setEdycja(null)}>Anuluj</button>
-        <PrzyciskGlowny className="sm" ikona={Check} disabled={zajety || !edycja.n.trim() || nowa === hala} onClick={() => onZapisz(nowa, () => setEdycja(null))}>Zapisz nazwę</PrzyciskGlowny>
+        <PrzyciskGlowny className="sm bez" ikona={Check} disabled={zajety || !edycja.n.trim() || nowa === hala} onClick={() => onZapisz(nowa, () => setEdycja(null))}>Zapisz nazwę</PrzyciskGlowny>
       </div>
     </div>
   )

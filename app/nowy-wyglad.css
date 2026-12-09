@@ -1504,6 +1504,15 @@
 .vm .oflb{height:44px;padding:0 12px 0 14px;border:1px solid var(--ln2);border-radius:8px;background:var(--sf);color:var(--tx2);font-size:15px;transition:background-color .15s,border-color .15s}
 .vm .oflb:hover,.vm .ofl.open .oflb{background:var(--sk);border-color:var(--tx3);color:var(--tx)}
 .vm .oflb .scn{opacity:1;color:var(--tx3)}
+/* Żółty kwadrat ze strzałką tylko przy jednej głównej akcji na ekranie. Akcje powtarzane w wierszach
+   i pomocnicze (Zatwierdź, Zapłać, Doładuj, Zapisz nazwę) dostają klasę .bez: ten sam niebieski, bez kwadratu.
+   Przyciski „dodaj” w nagłówkach list są drugorzędne (.b2), główna akcja to zapis w otwartym panelu. */
+.vm .b1.bez{padding:0 16px}
+.vm .b1.bez .bw{display:none}
+.vm .b1.sm.bez{padding:0 12px}
+/* Mecze admina: pasek zaznaczonych przyklejony do dołu ekranu — wcześniej był pod całą listą i trzeba było do niego przewijać. */
+.vm .blk{position:sticky;bottom:0;z-index:3;margin:0 -24px -24px;padding:12px 24px;background:var(--sf);border-radius:0 0 16px 16px;box-shadow:0 -10px 20px -16px var(--drop)}
+@media (max-width:900px){.vm .blk{bottom:calc(64px + env(safe-area-inset-bottom))}}
 
 @media (prefers-reduced-motion:reduce){@view-transition{navigation:none}}
 @media (prefers-reduced-motion:reduce){

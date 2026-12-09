@@ -236,7 +236,7 @@ export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinanso
           <div className="lch">
             <h3 id="hih" className="h3">Historia operacji</h3><span className="sp" />
             <button type="button" className="b2 sm" onClick={eksportCsv}><Download className="i" aria-hidden="true" /> Eksport CSV</button>
-            <PrzyciskGlowny ikona={Plus} onClick={() => owOpen(null)}>Dodaj operację</PrzyciskGlowny>
+            <button type="button" className="b2" onClick={() => owOpen(null)}><Plus className="i i18" aria-hidden="true" />Dodaj operację</button>
           </div>
           <div className="lcf">
             <div className="seg" role="tablist" aria-label="Rodzaj operacji">
