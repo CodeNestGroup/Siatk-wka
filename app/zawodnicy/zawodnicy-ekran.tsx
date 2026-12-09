@@ -39,7 +39,7 @@ function Szczegoly({ z, rozegrane, ja, idTytulu, tytulJakoH2 }: { z: Zawodnik; r
         <Awatar nazwa={z.nazwa} rozmiar="lg" />
         <div style={{ minWidth: 0 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-            <Tytul id={idTytulu} style={{ margin: 0, font: "400 30px/1.15 'Instrument Sans',system-ui,sans-serif", letterSpacing: "-.015em" }}>{z.nazwa}</Tytul>
+            <Tytul id={idTytulu} style={{ margin: 0, font: "500 24px/1.2 'Instrument Sans',system-ui,sans-serif", letterSpacing: "-.01em" }}>{z.nazwa}</Tytul>
             <span className="tg2">{tag(z)}</span>
           </div>
           <div className="mut3" style={{ fontSize: 14 }}>{z.pozycja != null ? `Stały skład, pozycja #${z.pozycja}` : "Zawodnik spoza stałego składu"}</div>
@@ -47,7 +47,7 @@ function Szczegoly({ z, rozegrane, ja, idTytulu, tytulJakoH2 }: { z: Zawodnik; r
       </div>
       <dl className="zst">
         {staty.map((t) => (
-          <div key={t.l}><dt className="mut3" style={{ fontSize: 13 }}>{t.l}</dt><dd className="num" style={{ margin: "4px 0 0", fontSize: 32, lineHeight: 1 }}>{t.v}</dd></div>
+          <div key={t.l}><dt className="mut3" style={{ fontSize: 13 }}>{t.l}</dt><dd className="num" style={{ margin: "4px 0 0", fontSize: 30, lineHeight: 1, fontWeight: 500 }}>{t.v}</dd></div>
         ))}
       </dl>
       {z.ostatnie.length ? (

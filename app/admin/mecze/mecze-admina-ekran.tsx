@@ -296,7 +296,7 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
                 <div role="listitem" className="mli" key={m.id}>
                   {bulk ? <input type="checkbox" className="mcb" checked={chk.includes(m.id)} onChange={(e) => setChk((c) => (e.target.checked ? c.concat([m.id]) : c.filter((x) => x !== m.id)))} aria-label={`Zaznacz mecz ${fmtD(m.data)}`} /> : null}
                   <button type="button" className={`mrw ${on ? "on" : ""} ${m.status === "cancel" ? "cx" : ""}`} aria-current={on ? "true" : undefined} onClick={() => wybierz(m.id)}>
-                    <span className="mdn"><span className="num">{dt.getDate()}</span><span className="mdw">{WDS[dt.getDay()]}<br />{MON[dt.getMonth()]}</span></span>
+                    <span className="mdn"><span className="num">{dt.getDate()}</span><span className="mdw">{WDS[dt.getDay()]}, {MON[dt.getMonth()]}</span></span>
                     <span className="mtt"><b>{mlabel(m)}</b><small>{m.status === "cancel" ? "Odwołany" + (powodTxt(m) ? ": " + powodTxt(m) : "") : `${m.start}–${m.koniec}, ${krotkieMiejsce(m.miejsce)}`}</small></span>
                     {b ? <span className={`bd ${b[0]}`}>{b[1]}</span> : null}
                   </button>

@@ -114,7 +114,7 @@ export function SezonAdminaEkran({ poczatkowe }: { poczatkowe: DaneSezonuAdmina 
                 <span className="sp" />
                 <div className="eda">
                   <button type="button" className="b2" onClick={() => setDlg({ k: "sname" })}><Pencil className="i" aria-hidden="true" /> Zmień nazwę</button>
-                  <button type="button" className="b1" onClick={() => setDlg({ k: "season" })}>Zakończ sezon<span className="bw"><ArrowRight className="i" aria-hidden="true" /></span></button>
+                  <button type="button" className="b2 dng" onClick={() => setDlg({ k: "season" })}>Zakończ sezon</button>
                 </div>
               </div>
               <dl className="zst z4">
@@ -196,7 +196,8 @@ export function SezonAdminaEkran({ poczatkowe }: { poczatkowe: DaneSezonuAdmina 
 
           <section className="card pcd" aria-labelledby="szp">
             <div className="lch"><h3 id="szp" className="h3">Poprzednie sezony</h3></div>
-            <label className="sq sm"><Search className="i i18" aria-hidden="true" /><input value={szq} onChange={(e) => setSzq(e.target.value)} placeholder="Szukaj sezonu" aria-label="Szukaj sezonu" autoComplete="off" /></label>
+            {/* Bez archiwum wyszukiwarka nie ma czego szukać, a tylko powiększała pustą kartę. */}
+            {dane.poprzednie.length ? <label className="sq sm"><Search className="i i18" aria-hidden="true" /><input value={szq} onChange={(e) => setSzq(e.target.value)} placeholder="Szukaj sezonu" aria-label="Szukaj sezonu" autoComplete="off" /></label> : null}
             <div role="list" className="szpl">
               {pastF.map((z) => {
                 const on = szo === z.id

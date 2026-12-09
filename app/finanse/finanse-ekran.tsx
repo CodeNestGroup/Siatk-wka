@@ -186,7 +186,7 @@ export function FinanseEkran({ poczatkowe, dzisSerwera, poczatkowoZaplac }: { po
               </>
             ) : null}
           </div>
-          <button type="button" className="b2" onClick={csv} disabled={wOkresie.length === 0}>
+          <button type="button" className="b2" onClick={csv} disabled={wOkresie.length === 0} title={wOkresie.length === 0 ? "Brak wpłat w wybranym okresie" : undefined}>
             <Download className="i" aria-hidden="true" />Pobierz zestawienie CSV
           </button>
         </div>
@@ -202,12 +202,12 @@ export function FinanseEkran({ poczatkowe, dzisSerwera, poczatkowoZaplac }: { po
 
       <div id="f-due" className="fkaf">
         {kafelki.map((t) => (
-          <div key={t.l} className="card" style={{ padding: 22 }}>
-            <div className="mut" style={{ fontSize: 14, display: "flex", alignItems: "center", gap: 8 }}>
+          <div key={t.l} className="card fkt">
+            <div className="mut fktl">
               {t.l}{t.zly ? <CircleX className="i bad" role="img" aria-label="Zaległość" /> : null}
             </div>
-            <div className="num" style={{ fontSize: 44, lineHeight: 1, marginTop: 10 }}>{t.v}</div>
-            <div className="mut3" style={{ fontSize: 13, marginTop: 8 }}>{t.s}</div>
+            <div className="num fktv">{t.v}</div>
+            <div className="mut3 fkts">{t.s}</div>
           </div>
         ))}
       </div>
