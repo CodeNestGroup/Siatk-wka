@@ -1415,7 +1415,10 @@
 /* Karta jak matowe szkło: prawie biała, przy krawędziach lekko prześwituje film. */
 .vm .glog .gkarta{background:color-mix(in srgb,var(--sf) 92%,transparent);-webkit-backdrop-filter:blur(16px) saturate(1.2);backdrop-filter:blur(16px) saturate(1.2);border-color:color-mix(in srgb,var(--sf) 60%,transparent);box-shadow:0 30px 60px -30px rgba(0,0,0,.55)}
 .vm .glog-tlo{position:absolute;inset:0;z-index:0}
-.vm .glog-film{width:100%;height:100%;object-fit:cover;display:block}
+.vm .glog-film{width:100%;height:100%;object-fit:cover;display:block;transition:filter 1.6s ease,transform 1.6s ease}
+/* Po zatrzymaniu filmu (tlo-logowania.tsx) tło się rozmywa; lekkie powiększenie chowa
+   rozmyte, prześwitujące brzegi kadru. */
+.vm .glog-film.glog-film-stop{filter:blur(10px);transform:scale(1.06)}
 .vm .glog-tlo::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(10,18,64,.82) 0%,rgba(10,18,64,.5) 48%,rgba(10,18,64,.28) 100%),linear-gradient(0deg,rgba(10,18,64,.7) 0%,rgba(10,18,64,0) 45%)}
 .vm .glog-haslo{flex:999 1 420px;min-width:0;align-self:center;color:#fff;padding:24px;display:flex;flex-direction:column;align-items:center;text-align:center}
 .vm .glog-lbl{display:block;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:#FFD12A;margin-bottom:14px}
