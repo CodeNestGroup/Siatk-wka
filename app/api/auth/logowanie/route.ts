@@ -10,8 +10,8 @@
  * Uwagi:
  * - Ten sam komunikat dla „nie ma takiego e-maila” i „złe hasło” — inaczej formularz zdradza,
  *   kto ma konto w grupie. „Czeka na zatwierdzenie” pokazujemy dopiero po poprawnym haśle.
- * - Limit prób trzymany w pamięci procesu: na Vercelu każda instancja liczy osobno, więc to
- *   hamulec na zgadywanie, a nie pełna ochrona. Na własnym serwerze (jeden proces) działa w pełni.
+ * - Limit prób w bazie (lib/limit-prob.ts, tabela auth_attempts) — wspólny dla wszystkich instancji
+ *   na Vercelu. Wcześniej był w pamięci procesu i każda instancja liczyła od zera.
  * - Dwa liczniki: IP + e-mail (10 prób / 15 min) i sam e-mail (30 prób / 15 min). Drugi działa,
  *   nawet gdy ktoś zmienia IP. Koszt: atakujący może na 15 min zablokować logowanie na cudze konto.
  *   IP bierzemy z lib/ip-klienta.ts (nie z pierwszego wpisu X-Forwarded-For, który podaje klient).
@@ -19,26 +19,12 @@
 import { NextResponse } from "next/server"
 import { sql } from "@/lib/db"
 import { ipKlienta } from "@/lib/ip-klienta"
+import { ileProb, policzProbe, wyczyscProby } from "@/lib/limit-prob"
 import { czyAdminRola, ustawSesje } from "@/lib/sesja"
 
 const OKNO_MS = 15 * 60 * 1000
 const MAX_PROB = 10 // na parę IP + e-mail
 const MAX_PROB_KONTO = 30 // na sam e-mail, z dowolnych IP
-const proby = new Map<string, { ile: number; od: number }>()
-
-function zaDuzoProb(kluczProby: string, teraz: number, max: number) {
-  const p = proby.get(kluczProby)
-  if (!p || teraz - p.od > OKNO_MS) return false
-  return p.ile >= max
-}
-
-function zapiszNieudana(kluczProby: string, teraz: number) {
-  const p = proby.get(kluczProby)
-  if (!p || teraz - p.od > OKNO_MS) proby.set(kluczProby, { ile: 1, od: teraz })
-  else p.ile += 1
-  // Sprzątanie, żeby mapa nie rosła bez końca przy wielu różnych adresach.
-  if (proby.size > 5000) for (const [k, v] of proby) if (teraz - v.od > OKNO_MS) proby.delete(k)
-}
 
 type WynikVerify = { error?: "not_found" | "wrong_password" | "pending"; id?: string; full_name?: string | null; email?: string | null; phone?: string | null; role_id?: number | null }
 
@@ -52,8 +38,8 @@ export async function POST(request: Request) {
 
   const kluczProby = `${ipKlienta(request)}|${email}`
   const kluczKonta = `konto|${email}`
-  const teraz = Date.now()
-  if (zaDuzoProb(kluczProby, teraz, MAX_PROB) || zaDuzoProb(kluczKonta, teraz, MAX_PROB_KONTO)) {
+  // Zapytania po kolei, nie w Promise.all (pooler Supabase — patrz CLAUDE.md).
+  if ((await ileProb(kluczProby, OKNO_MS)) >= MAX_PROB || (await ileProb(kluczKonta, OKNO_MS)) >= MAX_PROB_KONTO) {
     return NextResponse.json({ blad: "Za dużo nieudanych prób. Spróbuj ponownie za 15 minut." }, { status: 429 })
   }
 
@@ -67,8 +53,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ blad: "Twoje konto czeka na zatwierdzenie przez administratora." }, { status: 403 })
     }
     if (!w || w.error === "not_found" || w.error === "wrong_password" || !w.id) {
-      zapiszNieudana(kluczProby, teraz)
-      zapiszNieudana(kluczKonta, teraz)
+      await policzProbe(kluczProby, OKNO_MS)
+      await policzProbe(kluczKonta, OKNO_MS)
       return NextResponse.json({ blad: "Nieprawidłowy e-mail lub hasło." }, { status: 401 })
     }
 
@@ -79,8 +65,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ blad: "To konto jest nieaktywne. Skontaktuj się z administratorem." }, { status: 403 })
     }
 
-    proby.delete(kluczProby)
-    proby.delete(kluczKonta)
+    await wyczyscProby(kluczProby)
+    await wyczyscProby(kluczKonta)
     await ustawSesje(w.id)
     return NextResponse.json({
       zawodnik: { id: w.id, full_name: w.full_name ?? null, email: w.email ?? null, phone: w.phone ?? null, role_id: w.role_id ?? null, admin: czyAdminRola(w.role_id) },
