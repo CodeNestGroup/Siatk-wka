@@ -13,15 +13,29 @@
  * - Subskrypcje czytamy i kasujemy przez postgres.js (lib/db.ts), nie kluczem anon — klucz anon nie ma
  *   już dostępu do `push_subscriptions` (supabase/zabezpiecz-anon-players-push.sql), bo wyciekłyby
  *   endpointy i klucze wszystkich urządzeń.
+ * - Klucze VAPID ustawiamy przy pierwszej wysyłce, nie przy imporcie modułu. Wcześniej brak
+ *   VAPID_SUBJECT (np. lokalnie albo na nowym serwerze) wywalał błędem 500 każdą stronę importującą
+ *   ten plik, m.in. cały panel admina. Teraz bez kluczy push jest pomijany z ostrzeżeniem w logu.
  */
 import webpush from "web-push"
 import { sql } from "@/lib/db"
 
-webpush.setVapidDetails(
-  process.env.VAPID_SUBJECT!,
-  process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY!,
-  process.env.VAPID_PRIVATE_KEY!
-)
+let vapid: "ok" | "brak" | null = null
+
+/** Ustawia klucze VAPID raz na proces; false = brak lub złe klucze, push wyłączony. */
+function vapidGotowy(): boolean {
+  if (vapid) return vapid === "ok"
+  const { VAPID_SUBJECT: temat, NEXT_PUBLIC_VAPID_PUBLIC_KEY: publiczny, VAPID_PRIVATE_KEY: prywatny } = process.env
+  try {
+    if (!temat || !publiczny || !prywatny) throw new Error("brak VAPID_SUBJECT / NEXT_PUBLIC_VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY")
+    webpush.setVapidDetails(temat, publiczny, prywatny)
+    vapid = "ok"
+  } catch (e) {
+    console.warn("[push-server] Powiadomienia push wyłączone:", e instanceof Error ? e.message : e)
+    vapid = "brak"
+  }
+  return vapid === "ok"
+}
 
 export async function sendPushToAll(payload: {
   title: string
@@ -30,6 +44,7 @@ export async function sendPushToAll(payload: {
   excludePlayerId?: string
   onlyPlayerIds?: string[]
 }): Promise<{ sent: number }> {
+  if (!vapidGotowy()) return { sent: 0 }
   let subscriptions: { endpoint: string; p256dh: string; auth: string }[]
   try {
     subscriptions = await sql<{ endpoint: string; p256dh: string; auth: string }[]>`
