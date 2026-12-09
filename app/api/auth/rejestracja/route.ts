@@ -12,32 +12,18 @@
  *   Kolumny `password` nigdy nie selectujemy ani nie zwracamy.
  * - Bez captchy: `strona` to ukryte pole-pułapka — człowiek go nie widzi, bot zwykle wypełnia.
  *   Wtedy udajemy sukces bez zapisu, żeby bot nie wiedział, że go przejrzeliśmy.
- * - Limit prób w pamięci procesu (5 na IP na godzinę) — na Vercelu każda instancja liczy osobno,
- *   więc to hamulec, nie pełna ochrona. Konto i tak nic nie może bez akceptacji admina.
+ * - Limit prób: 5 na IP na godzinę, licznik w bazie (lib/limit-prob.ts) — wspólny dla instancji na Vercelu.
+ *   Konto i tak nic nie może bez akceptacji admina.
  * - E-mail zapisujemy małymi literami, bo verify_login porównuje z lower(trim(email)).
  */
 import { NextResponse } from "next/server"
 import { sql } from "@/lib/db"
 import { ipKlienta } from "@/lib/ip-klienta"
+import { policzProbe } from "@/lib/limit-prob"
 import { MAIL, BLAD_MAILA, REGULY_HASLA } from "@/lib/reguly-hasla"
 
 const OKNO_MS = 60 * 60 * 1000
 const MAX_PROB = 5
-const proby = new Map<string, { ile: number; od: number }>()
-
-/** Liczy próbę i mówi, czy limit został przekroczony. */
-function policzProbe(ip: string, teraz: number): boolean {
-  const p = proby.get(ip)
-  if (!p || teraz - p.od > OKNO_MS) {
-    proby.set(ip, { ile: 1, od: teraz })
-  } else {
-    p.ile += 1
-    if (p.ile > MAX_PROB) return true
-  }
-  if (proby.size > 5000) for (const [k, v] of proby) if (teraz - v.od > OKNO_MS) proby.delete(k)
-  return false
-}
-
 const tekst = (v: unknown) => (typeof v === "string" ? v.trim() : "")
 
 export async function POST(request: Request) {
@@ -49,7 +35,7 @@ export async function POST(request: Request) {
   const pulapka = tekst(body?.strona)
 
   const ip = ipKlienta(request)
-  if (policzProbe(ip, Date.now())) {
+  if ((await policzProbe(`rej|${ip}`, OKNO_MS)) > MAX_PROB) {
     return NextResponse.json({ blad: "Za dużo prób rejestracji. Spróbuj ponownie za godzinę." }, { status: 429 })
   }
 
