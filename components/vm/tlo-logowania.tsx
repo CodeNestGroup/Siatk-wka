@@ -14,17 +14,17 @@
  * - Najpierw zawsze widać klatkę z filmu (public/img/hala-logowanie.webp, ~35 KB) jako obraz.
  *   Film dociągamy dopiero po wyświetleniu strony i tylko na szerokim ekranie (> 900 px),
  *   bez „ogranicz ruch” i bez trybu oszczędzania danych — na telefonie zostaje sam obraz.
- * - Film tymczasowy (wygenerowany w Gemini); docelowo ma go zastąpić nowy, zapętlony bez
- *   przeskoku — wystarczy podmienić oba pliki pod tymi samymi nazwami.
+ * - Film wygenerowany w Gemini (druga wersja, ujęcie siatki z bliska). Kolejny, bez błędów, można
+ *   podmienić pod tymi samymi nazwami (film + klatka) i poprawić STOP_S.
  * - Style: .glog* w app/nowy-wyglad.css.
  */
 import { useEffect, useRef } from "react"
 
 const FILM = "/video/hala-logowanie.mp4"
 const KLATKA = "/img/hala-logowanie.webp"
-// Film gra raz i zatrzymuje się na tej sekundzie: zaraz potem (~2,9 s) w wygenerowanym filmie
-// siatka „przeskakuje” w inne miejsce. Nowy film bez tego błędu → zmienić albo usunąć.
-const STOP_S = 2.75
+// Film gra raz i zatrzymuje się na tej sekundzie: od ~5,3 s w wygenerowanym filmie siatka
+// zaczyna się wyginać, a potem dochodzą dodatkowe słupki. Nowy film bez błędu → zmienić albo usunąć.
+const STOP_S = 4.8
 
 export function TloLogowania() {
   const ref = useRef<HTMLVideoElement>(null)
