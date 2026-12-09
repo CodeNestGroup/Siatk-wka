@@ -17,6 +17,8 @@
  * - Film wygenerowany w Gemini (druga wersja, ujęcie siatki z bliska). Kolejny, bez błędów, można
  *   podmienić pod tymi samymi nazwami (film + klatka) i poprawić STOP_S.
  * - Style: .glog* w app/nowy-wyglad.css.
+ * - Zatrzymanie filmu działa raz (flaga `zatrzymany`): przewinięcie na STOP_S wywołuje timeupdate,
+ *   więc bez odpięcia nasłuchu powstawała nieskończona pętla przewinięć.
  */
 import { useEffect, useRef } from "react"
 
@@ -41,8 +43,14 @@ export function TloLogowania() {
     // timeupdate zostaje jako zapas: w karcie w tle requestAnimationFrame stoi, a film gra dalej —
     // wtedy cofamy go na STOP_S, zanim ktoś wróci do karty.
     let klatka = 0
+    let zatrzymany = false
     const zatrzymaj = () => {
+      if (zatrzymany) return true
       if (v.currentTime < STOP_S) return false
+      // Najpierw odpinamy timeupdate: ustawienie currentTime niżej to przewinięcie, które samo wywołuje
+      // timeupdate — bez tego film przewijał się w kółko (~47 tys. razy/s, ponad rdzeń CPU bez przerwy).
+      zatrzymany = true
+      v.removeEventListener("timeupdate", zatrzymaj)
       v.pause()
       v.classList.add("glog-film-stop") // po zatrzymaniu tło płynnie się rozmywa (CSS)
       v.currentTime = STOP_S
