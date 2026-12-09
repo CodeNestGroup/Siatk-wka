@@ -42,6 +42,14 @@ const KEYS: Record<Kind, { seen: string; opened: string }> = {
   matches: { seen: SEEN_MATCH_KEY, opened: OPENED_MATCH_KEY },
 };
 
+// Pobiera pozycje nowsze niż seenAt; gdy seenAt null — limit 200 najnowszych.
+async function fetchNewerThan(table: 'announcements' | 'matches', seenAt: string | null) {
+  let query = supabase.from(table).select('id, created_at');
+  query = seenAt ? query.gt('created_at', seenAt) : query.order('created_at', { ascending: false }).limit(200);
+  const { data } = await query;
+  return data ?? [];
+}
+
 // Licznik na pastylce zakładki: zawsze aktualny stan seen_*_at, odświeżany na żądanie i po zdarzeniu BADGES_CHANGED_EVENT.
 export function useBadgeCounts() {
   const [announcementsCount, setAnnouncementsCount] = useState(0);
@@ -54,12 +62,12 @@ export function useBadgeCounts() {
       readSet(OPENED_ANN_KEY),
       readSet(OPENED_MATCH_KEY),
     ]);
-    const [{ data: annData }, { data: matchData }] = await Promise.all([
-      supabase.from('announcements').select('id, created_at'),
-      supabase.from('matches').select('id, created_at'),
+    const [annData, matchData] = await Promise.all([
+      fetchNewerThan('announcements', seenAnnAt),
+      fetchNewerThan('matches', seenMatchAt),
     ]);
-    setAnnouncementsCount((annData ?? []).filter((a) => isNewItem(a.created_at, seenAnnAt, a.id, openedAnn)).length);
-    setMatchesCount((matchData ?? []).filter((m) => isNewItem(m.created_at, seenMatchAt, m.id, openedMatch)).length);
+    setAnnouncementsCount(annData.filter((a) => isNewItem(a.created_at, seenAnnAt, a.id, openedAnn)).length);
+    setMatchesCount(matchData.filter((m) => isNewItem(m.created_at, seenMatchAt, m.id, openedMatch)).length);
   }, []);
 
   useEffect(() => {

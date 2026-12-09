@@ -15,6 +15,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '@/lib/supabase';
+import { validatePassword } from '@/lib/validation';
 import { ensureCalendarPermission } from '@/services/calendarService';
 import { tapHaptic } from '@/lib/haptics';
 import { useAppTheme, type ThemeMode } from '@/hooks/use-theme';
@@ -237,8 +238,9 @@ export default function ProfilScreen() {
       showAlert('Błąd', 'Wypełnij wszystkie pola dotyczące hasła.');
       return;
     }
-    if (newPassword.length < 6) {
-      showAlert('Błąd', 'Nowe hasło musi mieć minimum 6 znaków.');
+    const passwordError = validatePassword(newPassword);
+    if (passwordError) {
+      showAlert('Błąd', passwordError);
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -263,7 +265,8 @@ export default function ProfilScreen() {
       setChangingPassword(false);
 
       if (error) {
-        showAlert('Błąd', error.message);
+        console.warn('Zmiana hasła: błąd bazy', error.message);
+        showAlert('Błąd', 'Nie udało się zmienić hasła. Spróbuj ponownie później.');
         return;
       }
 
@@ -283,7 +286,8 @@ export default function ProfilScreen() {
       showAlert('Sukces', 'Hasło zostało zmienione.');
     } catch (e: any) {
       setChangingPassword(false);
-      showAlert('Błąd', e.message || 'Wystąpił nieoczekiwany błąd.');
+      console.warn('Zmiana hasła: nieoczekiwany błąd', e?.message);
+      showAlert('Błąd', 'Wystąpił nieoczekiwany błąd.');
     }
   };
 
@@ -419,7 +423,7 @@ export default function ProfilScreen() {
             <Text style={styles.label}>Nowe hasło</Text>
             <TextInput
               style={styles.input}
-              placeholder="Minimum 6 znaków"
+              placeholder="Min. 8 znaków, wielka litera, cyfra, znak specjalny"
               placeholderTextColor={c.ink3}
               secureTextEntry
               value={newPassword}

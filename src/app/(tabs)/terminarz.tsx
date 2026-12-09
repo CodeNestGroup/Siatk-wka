@@ -39,6 +39,9 @@ type MatchItem = {
 
 type TabType = 'upcoming' | 'past';
 
+// jawna lista kolumn zamiast select('*')
+const MATCH_COLUMNS = 'id, title, date, time_start, time_end, location, max_players, capacity, price_per_player, status_id, created_at';
+
 // Pełna lista meczów (nadchodzące/zakończone), tylko do przeglądania — zapis/wypis dzieje się
 // dopiero po wejściu w szczegóły (MatchView), stąd ten ekran tylko liczy skład/rezerwę do
 // wyświetlenia i nie ma tu żadnych mutacji match_registrations.
@@ -68,10 +71,20 @@ export default function ScheduleScreen() {
     const player = await getCurrentPlayer();
     setCurrentPlayer(player);
 
-    const { data: matchesData, error: matchesError } = await supabase.from('matches').select('*');
+    // mecze od wczoraj wzwyż — wczoraj z powodu meczów przez północ — oraz 50 starszych do zakładki Zakończone
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    const fromDate = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, '0')}-${String(yesterday.getDate()).padStart(2, '0')}`;
+    const [recentRes, olderRes] = await Promise.all([
+      supabase.from('matches').select(MATCH_COLUMNS).gte('date', fromDate),
+      supabase.from('matches').select(MATCH_COLUMNS).lt('date', fromDate).order('date', { ascending: false }).limit(50),
+    ]);
+    const matchesError = recentRes.error ?? olderRes.error;
+    const matchesData = matchesError ? null : [...(recentRes.data ?? []), ...(olderRes.data ?? [])];
 
     if (matchesError || !matchesData) {
-      showAlert('Błąd', 'Nie udało się pobrać listy meczów: ' + (matchesError?.message || ''));
+      if (matchesError) console.warn('Terminarz: błąd pobierania meczów', matchesError.message);
+      showAlert('Błąd', 'Nie udało się pobrać listy meczów. Spróbuj ponownie później.');
       setLoading(false);
       return;
     }
@@ -117,7 +130,11 @@ export default function ScheduleScreen() {
 
     // Terminarz widzi wszystkie mecze na raz, więc to najwygodniejsze miejsce, żeby po każdym
     // odświeżeniu przeplanować lokalne przypomnienia (24h przed startem) dla zapisanych meczów.
-    await syncMatchNotifications(processedMatches);
+    try {
+      await syncMatchNotifications(processedMatches);
+    } catch (e) {
+      console.warn('Terminarz: błąd synchronizacji powiadomień', e);
+    }
   }, []);
 
   useFocusEffect(

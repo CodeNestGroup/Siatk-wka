@@ -1,22 +1,9 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { fonts, fontSize, type Palette } from '@/constants/app-theme';
+import { passwordChecks, isPasswordStrong, PASSWORD_LABELS } from '@/lib/validation';
 
-/** Cztery wymagania hasła — każde spełnione zapala jeden pasek na zielono. */
-export function passwordChecks(password: string): boolean[] {
-  return [
-    password.length >= 8,
-    /[A-Z]/.test(password),
-    /\d/.test(password),
-    /[\W_]/.test(password),
-  ];
-}
-
-export function isPasswordStrong(password: string): boolean {
-  return passwordChecks(password).every(Boolean);
-}
-
-const LABELS = ['min. 8 znaków', 'duża litera', 'cyfra', 'znak specjalny'];
+export { passwordChecks, isPasswordStrong };
 
 export default function PasswordStrength({ c, password }: { c: Palette; password: string }) {
   const checks = passwordChecks(password);
@@ -25,14 +12,14 @@ export default function PasswordStrength({ c, password }: { c: Palette; password
     <View
       style={styles.wrap}
       accessible
-      accessibilityLabel={`Siła hasła: spełnione ${done} z 4 wymagań. Wymagania: ${LABELS.join(', ')}.`}
+      accessibilityLabel={`Siła hasła: spełnione ${done} z 4 wymagań. Wymagania: ${PASSWORD_LABELS.join(', ')}.`}
     >
       <View style={styles.bars}>
         {checks.map((ok, i) => (
           <View key={i} style={[styles.bar, { backgroundColor: ok ? c.greenInk : c.lineStrong }]} />
         ))}
       </View>
-      <Text style={[styles.hint, { color: c.ink3 }]}>Wymagane: {LABELS.join(', ')}</Text>
+      <Text style={[styles.hint, { color: c.ink3 }]}>Wymagane: {PASSWORD_LABELS.join(', ')}</Text>
     </View>
   );
 }

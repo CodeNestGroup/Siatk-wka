@@ -140,10 +140,12 @@ export default function AnnouncementsScreen() {
       `
       )
       .order('is_pinned', { ascending: false })
-      .order('created_at', { ascending: false });
+      .order('created_at', { ascending: false })
+      .limit(50); // rozsądny limit listy ogłoszeń
 
     if (error) {
-      setErrorMsg(error.message);
+      console.warn('Ogłoszenia: błąd pobierania', error.message);
+      setErrorMsg('Nie udało się pobrać ogłoszeń. Spróbuj ponownie później.');
     } else {
       setErrorMsg(null);
       setAnnouncements((data ?? []) as Announcement[]);

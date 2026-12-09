@@ -17,6 +17,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { radius, space, touch, fontSize, type Palette, fonts } from '@/constants/app-theme';
 import EscoLogo from '@/components/EscoLogo';
 import PasswordStrength, { isPasswordStrong } from '@/components/PasswordStrength';
+import { isValidEmail, validatePersonName } from '@/lib/validation';
 import CustomAlert from '@/components/CustomAlert';
 import PressableScale from '@/components/ui/PressableScale';
 import PrimaryButton from '@/components/ui/PrimaryButton';
@@ -73,8 +74,14 @@ export default function RegisterScreen() {
       showAlert('Błąd', 'Wypełnij wszystkie wymagane pola.', 'error');
       return;
     }
-    if (!email.includes('@')) {
+    if (!isValidEmail(email)) {
       showAlert('Błąd', 'Podaj poprawny adres email.', 'error');
+      return;
+    }
+
+    const nameError = validatePersonName(name);
+    if (nameError) {
+      showAlert('Błąd', nameError, 'error');
       return;
     }
 
@@ -108,23 +115,30 @@ export default function RegisterScreen() {
       // players.full_name jest UNIQUE w bazie, tak samo jak email — dwóch graczy nie może
       // nazywać się identycznie, nie tylko mieć tego samego adresu email. Sprawdzamy oba pola
       // z wyprzedzeniem, żeby dać konkretny komunikat zamiast surowego błędu bazy przy insercie.
-      const { data: existingUsers, error: checkError } = await supabase
+      const { data: byEmail, error: emailCheckError } = await supabase
         .from('players')
-        .select('id, email, full_name')
-        .or(`email.eq.${cleanEmail},full_name.eq.${cleanName}`);
+        .select('id')
+        .eq('email', cleanEmail)
+        .limit(1);
 
-      if (checkError) {
+      const { data: byName, error: nameCheckError } = await supabase
+        .from('players')
+        .select('id')
+        .eq('full_name', cleanName)
+        .limit(1);
+
+      if (emailCheckError || nameCheckError) {
         setLoading(false);
         showAlert('Błąd', 'Nie udało się zweryfikować unikalności danych.', 'error');
         human.regenerate();
         return;
       }
 
-      if (existingUsers && existingUsers.length > 0) {
-        setLoading(false);
-        const emailTaken = existingUsers.some((u) => u.email === cleanEmail);
-        const nameTaken = existingUsers.some((u) => u.full_name === cleanName);
+      const emailTaken = !!byEmail && byEmail.length > 0;
+      const nameTaken = !!byName && byName.length > 0;
 
+      if (emailTaken || nameTaken) {
+        setLoading(false);
         if (emailTaken && nameTaken) {
           showAlert('Błąd', 'Ten adres email oraz nazwa są już zajęte.', 'error');
         } else if (emailTaken) {
@@ -148,12 +162,13 @@ export default function RegisterScreen() {
           phone: cleanPhone || null,
           password: password,
         })
-        .select()
+        .select('id')
         .single();
 
       if (insertError || !data) {
+        if (insertError) console.warn('Rejestracja: błąd zapisu', insertError.message);
         setLoading(false);
-        showAlert('Błąd rejestracji', insertError?.message || 'Nie udało się utworzyć konta.', 'error');
+        showAlert('Błąd rejestracji', 'Nie udało się utworzyć konta. Spróbuj ponownie później.', 'error');
         human.regenerate();
         return;
       }

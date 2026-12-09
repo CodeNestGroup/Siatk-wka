@@ -10,6 +10,10 @@
 // android/ jest w całości regenerowany przy każdym `expo prebuild --clean` (CNG), więc ten plugin
 // musi za każdym razem: skopiować plik keystore do android/app/, wstrzyknąć hasła do
 // android/gradle.properties i podmienić signingConfig buildu release w android/app/build.gradle.
+//
+// Gdy brakuje plików keystore, wtyczka przerywa prebuild błędem, a wyjątek robi tylko
+// ALLOW_DEBUG_SIGNING=1 (z ostrzeżeniem).
+
 const { withAppBuildGradle, withGradleProperties, withDangerousMod } = require('@expo/config-plugins');
 const fs = require('fs');
 const path = require('path');
@@ -19,9 +23,14 @@ const KEYSTORE_FILE = path.join(__dirname, '..', 'credentials', 'release.keystor
 
 function withReleaseSigning(config) {
   if (!fs.existsSync(KEYSTORE_JSON) || !fs.existsSync(KEYSTORE_FILE)) {
-    // Brak wygenerowanego keystore'a (np. świeży checkout repo) — build release wypadnie
-    // z powrotem na keystore debug, zamiast wywalać cały prebuild.
-    return config;
+    if (process.env.ALLOW_DEBUG_SIGNING === '1') {
+      console.warn('UWAGA: Brak plików keystore (credentials/release.keystore lub credentials/release-keystore.json). Build release zostanie podpisany publicznym kluczem debug — nie wolno go publikować!');
+      return config;
+    }
+    const missing = [];
+    if (!fs.existsSync(KEYSTORE_JSON)) missing.push('credentials/release-keystore.json');
+    if (!fs.existsSync(KEYSTORE_FILE)) missing.push('credentials/release.keystore');
+    throw new Error(`Brak wymaganych plików keystore: ${missing.join(', ')}. Bez nich APK zostałby podpisany publicznym kluczem debug. Przywróć pliki z kopii do folderu credentials/. Jeśli chcesz świadomie zbudować bez klucza, ustaw ALLOW_DEBUG_SIGNING=1.`);
   }
   const creds = JSON.parse(fs.readFileSync(KEYSTORE_JSON, 'utf8'));
 

@@ -446,7 +446,8 @@ export default function MatchView({
     setActionLoading(false);
 
     if (error) {
-      showAlert('Błąd', error.message);
+      console.warn('Zapis na mecz: błąd bazy', error.message);
+      showAlert('Błąd', 'Nie udało się zapisać na mecz. Spróbuj ponownie.');
       return;
     }
 
@@ -477,7 +478,8 @@ export default function MatchView({
     setActionLoading(false);
 
     if (error) {
-      showAlert('Błąd', error.message);
+      console.warn('Wypis z meczu: błąd bazy', error.message);
+      showAlert('Błąd', 'Nie udało się wypisać z meczu. Spróbuj ponownie.');
       return;
     }
 

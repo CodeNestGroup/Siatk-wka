@@ -153,7 +153,10 @@ export default function TabsLayout() {
         const player = await getCurrentPlayer();
         if (!player) return;
 
-        const { data: matchesData } = await supabase.from('matches').select('*');
+        // przypomnienia dotyczą tylko przyszłych meczów, więc pobieramy tylko potrzebne kolumny i daty od dziś
+        const now = new Date();
+        const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        const { data: matchesData } = await supabase.from('matches').select('id, title, date, time_start, location, status_id').gte('date', today);
         const { data: regsData } = await supabase
           .from('match_registrations')
           .select('match_id, player_id')

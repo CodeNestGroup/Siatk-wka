@@ -226,7 +226,8 @@ export default function MojeZapisyScreen() {
         .eq('player_id', player.id);
 
       if (regError) {
-        setErrorMsg(regError.message);
+        console.warn('Moje zapisy: błąd pobierania zapisów', regError.message);
+        setErrorMsg('Nie udało się pobrać zapisów. Spróbuj ponownie później.');
         setLoading(false);
         return;
       }
@@ -275,7 +276,8 @@ export default function MojeZapisyScreen() {
       setErrorMsg(null);
       setRegistrations(processed);
     } catch (e: any) {
-      setErrorMsg(e?.message || 'Wystąpił nieznany błąd');
+      console.warn('Moje zapisy: nieoczekiwany błąd', e?.message);
+      setErrorMsg('Wystąpił nieznany błąd');
     } finally {
       setLoading(false);
     }
@@ -295,14 +297,17 @@ export default function MojeZapisyScreen() {
   };
 
   const executeCancellation = async (reg: MyRegistration) => {
+    if (!currentPlayer) return;
     setCancellingId(reg.id);
 
-    const { error } = await supabase.from('match_registrations').delete().eq('id', reg.id);
+    // usuwamy tylko własny zapis
+    const { error } = await supabase.from('match_registrations').delete().eq('id', reg.id).eq('player_id', currentPlayer.id);
 
     setCancellingId(null);
 
     if (error) {
-      showAlert('Błąd', error.message);
+      console.warn('Wypis: błąd bazy', error.message);
+      showAlert('Błąd', 'Nie udało się wypisać z meczu. Spróbuj ponownie.');
       return;
     }
 
@@ -402,28 +407,34 @@ export default function MojeZapisyScreen() {
   };
 
   const handleBulkCancel = async () => {
-    if (selectedRegIds.length === 0) return;
+    if (selectedRegIds.length === 0 || !currentPlayer) return;
     setBulkActionLoading(true);
 
-    const { error } = await supabase.from('match_registrations').delete().in('id', selectedRegIds);
+    // usuwamy tylko własne zapisy
+    const { error } = await supabase.from('match_registrations').delete().in('id', selectedRegIds).eq('player_id', currentPlayer.id);
 
     setBulkActionLoading(false);
 
     if (error) {
-      showAlert('Błąd', error.message);
+      console.warn('Wypis zbiorczy: błąd bazy', error.message);
+      showAlert('Błąd', 'Nie udało się wypisać z wybranych meczów. Spróbuj ponownie.');
       return;
     }
 
     if (currentPlayer) {
-      await resyncNotificationsForPlayer(currentPlayer.id);
-      successHaptic();
+      try {
+        await resyncNotificationsForPlayer(currentPlayer.id);
+        successHaptic();
 
-      if (currentPlayer.calendar_sync_enabled) {
-        // Zbiorczy wypis może obejmować kilka różnych meczów — usuwamy każde wydarzenie osobno.
-        const matchIds = registrations
-          .filter((r) => selectedRegIds.includes(r.id) && r.matches)
-          .map((r) => r.matches!.id);
-        await Promise.all(matchIds.map((id) => removeMatchFromCalendar(id)));
+        if (currentPlayer.calendar_sync_enabled) {
+          // Zbiorczy wypis może obejmować kilka różnych meczów — usuwamy każde wydarzenie osobno.
+          const matchIds = registrations
+            .filter((r) => selectedRegIds.includes(r.id) && r.matches)
+            .map((r) => r.matches!.id);
+          await Promise.all(matchIds.map((id) => removeMatchFromCalendar(id)));
+        }
+      } catch (e) {
+        console.warn('Wypis zbiorczy: błąd synchronizacji powiadomień/kalendarza', e);
       }
     }
 

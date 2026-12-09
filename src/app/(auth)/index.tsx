@@ -110,9 +110,12 @@ export default function LoginScreen() {
 
       await AsyncStorage.setItem(CURRENT_PLAYER_KEY, player.id);
       await AsyncStorage.setItem(REMEMBER_ME_KEY, rememberMe ? 'true' : 'false');
-      await AsyncStorage.setItem('current_player_data', JSON.stringify(player));
+      await AsyncStorage.removeItem('current_player_data'); // pełne dane gracza (e-mail, telefon) nie są już zapisywane lokalnie
 
-      const { data: matchesData } = await supabase.from('matches').select('*');
+      // Przypomnienia dotyczą tylko przyszłych meczów, więc pobieramy tylko potrzebne kolumny i daty od dziś
+      const nowDate = new Date();
+      const todayStr = `${nowDate.getFullYear()}-${String(nowDate.getMonth() + 1).padStart(2, '0')}-${String(nowDate.getDate()).padStart(2, '0')}`;
+      const { data: matchesData } = await supabase.from('matches').select('id, title, date, time_start, location, status_id').gte('date', todayStr);
       const { data: regsData } = await supabase
         .from('match_registrations')
         .select('match_id, player_id')
@@ -129,7 +132,11 @@ export default function LoginScreen() {
           status_id: m.status_id,
           isRegistered: registeredMatchIds.has(m.id),
         }));
-        await syncMatchNotifications(formattedMatches);
+        try {
+          await syncMatchNotifications(formattedMatches);
+        } catch (e) {
+          console.warn('Logowanie: błąd synchronizacji powiadomień', e);
+        }
       }
 
       setLoading(false);

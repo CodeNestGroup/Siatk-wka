@@ -27,6 +27,8 @@ export function formatMatchDate(dateStr: string): { weekday: string; day: number
   // dateStr w formacie YYYY-MM-DD
   const [year, month, day] = dateStr.split('-').map(Number);
   const date = new Date(year, month - 1, day);
+  // zła data → puste wartości domyślne zamiast undefined/NaN
+  if (Number.isNaN(date.getTime())) { return { weekday: '', day: 0, month: '' }; }
   return {
     weekday: WEEKDAYS[date.getDay()],
     day: date.getDate(),

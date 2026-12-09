@@ -19,7 +19,8 @@ export async function fetchComments(announcementId: string) {
     .from('announcement_comments')
     .select(COMMENT_SELECT)
     .eq('announcement_id', announcementId)
-    .order('created_at', { ascending: true });
+    .order('created_at', { ascending: true })
+    .limit(200); // rozsądny limit komentarzy pod jednym ogłoszeniem
   if (error) throw error;
   return (data ?? []) as unknown as Comment[];
 }

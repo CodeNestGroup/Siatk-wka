@@ -14,11 +14,19 @@ export function canCancelMatch(matchDateStr: string, matchTimeStartStr: string):
   }
 }
 
-/** Czy mecz się już zakończył (liczone od godziny końca, z fallbackiem na godzinę startu). */
+/** Czy mecz się już zakończył (liczone od godziny końca, z fallbackiem na godzinę startu; mecz przez północ kończy się następnego dnia). */
 export function isMatchFinished(dateStr: string, timeEndStr: string, timeStartStr: string): boolean {
   try {
     const timeString = timeEndStr || timeStartStr || '23:59';
-    return new Date(`${dateStr}T${timeString}`).getTime() < Date.now();
+    const end = new Date(`${dateStr}T${timeString}`);
+    if (timeEndStr && timeStartStr) {
+      const start = new Date(`${dateStr}T${timeStartStr}`);
+      // mecz przez północ kończy się następnego dnia
+      if (end.getTime() <= start.getTime()) {
+        end.setDate(end.getDate() + 1);
+      }
+    }
+    return end.getTime() < Date.now();
   } catch {
     return false;
   }

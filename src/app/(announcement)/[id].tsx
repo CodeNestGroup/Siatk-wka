@@ -248,7 +248,8 @@ export default function AnnouncementDetailScreen() {
         showToast('Dodano komentarz.', 'chatbubble-ellipses');
       }
     } catch (e: any) {
-      showAlert('Błąd', e?.message || 'Nie udało się dodać komentarza.');
+      console.warn('Komentarz: błąd dodawania', e?.message);
+      showAlert('Błąd', 'Nie udało się dodać komentarza.');
     } finally {
       setSending(false);
     }
@@ -261,7 +262,8 @@ export default function AnnouncementDetailScreen() {
       setComments((prev) => prev.filter((cm) => cm.id !== commentId));
       showToast('Usunięto komentarz.', 'trash-outline');
     } catch (e: any) {
-      showAlert('Błąd', e?.message || 'Nie udało się usunąć komentarza.');
+      console.warn('Komentarz: błąd usuwania', e?.message);
+      showAlert('Błąd', 'Nie udało się usunąć komentarza.');
     }
   };
 
