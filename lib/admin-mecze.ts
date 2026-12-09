@@ -5,7 +5,8 @@
  * zawodnicy i hale do wyboru, szablony z ostatnich meczów, a także zapisy: nowe mecze (kreator),
  * zmiany meczu, rozliczenie, odwołanie i usuwanie.
  * Eksportuje: typy DaneMeczowAdmina/MeczAdmina/OsobaMeczu/ZawodnikKreatora/SzablonMeczu/ZmianyMeczu/
- * NowyMecz, pobierzDaneMeczowAdmina(), dodajMecze, zapiszZmianyMeczu, rozliczMecz, odwolajMecze, usunMecze.
+ * NowyMecz, pobierzDaneMeczowAdmina(), dodajMecze, zapiszZmianyMeczu, rozliczMecz, odwolajMecze, usunMecze,
+ * zmienNazweHali.
  * Używany przez: app/admin/mecze/page.tsx, app/api/admin/mecze/**.
  * Uwagi:
  * - Wywołujący musi sprawdzić, że zalogowany jest adminem (guard w page.tsx, wspolne.ts w API).
@@ -17,6 +18,8 @@
  *   wypisanie / odwołanie / usunięcie meczu oddaje składkę opłaconą z depozytu.
  * - Hal i szablonów nie ma w bazie (decyzja Mateusza): hale = różne `location` z meczów,
  *   szablony = różne zestawy dzień tygodnia + godziny + hala + składka + limit z ostatnich meczów.
+ *   Dlatego poprawienie nazwy hali (zmienNazweHali) zmienia `location` we WSZYSTKICH meczach z tą
+ *   nazwą, także rozegranych. Wcześniej literówki w nazwie nie dało się poprawić hurtowo.
  * - Odwołanie: trigger trg_match_cancelled w bazie sam dodaje ogłoszenie „Mecz odwołany: …”
  *   powiązane z meczem (match_id); powód dopisujemy do jego treści jako „Powód: …”, a lista meczów
  *   czyta go z tego ogłoszenia.
@@ -368,4 +371,17 @@ export async function usunMecze(ids: string[], idAdmina: string) {
       await tx`delete from matches where id = ${id}`
     }
   })
+}
+
+/** Zmienia nazwę hali we wszystkich meczach z dokładnie tą nazwą (po trim). Zwraca liczbę zmienionych meczów. */
+export async function zmienNazweHali(staraWej: unknown, nowaWej: unknown): Promise<number> {
+  const stara = typeof staraWej === "string" ? staraWej.trim() : ""
+  const nowa = typeof nowaWej === "string" ? nowaWej.trim().replace(/\s+/g, " ") : ""
+  if (!stara) throw new BladZapisu(400, "Wybierz halę do poprawienia.")
+  if (!nowa) throw new BladZapisu(400, "Wpisz nazwę hali.")
+  if (nowa.length > 160) throw new BladZapisu(400, "Nazwa hali może mieć najwyżej 160 znaków.")
+  if (nowa === stara) throw new BladZapisu(400, "Nowa nazwa jest taka sama jak obecna.")
+  const w = await sql`update matches set location = ${nowa} where trim(location) = ${stara}`
+  if (!w.count) throw new BladZapisu(404, "Nie ma meczów z tą halą.")
+  return w.count
 }

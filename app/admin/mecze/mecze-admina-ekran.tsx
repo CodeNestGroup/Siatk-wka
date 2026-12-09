@@ -320,6 +320,11 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
             <KreatorMeczu
               w={kreator} setW={setKreator} dane={dane} zajety={zajety}
               onAnuluj={() => setDlg({ k: "wdiscard" })}
+              onZmienHale={(stara, nowa, gotowe) => wyslij("/api/admin/mecze/hala", "POST", { stara, nowa }, (j) => {
+                const n = Number(j.zmienione) || 0
+                gotowe()
+                pokaz("ok", `Poprawiono nazwę hali w ${n} ${plural(n, "meczu", "meczach", "meczach")}.`)
+              })}
               onDodaj={(body) => wyslij("/api/admin/mecze", "POST", body, (j) => {
                 const ids = (j.ids as string[]) ?? [], n = ids.length, d0 = String(body.daty && (body.daty as string[])[0])
                 setKreatorStan(null); setMf("up"); setMq(""); if (ids[0]) setMsel(ids[0])

@@ -16,8 +16,11 @@
  * - „Stały skład” = zawodnicy z players.is_core_roster wg core_order (pierwsze `limit` miejsc to
  *   skład, reszta rezerwa); „Niestandardowy” pozwala dobrać osoby i ułożyć kolejność przeciąganiem.
  * - Każdy termin to osobny mecz z tym samym składem (zapis w lib/admin-mecze.ts, dodajMecze).
+ * - „Popraw nazwę hali” w kroku Miejsce zmienia nazwę wybranej hali we wszystkich meczach
+ *   (onZmienHale → /api/admin/mecze/hala). Hale to tylko tekst matches.location, bez osobnej tabeli.
  */
-import { ArrowRight, Bell, GripVertical, Plus, Search, X } from "lucide-react"
+import { useState } from "react"
+import { ArrowRight, Bell, Check, GripVertical, Pencil, Plus, Search, X } from "lucide-react"
 import { Awatar, PrzyciskGlowny, Segmenty } from "@/components/vm/ui"
 import { WD, addDays, addM, dzienTyg } from "@/components/vm/mecz-format"
 import type { DaneMeczowAdmina } from "@/lib/admin-mecze"
@@ -62,13 +65,14 @@ export function wDates(f: StanKreatora["f"]) {
   return out
 }
 
-export function KreatorMeczu({ w, setW, dane, zajety, onAnuluj, onDodaj }: {
+export function KreatorMeczu({ w, setW, dane, zajety, onAnuluj, onDodaj, onZmienHale }: {
   w: StanKreatora
   setW: (fn: (w: StanKreatora) => StanKreatora) => void
   dane: DaneMeczowAdmina
   zajety: boolean
   onAnuluj: () => void
   onDodaj: (body: Record<string, unknown>) => void
+  onZmienHale: (stara: string, nowa: string, gotowe: () => void) => void
 }) {
   const f = w.f
   const nazwa = (id: string) => dane.zawodnicy.find((z) => z.id === id)?.nazwa ?? "Zawodnik"
@@ -247,6 +251,9 @@ export function KreatorMeczu({ w, setW, dane, zajety, onAnuluj, onDodaj }: {
               dodaj={{ l: "Dodaj halę", onZapisz: (n, a) => wf({ hala: a ? n + ", " + a : n }) }}
             />
           </div>
+          {dane.hale.includes(f.hala) ? (
+            <PoprawHale key={f.hala} hala={f.hala} zajety={zajety} onZapisz={(nowa, gotowe) => onZmienHale(f.hala, nowa, () => { wf({ hala: nowa }); gotowe() })} />
+          ) : null}
         </div>
       ) : null}
 
@@ -285,5 +292,29 @@ export function KreatorMeczu({ w, setW, dane, zajety, onAnuluj, onDodaj }: {
         </PrzyciskGlowny>
       </div>
     </section>
+  )
+}
+
+/** „Popraw nazwę hali”: literówka w nazwie lub adresie znika ze wszystkich meczów naraz. */
+function PoprawHale({ hala, zajety, onZapisz }: { hala: string; zajety: boolean; onZapisz: (nowa: string, gotowe: () => void) => void }) {
+  const [edycja, setEdycja] = useState<{ n: string; a: string } | null>(null)
+  if (!edycja) {
+    return (
+      <button type="button" className="lk" onClick={() => { const [n, a] = rozbijHale(hala); setEdycja({ n, a }) }}>
+        <Pencil className="i i18" aria-hidden="true" /> Popraw nazwę tej hali
+      </button>
+    )
+  }
+  const nowa = edycja.a.trim() ? `${edycja.n.trim()}, ${edycja.a.trim()}` : edycja.n.trim()
+  return (
+    <div className="pad">
+      <label className="fl">Nazwa hali<input className="in" autoFocus value={edycja.n} onChange={(e) => setEdycja({ ...edycja, n: e.target.value })} /></label>
+      <label className="fl">Adres<input className="in" value={edycja.a} onChange={(e) => setEdycja({ ...edycja, a: e.target.value })} /></label>
+      <p className="mut3 padf" style={{ justifyContent: "flex-start" }}>Nowa nazwa pojawi się we wszystkich meczach z tą halą, także rozegranych.</p>
+      <div className="padf">
+        <button type="button" className="b2 sm" onClick={() => setEdycja(null)}>Anuluj</button>
+        <PrzyciskGlowny className="sm" ikona={Check} disabled={zajety || !edycja.n.trim() || nowa === hala} onClick={() => onZapisz(nowa, () => setEdycja(null))}>Zapisz nazwę</PrzyciskGlowny>
+      </div>
+    </div>
   )
 }
