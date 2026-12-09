@@ -14,6 +14,8 @@
  * - Kolejka powołań = aktywni z is_core_roster wg core_order: miejsca 1–12 to stały skład, dalej
  *   rezerwa (R1, R2…). Każda zmiana kolejki numeruje core_order od nowa (1..n), żeby nie było dziur.
  *   Dezaktywacja zdejmuje z kolejki (jak w prototypie), przywrócenie wraca do „pozostałych”.
+ *   Dezaktywacja i usunięcie wypisują z nadchodzących meczów (zwrot depozytu, awans z rezerwy —
+ *   wypiszZNadchodzacych z lib/mecze.ts); wcześniej nieaktywny blokował miejsce w składzie.
  * - Statystyki jak w lib/zawodnicy.ts: rozegrany mecz = aktywny sezon, nieodwołany, po godzinie
  *   końca; obecność = miejsce w składzie głównym; MVP = mecze z największą liczbą głosów.
  * - Doładowanie depozytu: +kwota w player_credit_ledger i wpływ w transactions (kategoria
@@ -30,7 +32,7 @@
 import { randomInt } from "node:crypto"
 import type postgres from "postgres"
 import { sql } from "@/lib/db"
-import { BladZapisu } from "@/lib/mecze"
+import { BladZapisu, powiadomOAwansie, wypiszZNadchodzacych } from "@/lib/mecze"
 
 type Tx = postgres.TransactionSql<{}>
 
@@ -188,17 +190,19 @@ export async function odrzucKonto(id: string) {
 
 export async function ustawAktywnosc(id: string, aktywny: boolean, idAdmina: string) {
   if (!aktywny && id === idAdmina) throw new BladZapisu(400, "Nie możesz dezaktywować własnego konta.")
-  return sql.begin(async (tx) => {
+  const w = await sql.begin(async (tx) => {
     const k = await konto(tx, id)
     if (k.status_id === 3 || k.role_id === 3) throw new BladZapisu(409, "To konto czeka na akceptację.")
     if (aktywny) {
       await tx`update players set player_status_id = 1, is_core_roster = false, core_order = null where id = ${id}`
-    } else {
-      await tx`update players set player_status_id = 2, is_core_roster = false, core_order = null where id = ${id}`
-      await zapiszKolejke(tx, await kolejka(tx))
+      return { nazwa: k.nazwa, awanse: [] }
     }
-    return k.nazwa
+    await tx`update players set player_status_id = 2, is_core_roster = false, core_order = null where id = ${id}`
+    await zapiszKolejke(tx, await kolejka(tx))
+    return { nazwa: k.nazwa, awanse: await wypiszZNadchodzacych(tx, id, idAdmina) }
   })
+  for (const a of w.awanse) powiadomOAwansie(a.awans, a.data)
+  return w.nazwa
 }
 
 export async function doladujDepozyt(id: string, kwotaWej: unknown, admin: { id: string; nazwa: string }) {
@@ -222,21 +226,18 @@ const noweHaslo = () => Array.from({ length: 10 }, () => ZNAKI[randomInt(ZNAKI.l
 
 export async function usunZawodnika(id: string, idAdmina: string) {
   if (id === idAdmina) throw new BladZapisu(400, "Nie możesz usunąć własnego konta.")
-  return sql.begin(async (tx) => {
+  const w = await sql.begin(async (tx) => {
     const k = await konto(tx, id)
     if (k.status_id === 3 || k.role_id === 3) throw new BladZapisu(409, "To konto czeka na akceptację — użyj „Odrzuć”.")
     const [u] = await tx<{ usuniety: boolean }[]>`select password is null as usuniety from players where id = ${id}`
     if (u?.usuniety) throw new BladZapisu(404, "Ten zawodnik jest już usunięty — odśwież stronę.")
+    // Najpierw wypis z nadchodzących (zwroty depozytu wchodzą do salda, które sprawdzamy niżej).
+    const awanse = await wypiszZNadchodzacych(tx, id, idAdmina)
     const [s] = await tx<{ saldo: number }[]>`select coalesce(balance, 0)::float8 as saldo from player_balances where id = ${id}`
     // Depozyt to pieniądze zawodnika (albo jego dług) — najpierw rozliczenie, potem usunięcie.
     if (s && Math.abs(s.saldo) >= 0.01) {
       throw new BladZapisu(409, `Najpierw rozlicz depozyt zawodnika (saldo ${s.saldo.toFixed(2).replace(".", ",")} zł).`)
     }
-    // Nieopłacone zapisy na nadchodzące mecze zwalniają miejsce w składzie; historia zostaje.
-    await tx`
-      delete from match_registrations r using matches m
-      where r.match_id = m.id and r.player_id = ${id} and not coalesce(r.is_paid, false)
-        and not coalesce(m.is_settled, false) and m.date >= (now() at time zone 'Europe/Warsaw')::date`
     await tx`delete from push_subscriptions where player_id = ${id}`
     await tx`delete from player_devices where player_id = ${id}`
     await tx`
@@ -245,8 +246,10 @@ export async function usunZawodnika(id: string, idAdmina: string) {
         notif_announcements = false, notif_match_reminders = false, calendar_sync_enabled = false
       where id = ${id}`
     await zapiszKolejke(tx, await kolejka(tx))
-    return k.nazwa
+    return { nazwa: k.nazwa, awanse }
   })
+  for (const a of w.awanse) powiadomOAwansie(a.awans, a.data)
+  return w.nazwa
 }
 
 export async function resetujHaslo(id: string) {

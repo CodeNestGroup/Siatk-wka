@@ -18,6 +18,7 @@
  *   wypisanie / odwołanie / usunięcie meczu oddaje to, co za mecz zeszło z depozytu (suma z ledgera,
  *   kwotaZwrotuDepozytu — nie bieżąca składka, bo admin mógł ją zmienić). Zmniejszenie limitu miejsc
  *   oddaje depozyt tym, którzy przez to spadli na rezerwę (inaczej płacili za mecz, w którym nie grali).
+ * - Kto po edycji (usunięcie ze składu, większy limit) wszedł z rezerwy do składu: depozyt + push (awansZRezerwy).
  * - Push wysyłamy przez after() — niedoczekany promise mógł zginąć, gdy Vercel zamrażał funkcję po odpowiedzi.
  * - Hal i szablonów nie ma w bazie (decyzja Mateusza): hale = różne `location` z meczów,
  *   szablony = różne zestawy dzień tygodnia + godziny + hala + składka + limit z ostatnich meczów.
@@ -36,7 +37,7 @@
 import type postgres from "postgres"
 import { after } from "next/server"
 import { sql } from "@/lib/db"
-import { BladZapisu, czyUuid, kwotaZwrotuDepozytu } from "@/lib/mecze"
+import { awansZRezerwy, BladZapisu, czyUuid, kwotaZwrotuDepozytu, powiadomOAwansie, type Awans } from "@/lib/mecze"
 import { czyJestNieobecnosc } from "@/lib/zgloszenia"
 import { sendPushToAll } from "@/lib/push-server"
 
@@ -311,7 +312,8 @@ export async function zapiszZmianyMeczu(id: string, z: ZmianyMeczu, idAdmina: st
       await zwrocDepozyty(tx, m, "Zwrot depozytu — przesunięto na rezerwę, mecz", idAdmina, naRezerwie)
       await tx`update match_registrations set is_paid = false, paid_from_credit = false where match_id = ${id} and player_id = any(${naRezerwie}::uuid[])`
     }
-    return { istotne, wszyscy: zostaja.concat(nowi), nowi, usunieci, data: z.data }
+    const awans: Awans[] = await awansZRezerwy(tx, id, ids, m.pojemnosc, z.pojemnosc, z.skladka, dataPl(z.data), idAdmina)
+    return { istotne, wszyscy: zostaja.concat(nowi), nowi, usunieci, data: z.data, awans }
   })
 
   if (push.istotne) {
@@ -319,6 +321,7 @@ export async function zapiszZmianyMeczu(id: string, z: ZmianyMeczu, idAdmina: st
   } else {
     wyslij({ title: "Dodano Cię do meczu " + krotkaData(push.data), body: "Admin dopisał Cię do meczu. Sprawdź, czy jesteś w składzie, czy na rezerwie.", url: "/pulpit", onlyPlayerIds: push.nowi })
     wyslij({ title: "Wypisano Cię z meczu " + krotkaData(push.data), body: "Admin zmienił skład meczu.", url: "/pulpit", onlyPlayerIds: push.usunieci })
+    powiadomOAwansie(push.awans, dataPl(push.data))
   }
 }
 

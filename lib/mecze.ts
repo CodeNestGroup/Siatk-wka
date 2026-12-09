@@ -5,7 +5,8 @@
  * w transakcji. Jedyne miejsce, które w nowej wersji zmienia `match_registrations`.
  * Eksportuje: typy MeczPulpitu/ZawodnikWSkladzie, pobierzMeczePulpitu(idGracza),
  * zapiszNaMecz(idMeczu, idGracza), wypiszZMeczu(idMeczu, idGracza), zglosNieobecnosc(idMeczu, idGracza),
- * cofnijNieobecnosc(idMeczu, idGracza), kwotaZwrotuDepozytu(tx, idMeczu, idGracza, skladka), BladZapisu.
+ * cofnijNieobecnosc(idMeczu, idGracza), kwotaZwrotuDepozytu(tx, idMeczu, idGracza, skladka),
+ * awansZRezerwy(...), powiadomOAwansie(awans, dataPl), wypiszZNadchodzacych(tx, idGracza, kto), BladZapisu.
  * Używany przez: app/api/pulpit/route.ts, app/api/mecze/[id]/zapis/route.ts,
  * app/api/mecze/nieobecnosc/route.ts, app/pulpit/page.tsx.
  * Uwagi (reguły przeniesione ze starego kodu, starej appki (usunięty components/dashboard/match-detail.tsx)):
@@ -15,6 +16,11 @@
  * - Wypis z miejsca opłaconego depozytem oddaje do depozytu to, co za ten mecz faktycznie z niego
  *   zeszło (suma wpisów w ledgerze), a nie bieżącą składkę — admin mógł ją zmienić po zapisie
  *   i zwrot bieżącej ceny dopisywał albo zabierał pieniądze (kwotaZwrotuDepozytu).
+ * - Awans z rezerwy (ktoś ze składu się wypisał / admin zmienił skład lub limit): kto wszedł do składu,
+ *   płaci depozytem jak przy zapisie do składu (gdy starcza) i dostaje push — wcześniej awans był „cichy”
+ *   (lista liczona na nowo), bez depozytu i bez informacji, że gra.
+ * - Dezaktywacja/usunięcie konta wypisuje z nadchodzących meczów (wypiszZNadchodzacych), żeby nie
+ *   blokować miejsca w składzie kimś, kto nie może się już zalogować.
  * - Nowy zapis bez depozytu ma is_paid = false (gotówka zbierana na hali). Stary kod wstawiał
  *   is_paid = true każdemu, przez co rozliczenie meczu pokazywało wpłaty, których nie było.
  * - Tabela nie ma unikalnego klucza (mecz, zawodnik), więc zapis i wypis biorą blokadę na mecz
@@ -25,8 +31,10 @@
  *   z meczu (ze zwrotem depozytu jak wypis) i zostawia ślad dla admina; zapis na mecz je kasuje.
  *   Bez tabeli w bazie `nieobecny` jest zawsze false, a zgłoszenie kończy się błędem 503.
  */
+import { after } from "next/server"
 import type postgres from "postgres"
 import { sql } from "@/lib/db"
+import { sendPushToAll } from "@/lib/push-server"
 import { czyJestNieobecnosc, czyJestZgloszenie } from "@/lib/zgloszenia"
 
 // wyslane: zawodnik zgłosił wpłatę („Oznacz jako wysłane”), admin jeszcze nie potwierdził (lib/finanse.ts).
@@ -198,7 +206,90 @@ export async function zapiszNaMecz(idMeczu: string, idGracza: string) {
 
 /** Wypis z meczu. Gdy miejsce było opłacone depozytem — zwrot składki do depozytu. */
 export async function wypiszZMeczu(idMeczu: string, idGracza: string) {
-  return sql.begin(async (tx) => wypiszWTransakcji(tx, await meczDoZmiany(tx, idMeczu), idMeczu, idGracza))
+  const w = await sql.begin(async (tx) => {
+    const m = await meczDoZmiany(tx, idMeczu)
+    return { ...(await wypiszWTransakcji(tx, m, idMeczu, idGracza)), data: m.data_pl }
+  })
+  powiadomOAwansie(w.awans, w.data)
+  return { zwrot: w.zwrot, usunieto: w.usunieto }
+}
+
+async function listaZapisow(tx: Tx, idMeczu: string) {
+  const w = await tx<{ player_id: string; is_paid: boolean }[]>`
+    select player_id, coalesce(is_paid, false) as is_paid from match_registrations where match_id = ${idMeczu} order by created_at nulls last, id`
+  const ids: string[] = []
+  for (const z of w) if (!ids.includes(z.player_id)) ids.push(z.player_id)
+  return { ids, oplaceni: new Set(w.filter((z) => z.is_paid).map((z) => z.player_id)) }
+}
+
+export type Awans = { id: string; zDepozytu: boolean }
+
+/**
+ * Po zmianie listy: kto był na rezerwie (indeks >= pojemnoscPrzed na liście `przed`), a teraz jest w składzie,
+ * płaci depozytem (gdy nieopłacony i saldo starcza). Nowo dopisani (spoza `przed`) się nie liczą.
+ */
+export async function awansZRezerwy(
+  tx: Tx, idMeczu: string, przed: string[], pojemnoscPrzed: number, pojemnoscPo: number, skladka: number, dataPl: string, kto: string,
+): Promise<Awans[]> {
+  const po = await listaZapisow(tx, idMeczu)
+  const awans: Awans[] = []
+  for (const id of po.ids.slice(0, pojemnoscPo)) {
+    if (przed.indexOf(id) < pojemnoscPrzed) continue
+    let zDepozytu = false
+    if (skladka > 0 && !po.oplaceni.has(id)) {
+      const [s] = await tx<{ balance: number }[]>`select coalesce(balance, 0)::float8 as balance from player_balances where id = ${id}`
+      zDepozytu = (s?.balance ?? 0) >= skladka
+    }
+    if (zDepozytu) {
+      await tx`update match_registrations set is_paid = true, paid_from_credit = true where match_id = ${idMeczu} and player_id = ${id}`
+      await tx`
+        insert into player_credit_ledger (player_id, amount, reason, match_id, created_by)
+        values (${id}, ${-skladka}, ${"Wykorzystano depozyt — mecz " + dataPl}, ${idMeczu}, ${kto})`
+    }
+    awans.push({ id, zDepozytu })
+  }
+  return awans
+}
+
+/** Push do tych, którzy weszli z rezerwy do składu. Wołać po zatwierdzeniu transakcji. */
+export function powiadomOAwansie(awans: Awans[], dataPl: string) {
+  for (const zDep of [true, false]) {
+    const ids = awans.filter((a) => a.zDepozytu === zDep).map((a) => a.id)
+    if (!ids.length) continue
+    after(() =>
+      sendPushToAll({
+        title: `Wchodzisz do składu — mecz ${dataPl.slice(0, 5)}`,
+        body: zDep ? "Zwolniło się miejsce i jesteś w składzie. Składkę pokrył depozyt." : "Zwolniło się miejsce i jesteś w składzie.",
+        url: "/pulpit",
+        onlyPlayerIds: ids,
+      }).catch((e) => console.error("[mecze/awans-push]", e instanceof Error ? e.message : e)),
+    )
+  }
+}
+
+/**
+ * Wypis ze wszystkich nadchodzących (nierozpoczętych, nieodwołanych, nierozliczonych) meczów — przy dezaktywacji
+ * i usunięciu konta. Ze zwrotem depozytu i awansem z rezerwy. Zwraca awanse do powiadomienia po transakcji.
+ */
+export async function wypiszZNadchodzacych(tx: Tx, idGracza: string, kto: string) {
+  const mecze = await tx<{ id: string }[]>`
+    select distinct r.match_id as id from match_registrations r
+    join matches m on m.id = r.match_id left join matches_status s on s.id = m.status_id
+    where r.player_id = ${idGracza} and not coalesce(m.is_settled, false) and not coalesce(s.name ilike '%odwo%', false)
+      and (m.date + coalesce(m.time_start, time '00:00')) > (now() at time zone 'Europe/Warsaw')`
+  const awanse: { awans: Awans[]; data: string }[] = []
+  for (const { id } of mecze) {
+    let m: Awaited<ReturnType<typeof meczDoZmiany>>
+    try {
+      m = await meczDoZmiany(tx, id)
+    } catch (e) {
+      if (e instanceof BladZapisu) continue // mecz właśnie się zaczął / zmienił status — zostawiamy zapis
+      throw e
+    }
+    const w = await wypiszWTransakcji(tx, m, id, idGracza, kto)
+    if (w.awans.length) awanse.push({ awans: w.awans, data: m.data_pl })
+  }
+  return awanse
 }
 
 /**
@@ -213,32 +304,36 @@ export async function kwotaZwrotuDepozytu(tx: Tx, idMeczu: string, idGracza: str
   return Math.max(0, Math.round(kwota * 100) / 100)
 }
 
-async function wypiszWTransakcji(tx: Tx, m: WierszMeczu & { data_pl: string }, idMeczu: string, idGracza: string) {
+async function wypiszWTransakcji(tx: Tx, m: WierszMeczu & { data_pl: string }, idMeczu: string, idGracza: string, kto = idGracza) {
+  const { ids: przed } = await listaZapisow(tx, idMeczu)
   const usuniete = await tx<{ paid_from_credit: boolean }[]>`
     delete from match_registrations where match_id = ${idMeczu} and player_id = ${idGracza}
     returning coalesce(paid_from_credit, false) as paid_from_credit
   `
-  if (usuniete.length === 0) return { zwrot: false, usunieto: false }
+  if (usuniete.length === 0) return { zwrot: false, usunieto: false, awans: [] as Awans[] }
   const kwota = usuniete.some((u) => u.paid_from_credit) ? await kwotaZwrotuDepozytu(tx, idMeczu, idGracza, m.skladka) : 0
   const zwrot = kwota > 0
   if (zwrot) {
     await tx`
       insert into player_credit_ledger (player_id, amount, reason, match_id, created_by)
-      values (${idGracza}, ${kwota}, ${"Zwrot depozytu — wypisano z meczu " + m.data_pl}, ${idMeczu}, ${idGracza})
+      values (${idGracza}, ${kwota}, ${"Zwrot depozytu — wypisano z meczu " + m.data_pl}, ${idMeczu}, ${kto})
     `
   }
-  return { zwrot, usunieto: true }
+  const awans = await awansZRezerwy(tx, idMeczu, przed, m.pojemnosc, m.pojemnosc, m.skladka, m.data_pl, kto)
+  return { zwrot, usunieto: true, awans }
 }
 
 /** Zgłoszenie nieobecności na mecz: wypis (jeśli był zapis, ze zwrotem depozytu) + ślad dla admina. */
 export async function zglosNieobecnosc(idMeczu: string, idGracza: string) {
   if (!(await czyJestNieobecnosc())) throw new BladZapisu(503, "Zgłaszanie nieobecności nie jest jeszcze włączone.")
-  return sql.begin(async (tx) => {
+  const w = await sql.begin(async (tx) => {
     const m = await meczDoZmiany(tx, idMeczu)
-    const { zwrot, usunieto } = await wypiszWTransakcji(tx, m, idMeczu, idGracza)
+    const { zwrot, usunieto, awans } = await wypiszWTransakcji(tx, m, idMeczu, idGracza)
     await tx`insert into match_absences (match_id, player_id) values (${idMeczu}, ${idGracza}) on conflict (match_id, player_id) do nothing`
-    return { wypisany: usunieto, zwrot }
+    return { wypisany: usunieto, zwrot, awans, data: m.data_pl }
   })
+  powiadomOAwansie(w.awans, w.data)
+  return { wypisany: w.wypisany, zwrot: w.zwrot }
 }
 
 /** Cofnięcie zgłoszonej nieobecności (bez ponownego zapisu — ten robi zapiszNaMecz). */
