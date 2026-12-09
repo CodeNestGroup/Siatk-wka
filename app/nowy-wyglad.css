@@ -1516,6 +1516,11 @@
 .vm .blk{position:sticky;bottom:0;z-index:3;margin:0 -24px -24px;padding:12px 24px;background:var(--sf);border-radius:0 0 16px 16px;box-shadow:0 -10px 20px -16px var(--drop)}
 @media (max-width:900px){.vm .blk{bottom:calc(64px + env(safe-area-inset-bottom))}}
 
+/* Korzeń strony w kolorze nagłówka. iOS dobiera wygląd strefy pod zegarem (pasek statusu PWA) do <html>,
+   a globals.css ustawia mu zawsze jasne tło i color-scheme: light — w ciemnym motywie była tam jasna smuga. */
+html[data-motyw="light"], html[data-motyw="light"] body { background: #FFFFFF; color-scheme: light; }
+html[data-motyw="dark"], html[data-motyw="dark"] body { background: #121A3A; color-scheme: dark; }
+
 @media (prefers-reduced-motion:reduce){@view-transition{navigation:none}}
 @media (prefers-reduced-motion:reduce){
   .vm .jtd-linie path{animation:none;stroke-dashoffset:0}
