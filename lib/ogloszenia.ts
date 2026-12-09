@@ -16,7 +16,8 @@
  * - Kategorie są w tabeli announcements_category (po nazwie mapujemy je na kolory z prototypu);
  *   nieznana kategoria dostaje wygląd „Ogólne”, ale zachowuje swoją nazwę.
  * - Ankiet z prototypu nie ma — baza nie ma na nie tabel; dojdą razem z panelem admina.
- * - Edycja/usunięcie komentarza: tylko własnego (warunek author_id w samym zapytaniu). Bez znacznika
+ * - Edycja komentarza: tylko własnego (warunek author_id w samym zapytaniu). Usunąć może autor albo admin
+ *   (moderacja); admin nie edytuje cudzych, żeby nie wkładać zawodnikom słów w usta. Bez znacznika
  *   „edytowano”, bo announcement_comments nie ma kolumny updated_at.
  */
 import { sql } from "@/lib/db"
@@ -152,11 +153,11 @@ export async function edytujKomentarz(idOgloszenia: string, idKomentarza: string
   if (wynik.count === 0) throw new BladZapisu(404, BRAK_KOMENTARZA)
 }
 
-/** Usuwa komentarz — tylko autorowi. */
-export async function usunKomentarz(idOgloszenia: string, idKomentarza: string, idGracza: string) {
+/** Usuwa komentarz — autorowi albo adminowi (`admin` bierze się z sesji, nie z żądania). */
+export async function usunKomentarz(idOgloszenia: string, idKomentarza: string, idGracza: string, admin = false) {
   const wynik = await sql`
     delete from announcement_comments
-    where id = ${idKomentarza} and announcement_id = ${idOgloszenia} and author_id = ${idGracza}
+    where id = ${idKomentarza} and announcement_id = ${idOgloszenia} and ${admin ? sql`true` : sql`author_id = ${idGracza}`}
   `
   if (wynik.count === 0) throw new BladZapisu(404, BRAK_KOMENTARZA)
 }

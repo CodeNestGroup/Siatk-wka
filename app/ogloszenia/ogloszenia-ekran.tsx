@@ -6,7 +6,7 @@
  * Co to jest: zakładka „Ogłoszenia” z prototypu (Main.dc.html, widok „ogl”): rozwijany filtr kategorii,
  * lista ogłoszeń (przypięte, „Nowe”, liczba komentarzy) i szczegóły wybranego ogłoszenia z tablicą
  * korkową, blokiem „Zapisy” na powiązany mecz i komentarzami.
- * Eksportuje: OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera }).
+ * Eksportuje: OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera, admin? }).
  * Używany przez: app/ogloszenia/page.tsx.
  * Uwagi:
  * - Ogłoszenie oglądane przez ~1,2 s zostaje oznaczone jako przeczytane (jak w prototypie) przez
@@ -19,6 +19,7 @@
  * - Ankiet z prototypu nie ma — baza nie ma na nie tabel (dojdą z panelem admina).
  * - Pod własnym komentarzem są „Edytuj” (pole w miejscu treści, Enter zapisuje, Esc anuluje) i „Usuń”
  *   (z potwierdzeniem w tym samym wierszu) → /api/ogloszenia/[id]/komentarze/[kid], który zwraca świeżą listę.
+ *   Admin ma „Usuń” także pod cudzymi komentarzami (moderacja), „Edytuj” tylko pod swoimi.
  */
 import { useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
@@ -120,7 +121,7 @@ function Tablica({ a, klasa }: { a: Ogloszenie; klasa: string }) {
 
 const otwartyDoZapisu = (m: MeczPulpitu | undefined): m is MeczPulpitu => !!m && !m.odwolany && !m.rozpoczety && !m.rozliczony
 
-export function OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera }: { poczatkowe: Ogloszenia; poczatkowoWybrane: string | null; terazSerwera: string }) {
+export function OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera, admin = false }: { poczatkowe: Ogloszenia; poczatkowoWybrane: string | null; terazSerwera: string; admin?: boolean }) {
   const toast = useToast()
   const router = useRouter()
   const rokTeraz = wWarszawie(terazSerwera).r
@@ -413,19 +414,21 @@ export function OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera }:
                     ) : (
                       <span style={{ display: "block", fontSize: 15, overflowWrap: "anywhere", whiteSpace: "pre-line" }}>{c.tresc}</span>
                     )}
-                    {c.ja && edytowany !== c.id ? (
+                    {(c.ja || admin) && edytowany !== c.id ? (
                       <span style={{ display: "flex", gap: 16, alignItems: "center", flexWrap: "wrap", marginTop: 4 }}>
                         {doUsuniecia === c.id ? (
                           <>
-                            <span className="mut3" style={{ fontSize: 13 }}>Usunąć ten komentarz?</span>
+                            <span className="mut3" style={{ fontSize: 13 }}>{c.ja ? "Usunąć ten komentarz?" : `Usunąć komentarz zawodnika ${c.autor}?`}</span>
                             <button type="button" className="lk" style={{ fontSize: 13, color: "var(--bad)" }} onClick={() => void zmienKomentarz(c.id)} disabled={wysylam}>Tak, usuń</button>
                             <button type="button" className="lk" style={{ fontSize: 13 }} onClick={() => setDoUsuniecia(null)}>Anuluj</button>
                           </>
                         ) : (
                           <>
-                            <button type="button" className="lk" style={{ fontSize: 13 }} onClick={() => { setEdytowany(c.id); setSzkicEdycji(c.tresc); setDoUsuniecia(null) }}>
-                              <Pencil className="i" style={{ width: 14, height: 14 }} aria-hidden="true" />Edytuj
-                            </button>
+                            {c.ja ? (
+                              <button type="button" className="lk" style={{ fontSize: 13 }} onClick={() => { setEdytowany(c.id); setSzkicEdycji(c.tresc); setDoUsuniecia(null) }}>
+                                <Pencil className="i" style={{ width: 14, height: 14 }} aria-hidden="true" />Edytuj
+                              </button>
+                            ) : null}
                             <button type="button" className="lk" style={{ fontSize: 13 }} onClick={() => { setDoUsuniecia(c.id); setEdytowany(null) }}>
                               <Trash2 className="i" style={{ width: 14, height: 14 }} aria-hidden="true" />Usuń
                             </button>

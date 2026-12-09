@@ -28,7 +28,7 @@ export default async function OgloszeniaPage({ searchParams }: { searchParams: P
 
   return (
     <AppShell aktywna="ogloszenia" licznikOgloszen={nowe}>
-      <OgloszeniaEkran poczatkowe={dane} poczatkowoWybrane={wybrane} terazSerwera={new Date().toISOString()} />
+      <OgloszeniaEkran poczatkowe={dane} poczatkowoWybrane={wybrane} terazSerwera={new Date().toISOString()} admin={ja.admin} />
     </AppShell>
   )
 }
