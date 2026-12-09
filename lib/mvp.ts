@@ -2,8 +2,9 @@
  * Głosowanie na MVP meczu — logika serwerowa nowej wersji appki
  *
  * Co to jest: odczyt wyników i oddanie (albo zmiana) głosu w `match_mvp_votes`.
- * Eksportuje: typ StanMvp, pobierzStanMvp(idMeczu, idGracza), oddajGlosMvp(idMeczu, idGracza, naKogo).
- * Używany przez: app/api/mecze/[id]/mvp/route.ts.
+ * Eksportuje: typ StanMvp, pobierzStanMvp(idMeczu, idGracza), oddajGlosMvp(idMeczu, idGracza, naKogo),
+ *   meczeZMoimGlosem(idGracza).
+ * Używany przez: app/api/mecze/[id]/mvp/route.ts, app/pulpit/page.tsx (przypomnienie „Wymaga Twojej uwagi”).
  * Uwagi (reguły takie jak w starej appce, starej appki (usunięty components/dashboard/match-detail.tsx) — obie wersje
  * działają na tej samej bazie, więc muszą liczyć tak samo):
  * - Głosowanie rusza po godzinie KOŃCA meczu (time_end, domyślnie 21:00, czas Europe/Warsaw),
@@ -89,6 +90,12 @@ export async function pobierzStanMvp(idMeczu: string, idGracza: string): Promise
     moge,
     kandydaci: moge ? sklad.filter((z) => z.id !== idGracza) : [],
   }
+}
+
+/** Id meczów, w których zalogowany już oddał głos — pulpit nie przypomina o nich drugi raz. */
+export async function meczeZMoimGlosem(idGracza: string): Promise<string[]> {
+  const wiersze = await sql<{ match_id: string }[]>`select match_id from match_mvp_votes where voter_id = ${idGracza}`
+  return wiersze.map((w) => w.match_id)
 }
 
 /** Oddaje albo zmienia głos. Rzuca BladZapisu, gdy głos jest niedozwolony. */
