@@ -3,9 +3,9 @@
  *
  * Co to jest: tablica ogłoszeń z perspektywy zalogowanego zawodnika: ogłoszenia z kategorią,
  * autorem, komentarzami i stanem „nowe”, mecze powiązane z ogłoszeniami (blok „Zapisy”),
- * dodawanie komentarza i oznaczanie ogłoszenia jako przeczytanego.
+ * dodawanie, edycja i usuwanie własnego komentarza oraz oznaczanie ogłoszenia jako przeczytanego.
  * Eksportuje: typy Ogloszenie/Komentarz/Ogloszenia/KodKategorii, pobierzOgloszenia(idGracza),
- * pobierzKomentarze(idOgloszenia), dodajKomentarz(...), oznaczPrzeczytane(...),
+ * pobierzKomentarze(idOgloszenia), dodajKomentarz(...), edytujKomentarz(...), usunKomentarz(...), oznaczPrzeczytane(...),
  * liczbaNowychOgloszen(idGracza), kodKategorii(nazwa), MAKS_KOMENTARZ.
  * Używany przez: app/ogloszenia/page.tsx, app/api/ogloszenia/[id]/*, strony nowej appki (licznik przy zakładce).
  * Uwagi:
@@ -16,6 +16,9 @@
  * - Kategorie są w tabeli announcements_category (po nazwie mapujemy je na kolory z prototypu);
  *   nieznana kategoria dostaje wygląd „Ogólne”, ale zachowuje swoją nazwę.
  * - Ankiet z prototypu nie ma — baza nie ma na nie tabel; dojdą razem z panelem admina.
+ * - Edycja komentarza: tylko własnego (warunek author_id w samym zapytaniu). Usunąć może autor albo admin
+ *   (moderacja); admin nie edytuje cudzych, żeby nie wkładać zawodnikom słów w usta. Bez znacznika
+ *   „edytowano”, bo announcement_comments nie ma kolumny updated_at.
  */
 import { sql } from "@/lib/db"
 import { BladZapisu, pobierzMeczePulpitu, type MeczPulpitu } from "@/lib/mecze"
@@ -131,10 +134,36 @@ async function sprawdzOgloszenie(idOgloszenia: string) {
   if (!a) throw new BladZapisu(404, "Nie ma takiego ogłoszenia.")
 }
 
-export async function dodajKomentarz(idOgloszenia: string, idGracza: string, tresc: string) {
+function sprawdzTresc(tresc: string) {
   const t = tresc.trim()
   if (!t) throw new BladZapisu(400, "Komentarz jest pusty.")
   if (t.length > MAKS_KOMENTARZ) throw new BladZapisu(400, `Komentarz może mieć najwyżej ${MAKS_KOMENTARZ} znaków.`)
+  return t
+}
+
+const BRAK_KOMENTARZA = "Nie ma takiego komentarza albo nie jest Twój."
+
+/** Zmienia treść komentarza — tylko autorowi (inny zawodnik dostaje 404, jak przy braku komentarza). */
+export async function edytujKomentarz(idOgloszenia: string, idKomentarza: string, idGracza: string, tresc: string) {
+  const t = sprawdzTresc(tresc)
+  const wynik = await sql`
+    update announcement_comments set content = ${t}
+    where id = ${idKomentarza} and announcement_id = ${idOgloszenia} and author_id = ${idGracza}
+  `
+  if (wynik.count === 0) throw new BladZapisu(404, BRAK_KOMENTARZA)
+}
+
+/** Usuwa komentarz — autorowi albo adminowi (`admin` bierze się z sesji, nie z żądania). */
+export async function usunKomentarz(idOgloszenia: string, idKomentarza: string, idGracza: string, admin = false) {
+  const wynik = await sql`
+    delete from announcement_comments
+    where id = ${idKomentarza} and announcement_id = ${idOgloszenia} and ${admin ? sql`true` : sql`author_id = ${idGracza}`}
+  `
+  if (wynik.count === 0) throw new BladZapisu(404, BRAK_KOMENTARZA)
+}
+
+export async function dodajKomentarz(idOgloszenia: string, idGracza: string, tresc: string) {
+  const t = sprawdzTresc(tresc)
   await sprawdzOgloszenie(idOgloszenia)
   await sql`insert into announcement_comments (announcement_id, author_id, content) values (${idOgloszenia}, ${idGracza}, ${t})`
 }

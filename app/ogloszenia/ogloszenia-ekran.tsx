@@ -6,7 +6,7 @@
  * Co to jest: zakładka „Ogłoszenia” z prototypu (Main.dc.html, widok „ogl”): rozwijany filtr kategorii,
  * lista ogłoszeń (przypięte, „Nowe”, liczba komentarzy) i szczegóły wybranego ogłoszenia z tablicą
  * korkową, blokiem „Zapisy” na powiązany mecz i komentarzami.
- * Eksportuje: OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera }).
+ * Eksportuje: OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera, admin? }).
  * Używany przez: app/ogloszenia/page.tsx.
  * Uwagi:
  * - Ogłoszenie oglądane przez ~1,2 s zostaje oznaczone jako przeczytane (jak w prototypie) przez
@@ -17,10 +17,13 @@
  * - Daty formatujemy w strefie Europe/Warsaw, żeby serwer i przeglądarka pokazały to samo.
  * - Na wąskim ekranie (jedna kolumna) lista nie jest przyklejona i po wyborze przewijamy do szczegółów.
  * - Ankiet z prototypu nie ma — baza nie ma na nie tabel (dojdą z panelem admina).
+ * - Pod własnym komentarzem są „Edytuj” (pole w miejscu treści, Enter zapisuje, Esc anuluje) i „Usuń”
+ *   (z potwierdzeniem w tym samym wierszu) → /api/ogloszenia/[id]/komentarze/[kid], który zwraca świeżą listę.
+ *   Admin ma „Usuń” także pod cudzymi komentarzami (moderacja), „Edytuj” tylko pod swoimi.
  */
 import { useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
-import { ChevronRight, Pin, Send } from "lucide-react"
+import { ChevronRight, Pencil, Pin, Send, Trash2 } from "lucide-react"
 import type { Komentarz, KodKategorii, Ogloszenia, Ogloszenie } from "@/lib/ogloszenia"
 import type { MeczPulpitu } from "@/lib/mecze"
 import { Awatar, PrzyciskGlowny, useToast } from "@/components/vm/ui"
@@ -118,7 +121,7 @@ function Tablica({ a, klasa }: { a: Ogloszenie; klasa: string }) {
 
 const otwartyDoZapisu = (m: MeczPulpitu | undefined): m is MeczPulpitu => !!m && !m.odwolany && !m.rozpoczety && !m.rozliczony
 
-export function OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera }: { poczatkowe: Ogloszenia; poczatkowoWybrane: string | null; terazSerwera: string }) {
+export function OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera, admin = false }: { poczatkowe: Ogloszenia; poczatkowoWybrane: string | null; terazSerwera: string; admin?: boolean }) {
   const toast = useToast()
   const router = useRouter()
   const rokTeraz = wWarszawie(terazSerwera).r
@@ -131,6 +134,9 @@ export function OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera }:
   const [klucz, setKlucz] = useState(0) // przełącza animację szczegółów i kartki przy zmianie ogłoszenia
   const [przeczytane, setPrzeczytane] = useState<Set<string>>(() => new Set())
   const [wysylam, setWysylam] = useState(false)
+  const [edytowany, setEdytowany] = useState<string | null>(null)
+  const [szkicEdycji, setSzkicEdycji] = useState("")
+  const [doUsuniecia, setDoUsuniecia] = useState<string | null>(null)
   const [trwaZapis, setTrwaZapis] = useState(false)
   const szczegoly = useRef<HTMLElement>(null)
 
@@ -205,6 +211,34 @@ export function OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera }:
       setOgloszenia((lista) => lista.map((a) => (a.id === pokazane.id ? { ...a, komentarze: nowe } : a)))
       setSzkic("")
       toast("ok", "Komentarz został dodany.")
+    } catch {
+      toast("err", "Brak połączenia z serwerem. Sprawdź internet i spróbuj ponownie.")
+    } finally {
+      setWysylam(false)
+    }
+  }
+
+  /** Edycja (tresc podana) albo usunięcie własnego komentarza; serwer zwraca świeżą listę komentarzy. */
+  async function zmienKomentarz(idKomentarza: string, tresc?: string) {
+    if (!pokazane || wysylam) return
+    const edycja = tresc !== undefined
+    if (edycja && !tresc.trim()) return
+    setWysylam(true)
+    try {
+      const r = await fetch(`/api/ogloszenia/${pokazane.id}/komentarze/${idKomentarza}`, edycja
+        ? { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tresc }) }
+        : { method: "DELETE" })
+      const dane = (await r.json().catch(() => null)) as { blad?: string; komentarze?: Komentarz[] } | null
+      if (!r.ok || !dane?.komentarze) {
+        toast("err", dane?.blad ?? (edycja ? "Nie udało się zapisać komentarza." : "Nie udało się usunąć komentarza.") + " Spróbuj ponownie.")
+        if (r.status === 401) window.location.assign("/logowanie?dalej=" + encodeURIComponent(`/ogloszenia?o=${pokazane.id}`))
+        return
+      }
+      const nowe = dane.komentarze
+      setOgloszenia((lista) => lista.map((a) => (a.id === pokazane.id ? { ...a, komentarze: nowe } : a)))
+      setEdytowany(null)
+      setDoUsuniecia(null)
+      toast("ok", edycja ? "Komentarz został zmieniony." : "Komentarz został usunięty.")
     } catch {
       toast("err", "Brak połączenia z serwerem. Sprawdź internet i spróbuj ponownie.")
     } finally {
@@ -356,10 +390,52 @@ export function OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera }:
               {pokazane.komentarze.map((c) => (
                 <div key={c.id} style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
                   <Awatar nazwa={c.autor} rozmiar="sm" />
-                  <span style={{ minWidth: 0, lineHeight: 1.4 }}>
+                  <span style={{ minWidth: 0, lineHeight: 1.4, flex: 1 }}>
                     <span style={{ fontSize: 14, fontWeight: 500 }}>{c.autor}</span>
                     <span className="mut3" style={{ fontSize: 12, marginLeft: 8 }}>{kiedyKom(c.kiedy, rokTeraz)}</span>
-                    <span style={{ display: "block", fontSize: 15, overflowWrap: "anywhere", whiteSpace: "pre-line" }}>{c.tresc}</span>
+                    {edytowany === c.id ? (
+                      <span style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", marginTop: 6 }}>
+                        <input
+                          className="in"
+                          style={{ flex: "1 1 220px" }}
+                          value={szkicEdycji}
+                          autoFocus
+                          onChange={(e) => setSzkicEdycji(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); void zmienKomentarz(c.id, szkicEdycji) }
+                            if (e.key === "Escape") { e.preventDefault(); setEdytowany(null) }
+                          }}
+                          aria-label="Nowa treść komentarza"
+                          maxLength={1000}
+                        />
+                        <button type="button" className="lk" onClick={() => void zmienKomentarz(c.id, szkicEdycji)} disabled={wysylam || !szkicEdycji.trim()}>Zapisz</button>
+                        <button type="button" className="lk" onClick={() => setEdytowany(null)}>Anuluj</button>
+                      </span>
+                    ) : (
+                      <span style={{ display: "block", fontSize: 15, overflowWrap: "anywhere", whiteSpace: "pre-line" }}>{c.tresc}</span>
+                    )}
+                    {(c.ja || admin) && edytowany !== c.id ? (
+                      <span style={{ display: "flex", gap: 16, alignItems: "center", flexWrap: "wrap", marginTop: 4 }}>
+                        {doUsuniecia === c.id ? (
+                          <>
+                            <span className="mut3" style={{ fontSize: 13 }}>{c.ja ? "Usunąć ten komentarz?" : `Usunąć komentarz zawodnika ${c.autor}?`}</span>
+                            <button type="button" className="lk" style={{ fontSize: 13, color: "var(--bad)" }} onClick={() => void zmienKomentarz(c.id)} disabled={wysylam}>Tak, usuń</button>
+                            <button type="button" className="lk" style={{ fontSize: 13 }} onClick={() => setDoUsuniecia(null)}>Anuluj</button>
+                          </>
+                        ) : (
+                          <>
+                            {c.ja ? (
+                              <button type="button" className="lk" style={{ fontSize: 13 }} onClick={() => { setEdytowany(c.id); setSzkicEdycji(c.tresc); setDoUsuniecia(null) }}>
+                                <Pencil className="i" style={{ width: 14, height: 14 }} aria-hidden="true" />Edytuj
+                              </button>
+                            ) : null}
+                            <button type="button" className="lk" style={{ fontSize: 13 }} onClick={() => { setDoUsuniecia(c.id); setEdytowany(null) }}>
+                              <Trash2 className="i" style={{ width: 14, height: 14 }} aria-hidden="true" />Usuń
+                            </button>
+                          </>
+                        )}
+                      </span>
+                    ) : null}
                   </span>
                 </div>
               ))}
