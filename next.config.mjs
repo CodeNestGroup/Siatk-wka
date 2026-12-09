@@ -1,5 +1,41 @@
+// Nagłówki bezpieczeństwa dla każdej odpowiedzi. Stawiamy je w kodzie, a nie w nginx, żeby działały
+// tak samo na Vercelu i na własnym serwerze (Etap 07) bez pamiętania o konfiguracji proxy.
+// - CSP: wszystko tylko z naszej domeny. 'unsafe-inline' w script-src jest konieczne, bo layout ma
+//   wbudowany skrypt motywu (app/layout.tsx), a Next wstrzykuje własne skrypty inline. 'unsafe-eval'
+//   i ws: tylko w trybie dev (React i HMR).
+// - frame-ancestors 'none' + X-Frame-Options: appki nie da się osadzić w ramce na obcej stronie
+//   (clickjacking, np. podstawione kliknięcie „Zapisz się” czy „Usuń”).
+const dev = process.env.NODE_ENV !== "production"
+const csp = [
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""}`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self' data:",
+  "media-src 'self'",
+  `connect-src 'self'${dev ? " ws:" : ""}`,
+  "worker-src 'self'",
+  "manifest-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join("; ")
+const naglowkiBezpieczenstwa = [
+  { key: "Content-Security-Policy", value: csp },
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+  // HSTS: przeglądarka po pierwszej wizycie wchodzi już tylko przez HTTPS (przez localhost na http ignorowane).
+  { key: "Strict-Transport-Security", value: "max-age=31536000" },
+]
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  async headers() {
+    return [{ source: "/:path*", headers: naglowkiBezpieczenstwa }]
+  },
   typescript: {
     ignoreBuildErrors: true,
   },
