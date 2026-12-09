@@ -33,7 +33,10 @@ export const metadata: Metadata = {
   // (z paskiem adresu) zamiast na pełnym ekranie jak prawdziwa appka.
   appleWebApp: {
     capable: true,
-    statusBarStyle: "black-translucent",
+    // "black", nie "black-translucent": przy translucent strona wchodzi pod pasek statusu, a iOS
+    // kładzie na nią jasny gradient (wyglądało źle). Przy "black" pasek jest pełny i ciemny, a
+    // env(safe-area-inset-top) w nagłówku (nowy-wyglad.css) spada wtedy do 0.
+    statusBarStyle: "black",
     title: "VolleyManager",
   },
   // Next.js sam dopisuje nowoczesny "mobile-web-app-capable", ale starsze Safari na iOS
