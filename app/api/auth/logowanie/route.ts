@@ -12,19 +12,24 @@
  *   kto ma konto w grupie. „Czeka na zatwierdzenie” pokazujemy dopiero po poprawnym haśle.
  * - Limit prób trzymany w pamięci procesu: na Vercelu każda instancja liczy osobno, więc to
  *   hamulec na zgadywanie, a nie pełna ochrona. Na własnym serwerze (jeden proces) działa w pełni.
+ * - Dwa liczniki: IP + e-mail (10 prób / 15 min) i sam e-mail (30 prób / 15 min). Drugi działa,
+ *   nawet gdy ktoś zmienia IP. Koszt: atakujący może na 15 min zablokować logowanie na cudze konto.
+ *   IP bierzemy z lib/ip-klienta.ts (nie z pierwszego wpisu X-Forwarded-For, który podaje klient).
  */
 import { NextResponse } from "next/server"
 import { sql } from "@/lib/db"
+import { ipKlienta } from "@/lib/ip-klienta"
 import { czyAdminRola, ustawSesje } from "@/lib/sesja"
 
 const OKNO_MS = 15 * 60 * 1000
-const MAX_PROB = 10
+const MAX_PROB = 10 // na parę IP + e-mail
+const MAX_PROB_KONTO = 30 // na sam e-mail, z dowolnych IP
 const proby = new Map<string, { ile: number; od: number }>()
 
-function zaDuzoProb(kluczProby: string, teraz: number) {
+function zaDuzoProb(kluczProby: string, teraz: number, max: number) {
   const p = proby.get(kluczProby)
   if (!p || teraz - p.od > OKNO_MS) return false
-  return p.ile >= MAX_PROB
+  return p.ile >= max
 }
 
 function zapiszNieudana(kluczProby: string, teraz: number) {
@@ -45,10 +50,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ blad: "Wpisz adres e-mail i hasło." }, { status: 400 })
   }
 
-  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "lokalnie"
-  const kluczProby = `${ip}|${email}`
+  const kluczProby = `${ipKlienta(request)}|${email}`
+  const kluczKonta = `konto|${email}`
   const teraz = Date.now()
-  if (zaDuzoProb(kluczProby, teraz)) {
+  if (zaDuzoProb(kluczProby, teraz, MAX_PROB) || zaDuzoProb(kluczKonta, teraz, MAX_PROB_KONTO)) {
     return NextResponse.json({ blad: "Za dużo nieudanych prób. Spróbuj ponownie za 15 minut." }, { status: 429 })
   }
 
@@ -63,6 +68,7 @@ export async function POST(request: Request) {
     }
     if (!w || w.error === "not_found" || w.error === "wrong_password" || !w.id) {
       zapiszNieudana(kluczProby, teraz)
+      zapiszNieudana(kluczKonta, teraz)
       return NextResponse.json({ blad: "Nieprawidłowy e-mail lub hasło." }, { status: 401 })
     }
 
@@ -74,6 +80,7 @@ export async function POST(request: Request) {
     }
 
     proby.delete(kluczProby)
+    proby.delete(kluczKonta)
     await ustawSesje(w.id)
     return NextResponse.json({
       zawodnik: { id: w.id, full_name: w.full_name ?? null, email: w.email ?? null, phone: w.phone ?? null, role_id: w.role_id ?? null, admin: czyAdminRola(w.role_id) },
