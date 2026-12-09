@@ -32,7 +32,9 @@ function todayInWarsaw(): string {
 }
 
 function autoryzowany(request: Request) {
-  return request.headers.get("authorization") === `Bearer ${process.env.CRON_SECRET}`
+  // Bez ustawionego CRON_SECRET porównanie dawało "Bearer undefined" — każdy mógł odpalić crona.
+  const sekret = process.env.CRON_SECRET
+  return !!sekret && request.headers.get("authorization") === `Bearer ${sekret}`
 }
 
 const blad = (e: unknown) => NextResponse.json({ error: e instanceof Error ? e.message : String(e) }, { status: 500 })
