@@ -5,13 +5,15 @@
  * w transakcji. Jedyne miejsce, które w nowej wersji zmienia `match_registrations`.
  * Eksportuje: typy MeczPulpitu/ZawodnikWSkladzie, pobierzMeczePulpitu(idGracza),
  * zapiszNaMecz(idMeczu, idGracza), wypiszZMeczu(idMeczu, idGracza), zglosNieobecnosc(idMeczu, idGracza),
- * cofnijNieobecnosc(idMeczu, idGracza), kwotaZwrotuDepozytu(tx, idMeczu, idGracza, skladka), BladZapisu.
+ * cofnijNieobecnosc(idMeczu, idGracza), kwotaZwrotuDepozytu(tx, idMeczu, idGracza, skladka),
+ * pobierzDepozytPrzyAwansie(tx, mecz, skladPrzed, skladPo, kto), BladZapisu.
  * Używany przez: app/api/pulpit/route.ts, app/api/mecze/[id]/zapis/route.ts,
  * app/api/mecze/nieobecnosc/route.ts, app/pulpit/page.tsx.
  * Uwagi (reguły przeniesione ze starego kodu, starej appki (usunięty components/dashboard/match-detail.tsx)):
  * - Skład = pierwsze `capacity` zapisów wg created_at, reszta to rezerwa.
  * - Zapis do składu z wystarczającym depozytem od razu go zużywa (paid_from_credit + wpis -składka
- *   w player_credit_ledger). Rezerwa depozytu nie zużywa — nie wiadomo, czy zagra.
+ *   w player_credit_ledger). Rezerwa depozytu nie zużywa — nie wiadomo, czy zagra. Gdy osoba z rezerwy
+ *   awansuje do składu, depozyt jest pobierany w tym momencie (pobierzDepozytPrzyAwansie, też z admin-mecze).
  * - Wypis z miejsca opłaconego depozytem oddaje do depozytu to, co za ten mecz faktycznie z niego
  *   zeszło (suma wpisów w ledgerze), a nie bieżącą składkę — admin mógł ją zmienić po zapisie
  *   i zwrot bieżącej ceny dopisywał albo zabierał pieniądze (kwotaZwrotuDepozytu).
@@ -213,7 +215,43 @@ export async function kwotaZwrotuDepozytu(tx: Tx, idMeczu: string, idGracza: str
   return Math.max(0, Math.round(kwota * 100) / 100)
 }
 
+/**
+ * Awans z rezerwy do składu (ktoś się wypisał, admin usunął osoby albo zwiększył limit): awansowany
+ * z wystarczającym depozytem płaci z niego tak samo, jak przy zapisie prosto do składu. Wcześniej
+ * zostawał z „Do zapłaty” w Finansach, choć miał depozyt (test funkcjonalny 9.12).
+ * `przed` / `po` = skład (pierwsze `capacity` osób) przed i po zmianie. Nie rusza opłaconych
+ * (gotówką albo depozytem) ani tych, którym depozytu nie starcza. `kto` = kto wywołał zmianę (created_by).
+ */
+export async function pobierzDepozytPrzyAwansie(
+  tx: Tx, m: { id: string; skladka: number; dataTxt: string }, przed: string[], po: string[], kto: string,
+): Promise<string[]> {
+  if (m.skladka <= 0) return []
+  const oplaceni: string[] = []
+  for (const idGracza of po.filter((x) => !przed.includes(x))) {
+    const [r] = await tx<{ balance: number }[]>`
+      select coalesce(b.balance, 0)::float8 as balance
+      from match_registrations r left join player_balances b on b.id = r.player_id
+      where r.match_id = ${m.id} and r.player_id = ${idGracza}
+        and not coalesce(r.is_paid, false) and not coalesce(r.paid_from_credit, false)
+      limit 1`
+    if (!r || r.balance < m.skladka) continue
+    await tx`update match_registrations set is_paid = true, paid_from_credit = true where match_id = ${m.id} and player_id = ${idGracza}`
+    await tx`
+      insert into player_credit_ledger (player_id, amount, reason, match_id, created_by)
+      values (${idGracza}, ${-m.skladka}, ${"Wykorzystano depozyt — awans z rezerwy, mecz " + m.dataTxt}, ${m.id}, ${kto})`
+    oplaceni.push(idGracza)
+  }
+  return oplaceni
+}
+
+async function skladMeczu(tx: Tx, idMeczu: string, pojemnosc: number) {
+  const w = await tx<{ player_id: string }[]>`
+    select player_id from match_registrations where match_id = ${idMeczu} order by created_at nulls last, id`
+  return [...new Set(w.map((z) => z.player_id))].slice(0, pojemnosc)
+}
+
 async function wypiszWTransakcji(tx: Tx, m: WierszMeczu & { data_pl: string }, idMeczu: string, idGracza: string) {
+  const skladPrzed = await skladMeczu(tx, idMeczu, m.pojemnosc)
   const usuniete = await tx<{ paid_from_credit: boolean }[]>`
     delete from match_registrations where match_id = ${idMeczu} and player_id = ${idGracza}
     returning coalesce(paid_from_credit, false) as paid_from_credit
@@ -226,6 +264,10 @@ async function wypiszWTransakcji(tx: Tx, m: WierszMeczu & { data_pl: string }, i
       insert into player_credit_ledger (player_id, amount, reason, match_id, created_by)
       values (${idGracza}, ${kwota}, ${"Zwrot depozytu — wypisano z meczu " + m.data_pl}, ${idMeczu}, ${idGracza})
     `
+  }
+  // Wypis ze składu robi miejsce pierwszej osobie z rezerwy — ona płaci depozytem, jeśli go ma.
+  if (skladPrzed.includes(idGracza)) {
+    await pobierzDepozytPrzyAwansie(tx, { id: idMeczu, skladka: m.skladka, dataTxt: m.data_pl }, skladPrzed, await skladMeczu(tx, idMeczu, m.pojemnosc), idGracza)
   }
   return { zwrot, usunieto: true }
 }
