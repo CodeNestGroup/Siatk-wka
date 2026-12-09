@@ -17,7 +17,8 @@
  * - Depozyt jak w lib/mecze.ts: miejsce w składzie z wystarczającym depozytem od razu go zużywa,
  *   wypisanie / odwołanie / usunięcie meczu oddaje to, co za mecz zeszło z depozytu (suma z ledgera,
  *   kwotaZwrotuDepozytu — nie bieżąca składka, bo admin mógł ją zmienić). Zmniejszenie limitu miejsc
- *   oddaje depozyt tym, którzy przez to spadli na rezerwę (inaczej płacili za mecz, w którym nie grali).
+ *   oddaje depozyt tym, którzy przez to spadli na rezerwę (inaczej płacili za mecz, w którym nie grali),
+ *   a usunięcie osób / większy limit pobiera depozyt od awansowanych z rezerwy (pobierzDepozytPrzyAwansie).
  * - Push wysyłamy przez after() — niedoczekany promise mógł zginąć, gdy Vercel zamrażał funkcję po odpowiedzi.
  * - Hal i szablonów nie ma w bazie (decyzja Mateusza): hale = różne `location` z meczów,
  *   szablony = różne zestawy dzień tygodnia + godziny + hala + składka + limit z ostatnich meczów.
@@ -36,7 +37,7 @@
 import type postgres from "postgres"
 import { after } from "next/server"
 import { sql } from "@/lib/db"
-import { BladZapisu, czyUuid, kwotaZwrotuDepozytu } from "@/lib/mecze"
+import { BladZapisu, czyUuid, kwotaZwrotuDepozytu, pobierzDepozytPrzyAwansie } from "@/lib/mecze"
 import { czyJestNieobecnosc } from "@/lib/zgloszenia"
 import { sendPushToAll } from "@/lib/push-server"
 
@@ -310,6 +311,11 @@ export async function zapiszZmianyMeczu(id: string, z: ZmianyMeczu, idAdmina: st
     if (naRezerwie.length) {
       await zwrocDepozyty(tx, m, "Zwrot depozytu — przesunięto na rezerwę, mecz", idAdmina, naRezerwie)
       await tx`update match_registrations set is_paid = false, paid_from_credit = false where match_id = ${id} and player_id = any(${naRezerwie}::uuid[])`
+    }
+    // Odwrotnie: kto awansował z rezerwy (usunięcia, większy limit), płaci depozytem, jeśli go ma.
+    // Po rozpoczęciu nie — wtedy płatności ustawia admin przełącznikami powyżej.
+    if (!m.rozpoczety) {
+      await pobierzDepozytPrzyAwansie(tx, { id, skladka: z.skladka, dataTxt: dataPl(z.data) }, ids.slice(0, m.pojemnosc), po.ids.slice(0, z.pojemnosc), idAdmina)
     }
     return { istotne, wszyscy: zostaja.concat(nowi), nowi, usunieci, data: z.data }
   })
