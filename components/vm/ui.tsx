@@ -8,7 +8,7 @@
  * chip, odznaka statusu — to po prostu klasy z app/nowy-wyglad.css (`card`, `b2`, `chip`, `bd bd-in`…).
  * Eksportuje: Awatar, PrzyciskGlowny, Przelacznik, Segmenty, Okno, ToastProvider, useToast,
  * useBlokadaPrzewijania.
- * Używany przez: components/vm/app-shell.tsx, app/podglad/page.tsx, nowe ekrany.
+ * Używany przez: components/vm/app-shell.tsx, nowe ekrany.
  * Uwagi: komponenty działają tylko wewnątrz elementu z klasą `vm` (daje go AppShell), bo tam
  * są zdefiniowane tokeny. Okno przenosi fokus na przycisk zamknięcia i zamyka się klawiszem Esc,
  * tak jak okna w prototypie.
