@@ -169,7 +169,7 @@ export function OgloszeniaAdminaEkran({ poczatkowe, og }: { poczatkowe: DaneOglo
       <h1 className="sr">Panel admina: Ogłoszenia</h1>
       <div className="ck2">
         <section className="card lc" aria-labelledby="oh">
-          <div className="lch"><h2 id="oh" className="h2">Ogłoszenia</h2><span className="sp" /><PrzyciskGlowny ikona={Plus} className={sel === "new" ? "on" : ""} onClick={nowe}>Nowe ogłoszenie</PrzyciskGlowny></div>
+          <div className="lch"><h2 id="oh" className="h2">Ogłoszenia</h2><span className="sp" /><button type="button" className={`b2 ${sel === "new" ? "on" : ""}`} onClick={nowe}><Plus className="i i18" aria-hidden="true" />Nowe ogłoszenie</button></div>
           <div className="lcf">
             <div className={`ofl ${afo ? "open" : ""}`}>
               <button type="button" className="oflb" aria-expanded={afo} aria-controls="afo" aria-label={`Kategoria ogłoszeń: ${biezacy.l}. ${afo ? "Zwiń" : "Rozwiń"} listę`} onClick={() => setAfo((v) => !v)}>

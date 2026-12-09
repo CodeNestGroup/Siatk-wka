@@ -262,7 +262,7 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
       <h1 className="sr">Panel admina: Mecze</h1>
       <div className="ck2">
         <section className="card lc" aria-labelledby="mlh">
-          <div className="lch"><h2 id="mlh" className="h2">Mecze</h2><span className="sp" /><PrzyciskGlowny ikona={Plus} onClick={otworzKreator}>Nowy mecz</PrzyciskGlowny></div>
+          <div className="lch"><h2 id="mlh" className="h2">Mecze</h2><span className="sp" /><button type="button" className="b2" onClick={otworzKreator}><Plus className="i i18" aria-hidden="true" />Nowy mecz</button></div>
           <div className="lcf">
             <div className={`ofl ${mfo ? "open" : ""}`}>
               <button type="button" className="oflb" aria-expanded={mfo} aria-controls="mfo" aria-label={`Filtr meczów: ${biezacy.l}. ${mfo ? "Zwiń" : "Rozwiń"} listę`} onClick={() => setMfo((v) => !v)}>

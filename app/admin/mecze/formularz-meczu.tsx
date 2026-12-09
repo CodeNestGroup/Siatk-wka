@@ -109,7 +109,7 @@ export function Wybierak({
           <label className="fl">Adres<input className="in" value={nowa.a} onChange={(e) => setNowa({ ...nowa, a: e.target.value })} placeholder="Np. ul. Sportowa 10, Jaworze" /></label>
           <div className="padf">
             <button type="button" className="b2 sm" onClick={() => setNowa(null)}>Anuluj</button>
-            <PrzyciskGlowny className="sm" ikona={Check} disabled={!nowa.n.trim()} onClick={() => { dodaj.onZapisz(nowa.n.trim(), nowa.a.trim()); setNowa(null); setQ(""); if (tryb !== "inline") zamknij() }}>Zapisz halę</PrzyciskGlowny>
+            <PrzyciskGlowny className="sm bez" ikona={Check} disabled={!nowa.n.trim()} onClick={() => { dodaj.onZapisz(nowa.n.trim(), nowa.a.trim()); setNowa(null); setQ(""); if (tryb !== "inline") zamknij() }}>Zapisz halę</PrzyciskGlowny>
           </div>
         </div>
       ) : null}
