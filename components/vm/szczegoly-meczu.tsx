@@ -7,7 +7,7 @@
  * hala z mapą, składka, miejsca, uwaga o zapisach, zapis/wypis, kalendarz, WhatsApp), po prawej
  * „Skład główny” z listą miejsc i rezerwą. Przy rozegranym meczu lista pokazuje, kto zapłacił,
  * a nad nią podsumowanie składek, pod nią głosowanie na MVP; przy odwołanym zamiast listy jest informacja.
- * Eksportuje: SzczegolyMeczu({ mecz, najblizszy, przeszly, trwa, onPrzelacz, onNieobecnosc?, onZamknij }).
+ * Eksportuje: SzczegolyMeczu({ mecz, najblizszy, przeszly, trwa, onPrzelacz, onNieobecnosc?, onGlosMvp?, onZamknij }).
  * Używany przez: app/pulpit/pulpit-ekran.tsx (kliknięcie wiersza terminarza, ?mecz=<id>).
  * Uwagi:
  * - Zapis/wypis robi rodzic (ten sam przelacz co w karcie i terminarzu) — okno dostaje świeży
@@ -35,10 +35,11 @@ type Props = {
   trwa: boolean
   onPrzelacz: () => void
   onNieobecnosc?: (cofnij: boolean) => void
+  onGlosMvp?: () => void
   onZamknij: () => void
 }
 
-export function SzczegolyMeczu({ mecz: m, najblizszy, przeszly, trwa, onPrzelacz, onNieobecnosc, onZamknij }: Props) {
+export function SzczegolyMeczu({ mecz: m, najblizszy, przeszly, trwa, onPrzelacz, onNieobecnosc, onGlosMvp, onZamknij }: Props) {
   const zamknij = useRef<HTMLButtonElement>(null)
   const [info, setInfo] = useState(false)
   const [lider, setLider] = useState<string | null>(null)
@@ -182,7 +183,7 @@ export function SzczegolyMeczu({ mecz: m, najblizszy, przeszly, trwa, onPrzelacz
                 </div>
               </div>
             )}
-            {przeszly && !m.odwolany ? <GlosowanieMvp idMeczu={m.id} onLider={setLider} /> : null}
+            {przeszly && !m.odwolany ? <GlosowanieMvp idMeczu={m.id} onLider={setLider} onGlos={onGlosMvp} /> : null}
           </section>
         </div>
       </div>

@@ -6,7 +6,7 @@
  * Co to jest: zakładka „Mecze” z prototypu: karta „Najbliższy mecz” (tytuł, data, odliczanie, hala
  * z linkiem do map, składka, liczba miejsc, zapis/wypis, plik do kalendarza) ze składem na boisku
  * oraz „Terminarz” z zakładkami Kolejne / Rozegrane / Odwołane i wyborem okresu.
- * Eksportuje: PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty?, nieobecnosci? }).
+ * Eksportuje: PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty?, nieobecnosci?, glosyMvp? }).
  * Używany przez: app/pulpit/page.tsx (dane pierwszego widoku liczy serwer).
  * Uwagi:
  * - Zapis/wypis idzie do /api/mecze/[id]/zapis, który zwraca świeżą listę meczów — ekran nie
@@ -21,10 +21,14 @@
  *   /api/mecze/nieobecnosc; toast „Cofnij” kasuje zgłoszenie i zapisuje z powrotem na mecze, z których
  *   zgłoszenie wypisało (wtedy na koniec listy — przy pełnym składzie na rezerwę). Bez migracji
  *   (`nieobecnosci` = false, z page.tsx) przyciski są ukryte.
+ * - „Wymaga Twojej uwagi” (między kartą najbliższego meczu a terminarzem) pokazuje się tylko, gdy jest
+ *   coś do zrobienia: głosowanie na MVP meczu, w którego składzie grał zalogowany — od końca meczu przez
+ *   OKNO_MVP_DNI dni i tylko do oddania głosu (`glosyMvp` z page.tsx + onGlosMvp ze szczegółów).
+ *   Samo głosowanie nie ma terminu (lib/mvp.ts), więc później jest dalej dostępne w szczegółach meczu.
  */
 import { useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
-import { CalendarPlus, CalendarX, Check, ChevronDown, CircleAlert, CreditCard, Info, UserMinus, UserPlus } from "lucide-react"
+import { CalendarPlus, CalendarX, Check, ChevronDown, CircleAlert, CreditCard, Info, Star, UserMinus, UserPlus } from "lucide-react"
 import type { MeczPulpitu } from "@/lib/mecze"
 import { SkladBoisko } from "@/components/vm/sklad-boisko"
 import { SzczegolyMeczu } from "@/components/vm/szczegoly-meczu"
@@ -41,9 +45,10 @@ const ZAKRESY: Zakres[] = [
 ]
 type Rodzaj = "next" | "past" | "cancel"
 
-export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty = null, nieobecnosci = false }: { poczatkoweMecze: MeczPulpitu[]; terazSerwera: string; poczatkowoOtwarty?: string | null; nieobecnosci?: boolean }) {
+export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty = null, nieobecnosci = false, glosyMvp = [] }: { poczatkoweMecze: MeczPulpitu[]; terazSerwera: string; poczatkowoOtwarty?: string | null; nieobecnosci?: boolean; glosyMvp?: string[] }) {
   const toast = useToast()
   const [mecze, setMecze] = useState(poczatkoweMecze)
+  const [mojeGlosy, setMojeGlosy] = useState(() => new Set(glosyMvp))
   const [roznica, setRoznica] = useState(() => new Date(terazSerwera).getTime() - Date.now())
   const [teraz, setTeraz] = useState(() => Date.now() + roznica)
   const [trwa, setTrwa] = useState<string | null>(null)
@@ -163,6 +168,15 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
   const naglowekZakresu = { next: "Pokaż mecze z najbliższego", past: "Pokaż mecze z ostatniego", cancel: "Pokaż odwołane z ostatniego i najbliższego" }[rodzaj]
   const zakresAB = (z: Zakres) => (rodzaj === "next" ? [DZIS, wPrzod(z)] : rodzaj === "past" ? [wTyl(z), DZIS] : [wTyl(z), wPrzod(z)])
 
+  // ── Wymaga Twojej uwagi: głosowanie MVP po meczu, w którym zalogowany był w składzie ──
+  const doGlosowania = mecze
+    .filter((m) => {
+      if (m.odwolany || m.moj !== "sklad" || mojeGlosy.has(m.id)) return false
+      const poKoncu = teraz - koniecMeczuMs(m)
+      return poKoncu >= 0 && poKoncu < OKNO_MVP_DNI * 864e5
+    })
+    .sort((a, b) => (a.poczatekIso < b.poczatekIso ? 1 : -1))
+
   function zamknijZakres(wroc: boolean) {
     setZakresOtwarty(false)
     if (wroc) window.setTimeout(() => przyciskZakresu.current?.focus(), 0)
@@ -175,6 +189,30 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
           m={najblizszy} teraz={teraz} dzis={DZIS} trwa={trwa === najblizszy.id} onPrzelacz={() => void przelacz(najblizszy)}
         />
       ) : <BrakNajblizszego />}
+
+      {doGlosowania.length ? (
+        <section className="card" aria-labelledby="uw" style={{ marginTop: 40 }}>
+          <h2 id="uw" className="h2" style={{ fontSize: 28 }}>Wymaga Twojej uwagi</h2>
+          <ul style={{ listStyle: "none", margin: "20px 0 0", padding: 0, display: "grid", gap: 16 }}>
+            {doGlosowania.map((m) => (
+              <li key={m.id} style={{ display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap" }}>
+                <span className="bw" style={{ width: 40, height: 40, borderRadius: "50%", display: "grid", placeItems: "center", flex: "none" }}>
+                  <Star className="i" aria-hidden="true" />
+                </span>
+                <div style={{ flex: "1 1 220px", minWidth: 0 }}>
+                  <div style={{ fontWeight: 500 }}>Głosowanie na MVP meczu</div>
+                  <div className="mut3" style={{ fontSize: 14, marginTop: 2 }}>
+                    {WD[dzienTyg(m.data)]} {fmtD(m.data)} · {krotkieMiejsce(m.miejsce)}. Głos można oddać na zawodnika ze składu.
+                  </div>
+                </div>
+                <button type="button" className="b1" style={{ height: 40 }} onClick={() => otworz(m.id)} aria-label={`Zagłosuj na MVP meczu ${WD[dzienTyg(m.data)]} ${fmtD(m.data)}`}>
+                  Zagłosuj<span className="bw" style={{ width: 32, height: 32 }}><Star className="i" aria-hidden="true" /></span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       <section id="terminarz" className="card" aria-labelledby="km" style={{ marginTop: 40, padding: 0, overflow: "hidden" }}>
         <div className="tmh">
@@ -256,6 +294,7 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
           trwa={trwa === otwartyMecz.id}
           onPrzelacz={() => void przelacz(otwartyMecz)}
           onNieobecnosc={nieobecnosci ? (cofnij) => void nieobecnosc([otwartyMecz.id], cofnij ? { zapisz: [] } : false) : undefined}
+          onGlosMvp={() => setMojeGlosy((s) => new Set(s).add(otwartyMecz.id))}
           onZamknij={() => otworz(null)}
         />
       ) : null}
@@ -263,6 +302,20 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
       <OknoNieobecnosci otwarte={oknoNieob} mecze={mecze} dzis={DZIS} teraz={teraz} trwa={trwa === "nieobecnosc"} onZglos={(ids) => void nieobecnosc(ids, false)} onZamknij={() => setOknoNieob(false)} />
     </>
   )
+}
+
+/** Przez tyle dni od końca meczu pulpit przypomina o głosowaniu MVP. */
+const OKNO_MVP_DNI = 3
+
+/** Moment końca meczu: start z poczatekIso + długość z godzin (domyślnie 19:00–21:00, jak w lib/mvp.ts). */
+function koniecMeczuMs(m: MeczPulpitu) {
+  const min = (g: string | null, dom: string) => {
+    const [h, mi] = (g ?? dom).split(":").map(Number)
+    return h * 60 + mi
+  }
+  let dl = min(m.koniec, "21:00") - min(m.start, "19:00")
+  if (dl <= 0) dl += 24 * 60 // mecz po północy
+  return new Date(m.poczatekIso).getTime() + dl * 60_000
 }
 
 function KartaNajblizszego({ m, teraz, dzis, trwa, onPrzelacz }: { m: MeczPulpitu; teraz: number; dzis: string; trwa: boolean; onPrzelacz: () => void }) {
