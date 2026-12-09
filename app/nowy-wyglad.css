@@ -1438,6 +1438,73 @@
 .vm .inst2-ios li>span:last-child{padding-top:2px}
 .vm .inst2-ios .i{display:inline-block;width:16px;height:16px;vertical-align:-3px;margin:0 2px}
 .vm .inst2-nr{display:grid;place-items:center;width:24px;height:24px;flex-shrink:0;border-radius:50%;background:#2442D6;color:#fff;font-size:12px;font-weight:700}
+/* ───────── Poprawki po przeglądzie wyglądu (grudzień 2026) ───────── */
+/* Okno nieobecności: input[type=date] ma dużą szerokość własną i na 375 px wypychał pole „Do” poza okno. */
+.vm .absd{grid-template-columns:repeat(2,minmax(0,1fr))}
+.vm .absd .in{min-width:0;width:100%}
+/* Obsłużone mecze były przygaszane przezroczystością — tekst spadał poniżej WCAG AA (ok. 3:1). */
+.vm .absm:disabled{opacity:1}
+.vm .absm.kp .absmt{opacity:1}
+.vm .absm.kp .absmt>.ell:first-child{color:var(--tx2)}
+@media (max-width:900px){
+  .vm .absf{position:sticky;bottom:-24px;z-index:2;margin:0 -20px -24px;padding:12px 20px 24px;background:var(--sf);border-top:1px solid var(--ln)}
+  .vm .hact>.lk{margin-top:6px}
+}
+@media (max-width:420px){
+  .vm .absd{grid-template-columns:minmax(0,1fr)}
+  .vm .abs .seg{display:grid;grid-template-columns:1fr 1fr}
+}
+/* Szczegóły meczu: jasna mgiełka nie odcinała okna od strony — tekst spod spodu prześwitywał między kartami. */
+.vm .mdo>.ovb{background:rgba(10,15,36,.45)}
+/* Liczniki w dolnym menu admina: pełne tło (kontrast) i w rogu ikony, żeby zakładki miały równą wysokość. */
+/* Sześć zakładek admina na 375 px: „Zawodnicy” stykało się z „Ogłoszenia”. */
+.vm .bnav:has(.bni:nth-child(6)) .bni{font-size:10.5px;letter-spacing:-.01em}
+.vm .bni .cnt{position:absolute;top:2px;left:calc(50% + 8px);min-width:18px;height:18px;padding:0 5px;background:var(--bad);color:var(--onink);font-size:11px}
+/* Lista meczów admina: „pt, gru” w jednej linii obok dnia; na telefonie odznaka pod tytułem, nie ucina godzin. */
+.vm .mdn{width:auto}
+.vm .mdw{white-space:nowrap;min-width:52px}
+@media (max-width:760px){
+  .vm .mrw{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:14px;row-gap:4px}
+  .vm .mrw .mdn{grid-row:span 2}
+  .vm .mrw .bd{grid-column:2;justify-self:start;height:22px}
+}
+/* Boisko: numery koszulek nie mniejsze niż 10 px; na telefonie niższa scena bez pustego pasa pod boiskiem. */
+.vm .jno{font-size:max(10px,2.3cqw)}
+@media (max-width:900px){
+  .vm .rvp{transition:height .4s ease}
+  .vm .rw8.c .rvp{height:256px}
+}
+@media (max-width:480px){.vm .rw8 .leg{display:grid;grid-template-columns:repeat(2,max-content);justify-content:center;gap:6px 24px}}
+/* Podium z dwiema osobami: węższe i wyśrodkowane (viewBox przycięty w statystyki-ekran.tsx). */
+.vm .pod.p2 .podw,.vm .pod.p2 .podl{width:62.4%;max-width:400px}
+.vm .pod.p2 .podl{grid-template-columns:60.3% 39.7%}
+/* Kafelki finansów zawodnika (wcześniej style inline); na telefonie niskie wiersze zamiast trzech dużych kart. */
+.vm .fkt{padding:22px}
+.vm .fktl{font-size:14px;display:flex;align-items:center;gap:8px}
+.vm .fktv{font-size:44px;line-height:1;margin-top:10px}
+.vm .fkts{font-size:13px;margin-top:8px}
+@media (max-width:560px){
+  .vm .fkaf{gap:10px}
+  .vm .fkt{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:12px;padding:14px 16px}
+  .vm .fktl,.vm .fkts{grid-column:1}
+  .vm .fkts{margin-top:2px}
+  .vm .fkaf .fktv{font-size:26px!important;margin:0;grid-column:2;grid-row:1/span 2}
+}
+/* Nieaktywne przyciski: czytelny tekst zamiast przezroczystości (wyglądały na zepsute). */
+.vm .b2:disabled{opacity:1;color:var(--tx3);border-color:var(--ln);background:var(--sf2)}
+.vm .lk:disabled,.vm .ib:disabled{opacity:1;color:var(--tx3)}
+/* Karta zawodnika (admin): akcje na koncie osobno, pod przerywaną kreską. */
+.vm .pwz{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-top:4px;padding-top:16px;border-top:1px dashed var(--ln2)}
+.vm .pwz .lbl{flex:1 1 100%}
+/* Pulpit admina: węższa kolumna składu, jedna kolumna nazwisk dopóki jest ich mało. */
+@media (min-width:1181px){.vm .hc{grid-template-columns:minmax(0,1fr) minmax(300px,400px)}}
+.vm .hc .rlist{columns:1}
+@media (min-width:761px){.vm .hc .rlist.rl2{columns:2}}
+/* Filtr kategorii (ogłoszenia, mecze admina) w tym samym stylu co lista wyboru okresu/sezonu (.fsel). */
+.vm .oflb{height:44px;padding:0 12px 0 14px;border:1px solid var(--ln2);border-radius:8px;background:var(--sf);color:var(--tx2);font-size:15px;transition:background-color .15s,border-color .15s}
+.vm .oflb:hover,.vm .ofl.open .oflb{background:var(--sk);border-color:var(--tx3);color:var(--tx)}
+.vm .oflb .scn{opacity:1;color:var(--tx3)}
+
 @media (prefers-reduced-motion:reduce){@view-transition{navigation:none}}
 @media (prefers-reduced-motion:reduce){
   .vm .jtd-linie path{animation:none;stroke-dashoffset:0}

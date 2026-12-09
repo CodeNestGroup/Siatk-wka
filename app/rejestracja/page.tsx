@@ -14,7 +14,7 @@
  *   ekranu. Wypełnione → serwer udaje sukces bez zapisu.
  */
 import { useRef, useState, type FormEvent, type InputHTMLAttributes } from "react"
-import { ArrowRight, Check, CircleAlert, CircleCheck } from "lucide-react"
+import { ArrowRight, Check, CircleAlert, CircleCheck, X } from "lucide-react"
 import { EscoLogo } from "@/components/vm/esco-logo"
 import { JakToDziala } from "@/components/vm/jak-to-dziala"
 import { RamaGoscia } from "@/components/vm/rama-goscia"
@@ -169,8 +169,9 @@ export default function RejestracjaPage() {
                     {REGULY_HASLA.map((r) => {
                       const ok = r.test(haslo)
                       return (
-                        <li key={r.l} className={ok ? "" : "mut3"} style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                          {ok ? <Check className="i" aria-hidden="true" /> : <span aria-hidden="true" style={{ width: 16, textAlign: "center" }}>·</span>}
+                        <li key={r.l} className={ok ? "" : probowano ? "bad" : "mut3"} style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                          {/* Po próbie wysłania niespełnione wymagania dostają ✗ — sama szara kropka nie mówiła, czego brakuje. */}
+                          {ok ? <Check className="i" aria-hidden="true" /> : probowano ? <X className="i" aria-hidden="true" /> : <span aria-hidden="true" style={{ width: 16, textAlign: "center" }}>·</span>}
                           {r.l}
                           <span className="sr-only">{ok ? " — spełnione" : " — niespełnione"}</span>
                         </li>

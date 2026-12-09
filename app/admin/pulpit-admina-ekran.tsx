@@ -80,7 +80,7 @@ export function PulpitAdminaEkran({ dane }: { dane: PulpitAdmina }) {
           </div>
           <div className="hcr">
             <div className="rth"><h3 className="h3">Skład</h3><span className="num">{nx.sklad.length}<span className="mut3">/{nx.pojemnosc}</span></span></div>
-            <div className="rlist" role="list" aria-label="Skład najbliższego meczu">
+            <div className={`rlist ${nx.sklad.length + nx.rezerwa.length > 8 ? "rl2" : ""}`} role="list" aria-label="Skład najbliższego meczu">
               {nx.sklad.map((z, i) => (
                 <div role="listitem" className="trw" key={z.id}><span className="tno">{i + 1}</span><Awatar nazwa={z.nazwa} rozmiar="sm" /><span className="trn"><b>{z.nazwa}</b></span></div>
               ))}

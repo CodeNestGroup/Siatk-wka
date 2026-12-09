@@ -206,11 +206,17 @@ export function KartaZawodnika({
             ) : null}
             <div className="pwf">
               <button type="button" className="b2 sm" onClick={resetHasla}>Resetuj hasło</button>
-              {z.id !== ja ? <button type="button" className={`b2 sm ${nieaktywny ? "" : "dng"}`} onClick={aktywnosc}>{nieaktywny ? "Aktywuj konto" : "Dezaktywuj konto"}</button> : null}
-              {z.id !== ja ? <button type="button" className="b2 sm dng" onClick={usun}>Usuń zawodnika</button> : null}
               <span className="sp" />
               <PrzyciskGlowny ikona={Pencil} onClick={() => { setF(o); setTab("p") }}>Edytuj</PrzyciskGlowny>
             </div>
+            {/* Akcje na koncie osobno, pod kreską — wcześniej stały w jednym rzędzie z „Edytuj” i łatwo było w nie trafić. */}
+            {z.id !== ja ? (
+              <div className="pwz" role="group" aria-label="Konto zawodnika">
+                <span className="lbl">Konto</span>
+                <button type="button" className={`b2 sm ${nieaktywny ? "" : "dng"}`} onClick={aktywnosc}>{nieaktywny ? "Aktywuj konto" : "Dezaktywuj konto"}</button>
+                <button type="button" className="b2 sm dng" onClick={usun}>Usuń zawodnika</button>
+              </div>
+            ) : null}
           </>
         ) : (
           <>

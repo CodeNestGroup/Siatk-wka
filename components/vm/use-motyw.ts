@@ -30,12 +30,12 @@ export function useMotyw() {
   const [ciemny, setCiemny] = useState(false)
 
   useEffect(() => {
-    let zapisany: WyborMotywu = "light"
+    let zapisany: WyborMotywu = "system"
     try {
       const v = localStorage.getItem(KLUCZ_MOTYWU)
       if (v === "dark" || v === "system" || v === "light") zapisany = v
     } catch {
-      // brak dostępu do localStorage (tryb prywatny) — zostaje jasny
+      // brak dostępu do localStorage (tryb prywatny) — zostaje motyw systemu
     }
     setWybor(zapisany)
     setCiemny(zastosuj(zapisany))

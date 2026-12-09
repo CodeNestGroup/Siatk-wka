@@ -299,12 +299,15 @@ export function StatystykiEkran({ dane }: { dane: Statystyki }) {
 function PodiumPelne({ s, ja }: { s: SezonStat; ja: string }) {
   const top = s.ranking.filter((w) => w.mecze > 0).slice(0, 3)
   if (!top.length) return null
-  const kolejnosc = [top[1], top[0], top[2]]
+  // Przy dwóch osobach trzecie miejsce zostawało puste i podium wisiało przy lewej krawędzi —
+  // wtedy rysujemy tylko dwie bryły i przycinamy viewBox (klasa p2 zwęża i centruje całość).
+  const dwa = top.length === 2
+  const kolejnosc = dwa ? [top[1], top[0]] : [top[1], top[0], top[2]]
   const nazwa = (w: WierszRankingu) => w.nazwa + (w.id === ja ? " (Ty)" : "")
   return (
-    <section className="card pod" aria-label={"Podium frekwencji: " + top.map((w, i) => `${i + 1}. ${nazwa(w)}`).join(", ")}>
+    <section className={`card pod ${dwa ? "p2" : ""}`} aria-label={"Podium frekwencji: " + top.map((w, i) => `${i + 1}. ${nazwa(w)}`).join(", ")}>
       <div className="podw">
-        <svg className="podsvg" viewBox="0 0 520 236" aria-hidden="true">
+        <svg className="podsvg" viewBox={dwa ? "0 0 324.5 236" : "0 0 520 236"} aria-hidden="true">
           {kolejnosc.map((w, k) => { if (!w) return null; const sh = pp(PODB[k].cx + 0.5, PODB[k].cy + 0.5, 0); return <ellipse key={"c" + k} cx={r1(sh[0])} cy={r1(sh[1])} rx="62" ry="22" className="psh" /> })}
           {kolejnosc.map((w, k) => (w ? <Bryla key={w.id} k={k} w={w} ja={w.id === ja} /> : null))}
         </svg>
@@ -315,7 +318,7 @@ function PodiumPelne({ s, ja }: { s: SezonStat; ja: string }) {
             {w ? (
               <>
                 <span className="pdn">{nazwa(w)}</span>
-                <span>{`${w.mecze} z ${zMeczow(s.rozegrane)}, ${proc(w.mecze, s.rozegrane)}`}</span>
+                <span>{`${w.mecze}/${s.rozegrane} · ${proc(w.mecze, s.rozegrane)}`}</span>
                 <span>MVP: {w.mvp}</span>
               </>
             ) : null}

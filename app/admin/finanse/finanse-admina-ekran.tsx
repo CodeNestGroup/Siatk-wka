@@ -200,7 +200,7 @@ export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinanso
               {dane.doRozliczenia.map((m) => (
                 <div className="tdr" key={m.id}>
                   <span className="dot bad" />
-                  <span className="trn"><b>Mecz {fmtD(m.data)} czeka na rozliczenie</b><small>{m.niezaplacone ? m.niezaplacone + " " + plural(m.niezaplacone, "osoba nie zapłaciła", "osoby nie zapłaciły", "osób nie zapłaciło") : "Wszyscy zapłacili"}</small></span>
+                  <span className="trn"><b>Mecz {fmtD(m.data)}</b><small>{m.niezaplacone ? m.niezaplacone + " " + plural(m.niezaplacone, "osoba nie zapłaciła", "osoby nie zapłaciły", "osób nie zapłaciło") : "Wszyscy zapłacili"}</small></span>
                   <span className="tn">{kw(m.zebrane)}</span>
                   <Link className="b2 sm" href={`/admin/mecze?mecz=${m.id}`}>Rozlicz</Link>
                 </div>
