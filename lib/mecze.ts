@@ -5,14 +5,16 @@
  * w transakcji. Jedyne miejsce, które w nowej wersji zmienia `match_registrations`.
  * Eksportuje: typy MeczPulpitu/ZawodnikWSkladzie, pobierzMeczePulpitu(idGracza),
  * zapiszNaMecz(idMeczu, idGracza), wypiszZMeczu(idMeczu, idGracza), zglosNieobecnosc(idMeczu, idGracza),
- * cofnijNieobecnosc(idMeczu, idGracza), BladZapisu.
+ * cofnijNieobecnosc(idMeczu, idGracza), kwotaZwrotuDepozytu(tx, idMeczu, idGracza, skladka), BladZapisu.
  * Używany przez: app/api/pulpit/route.ts, app/api/mecze/[id]/zapis/route.ts,
  * app/api/mecze/nieobecnosc/route.ts, app/pulpit/page.tsx.
  * Uwagi (reguły przeniesione ze starego kodu, starej appki (usunięty components/dashboard/match-detail.tsx)):
  * - Skład = pierwsze `capacity` zapisów wg created_at, reszta to rezerwa.
  * - Zapis do składu z wystarczającym depozytem od razu go zużywa (paid_from_credit + wpis -składka
  *   w player_credit_ledger). Rezerwa depozytu nie zużywa — nie wiadomo, czy zagra.
- * - Wypis z miejsca opłaconego depozytem oddaje składkę do depozytu (+składka w ledgerze).
+ * - Wypis z miejsca opłaconego depozytem oddaje do depozytu to, co za ten mecz faktycznie z niego
+ *   zeszło (suma wpisów w ledgerze), a nie bieżącą składkę — admin mógł ją zmienić po zapisie
+ *   i zwrot bieżącej ceny dopisywał albo zabierał pieniądze (kwotaZwrotuDepozytu).
  * - Nowy zapis bez depozytu ma is_paid = false (gotówka zbierana na hali). Stary kod wstawiał
  *   is_paid = true każdemu, przez co rozliczenie meczu pokazywało wpłaty, których nie było.
  * - Tabela nie ma unikalnego klucza (mecz, zawodnik), więc zapis i wypis biorą blokadę na mecz
@@ -66,7 +68,7 @@ function czystyTytul(tytul: string | null, data: string): string | null {
 }
 
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
-type Tx = postgres.TransactionSql<{}>
+export type Tx = postgres.TransactionSql<{}>
 
 type WierszMeczu = {
   id: string; data: string; start: string | null; koniec: string | null; poczatek_iso: string; miejsce: string | null
@@ -199,17 +201,30 @@ export async function wypiszZMeczu(idMeczu: string, idGracza: string) {
   return sql.begin(async (tx) => wypiszWTransakcji(tx, await meczDoZmiany(tx, idMeczu), idMeczu, idGracza))
 }
 
+/**
+ * Ile oddać do depozytu za mecz: minus suma wpisów w ledgerze dla (mecz, zawodnik), czyli to, co netto
+ * zeszło z depozytu. Gdy wpisów z match_id nie ma wcale (zapisy ze starej appki), zwracamy bieżącą składkę.
+ */
+export async function kwotaZwrotuDepozytu(tx: Tx, idMeczu: string, idGracza: string, skladka: number): Promise<number> {
+  const [w] = await tx<{ ile: number; netto: number }[]>`
+    select count(*)::int as ile, coalesce(-sum(amount), 0)::float8 as netto
+    from player_credit_ledger where match_id = ${idMeczu} and player_id = ${idGracza}`
+  const kwota = w && w.ile > 0 ? w.netto : skladka
+  return Math.max(0, Math.round(kwota * 100) / 100)
+}
+
 async function wypiszWTransakcji(tx: Tx, m: WierszMeczu & { data_pl: string }, idMeczu: string, idGracza: string) {
   const usuniete = await tx<{ paid_from_credit: boolean }[]>`
     delete from match_registrations where match_id = ${idMeczu} and player_id = ${idGracza}
     returning coalesce(paid_from_credit, false) as paid_from_credit
   `
   if (usuniete.length === 0) return { zwrot: false, usunieto: false }
-  const zwrot = usuniete.some((u) => u.paid_from_credit) && m.skladka > 0
+  const kwota = usuniete.some((u) => u.paid_from_credit) ? await kwotaZwrotuDepozytu(tx, idMeczu, idGracza, m.skladka) : 0
+  const zwrot = kwota > 0
   if (zwrot) {
     await tx`
       insert into player_credit_ledger (player_id, amount, reason, match_id, created_by)
-      values (${idGracza}, ${m.skladka}, ${"Zwrot depozytu — wypisano z meczu " + m.data_pl}, ${idMeczu}, ${idGracza})
+      values (${idGracza}, ${kwota}, ${"Zwrot depozytu — wypisano z meczu " + m.data_pl}, ${idMeczu}, ${idGracza})
     `
   }
   return { zwrot, usunieto: true }

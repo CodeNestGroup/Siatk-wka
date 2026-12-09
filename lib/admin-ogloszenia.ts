@@ -19,6 +19,7 @@
 import { sql } from "@/lib/db"
 import { BladZapisu } from "@/lib/mecze"
 import { kodKategorii, type KodKategorii } from "@/lib/ogloszenia"
+import { after } from "next/server"
 import { sendPushToAll } from "@/lib/push-server"
 
 export const MAKS_TYTUL = 200
@@ -109,8 +110,11 @@ export async function sprawdzPola(body: Record<string, unknown>): Promise<PolaOg
 
 function wyslijPush(p: PolaOgloszenia, nowe: boolean, idAutora: string) {
   if (!p.push) return
-  sendPushToAll({ title: nowe ? "Nowe ogłoszenie" : "Zmienione ogłoszenie", body: p.tytul, url: "/ogloszenia", excludePlayerId: idAutora })
-    .catch((e) => console.error("[admin-ogloszenia/push]", e instanceof Error ? e.message : e))
+  // after(): niedoczekany promise mógł zginąć po odpowiedzi; rodzaj — szanuje wyłączone „Nowe ogłoszenia”.
+  after(() =>
+    sendPushToAll({ title: nowe ? "Nowe ogłoszenie" : "Zmienione ogłoszenie", body: p.tytul, url: "/ogloszenia", excludePlayerId: idAutora, rodzaj: "ogloszenia" })
+      .catch((e) => console.error("[admin-ogloszenia/push]", e instanceof Error ? e.message : e)),
+  )
 }
 
 export async function dodajOgloszenie(p: PolaOgloszenia, idAutora: string): Promise<{ id: string }> {
