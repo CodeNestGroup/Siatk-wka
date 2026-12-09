@@ -16,7 +16,7 @@
  * rozliczenia przy zakładce „Mecze” admina, klasa .cnt), `licznikAkceptacji` (konta do akceptacji przy zakładce „Zawodnicy” admina), `gracz` (tylko dla
  * strony podglądu — zastępuje sesję z localStorage), `tlo` (rysunek hali, domyślnie włączony;
  * użytkownik może go wyłączyć w Ustawieniach — localStorage KLUCZ_TLA, zdarzenie ZDARZENIE_TLA).
- * Używany przez: nowe ekrany (każdy owija się w <AppShell>), app/podglad/page.tsx.
+ * Używany przez: nowe ekrany (każdy owija się w <AppShell>).
  * Uwagi: układ i zachowanie jak w prototypie — nagłówek chowa się przy przewijaniu w dół
  * i wraca przy przewijaniu w górę, wyszukiwarka otwiera się jako panel pod nagłówkiem
  * (Esc zamyka, strzałki + Enter wybierają wynik). Ustawienia i wylogowanie są w menu konta.

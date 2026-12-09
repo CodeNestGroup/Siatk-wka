@@ -5,7 +5,7 @@
  *
  * Co to jest: hook do przełącznika „Jasny / Ciemny / Według systemu”.
  * Eksportuje: typ WyborMotywu, hook useMotyw() → { wybor, ciemny, ustaw }.
- * Używany przez: ustawienia wyglądu i stronę podglądu (app/podglad/page.tsx).
+ * Używany przez: ustawienia wyglądu (app/ustawienia/ustawienia-ekran.tsx).
  * Uwagi: atrybut `data-motyw` na <html> ustawia najpierw skrypt z motyw-skrypt.ts (przed
  * Reactem); hook tylko go zmienia i przy wyborze „system” nasłuchuje zmiany motywu
  * w systemie, żeby appka przełączała się razem z telefonem (np. tryb nocny o zmroku).
