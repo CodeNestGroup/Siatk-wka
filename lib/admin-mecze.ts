@@ -15,7 +15,10 @@
  * - Skład = pierwsze `capacity` zapisów wg created_at. Kolejność nowych zapisów ustawiamy jawnie
  *   (created_at + k ms) — w jednej transakcji now() jest stałe i kolejność by się rozsypała.
  * - Depozyt jak w lib/mecze.ts: miejsce w składzie z wystarczającym depozytem od razu go zużywa,
- *   wypisanie / odwołanie / usunięcie meczu oddaje składkę opłaconą z depozytu.
+ *   wypisanie / odwołanie / usunięcie meczu oddaje to, co za mecz zeszło z depozytu (suma z ledgera,
+ *   kwotaZwrotuDepozytu — nie bieżąca składka, bo admin mógł ją zmienić). Zmniejszenie limitu miejsc
+ *   oddaje depozyt tym, którzy przez to spadli na rezerwę (inaczej płacili za mecz, w którym nie grali).
+ * - Push wysyłamy przez after() — niedoczekany promise mógł zginąć, gdy Vercel zamrażał funkcję po odpowiedzi.
  * - Hal i szablonów nie ma w bazie (decyzja Mateusza): hale = różne `location` z meczów,
  *   szablony = różne zestawy dzień tygodnia + godziny + hala + składka + limit z ostatnich meczów.
  *   Dlatego poprawienie nazwy hali (zmienNazweHali) zmienia `location` we WSZYSTKICH meczach z tą
@@ -31,8 +34,9 @@
  *   bez tej tabeli lista jest pusta.
  */
 import type postgres from "postgres"
+import { after } from "next/server"
 import { sql } from "@/lib/db"
-import { BladZapisu, czyUuid } from "@/lib/mecze"
+import { BladZapisu, czyUuid, kwotaZwrotuDepozytu } from "@/lib/mecze"
 import { czyJestNieobecnosc } from "@/lib/zgloszenia"
 import { sendPushToAll } from "@/lib/push-server"
 
@@ -216,20 +220,22 @@ async function dopisz(tx: Tx, m: { id: string; data: string; skladka: number }, 
 
 /** Zwraca do depozytu składki opłacone z depozytu (wszystkich albo podanych zawodników). */
 async function zwrocDepozyty(tx: Tx, m: WierszMeczu, powod: string, idAdmina: string, tylko?: string[]) {
-  if (m.skladka <= 0 || m.rozliczony) return
+  if (m.rozliczony) return
   const zwrot = await tx<{ player_id: string }[]>`
     select distinct player_id from match_registrations
     where match_id = ${m.id} and coalesce(paid_from_credit, false) ${tylko ? tx`and player_id = any(${tylko}::uuid[])` : tx``}`
   for (const z of zwrot) {
+    const kwota = await kwotaZwrotuDepozytu(tx, m.id, z.player_id, m.skladka)
+    if (kwota <= 0) continue
     await tx`
       insert into player_credit_ledger (player_id, amount, reason, match_id, created_by)
-      values (${z.player_id}, ${m.skladka}, ${powod + " " + dataPl(m.data)}, ${m.id}, ${idAdmina})`
+      values (${z.player_id}, ${kwota}, ${powod + " " + dataPl(m.data)}, ${m.id}, ${idAdmina})`
   }
 }
 
 const wyslij = (p: Parameters<typeof sendPushToAll>[0]) => {
   if (p.onlyPlayerIds && p.onlyPlayerIds.length === 0) return
-  sendPushToAll(p).catch((e) => console.error("[admin-mecze/push]", e instanceof Error ? e.message : e))
+  after(() => sendPushToAll(p).catch((e) => console.error("[admin-mecze/push]", e instanceof Error ? e.message : e)))
 }
 
 // ───────── Zapisy ─────────
@@ -295,6 +301,15 @@ export async function zapiszZmianyMeczu(id: string, z: ZmianyMeczu, idAdmina: st
       await tx`
         update match_registrations set is_paid = not (player_id = any(${z.niezaplacone}::uuid[]))
         where match_id = ${id} and not coalesce(paid_from_credit, false)`
+    }
+
+    // Mniejszy limit: kto spadł na rezerwę z miejscem opłaconym depozytem, dostaje zwrot (po bloku płatności,
+    // żeby ten nie oznaczył go jako opłaconego gotówką).
+    const po = await zapisy(tx, id)
+    const naRezerwie = po.ids.slice(z.pojemnosc).filter((pid) => po.wiersze.some((w) => w.player_id === pid && w.z_depozytu))
+    if (naRezerwie.length) {
+      await zwrocDepozyty(tx, m, "Zwrot depozytu — przesunięto na rezerwę, mecz", idAdmina, naRezerwie)
+      await tx`update match_registrations set is_paid = false, paid_from_credit = false where match_id = ${id} and player_id = any(${naRezerwie}::uuid[])`
     }
     return { istotne, wszyscy: zostaja.concat(nowi), nowi, usunieci, data: z.data }
   })

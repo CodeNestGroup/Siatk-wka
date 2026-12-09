@@ -3,7 +3,9 @@
  *
  * Co to jest: endpoint wywoływany raz dziennie rano przez Vercel Cron (patrz vercel.json),
  * a nie przez przeglądarkę. Sprawdza, czy dziś (wg czasu Europe/Warsaw) jest jakiś
- * nieodwołany mecz, i jeśli tak — wysyła push "Dziś masz mecz!" do wszystkich urządzeń.
+ * nieodwołany mecz, i jeśli tak — wysyła push "Dziś masz mecz!" do składu tego meczu
+ * (pierwsze `capacity` zapisów; wcześniej szło do wszystkich subskrybentów), z pominięciem
+ * graczy z wyłączonym „Przypomnienie przed meczem” (rodzaj "przypomnienia").
  * Eksportuje / robi: GET — liczy dzisiejszą datę w polskiej strefie czasowej (uwzględnia
  * czas letni/zimowy), pobiera mecze na tę datę, odfiltrowuje odwołane (odwołane (jak `isMatchCancelled`)),
  * i dla każdego pozostałego woła `sendPushToAll` z godziną i miejscem meczu w treści.
@@ -38,10 +40,21 @@ export async function GET(request: Request) {
   if (!autoryzowany(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   const todayStr = todayInWarsaw()
 
-  let mecze: { start: string | null; miejsce: string | null }[]
+  type Wiersz = { start: string | null; miejsce: string | null; sklad: string[] }
+  let mecze: Wiersz[]
   try {
-    mecze = await sql<{ start: string | null; miejsce: string | null }[]>`
-      select to_char(m.time_start, 'HH24:MI') as start, m.location as miejsce
+    // Skład = pierwszych `pojemność` zapisów według created_at (reszta to rezerwa) — jak w mvp-vote-reminder.
+    mecze = await sql<Wiersz[]>`
+      select to_char(m.time_start, 'HH24:MI') as start, m.location as miejsce,
+        coalesce((
+          select array_agg(r.player_id order by r.created_at)
+          from (
+            select player_id, created_at from match_registrations
+            where match_id = m.id
+            order by created_at
+            limit coalesce(m.capacity, m.max_players, 12)
+          ) r
+        ), '{}') as sklad
       from matches m left join matches_status s on s.id = m.status_id
       where m.date = ${todayStr}::date and not (m.status_id is not distinct from 4 or coalesce(s.name ilike '%odwoł%', false))
       order by m.time_start nulls last
@@ -53,7 +66,8 @@ export async function GET(request: Request) {
   let totalSent = 0
   for (const m of mecze) {
     const body = [m.start ? `Dziś o ${m.start}` : "Dziś", m.miejsce].filter(Boolean).join(" • ")
-    const { sent } = await sendPushToAll({ title: "Dziś masz mecz! 🏐", body, url: "/pulpit" })
+    if (m.sklad.length === 0) continue
+    const { sent } = await sendPushToAll({ title: "Dziś masz mecz! 🏐", body, url: "/pulpit", onlyPlayerIds: m.sklad, rodzaj: "przypomnienia" })
     totalSent += sent
   }
 

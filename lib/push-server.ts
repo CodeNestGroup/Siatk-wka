@@ -10,6 +10,9 @@
  * Uwagi: wydzielone z app/api/push/send/route.ts, żeby cron mógł wysyłać powiadomienia
  * bez robienia HTTP-fetcha do samego siebie (nie ma tam żądania przeglądarki, więc nie
  * ma naturalnego "origin" do zbudowania pełnego URL-a) — to zwykła funkcja w procesie.
+ * - `rodzaj` ("ogloszenia" | "przypomnienia") pomija graczy, którzy w /ustawienia wyłączyli dany rodzaj
+ *   (players.notif_announcements / notif_match_reminders, null = włączone). Bez `rodzaj` idzie do wszystkich
+ *   (np. odwołanie meczu, zmiany w składzie — to nie są przełączalne powiadomienia).
  * - Subskrypcje czytamy i kasujemy przez postgres.js (lib/db.ts), nie kluczem anon — klucz anon nie ma
  *   już dostępu do `push_subscriptions` (supabase/zabezpiecz-anon-players-push.sql), bo wyciekłyby
  *   endpointy i klucze wszystkich urządzeń.
@@ -43,6 +46,7 @@ export async function sendPushToAll(payload: {
   url?: string
   excludePlayerId?: string
   onlyPlayerIds?: string[]
+  rodzaj?: "ogloszenia" | "przypomnienia"
 }): Promise<{ sent: number }> {
   if (!vapidGotowy()) return { sent: 0 }
   let subscriptions: { endpoint: string; p256dh: string; auth: string }[]
@@ -50,7 +54,11 @@ export async function sendPushToAll(payload: {
     subscriptions = await sql<{ endpoint: string; p256dh: string; auth: string }[]>`
       select endpoint, p256dh, auth from push_subscriptions
       where (${payload.excludePlayerId ?? null}::uuid is null or player_id is distinct from ${payload.excludePlayerId ?? null}::uuid)
-        and (${payload.onlyPlayerIds ?? null}::uuid[] is null or player_id = any(${payload.onlyPlayerIds ?? null}::uuid[]))`
+        and (${payload.onlyPlayerIds ?? null}::uuid[] is null or player_id = any(${payload.onlyPlayerIds ?? null}::uuid[]))
+        and (${payload.rodzaj ?? null}::text is null or exists (
+          select 1 from players p where p.id = push_subscriptions.player_id and case ${payload.rodzaj ?? null}::text
+            when 'ogloszenia' then coalesce(p.notif_announcements, true)
+            else coalesce(p.notif_match_reminders, true) end))`
   } catch (e) {
     console.error("[push-server]", e instanceof Error ? e.message : e)
     return { sent: 0 }
