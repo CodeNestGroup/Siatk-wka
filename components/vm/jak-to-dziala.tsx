@@ -13,7 +13,7 @@
  */
 import { Check } from "lucide-react"
 
-const KROKI = ["Załóż konto", "Zaczekaj na akceptację admina", "Ciesz się grą"]
+const KROKI = ["Załóż konto", "Zaczekaj na akceptację admina", "Zaloguj się i zapisz na mecz"]
 
 export function JakToDziala({ gotowe = false }: { gotowe?: boolean }) {
   const biezacy = gotowe ? 1 : 0
