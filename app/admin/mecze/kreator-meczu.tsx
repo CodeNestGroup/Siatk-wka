@@ -3,9 +3,9 @@
 /**
  * KreatorMeczu — kreator nowego meczu na ekranie Mecze admina (AdminNowyMecz z prototypu)
  *
- * Co to jest: sześć kroków z prototypu Claude Design (Admin.dc.html, zakładka „Mecze”, „Nowy mecz”):
- * Szablon → Termin → Składka i skład → Miejsce → Powtarzanie → Podsumowanie (pola do poprawienia,
- * skład, terminy i informacja o powiadomieniu).
+ * Co to jest: pięć kroków na bazie prototypu Claude Design (Admin.dc.html, zakładka „Mecze”, „Nowy mecz”):
+ * Szablon → Termin (data, godziny i powtarzanie w jednym kroku — uwagi z testów, krótszy kreator) →
+ * Składka i skład → Miejsce → Podsumowanie (pola do poprawienia, skład, terminy i informacja o powiadomieniu).
  * Eksportuje: KreatorMeczu, nowyKreator(dane), typ StanKreatora.
  * Używany przez: app/admin/mecze/mecze-admina-ekran.tsx (stan trzyma ekran, żeby wybór meczu
  * z listy mógł zapytać o przerwanie kreatora).
@@ -28,7 +28,7 @@ import { FormularzMeczu, PoleLiczby, Wybierak, czasZly, dfull, mdl, norm, plural
 
 type Czestosc = "one" | "w1" | "w2" | "m1"
 const FREQ: { id: Czestosc; l: string; d: number }[] = [{ id: "one", l: "Jednorazowo", d: 0 }, { id: "w1", l: "Co tydzień", d: 7 }, { id: "w2", l: "Co 2 tygodnie", d: 14 }, { id: "m1", l: "Co miesiąc", d: -1 }]
-const STEPS = ["Szablon", "Termin", "Składka i skład", "Miejsce", "Powtarzanie", "Podsumowanie"]
+const STEPS = ["Szablon", "Termin", "Składka i skład", "Miejsce", "Podsumowanie"]
 
 export type StanKreatora = {
   step: number
@@ -88,16 +88,15 @@ export function KreatorMeczu({ w, setW, dane, zajety, onAnuluj, onDodaj, onZmien
 
   const ok = (k: number): boolean => {
     const cap = parseInt(f.pojemnosc, 10), cnt = parseInt(f.count, 10)
-    if (k === 2) return !!(f.data && f.start && f.koniec && f.koniec > f.start)
+    if (k === 2) return !!(f.data && f.start && f.koniec && f.koniec > f.start) && (f.freq === "one" || (cnt >= 2 && cnt <= 26))
     if (k === 3) return !skladkaZla(f) && cap >= 2 && cap <= 40 && sel.length > 0
     if (k === 4) return !!f.hala.trim()
-    if (k === 5) return f.freq === "one" || (cnt >= 2 && cnt <= 26)
-    if (k === 6) return [2, 3, 4, 5].every(ok)
+    if (k === 5) return [2, 3, 4].every(ok)
     return true
   }
   const dalej = () => {
     if (!ok(w.step)) return
-    if (w.step < 6) { ws({ step: w.step + 1, max: Math.max(w.max, w.step + 1) }); return }
+    if (w.step < 5) { ws({ step: w.step + 1, max: Math.max(w.max, w.step + 1) }); return }
     onDodaj({ tytul: f.tytul.trim(), daty: dates, start: f.start, koniec: f.koniec, hala: f.hala, skladka: Number(f.skladka), pojemnosc: Number(f.pojemnosc), osoby: sel })
   }
 
@@ -166,6 +165,11 @@ export function KreatorMeczu({ w, setW, dane, zajety, onAnuluj, onDodaj, onZmien
               {czasZly(f) ? <span className="fe" role="alert">Koniec musi być po początku.</span> : null}
             </div>
           </div>
+          <div className="r2">
+            <div className="fl"><span>Powtarzanie</span>{czestosc}</div>
+            {f.freq !== "one" ? <div className="fl"><span>Liczba terminów</span>{liczbaTerminow}</div> : null}
+          </div>
+          {listaTerminow}
         </div>
       ) : null}
 
@@ -258,16 +262,6 @@ export function KreatorMeczu({ w, setW, dane, zajety, onAnuluj, onDodaj, onZmien
       ) : null}
 
       {w.step === 5 ? (
-        <div className="wzb">
-          <div className="r2">
-            <div className="fl"><span>Powtarzanie</span>{czestosc}</div>
-            {f.freq !== "one" ? <div className="fl"><span>Liczba terminów</span>{liczbaTerminow}</div> : null}
-          </div>
-          {listaTerminow}
-        </div>
-      ) : null}
-
-      {w.step === 6 ? (
         <>
           <FormularzMeczu
             pola={f} osoby={sel.map((id) => ({ id, nazwa: nazwa(id) }))} niezaplacone={[]} edycja po={false}
@@ -288,7 +282,7 @@ export function KreatorMeczu({ w, setW, dane, zajety, onAnuluj, onDodaj, onZmien
         <button type="button" className="b2" onClick={() => { if (w.step > 1) ws({ step: w.step - 1 }); else onAnuluj() }}>{w.step > 1 ? "Wstecz" : "Anuluj"}</button>
         <span className="sp" />
         <PrzyciskGlowny ikona={ArrowRight} disabled={!ok(w.step) || zajety} onClick={dalej}>
-          {w.step < 6 ? "Dalej" : nD === 1 ? "Dodaj spotkanie" : `Dodaj ${nD} ${plural(nD, "spotkanie", "spotkania", "spotkań")}`}
+          {w.step < 5 ? "Dalej" : nD === 1 ? "Dodaj spotkanie" : `Dodaj ${nD} ${plural(nD, "spotkanie", "spotkania", "spotkań")}`}
         </PrzyciskGlowny>
       </div>
     </section>

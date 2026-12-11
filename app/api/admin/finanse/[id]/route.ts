@@ -13,7 +13,7 @@ type Ctx = { params: Promise<{ id: string }> }
 
 export async function PATCH(req: Request, { params }: Ctx) {
   const { id } = await params
-  return obsluzAdmina(req, "zmien", async (_ja, body) => { await zmienOperacje(id, sprawdzOperacje(body)) })
+  return obsluzAdmina(req, "zmien", async (_ja, body) => { await zmienOperacje(id, await sprawdzOperacje(body)) })
 }
 
 export async function DELETE(req: Request, { params }: Ctx) {

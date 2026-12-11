@@ -25,7 +25,7 @@ export default async function AdminFinansePage() {
 
   return (
     <AppShell tryb="admin" licznikRozliczen={liczniki.rozliczenia} licznikAkceptacji={liczniki.akceptacje}>
-      <FinanseAdminaEkran poczatkowe={dane} ja={ja.full_name?.trim() || ""} />
+      <FinanseAdminaEkran poczatkowe={dane} ja={{ id: ja.id, nazwa: ja.full_name?.trim() || "" }} />
     </AppShell>
   )
 }
