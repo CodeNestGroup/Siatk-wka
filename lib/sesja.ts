@@ -34,6 +34,8 @@ export type Zalogowany = {
   phone: string | null
   role_id: number | null
   admin: boolean
+  /** Hasło tymczasowe od admina — AppShell zasłania ekran, dopóki zawodnik go nie zmieni. */
+  zmien_haslo: boolean
 }
 
 export function czyAdminRola(roleId: number | null | undefined) {
@@ -104,7 +106,8 @@ export async function pobierzZalogowanego(): Promise<Zalogowany | null> {
   if (!token || !id) return null
   // Bez select * — kolumna password ma nigdy nie opuszczać bazy; wychodzi tylko jej md5 do podpisu.
   const [w] = await sql<(Omit<Zalogowany, "admin"> & { status: number | null; odcisk: string })[]>`
-    select id, full_name, email, phone, role_id, player_status_id as status, md5(coalesce(password, '')) as odcisk
+    select id, full_name, email, phone, role_id, must_change_password as zmien_haslo,
+      player_status_id as status, md5(coalesce(password, '')) as odcisk
     from players where id = ${id}
   `
   if (!w || !poprawnyPodpis(token, w.odcisk) || w.role_id === 3 || w.status === 2) return null

@@ -17,6 +17,8 @@
  * strony podglądu — zastępuje sesję z localStorage), `tlo` (rysunek hali, domyślnie włączony;
  * użytkownik może go wyłączyć w Ustawieniach — localStorage KLUCZ_TLA, zdarzenie ZDARZENIE_TLA).
  * Używany przez: nowe ekrany (każdy owija się w <AppShell>).
+ * Hasło tymczasowe od admina (sesja zmien_haslo): poza /ustawienia zasłania wszystko WymusZmianeHasla,
+ * a nagłówek, treść i dolny pasek dostają `inert`.
  * Uwagi: układ i zachowanie jak w prototypie — nagłówek chowa się przy przewijaniu w dół
  * i wraca przy przewijaniu w górę, wyszukiwarka otwiera się jako panel pod nagłówkiem
  * (Esc zamyka, strzałki + Enter wybierają wynik). Ustawienia i wylogowanie są w menu konta.
@@ -30,6 +32,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { Siec } from "./siec"
+import { WymusZmianeHasla } from "./wymus-zmiane-hasla"
 import { ArrowRight, BarChart3, CalendarDays, CreditCard, LayoutDashboard, LogOut, Megaphone, Search, Settings2, Trophy, User, Users, Wallet, X, type LucideIcon } from "lucide-react"
 import { EscoLogo } from "./esco-logo"
 import { Awatar, ToastProvider, useBlokadaPrzewijania } from "./ui"
@@ -366,13 +369,16 @@ export function AppShell({
 
   const zamknijSzukaj = useCallback(() => setSzukajOtwarte(false), [])
   const nazwa = nazwaGracza(gracz)
+  // Hasło tymczasowe od admina: zasłaniamy wszystko poza Ustawieniami, gdzie się je zmienia.
+  const zmienHaslo = !!gracz?.zmien_haslo && sciezka !== "/ustawienia"
 
   return (
     <div className="vm">
       <ToastProvider>
+        {zmienHaslo ? <WymusZmianeHasla /> : null}
         {tlo && tloWlaczone ? <TloHali /> : null}
 
-        <header className={`hdr ${schowany && !szukajOtwarte ? "hid" : ""}`} onFocus={() => setSchowany(false)} onKeyDown={(e) => { if (e.key === "Escape") setMenuKonta(false) }}>
+        <header inert={zmienHaslo} className={`hdr ${schowany && !szukajOtwarte ? "hid" : ""}`} onFocus={() => setSchowany(false)} onKeyDown={(e) => { if (e.key === "Escape") setMenuKonta(false) }}>
           <div className="hdri">
             <Link href={admin ? "/admin" : "/pulpit"} className="brand" aria-label={admin ? "ESCO VolleyManager, panel admina: pulpit" : "ESCO VolleyManager, strona główna"}>
               <span className="brlogo"><EscoLogo /></span>
@@ -456,10 +462,10 @@ export function AppShell({
         {szukajOtwarte ? <Wyszukiwarka onZamknij={zamknijSzukaj} szukaj={szukaj} admin={admin} /> : null}
 
         <Siec />
-        <main className="vmain">{children}<Stopka /></main>
+        <main inert={zmienHaslo} className="vmain">{children}<Stopka /></main>
 
         {/* Jedna zakładka (panel admina na start) nie potrzebuje dolnego paska. */}
-        {zakladki.length > 1 ? <nav className="bnav" aria-label={admin ? "Sekcje panelu admina" : "Główna nawigacja"}>
+        {zakladki.length > 1 ? <nav inert={zmienHaslo} className="bnav" aria-label={admin ? "Sekcje panelu admina" : "Główna nawigacja"}>
           {zakladki.map((z) => {
             const Ikona = z.ikona
             return (

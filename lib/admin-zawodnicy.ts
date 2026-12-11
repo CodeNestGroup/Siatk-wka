@@ -251,7 +251,7 @@ export async function usunZawodnika(id: string, idAdmina: string) {
 
 export async function resetujHaslo(id: string) {
   const haslo = noweHaslo()
-  const w = await sql`update players set password = ${haslo} where id = ${id} returning id`
+  const w = await sql`update players set password = ${haslo}, must_change_password = true where id = ${id} returning id`
   if (!w.length) throw new BladZapisu(404, "Nie ma takiego zawodnika — odśwież stronę.")
   return haslo
 }
@@ -300,8 +300,8 @@ export async function dodajZawodnika(n: NowyZawodnik) {
   const id = await sql.begin(async (tx) => {
     await sprawdzMail(tx, n.email, null)
     const [w] = await tx<{ id: string }[]>`
-      insert into players (full_name, email, phone, password, role_id, player_status_id, is_core_roster)
-      values (${n.nazwa}, ${n.email}, ${n.telefon || null}, ${haslo}, 2, 1, false) returning id::text`
+      insert into players (full_name, email, phone, password, role_id, player_status_id, is_core_roster, must_change_password)
+      values (${n.nazwa}, ${n.email}, ${n.telefon || null}, ${haslo}, 2, 1, false, true) returning id::text`
     return w.id
   })
   return { id, haslo }

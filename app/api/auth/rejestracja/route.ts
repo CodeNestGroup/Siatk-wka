@@ -4,7 +4,8 @@
  * Co to jest: zapisuje nowe konto w `players` jako oczekujące (role_id = 3, player_status_id = 3).
  * Admin zatwierdza je w /admin/zawodnicy?widok=pend (lib/admin-zawodnicy.ts); do tego czasu
  * logowanie zwraca 403 „czeka na zatwierdzenie” (verify_login → 'pending').
- * Robi: { imie, email, telefon?, haslo, strona? } → 201 { ok } | 400 złe dane | 409 duplikat |
+ * Robi: { imie, email, telefon?, haslo, strona?, zgoda } (zgoda = akceptacja polityki prywatności, musi być true;
+ *   jej datę zapisujemy w players.privacy_accepted_at — wymaga supabase/zgoda-polityka-prywatnosci.sql) → 201 { ok } | 400 złe dane | 409 duplikat |
  * 429 za dużo prób | 500 błąd serwera. Po zapisie wysyła push do adminów (role_id = 1).
  * Używany przez: app/rejestracja/page.tsx.
  * Uwagi:
@@ -42,6 +43,10 @@ export async function POST(request: Request) {
   // Bot wypełnił pole-pułapkę — udany wynik, ale nic nie zapisujemy.
   if (pulapka) return NextResponse.json({ ok: true }, { status: 201 })
 
+  if (body?.zgoda !== true) {
+    return NextResponse.json({ blad: "Zaakceptuj politykę prywatności, żeby założyć konto." }, { status: 400 })
+  }
+
   if (imie.length < 3 || imie.length > 80 || !imie.includes(" ")) {
     return NextResponse.json({ blad: "Wpisz imię i nazwisko." }, { status: 400 })
   }
@@ -66,8 +71,8 @@ export async function POST(request: Request) {
     }
 
     await sql`
-      insert into players (full_name, email, phone, password, role_id, player_status_id)
-      values (${imie}, ${email}, ${telefon || null}, ${haslo}, 3, 3)`
+      insert into players (full_name, email, phone, password, role_id, player_status_id, privacy_accepted_at)
+      values (${imie}, ${email}, ${telefon || null}, ${haslo}, 3, 3, now())`
   } catch (e) {
     console.error("[auth/rejestracja]", e instanceof Error ? e.message : e)
     return NextResponse.json({ blad: "Nie udało się założyć konta. Spróbuj ponownie za chwilę." }, { status: 500 })
