@@ -17,7 +17,7 @@
  *   otwarty mecz jest w adresie jako ?mecz=<id>.
  * - „Zapłać” przy rozegranym, nieopłaconym meczu prowadzi do /finanse?zaplac=<id> (okno płatności).
  * - Nieobecność: „Zgłoś nieobecność” (czerwony tekst po prawej nad terminarzem) otwiera okno z okresem (okno-nieobecnosci.tsx),
- *   „Nie będę” w szczegółach meczu zgłasza jeden mecz (z karty najbliższego meczu usunięte). Wszystko idzie do
+ *   „Nie będę” usunięte wszędzie (jest „Wypisz się”); w szczegółach meczu zostaje „Cofnij nieobecność”. Wszystko idzie do
  *   /api/mecze/nieobecnosc; toast „Cofnij” kasuje zgłoszenie i zapisuje z powrotem na mecze, z których
  *   zgłoszenie wypisało (wtedy na koniec listy — przy pełnym składzie na rezerwę). Bez migracji
  *   (`nieobecnosci` = false, z page.tsx) przyciski są ukryte.

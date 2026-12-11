@@ -15,8 +15,8 @@
  * - Esc i tło zamykają okno, fokus trafia na „Zamknij”, a po zamknięciu wraca na wiersz terminarza.
  * - Przy rozegranym meczu pod listą jest głosowanie na MVP (components/vm/glosowanie-mvp.tsx).
  * - „Zapłać” (rozegrany, nieopłacony mecz) prowadzi do /finanse?zaplac=<id> — tam jest okno płatności.
- * - „Nie będę” / „Cofnij nieobecność” (okno-nieobecnosci.tsx) — zgłoszenie robi rodzic; bez onNieobecnosc
- *   (brak migracji) przycisku nie ma. Zapisanemu „Nie będę” się nie pokazuje — ma „Wypisz się”.
+ * - „Cofnij nieobecność” (okno-nieobecnosci.tsx) — tylko przy zgłoszonej nieobecności; cofnięcie robi rodzic,
+ *   bez onNieobecnosc (brak migracji) przycisku nie ma. „Nie będę” usunięte — jest „Wypisz się”.
  */
 import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
@@ -144,9 +144,7 @@ export function SzczegolyMeczu({ mecz: m, najblizszy, przeszly, trwa, onPrzelacz
                 <a className="lk" href={"https://wa.me/?text=" + encodeURIComponent(tekstSkladu(m))} target="_blank" rel="noopener noreferrer">
                   <Send className="i" aria-hidden="true" />Udostępnij w WhatsApp
                 </a>
-                {/* Zapisany ma „Wypisz się” — „Nie będę” byłoby dublem. Niezapisanemu zostaje: zgłasza
-                    nieobecność, żeby admin nie dopisał go ze stałego składu. */}
-                {!moj || m.nieobecny ? <PrzyciskNieobecnosci m={m} trwa={trwa} onNieobecnosc={onNieobecnosc} /> : null}
+                <PrzyciskNieobecnosci m={m} trwa={trwa} onNieobecnosc={onNieobecnosc} />
               </div>
             ) : null}
           </section>
