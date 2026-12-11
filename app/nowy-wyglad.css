@@ -1552,16 +1552,18 @@ html[data-motyw="dark"], html[data-motyw="dark"] body { background: #121A3A; col
 .vm .vstp>p{margin:0 0 0 auto;font-size:13px}
 @media (max-width:760px){.vm .vstp{margin-top:40px}.vm .vstp>p{margin-left:0}}
 .vm .vdok{display:flex;flex-direction:column;gap:20px;max-width:720px;margin:0 auto}
-/* Pulpit: bilet najbliższego meczu — lewa strona ciaśniej, skład szerzej (żeby mieściły się nazwiska). */
-@media (min-width:901px){
-  .vm .tkc{flex:0 1 420px;max-width:480px;padding:36px 8px 32px 36px;gap:20px}
-  .vm .tkc .tkh{margin-top:8px;font-size:38px}
-  .vm .tkc .tkd{margin-top:10px;font-size:22px}
-  .vm .tkc .tkd .tm{font-size:18px}
-  .vm .tkc .tkcd{margin-top:12px}
-  .vm .tkc .hdc{padding:12px 12px}
-  .vm .tkc .hdc .big{font-size:28px}
-  .vm .hcard>.rw8{flex:1 1 560px !important}
+/* Pulpit admina: bilet najbliższego meczu — lewa strona ciaśniej, skład szerzej (żeby mieściły się nazwiska).
+   Poniżej 1180px bilet i tak jest w jednej kolumnie. */
+@media (min-width:1181px){
+  .vm .hc{grid-template-columns:minmax(0,440px) minmax(0,1fr)}
+  .vm .hcl{padding:36px 12px 32px 36px;gap:20px}
+  .vm .hcl .tkh{margin-top:8px;font-size:38px}
+  .vm .hcl .tkd{margin-top:10px;font-size:22px}
+  .vm .hcl .tkd .tm{font-size:18px}
+  .vm .hcl .hdc{padding:12px}
+  .vm .hcl .hdc:first-child{padding-left:0}
+  .vm .hcl .hdc .big{font-size:28px}
+  .vm .hcr{padding:32px 32px 28px 28px}
 }
 /* Komentarze: same ikonki edycji i usuwania (bez napisów). */
 .vm .ib.cmx{width:32px;height:32px;color:var(--tx3)}
