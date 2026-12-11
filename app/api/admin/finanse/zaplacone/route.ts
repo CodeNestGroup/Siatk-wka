@@ -11,5 +11,5 @@ import { obsluzAdmina } from "../wspolne"
 
 export async function POST(req: Request) {
   return obsluzAdmina(req, "zaplacone", async (ja, body) =>
-    oznaczZaplacone(String(body.idMeczu ?? ""), String(body.idGracza ?? ""), { nazwa: ja.full_name?.trim() || "Organizator" }))
+    oznaczZaplacone(String(body.idMeczu ?? ""), String(body.idGracza ?? ""), { id: ja.id, nazwa: ja.full_name?.trim() || "Organizator" }))
 }

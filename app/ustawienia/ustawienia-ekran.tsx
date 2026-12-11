@@ -16,17 +16,16 @@
  * - Zapis: PATCH /api/ustawienia (profil, powiadomienia), POST /api/ustawienia/haslo.
  * - Względem prototypu (ustalone z Mateuszem): bez zdjęcia profilowego (brak kolumny w bazie),
  *   tylko 2 przełączniki powiadomień, które mają kolumny, za to dodatkowy przełącznik
- *   „Powiadomienia na tym urządzeniu” (subskrypcja Web Push — bez niej telefon nic nie dostanie);
- *   karta „Administracja” widoczna tylko dla admina, prowadzi do /admin.
+ *   „Powiadomienia na tym urządzeniu” (subskrypcja Web Push — bez niej telefon nic nie dostanie).
+ *   Kart „Administracja” / „Widok zawodnika” już nie ma — między widokami przełącza tylko nagłówek AppShell.
  * - trybAdmina (/admin/ustawienia, prototyp Admin.dc.html, widok „ust”): bez karty depozytu, opis zaczyna się
- *   od „Administrator”, a ostatnia karta „Widok zawodnika” prowadzi do /pulpit. Powiadomienia te same co u
+ *   od „Administrator”. Powiadomienia te same co u
  *   zawodnika — 4 admińskich przełączników z prototypu nie ma w bazie ani w wysyłce (decyzja Mateusza).
  * - Po zapisie profilu wysyłamy zdarzenie ZDARZENIE_SESJI, żeby nagłówek odświeżył imię.
  * - `kawa` (numer BLIK z env, patrz app/ustawienia/page.tsx) → karta „Postaw kawę” na samym dole,
  *   tylko w widoku zawodnika.
  */
 import { useEffect, useRef, useState } from "react"
-import Link from "next/link"
 import { Check, Circle, CircleAlert, CircleCheck, Download, X } from "lucide-react"
 import type { Ustawienia } from "@/lib/ustawienia"
 import { BLAD_MAILA, MAIL, REGULY_HASLA } from "@/lib/reguly-hasla"
@@ -298,21 +297,6 @@ export function UstawieniaEkran({ poczatkowe, idGracza, trybAdmina = false, kawa
           <div className="num" style={{ fontSize: 40, lineHeight: 1 }}>{zl(poczatkowe.depozyt)}</div>
           <button type="button" className="b2" onClick={csv} disabled={!poczatkowe.mecze.length}><Download className="i" aria-hidden="true" />Moje statystyki (.csv)</button>
         </section>}
-
-        {trybAdmina ? (
-          <section className="card" aria-labelledby="u6" style={{ padding: 24, display: "flex", alignItems: "center", gap: "16px 24px", flexWrap: "wrap" }}>
-            <h3 id="u6" className="h3" style={{ flex: "1 1 200px" }}>Widok zawodnika</h3>
-            <Link href="/pulpit" className="pillb">Otwórz aplikację zawodnika</Link>
-          </section>
-        ) : poczatkowe.admin ? (
-          <section className="card" aria-labelledby="u6" style={{ padding: 24, display: "flex", alignItems: "center", gap: "16px 24px", flexWrap: "wrap" }}>
-            <div style={{ flex: "1 1 200px" }}>
-              <h3 id="u6" className="h3">Administracja</h3>
-              <p className="mut" style={{ margin: "4px 0 0", fontSize: 14 }}>Mecze, kolejka powołań, ogłoszenia i kasa zespołu.</p>
-            </div>
-            <Link href="/admin" className="pillb">Otwórz panel admina</Link>
-          </section>
-        ) : null}
 
         {!trybAdmina && kawa ? <PostawKawe telefon={kawa.telefon} odbiorca={kawa.odbiorca} /> : null}
       </div>

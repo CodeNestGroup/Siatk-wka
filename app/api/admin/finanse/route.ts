@@ -9,5 +9,5 @@ import { dodajOperacje, sprawdzOperacje } from "@/lib/admin-finanse"
 import { obsluzAdmina } from "./wspolne"
 
 export async function POST(req: Request) {
-  return obsluzAdmina(req, "dodaj", async (_ja, body) => dodajOperacje(sprawdzOperacje(body)))
+  return obsluzAdmina(req, "dodaj", async (_ja, body) => dodajOperacje(await sprawdzOperacje(body)))
 }

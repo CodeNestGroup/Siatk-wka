@@ -17,7 +17,7 @@
  * - Daty formatujemy w strefie Europe/Warsaw, żeby serwer i przeglądarka pokazały to samo.
  * - Na wąskim ekranie (jedna kolumna) lista nie jest przyklejona i po wyborze przewijamy do szczegółów.
  * - Ankiet z prototypu nie ma — baza nie ma na nie tabel (dojdą z panelem admina).
- * - Pod własnym komentarzem są „Edytuj” (pole w miejscu treści, Enter zapisuje, Esc anuluje) i „Usuń”
+ * - Pod własnym komentarzem są ikonki (bez napisów) „Edytuj” (pole w miejscu treści, Enter zapisuje, Esc anuluje) i „Usuń”
  *   (z potwierdzeniem w tym samym wierszu) → /api/ogloszenia/[id]/komentarze/[kid], który zwraca świeżą listę.
  *   Admin ma „Usuń” także pod cudzymi komentarzami (moderacja), „Edytuj” tylko pod swoimi.
  */
@@ -411,7 +411,7 @@ export function OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera, a
                       <span style={{ display: "block", fontSize: 15, overflowWrap: "anywhere", whiteSpace: "pre-line" }}>{c.tresc}</span>
                     )}
                     {(c.ja || admin) && edytowany !== c.id ? (
-                      <span style={{ display: "flex", gap: 16, alignItems: "center", flexWrap: "wrap", marginTop: 4 }}>
+                      <span style={{ display: "flex", gap: doUsuniecia === c.id ? 16 : 4, alignItems: "center", flexWrap: "wrap", marginTop: 4, marginLeft: doUsuniecia === c.id ? 0 : -8 }}>
                         {doUsuniecia === c.id ? (
                           <>
                             <span className="mut3" style={{ fontSize: 13 }}>{c.ja ? "Usunąć ten komentarz?" : `Usunąć komentarz zawodnika ${c.autor}?`}</span>
@@ -421,12 +421,12 @@ export function OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera, a
                         ) : (
                           <>
                             {c.ja ? (
-                              <button type="button" className="lk" style={{ fontSize: 13 }} onClick={() => { setEdytowany(c.id); setSzkicEdycji(c.tresc); setDoUsuniecia(null) }}>
-                                <Pencil className="i" style={{ width: 14, height: 14 }} aria-hidden="true" />Edytuj
+                              <button type="button" className="ib cmx" aria-label="Edytuj komentarz" title="Edytuj" onClick={() => { setEdytowany(c.id); setSzkicEdycji(c.tresc); setDoUsuniecia(null) }}>
+                                <Pencil className="i" style={{ width: 16, height: 16 }} aria-hidden="true" />
                               </button>
                             ) : null}
-                            <button type="button" className="lk" style={{ fontSize: 13 }} onClick={() => { setDoUsuniecia(c.id); setEdytowany(null) }}>
-                              <Trash2 className="i" style={{ width: 14, height: 14 }} aria-hidden="true" />Usuń
+                            <button type="button" className="ib cmx" aria-label={c.ja ? "Usuń komentarz" : `Usuń komentarz: ${c.autor}`} title="Usuń" onClick={() => { setDoUsuniecia(c.id); setEdytowany(null) }}>
+                              <Trash2 className="i" style={{ width: 16, height: 16 }} aria-hidden="true" />
                             </button>
                           </>
                         )}
