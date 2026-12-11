@@ -4,7 +4,7 @@
  * Pulpit zawodnika — ekran (nowy wygląd)
  *
  * Co to jest: zakładka „Mecze” z prototypu: karta „Najbliższy mecz” (tytuł, data, odliczanie, hala
- * z linkiem do map, składka, liczba miejsc, zapis/wypis, plik do kalendarza) ze składem na boisku
+ * z linkiem do map, składka, liczba miejsc, zapis/wypis, do kalendarza) ze składem na boisku
  * oraz „Terminarz” z zakładkami Kolejne / Rozegrane / Odwołane i wyborem okresu.
  * Eksportuje: PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty?, nieobecnosci?, glosyMvp? }).
  * Używany przez: app/pulpit/page.tsx (dane pierwszego widoku liczy serwer).
@@ -17,7 +17,7 @@
  *   otwarty mecz jest w adresie jako ?mecz=<id>.
  * - „Zapłać” przy rozegranym, nieopłaconym meczu prowadzi do /finanse?zaplac=<id> (okno płatności).
  * - Nieobecność: „Zgłoś nieobecność” (czerwony tekst po prawej nad terminarzem) otwiera okno z okresem (okno-nieobecnosci.tsx),
- *   „Nie będę” w szczegółach meczu zgłasza jeden mecz (z karty najbliższego meczu usunięte). Wszystko idzie do
+ *   „Nie będę” i „Cofnij nieobecność” usunięte (są „Wypisz się” / „Zapisz się”). Wszystko idzie do
  *   /api/mecze/nieobecnosc; toast „Cofnij” kasuje zgłoszenie i zapisuje z powrotem na mecze, z których
  *   zgłoszenie wypisało (wtedy na koniec listy — przy pełnym składzie na rezerwę). Bez migracji
  *   (`nieobecnosci` = false, z page.tsx) przyciski są ukryte.
@@ -34,7 +34,7 @@ import { SkladBoisko } from "@/components/vm/sklad-boisko"
 import { SzczegolyMeczu } from "@/components/vm/szczegoly-meczu"
 import { OknoNieobecnosci, plural } from "@/components/vm/okno-nieobecnosci"
 import { useToast } from "@/components/vm/ui"
-import { MON, MONG, WD, WDS, addDays, addM, dzienTyg, dzisWarszawa, fmtD, godziny, krotkieMiejsce, mapy, pad2, plikIcs, tytulMeczu, zl } from "@/components/vm/mecz-format"
+import { MON, MONG, WD, WDS, addDays, addM, dzienTyg, dzisWarszawa, fmtD, godziny, krotkieMiejsce, mapy, pad2, doKalendarza, tytulMeczu, zl } from "@/components/vm/mecz-format"
 
 type Zakres = { id: "week" | "month" | "quarter" | "year"; n: string; s: string; d?: number; m?: number }
 const ZAKRESY: Zakres[] = [
@@ -293,7 +293,6 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
           przeszly={czyPrzeszly(otwartyMecz)}
           trwa={trwa === otwartyMecz.id}
           onPrzelacz={() => void przelacz(otwartyMecz)}
-          onNieobecnosc={nieobecnosci ? (cofnij) => void nieobecnosc([otwartyMecz.id], cofnij ? { zapisz: [] } : false) : undefined}
           onGlosMvp={() => setMojeGlosy((s) => new Set(s).add(otwartyMecz.id))}
           onZamknij={() => otworz(null)}
         />
@@ -377,7 +376,7 @@ function KartaNajblizszego({ m, teraz, dzis, trwa, onPrzelacz }: { m: MeczPulpit
               {moj ? <UserMinus className="i i18" aria-hidden="true" /> : <UserPlus className="i i18" aria-hidden="true" />}
               <span>{trwa ? "Zapisywanie…" : tglTxt}</span>
             </button>
-            <button type="button" className="b2" onClick={() => plikIcs(m)}>
+            <button type="button" className="b2" onClick={() => doKalendarza(m)}>
               <CalendarPlus className="i" aria-hidden="true" />Do kalendarza
             </button>
           </div>

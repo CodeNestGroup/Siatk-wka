@@ -153,7 +153,7 @@ export function ZawodnicyEkran({ dane }: { dane: ListaZawodnikow }) {
         <div className="ov" role="dialog" aria-modal="true" aria-labelledby="zpn" onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setOtwarty(null) } }}>
           <button type="button" className="ovb" aria-label="Zamknij okno zawodnika" tabIndex={-1} onClick={() => setOtwarty(null)} />
           <div className="dlg zpd">
-            <button ref={zamknij} type="button" className="xb xbc" onClick={() => setOtwarty(null)} aria-label="Zamknij okno (Esc)" title="Zamknij (Esc)">
+            <button ref={zamknij} type="button" className="xb xbc xbm" onClick={() => setOtwarty(null)} aria-label="Zamknij okno (Esc)" title="Zamknij (Esc)">
               <X className="i i24" aria-hidden="true" />
             </button>
             <div className="zpw">

@@ -9,7 +9,8 @@
  * Używany przez: link „Załóż konto” na /logowanie.
  * Obok formularza: JakToDziala (animowane boisko i trzy kroki do pierwszego meczu).
  * Uwagi:
- * - Reguły hasła z lib/reguly-hasla.ts (te same sprawdza serwer), lista odhacza się na żywo.
+ * - Reguły hasła z lib/reguly-hasla.ts (te same sprawdza serwer), lista odhacza się na żywo;
+ *   nad nią pasek siły hasła (czerwony → żółty → zielony, silaHasla).
  * - Pole „strona” to pułapka na boty: schowane poza ekranem, bez tabulacji i dla czytników
  *   ekranu. Wypełnione → serwer udaje sukces bez zapisu.
  */
@@ -18,7 +19,7 @@ import { ArrowRight, Check, CircleAlert, CircleCheck, X } from "lucide-react"
 import { EscoLogo } from "@/components/vm/esco-logo"
 import { JakToDziala } from "@/components/vm/jak-to-dziala"
 import { RamaGoscia } from "@/components/vm/rama-goscia"
-import { MAIL, BLAD_MAILA, REGULY_HASLA } from "@/lib/reguly-hasla"
+import { MAIL, BLAD_MAILA, REGULY_HASLA, silaHasla } from "@/lib/reguly-hasla"
 
 const TELEFON = /^\+?[\d\s-]{7,20}$/
 
@@ -165,6 +166,12 @@ export default function RejestracjaPage() {
                       {pokazHaslo ? "Ukryj" : "Pokaż"}
                     </button>
                   </div>
+                  {haslo ? (
+                    <div className="psila" data-s={silaHasla(haslo)}>
+                      <span className="psb" aria-hidden="true"><span /></span>
+                      <span className="pst">Siła hasła: {["", "słabe", "średnie", "silne"][silaHasla(haslo)]}</span>
+                    </div>
+                  ) : null}
                   <ul id="r-pw-reguly" style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 4, fontSize: 13 }}>
                     {REGULY_HASLA.map((r) => {
                       const ok = r.test(haslo)

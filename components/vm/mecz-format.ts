@@ -3,11 +3,11 @@
  *
  * Co to jest: polskie nazwy dni i miesięcy (z prototypu), daty RRRR-MM-DD liczone bez stref
  * (południe, żeby zmiana czasu nie przesuwała dnia), tytuł „Mecz piątkowy”, link do map,
- * kwoty w zł, plik .ics do kalendarza i treść wiadomości ze składem do WhatsAppa.
+ * kwoty w zł, dodawanie do kalendarza (Apple / Google) i treść wiadomości ze składem do WhatsAppa.
  * Eksportuje: MON, MONG, WD, WDS, ADJ, pad2, dzienTyg, addDays, addM, fmtD, dzisWarszawa,
- * tytulMeczu, godziny, krotkieMiejsce, mapy, zl, plikIcs, tekstSkladu.
+ * tytulMeczu, godziny, krotkieMiejsce, mapy, zl, doKalendarza, tekstSkladu.
  * Używany przez: app/pulpit/pulpit-ekran.tsx, components/vm/szczegoly-meczu.tsx.
- * Uwagi: tylko po stronie przeglądarki (plikIcs tworzy link do pobrania).
+ * Uwagi: doKalendarza działa tylko w przeglądarce (czyta navigator.userAgent).
  */
 import type { MeczPulpitu } from "@/lib/mecze"
 
@@ -44,25 +44,28 @@ export const krotkieMiejsce = (s: string) => (/esco/i.test(s) ? "Hala ESCO" : s.
 export const mapy = (s: string) => "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(s)
 export const zl = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace(".", ","))
 
-export function plikIcs(m: MeczPulpitu) {
+/**
+ * „Do kalendarza” zależnie od urządzenia: iPhone/iPad/Mac → plik .ics z serwera (Safari od razu
+ * pokazuje „Dodaj do kalendarza” systemowego), reszta (Android, Windows, Linux) → formularz
+ * nowego wydarzenia w Kalendarzu Google (na Androidzie otwiera appkę, jeśli jest).
+ * Wcześniej wszędzie pobierał się plik .ics, z którym na Windowsie/Androidzie nic się nie działo.
+ * Plik dla Apple idzie z /api/kalendarz, a nie z blob: — w appce z ekranu głównego iOS
+ * pobieranie blobów nie działa.
+ */
+export function doKalendarza(m: MeczPulpitu) {
   const start = new Date(m.poczatekIso)
   const czas = m.start && m.koniec ? (Number(m.koniec.slice(0, 2)) * 60 + Number(m.koniec.slice(3))) - (Number(m.start.slice(0, 2)) * 60 + Number(m.start.slice(3))) : 120
   const koniec = new Date(start.getTime() + (czas > 0 ? czas : 120) * 60000)
   const f = (d: Date) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "")
-  const esc = (s: string) => s.replace(/[\\;,]/g, (c) => "\\" + c)
-  const tresc = [
-    "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//ESCO VolleyManager//PL", "BEGIN:VEVENT",
-    `UID:${m.id}@volleymanager`, `DTSTAMP:${f(new Date())}`, `DTSTART:${f(start)}`, `DTEND:${f(koniec)}`,
-    `SUMMARY:${esc(tytulMeczu(m))}`, `LOCATION:${esc(m.miejsce)}`, "END:VEVENT", "END:VCALENDAR",
-  ].join("\r\n")
-  const url = URL.createObjectURL(new Blob([tresc], { type: "text/calendar;charset=utf-8" }))
-  const a = document.createElement("a")
-  a.href = url
-  a.download = `mecz-${m.data}.ics`
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+  const ua = navigator.userAgent
+  const apple = /iPhone|iPad|iPod|Macintosh/.test(ua)
+  if (apple) {
+    const q = new URLSearchParams({ id: m.id, t: tytulMeczu(m), s: f(start), e: f(koniec), l: m.miejsce })
+    window.location.href = "/api/kalendarz?" + q.toString()
+    return
+  }
+  const q = new URLSearchParams({ action: "TEMPLATE", text: tytulMeczu(m), dates: `${f(start)}/${f(koniec)}`, location: m.miejsce })
+  window.open("https://calendar.google.com/calendar/render?" + q.toString(), "_blank", "noopener,noreferrer")
 }
 
 /** Treść wiadomości ze składem (do udostępnienia w WhatsAppie). */

@@ -1464,7 +1464,8 @@
 .vm .bni .cnt{position:absolute;top:2px;left:calc(50% + 8px);min-width:18px;height:18px;padding:0 5px;background:var(--bad);color:var(--onink);font-size:11px}
 /* Lista meczów admina: „pt, gru” w jednej linii obok dnia; na telefonie odznaka pod tytułem, nie ucina godzin. */
 .vm .mdn{width:auto}
-.vm .mdw{white-space:nowrap;min-width:52px}
+/* Tylko w liście meczów admina — samo .mdw trafiało też w okno szczegółów meczu i blokowało zawijanie tekstu. */
+.vm .mdn .mdw{white-space:nowrap;min-width:52px}
 @media (max-width:760px){
   .vm .mrw{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:14px;row-gap:4px}
   .vm .mrw .mdn{grid-row:span 2}
@@ -1521,6 +1522,29 @@
 html[data-motyw="light"], html[data-motyw="light"] body { background: #FFFFFF; color-scheme: light; }
 html[data-motyw="dark"], html[data-motyw="dark"] body { background: #121A3A; color-scheme: dark; }
 
+/* Okno szczegółów meczu: na szerokim ekranie przycisk zamykania stoi tuż obok okna, a nie w rogu
+   monitora (na ultrawide łatwo go było przeoczyć). 1180px = max szerokość .mdw, 64px = 48 + odstęp. */
+@media (min-width: 901px){.vm .xbf{right:max(24px,calc((100vw - 1180px) / 2 - 64px))}}
+/* Okno zawodnika: przycisk zamykania w tym samym stylu co w szczegółach meczu. */
+.vm .xbm,.vm .zpd .xbm{width:48px;height:48px;border-radius:999px;color:var(--tx);background:color-mix(in srgb,var(--sf) 55%,transparent)}
+.vm .xbm:hover{background:var(--sk);color:var(--tx)}
+@media (max-width:480px){.vm .xbm,.vm .zpd .xbm{background:var(--sf);border:1px solid var(--ln2)}}
+/* Pasek siły hasła na rejestracji: czerwony → żółty → zielony. */
+.vm .psila{display:flex;flex-direction:column;gap:4px;font-size:13px}
+.vm .psb{display:block;height:6px;border-radius:999px;background:var(--sk);overflow:hidden}
+.vm .psb>span{display:block;height:100%;width:0;border-radius:inherit;transition:width .25s,background-color .25s}
+.vm .psila[data-s="1"] .psb>span{width:33%;background:#EF4444}
+.vm .psila[data-s="2"] .psb>span{width:66%;background:#F59E0B}
+.vm .psila[data-s="3"] .psb>span{width:100%;background:#22A06B}
+.vm .pst{color:var(--tx2)}
+/* Stopka po zalogowaniu: sponsorzy, dokumenty. */
+.vm .vstp{display:flex;flex-wrap:wrap;align-items:center;gap:12px 32px;margin-top:56px;padding-top:24px;border-top:1px solid var(--ln);font-size:14px;color:var(--tx2)}
+.vm .vstps{display:flex;align-items:center;gap:12px}
+.vm .vstps ul{display:flex;gap:16px;margin:0;padding:0;list-style:none;font-weight:600;color:var(--tx)}
+.vm .vstpd{display:flex;flex-wrap:wrap;gap:8px 20px}
+.vm .vstp>p{margin:0 0 0 auto;font-size:13px}
+@media (max-width:760px){.vm .vstp{margin-top:40px}.vm .vstp>p{margin-left:0}}
+.vm .vdok{display:flex;flex-direction:column;gap:20px;max-width:720px;margin:0 auto}
 @media (prefers-reduced-motion:reduce){@view-transition{navigation:none}}
 @media (prefers-reduced-motion:reduce){
   .vm .jtd-linie path{animation:none;stroke-dashoffset:0}

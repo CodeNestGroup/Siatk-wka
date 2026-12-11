@@ -296,7 +296,6 @@ export function OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera, a
             aria-label={`Kategoria: ${biezaca.l}. ${filtrOtwarty ? "Zwiń" : "Rozwiń"} listę kategorii`}
             onClick={() => setFiltrOtwarty((v) => !v)}
           >
-            {biezaca.kod ? <span className="ofld" style={{ background: KOLOR[biezaca.kod] }} aria-hidden="true" /> : null}
             {biezaca.l}
             <span className="scn">{ile(biezaca.id)}</span>
             <ChevronRight className="i i18 oflc" aria-hidden="true" />
@@ -304,7 +303,6 @@ export function OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera, a
           <div className="ofo" id="ofo" role="group" aria-label="Kategorie ogłoszeń" aria-hidden={!filtrOtwarty}>
             {OPCJE.filter((o) => o.id !== biezaca.id).map((o, i) => (
               <button key={o.id} type="button" className="ofi" style={{ ["--i" as string]: i }} tabIndex={filtrOtwarty ? 0 : -1} onClick={() => wybierzKategorie(o.id)}>
-                {o.kod ? <span className="ofld" style={{ background: KOLOR[o.kod] }} aria-hidden="true" /> : null}
                 {o.l}
                 <span className="scn">{ile(o.id)}</span>
               </button>
@@ -322,7 +320,6 @@ export function OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera, a
               <div key={a.id} role="listitem">
                 <button type="button" className={`orow ${wl ? "on" : ""}`} aria-current={wl ? "true" : undefined} onClick={() => wybierz(a)}>
                   <span className="orh">
-                    <span className="ofld" style={{ background: KOLOR[a.kategoria.kod] }} aria-hidden="true" />
                     <span>{a.kategoria.nazwa}</span>
                     {a.przypiete ? <Pin className="i orp" role="img" aria-label="Przypięte" /> : null}
                     {czyNowe(a) ? <span className="onew">Nowe</span> : null}
@@ -342,7 +339,6 @@ export function OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera, a
               <div className="ordl">
                 <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
                   <span className="lbl" style={{ display: "inline-flex", alignItems: "center", gap: 7 }}>
-                    <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: "50%", background: KOLOR[pokazane.kategoria.kod] }} />
                     {pokazane.kategoria.nazwa}
                   </span>
                   {pokazane.przypiete ? <span className="chip">Przypięte</span> : null}

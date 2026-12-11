@@ -7,7 +7,7 @@
  * (1 tydzień / 2 tygodnie / 1 miesiąc / własne daty), pola Od–Do, podsumowanie i lista meczów
  * w okresie; kliknięcie meczu przełącza „Nieobecność” ↔ „Zostaje”.
  * Eksportuje: OknoNieobecnosci({ otwarte, mecze, dzis, teraz, trwa, onZglos, onZamknij }),
- * PrzyciskNieobecnosci({ m, trwa, onNieobecnosc? }) — „Nie będę” / „Cofnij nieobecność” dla jednego meczu, plural().
+ * plural(). Przycisków „Nie będę” / „Cofnij nieobecność” nie ma (jest „Wypisz się” / „Zapisz się”).
  * Używany przez: app/pulpit/pulpit-ekran.tsx (przycisk przy terminarzu, karta najbliższego meczu),
  * components/vm/szczegoly-meczu.tsx.
  * Uwagi:
@@ -17,7 +17,6 @@
  * - Mecze z już zgłoszoną nieobecnością są widoczne, ale nieaktywne. Wysyłkę robi rodzic (onZglos).
  */
 import { useState } from "react"
-import { CalendarX, Undo2 } from "lucide-react"
 import type { MeczPulpitu } from "@/lib/mecze"
 import { MON, WD, WDS, addDays, dzienTyg, fmtD, godziny, tytulMeczu } from "./mecz-format"
 import { Okno, PrzyciskGlowny, Segmenty } from "./ui"
@@ -123,19 +122,5 @@ function Tresc({ mecze, dzis, teraz, trwa, onZglos, onZamknij }: Props) {
         </PrzyciskGlowny>
       </div>
     </div>
-  )
-}
-
-/** „Nie będę” / „Cofnij nieobecność” dla jednego meczu (karta najbliższego i szczegóły meczu). */
-export function PrzyciskNieobecnosci({ m, trwa, onNieobecnosc }: { m: MeczPulpitu; trwa: boolean; onNieobecnosc?: (cofnij: boolean) => void }) {
-  if (!onNieobecnosc) return null
-  return m.nieobecny ? (
-    <button type="button" className="lk" onClick={() => onNieobecnosc(true)} disabled={trwa}>
-      <Undo2 className="i" aria-hidden="true" />Cofnij nieobecność
-    </button>
-  ) : (
-    <button type="button" className="lk" onClick={() => onNieobecnosc(false)} disabled={trwa}>
-      <CalendarX className="i" aria-hidden="true" />Nie będę
-    </button>
   )
 }

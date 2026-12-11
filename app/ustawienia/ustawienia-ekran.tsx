@@ -154,7 +154,7 @@ export function UstawieniaEkran({ poczatkowe, idGracza, trybAdmina = false, kawa
     ? "Ta przeglądarka nie obsługuje powiadomień. Na iPhonie dodaj appkę do ekranu głównego."
     : push.zgoda === "denied"
       ? "Zablokowane w ustawieniach przeglądarki."
-      : "Bez tego ten telefon nie dostanie żadnych powiadomień."
+      : "Bez tego to urządzenie nie dostanie żadnych powiadomień."
 
   // ───── Wygląd: tło hali ─────
   const [tlo, setTlo] = useState(true)
