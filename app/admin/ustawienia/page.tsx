@@ -2,8 +2,8 @@
  * Ustawienia w panelu admina (/admin/ustawienia) — nowa wersja appki
  *
  * Co to jest: strona serwerowa z guardem — bez sesji przekierowuje na /logowanie, zawodnika
- * bez uprawnień admina na /ustawienia. Ekran to UstawieniaEkran w trybie admina (bez depozytu,
- * z kartą „Widok zawodnika”); zapis przez te same API co u zawodnika (/api/ustawienia).
+ * bez uprawnień admina na /ustawienia. Ekran to UstawieniaEkran w trybie admina (bez depozytu;
+ * do widoku zawodnika prowadzi przełącznik w nagłówku); zapis przez te same API co u zawodnika (/api/ustawienia).
  * Robi: pobierzZalogowanego → pobierzUstawienia + pobierzLicznikiAdmina → <AppShell tryb="admin" aktywna={null}><UstawieniaEkran trybAdmina/></AppShell>.
  * Parametry adresu: brak.
  * Używany przez: menu konta w AppShell (tryb admin) → „Ustawienia”.

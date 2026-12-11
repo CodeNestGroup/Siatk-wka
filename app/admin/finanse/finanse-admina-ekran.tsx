@@ -36,11 +36,11 @@ const kw = (n: number) => (n < 0 ? "−" : "") + Math.abs(n).toLocaleString("pl-
 const dataPelna = (iso: string) => iso.split("-").reverse().join(".")
 
 type Typ = "all" | "in" | "out"
-type Formularz = { typ: "in" | "out"; t: string; amt: string; d: string; kat: KodKategorii; kto: string }
+type Formularz = { typ: "in" | "out"; t: string; amt: string; d: string; kat: KodKategorii; kto: string; idKto: string | null }
 type OknoOp = { id: string | null; f: Formularz }
 type Dlg = { k: "opsave" } | { k: "opdel" } | { k: "odiscard" } | { k: "paid"; idMeczu: string; idGracza: string }
 
-export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinansowAdmina; ja: string }) {
+export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinansowAdmina; ja: { id: string; nazwa: string } }) {
   const router = useRouter()
   const pokaz = useToast()
   const [dane, setDane] = useState(poczatkowe)
@@ -106,7 +106,7 @@ export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinanso
     if (orig.tytul !== nv.t) r.push({ l: "Tytuł", a: orig.tytul, b: nv.t })
     if (orig.kwota !== kwotaF(f)) r.push({ l: "Kwota", a: kw(orig.kwota), b: nv.amt })
     if (orig.kat !== f.kat) r.push({ l: "Kategoria", a: katL(orig.kat), b: nv.kat })
-    if ((orig.kto || "") !== (f.kto || "")) r.push({ l: ktoL(f), a: orig.kto || "nie podano", b: nv.kto })
+    if ((orig.kto || "") !== (f.kto || "") || (orig.idKto ?? null) !== (f.idKto ?? null)) r.push({ l: ktoL(f), a: orig.kto || "nie podano", b: nv.kto })
     if (orig.data !== f.d) r.push({ l: "Data", a: dataPelna(orig.data), b: nv.d })
     return r
   }
@@ -114,12 +114,12 @@ export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinanso
   const owF = (p: Partial<Formularz>) => setOw((s) => (s ? { ...s, f: { ...s.f, ...p } } : s))
   const owOpen = (o: Operacja | null) => setOw({
     id: o?.id ?? null,
-    f: o ? { typ: o.kwota < 0 ? "out" : "in", t: o.tytul, amt: String(Math.abs(o.kwota)), d: o.data, kat: o.kat, kto: o.kto }
-      : { typ: "out", t: "", amt: "", d: dane.dzis, kat: "hala", kto: ja },
+    f: o ? { typ: o.kwota < 0 ? "out" : "in", t: o.tytul, amt: String(Math.abs(o.kwota)), d: o.data, kat: o.kat, kto: o.kto, idKto: o.idKto }
+      : { typ: "out", t: "", amt: "", d: dane.dzis, kat: "hala", kto: ja.nazwa, idKto: ja.id || null },
   })
   const zamknijOw = () => (orig && diff.length ? setDlg({ k: "odiscard" }) : setOw(null))
   const zapisDis = !f || !(f.t.trim() && Number(f.amt) > 0 && f.d && (!orig || diff.length))
-  const osobyOpcje = [{ id: PRZELEW, t: PRZELEW }].concat(dane.osoby.map((o) => ({ id: o.nazwa, t: o.nazwa, d: o.admin ? "Administrator" : "" })) as never[])
+  const osobyOpcje = [{ id: PRZELEW, t: PRZELEW }].concat(dane.osoby.map((o) => ({ id: o.id, t: o.nazwa, d: o.admin ? "Administrator" : "" })) as never[])
 
   // ───── Zapis ─────
   async function wyslij(url: string, method: string, body: unknown, ok: (j: Record<string, unknown>) => void) {
@@ -170,7 +170,7 @@ export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinanso
       }
     }
     const zmiana = orig ? kwotaF(f) - orig.kwota : kwotaF(f)
-    const body = { typ: f.typ, tytul: f.t.trim(), kwota: Math.abs(kwotaF(f)), data: f.d, kat: f.kat, kto: f.kto }
+    const body = { typ: f.typ, tytul: f.t.trim(), kwota: Math.abs(kwotaF(f)), data: f.d, kat: f.kat, kto: f.kto, idKto: f.idKto }
     return {
       kicker: orig ? "Edycja operacji" : "Nowa operacja", tytul: orig ? "Zapisać zmiany w operacji?" : "Dodać operację?",
       diff, uwaga: "Stan kasy zmieni się o " + kw(zmiana) + ".", nie: "Wróć do operacji", tak: "Zatwierdź",
@@ -298,9 +298,9 @@ export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinanso
               </div>
               <div className="fl wide"><span>{ktoL(f)}</span>
                 <Wybierak
-                  tryb="pole" opcje={osobyOpcje} wybrana={f.kto} ph="Szukaj osoby" brak="Nikt nie pasuje do wpisanego tekstu." aria="Osoba"
-                  etykieta={f.kto || "Wybierz osobę"} podpis={dane.osoby.find((o) => o.nazwa === f.kto)?.admin ? "Administrator" : ""}
-                  onWybierz={(id) => owF({ kto: id })}
+                  tryb="pole" opcje={osobyOpcje} wybrana={f.idKto ?? f.kto} ph="Szukaj osoby" brak="Nikt nie pasuje do wpisanego tekstu." aria="Osoba"
+                  etykieta={f.kto || "Wybierz osobę"} podpis={f.idKto && dane.osoby.find((o) => o.id === f.idKto)?.admin ? "Administrator" : ""}
+                  onWybierz={(id) => owF(id === PRZELEW ? { kto: PRZELEW, idKto: null } : { kto: dane.osoby.find((o) => o.id === id)?.nazwa ?? "", idKto: id })}
                 />
               </div>
             </div>
