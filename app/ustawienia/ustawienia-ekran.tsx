@@ -9,6 +9,10 @@
  * Eksportuje: UstawieniaEkran({ poczatkowe, idGracza, trybAdmina, kawa }).
  * Używany przez: app/ustawienia/page.tsx, app/admin/ustawienia/page.tsx (trybAdmina).
  * Uwagi:
+ * - Sekcja hasła ma id="haslo": z nakładki „Ustaw własne hasło” (components/vm/wymus-zmiane-hasla.tsx)
+ *   wchodzimy na /ustawienia#haslo — wtedy przewijamy do niej, kursor trafia w „Nowe hasło”
+ *   i widać podpowiedź. Po zmianie hasła wysyłamy ZDARZENIE_SESJI, żeby AppShell zdjął nakładkę
+ *   (inaczej pamięć sesji w use-sesja.ts trzymałaby stare zmien_haslo = true).
  * - Zapis: PATCH /api/ustawienia (profil, powiadomienia), POST /api/ustawienia/haslo.
  * - Względem prototypu (ustalone z Mateuszem): bez zdjęcia profilowego (brak kolumny w bazie),
  *   tylko 2 przełączniki powiadomień, które mają kolumny, za to dodatkowy przełącznik
@@ -81,6 +85,20 @@ export function UstawieniaEkran({ poczatkowe, idGracza, trybAdmina = false, kawa
 
   // ───── Hasło ─────
   const [h1, setH1] = useState("")
+  const [zTymczasowego, setZTymczasowego] = useState(false)
+  const poleHasla = useRef<HTMLInputElement>(null)
+  // Wejście z nakładki „Ustaw własne hasło” (/ustawienia#haslo): przewiń do sekcji i ustaw kursor.
+  useEffect(() => {
+    const doHasla = () => {
+      if (window.location.hash !== "#haslo") return
+      setZTymczasowego(true)
+      poleHasla.current?.scrollIntoView({ block: "center" })
+      poleHasla.current?.focus({ preventScroll: true })
+    }
+    doHasla()
+    window.addEventListener("hashchange", doHasla)
+    return () => window.removeEventListener("hashchange", doHasla)
+  }, [])
   const [h2, setH2] = useState("")
   const [pokazHaslo, setPokazHaslo] = useState(false)
   const [zmienia, setZmienia] = useState(false)
@@ -95,7 +113,8 @@ export function UstawieniaEkran({ poczatkowe, idGracza, trybAdmina = false, kawa
       const r = await fetch("/api/ustawienia/haslo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ haslo: h1 }) })
       const d = (await r.json().catch(() => null)) as { blad?: string } | null
       if (!r.ok) { toast("err", d?.blad ?? "Nie udało się zmienić hasła."); return }
-      setH1(""); setH2(""); setPokazHaslo(false)
+      setH1(""); setH2(""); setPokazHaslo(false); setZTymczasowego(false)
+      window.dispatchEvent(new Event(ZDARZENIE_SESJI))
       toast("ok", "Hasło zostało zmienione.")
     } catch {
       toast("err", "Brak połączenia — hasło nie zostało zmienione.")
@@ -219,12 +238,15 @@ export function UstawieniaEkran({ poczatkowe, idGracza, trybAdmina = false, kawa
           <p className="mut3" style={{ margin: 0, fontSize: 13 }}>Zmiany zapisują się automatycznie po wyjściu z pola.</p>
         </section>
 
-        <section className="card" aria-labelledby="u4" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 14 }}>
+        <section id="haslo" className="card" aria-labelledby="u4" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 14 }}>
           <h3 id="u4" className="h3">Hasło</h3>
+          {zTymczasowego ? (
+            <p className="wzh-uw" role="status">Masz hasło tymczasowe od administratora. Wpisz poniżej własne i kliknij „Zmień hasło”.</p>
+          ) : null}
           <div className="fl">
             <label htmlFor="u-pw1">Nowe hasło</label>
             <div style={{ position: "relative" }}>
-              <input id="u-pw1" className="in" type={pokazHaslo ? "text" : "password"} value={h1} onChange={(e) => setH1(e.target.value)} autoComplete="new-password" aria-describedby="u-pwr" style={{ paddingRight: 84 }} />
+              <input ref={poleHasla} id="u-pw1" className="in" type={pokazHaslo ? "text" : "password"} value={h1} onChange={(e) => setH1(e.target.value)} autoComplete="new-password" aria-describedby="u-pwr" style={{ paddingRight: 84 }} />
               <button type="button" className="lk" onClick={() => setPokazHaslo((v) => !v)} style={{ position: "absolute", right: 12, top: 11, fontSize: 14 }}>{pokazHaslo ? "Ukryj" : "Pokaż"}</button>
             </div>
           </div>

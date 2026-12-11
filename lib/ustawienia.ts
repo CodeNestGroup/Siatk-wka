@@ -98,4 +98,6 @@ export async function zmienHaslo(id: string, haslo: unknown) {
     throw new BladZapisu(400, "Hasło nie spełnia wymagań.")
   }
   await sql`select set_player_password(${id}::uuid, ${haslo})`
+  // Własne hasło ustawione — znika pełnoekranowe „Ustaw własne hasło” (supabase/wymus-zmiane-hasla.sql).
+  await sql`update players set must_change_password = false where id = ${id}`
 }

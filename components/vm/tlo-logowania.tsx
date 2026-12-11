@@ -7,6 +7,8 @@
  * siatkarskiej (public/video/hala-logowanie.mp4, 1280×720, ~4 MB — oryginał bez ponownej kompresji,
  * bo zmniejszony do 0,8 MB był wyraźnie rozmyty; pobierany tylko na komputerze) przyciemniony granatem z palety,
  * a obok karty logowania sam napis „Do zobaczenia na boisku.” (bez podpisów — tak chciał Mateusz).
+ * Zamiast kropki na końcu hasła jest mała piłka siatkowa (PilkaSiatkowa, .glog-kropka) — od niej
+ *   po zalogowaniu „rozlewa się” nakładka wczytywania (app/logowanie/page.tsx).
  * Eksportuje: TloLogowania() — warstwa tła (wkładana do .glog), HasloLogowania() — tekst
  * po prawej stronie formularza.
  * Używany przez: app/logowanie/page.tsx.
@@ -21,6 +23,7 @@
  *   więc bez odpięcia nasłuchu powstawała nieskończona pętla przewinięć.
  */
 import { useEffect, useRef } from "react"
+import { PilkaSiatkowa } from "@/components/vm/pilka-siatkowa"
 
 const FILM = "/video/hala-logowanie.mp4"
 const KLATKA = "/img/hala-logowanie.webp"
@@ -77,7 +80,7 @@ export function TloLogowania() {
 export function HasloLogowania() {
   return (
     <div className="glog-haslo">
-      <h2 className="glog-h">Do zobaczenia<br />na boisku.</h2>
+      <h2 className="glog-h">Do zobaczenia<br />na boisku<PilkaSiatkowa className="glog-kropka" /></h2>
     </div>
   )
 }

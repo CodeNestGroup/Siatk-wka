@@ -11,6 +11,9 @@
  * Uwagi:
  * - Reguły hasła z lib/reguly-hasla.ts (te same sprawdza serwer), lista odhacza się na żywo;
  *   nad nią pasek siły hasła (czerwony → żółty → zielony, silaHasla).
+ * - Wymagane pole „Akceptuję politykę prywatności” (link do /polityka-prywatnosci w nowej karcie,
+ *   żeby nie stracić wpisanych danych). Serwer też odrzuca rejestrację bez `zgoda: true`.
+ *   Datę zgody serwer zapisuje w players.privacy_accepted_at.
  * - Pole „strona” to pułapka na boty: schowane poza ekranem, bez tabulacji i dla czytników
  *   ekranu. Wypełnione → serwer udaje sukces bez zapisu.
  */
@@ -30,6 +33,7 @@ export default function RejestracjaPage() {
   const [haslo, setHaslo] = useState("")
   const [haslo2, setHaslo2] = useState("")
   const [strona, setStrona] = useState("")
+  const [zgoda, setZgoda] = useState(false)
   const [pokazHaslo, setPokazHaslo] = useState(false)
   const [probowano, setProbowano] = useState(false)
   const [wysylanie, setWysylanie] = useState(false)
@@ -41,6 +45,7 @@ export default function RejestracjaPage() {
     tel: useRef<HTMLInputElement>(null),
     haslo: useRef<HTMLInputElement>(null),
     haslo2: useRef<HTMLInputElement>(null),
+    zgoda: useRef<HTMLInputElement>(null),
   }
 
   const imieT = imie.trim().replace(/\s+/g, " ")
@@ -50,6 +55,7 @@ export default function RejestracjaPage() {
     tel: tel.trim() && !TELEFON.test(tel.trim()) ? "Wpisz poprawny numer telefonu albo zostaw puste." : null,
     haslo: REGULY_HASLA.every((r) => r.test(haslo)) ? null : "Hasło nie spełnia wszystkich wymagań.",
     haslo2: haslo2 === haslo && haslo2 ? null : "Hasła muszą być takie same.",
+    zgoda: zgoda ? null : "Zaakceptuj politykę prywatności, żeby założyć konto.",
   }
   const pokaz = (k: keyof typeof bledy) => (probowano ? bledy[k] : null)
 
@@ -65,7 +71,7 @@ export default function RejestracjaPage() {
       const r = await fetch("/api/auth/rejestracja", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ imie: imieT, email: mail.trim(), telefon: tel.trim(), haslo, strona }),
+        body: JSON.stringify({ imie: imieT, email: mail.trim(), telefon: tel.trim(), haslo, strona, zgoda }),
       })
       const dane = (await r.json().catch(() => null)) as { blad?: string } | null
       if (!r.ok) {
@@ -194,6 +200,26 @@ export default function RejestracjaPage() {
                   type: pokazHaslo ? "text" : "password", autoComplete: "new-password", maxLength: 200,
                 })}
 
+                <div className="fl">
+                  <label className="rzg" htmlFor="r-zgoda">
+                    <input
+                      ref={pola.zgoda}
+                      id="r-zgoda"
+                      type="checkbox"
+                      checked={zgoda}
+                      onChange={(e) => setZgoda(e.target.checked)}
+                      aria-invalid={!!pokaz("zgoda")}
+                      aria-describedby={pokaz("zgoda") ? "r-zgoda-blad" : undefined}
+                    />
+                    <span>
+                      Akceptuję{" "}
+                      <a className="lk" href="/polityka-prywatnosci" target="_blank" rel="noopener">politykę prywatności</a>
+                    </span>
+                  </label>
+                  {pokaz("zgoda") ? (
+                    <span id="r-zgoda-blad" className="er" role="alert"><CircleAlert className="i" aria-hidden="true" />{pokaz("zgoda")}</span>
+                  ) : null}
+                </div>
                 {/* Pułapka na boty — człowiek tego pola nie widzi i do niego nie trafi tabulatorem. */}
                 <div aria-hidden="true" style={{ position: "absolute", left: "-10000px", width: 1, height: 1, overflow: "hidden" }}>
                   <label htmlFor="r-strona">Strona www</label>

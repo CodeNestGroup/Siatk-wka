@@ -1571,6 +1571,58 @@ html[data-motyw="dark"], html[data-motyw="dark"] body { background: #121A3A; col
 .vm .vmain:has(>.szk-ekran){animation:none}
 @keyframes vmEkran{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 
+/* Nakładka „Wczytywanie aplikacji…” po udanym logowaniu (app/logowanie/page.tsx): piłka odbija
+   się od podłogi — w górze zwalnia, w dół przyspiesza, przy podłodze się spłaszcza; cień maleje,
+   gdy piłka jest wysoko. Obie animacje mają ten sam czas, żeby cień szedł równo z piłką. */
+/* Wejście nakładki: granat rozlewa się kołem od małej piłki w haśle (--ox/--oy z page.tsx),
+   a karta logowania w tym czasie cofa się i rozmywa. Piłka i napis wchodzą, gdy koło już przykryje ekran. */
+.vm .lwcz{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;background:radial-gradient(circle at var(--ox,50%) var(--oy,50%),#16236b,#0A1240 60%);color:#fff;animation:lwczWej .7s cubic-bezier(.7,0,.2,1) both}
+.vm .lwcz>*{animation:lwczTresc .45s .5s cubic-bezier(.2,.8,.2,1) both}
+.vm .glog-wyjscie .gkarta{transition:transform .45s cubic-bezier(.5,0,.2,1),opacity .45s,filter .45s;transform:scale(.94) translateY(8px);opacity:0;filter:blur(6px)}
+.vm .glog-wyjscie .glog-kropka{transition:transform .35s cubic-bezier(.3,1.6,.5,1);transform:translateY(-.12em) scale(1.6)}
+@keyframes lwczTresc{from{opacity:0;transform:translateY(16px) scale(.9)}to{opacity:1;transform:none}}
+/* Mała piłka zamiast kropki w „Do zobaczenia na boisku” — rozmiar i linia kropki w tym kroju */
+.vm .glog-kropka{display:inline-block;width:.2em;height:.2em;margin-left:.07em;vertical-align:baseline;filter:drop-shadow(0 2px 6px rgba(0,0,0,.35))}
+.vm .lwcz-tor{position:relative;width:120px;height:170px}
+.vm .lwcz-pilka{position:absolute;left:28px;bottom:8px;width:64px;height:64px;transform-origin:50% 100%;animation:lwczSkok .9s infinite}
+.vm .lwcz-pilka svg{display:block;width:100%;height:100%;animation:lwczObrot 2.7s linear infinite}
+/* Blask i cień na kuli osobno, nad obracającym się SVG — inaczej światło kręciłoby się razem z piłką */
+.vm .lwcz-pilka::after{content:"";position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.4),rgba(255,255,255,0) 50%,rgba(0,0,0,.35))}
+.vm .lwcz-pilka .pilka-cien{display:none}
+.vm .lwcz-cien{position:absolute;left:30px;bottom:2px;width:60px;height:10px;border-radius:50%;background:rgba(0,0,0,.5);animation:lwczCien .9s infinite}
+.vm .lwcz-tx{margin:0;font-size:16px;font-weight:600;letter-spacing:.02em;opacity:.85}
+@keyframes lwczWej{from{clip-path:circle(0 at var(--ox,50%) var(--oy,50%))}to{clip-path:circle(142vmax at var(--ox,50%) var(--oy,50%))}}
+@keyframes lwczSkok{
+  0%{transform:translateY(0) scale(1.14,.84);animation-timing-function:cubic-bezier(.3,.6,.5,1)}
+  10%{transform:translateY(-10px) scale(.94,1.07);animation-timing-function:cubic-bezier(.2,.6,.4,1)}
+  50%{transform:translateY(-96px) scale(1);animation-timing-function:cubic-bezier(.6,0,.8,.4)}
+  94%{transform:translateY(-4px) scale(.95,1.06);animation-timing-function:linear}
+  100%{transform:translateY(0) scale(1.14,.84)}
+}
+@keyframes lwczCien{
+  0%,100%{transform:scale(1.1);opacity:1}
+  50%{transform:scale(.45);opacity:.35;animation-timing-function:cubic-bezier(.6,0,.8,.4)}
+  10%{animation-timing-function:cubic-bezier(.2,.6,.4,1)}
+}
+@keyframes lwczObrot{to{transform:rotate(1turn)}}
+
+/* Zgoda na politykę prywatności w rejestracji (app/rejestracja/page.tsx) */
+.vm .rzg{display:flex;align-items:flex-start;gap:10px;font-size:14px;font-weight:500;color:var(--tx);cursor:pointer;line-height:1.4}
+.vm .rzg input{flex-shrink:0;width:20px;height:20px;margin:0;accent-color:var(--ink);cursor:pointer}
+.vm .rzg input[aria-invalid="true"]{outline:2px solid var(--bad);outline-offset:2px}
+
+/* Nakładka „Ustaw własne hasło” (components/vm/wymus-zmiane-hasla.tsx) — hasło tymczasowe od admina.
+   Nad nagłówkiem i oknami (z-index), bez możliwości zamknięcia. */
+.vm .wzh{position:fixed;inset:0;z-index:1100;display:flex;align-items:center;justify-content:center;padding:24px;background:color-mix(in srgb,var(--bg) 82%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);animation:wzhWej .3s ease-out both}
+.vm .wzh-k{width:min(440px,100%);display:flex;flex-direction:column;gap:16px;padding:32px;border-radius:24px;background:var(--sf);border:1px solid var(--ln);box-shadow:0 30px 60px -30px rgba(0,0,0,.45);animation:wzhKarta .4s cubic-bezier(.2,.8,.2,1) both}
+.vm .wzh-ik{display:grid;place-items:center;width:52px;height:52px;border-radius:16px;background:color-mix(in srgb,var(--wait) 18%,var(--sf));color:var(--wait)}
+.vm .wzh-ik .i{width:26px;height:26px}
+.vm .wzh-h{margin:0;font-size:26px;line-height:1.15;font-weight:600;letter-spacing:-.01em;color:var(--tx)}
+.vm .wzh-p{margin:0;font-size:15px;line-height:1.5;color:var(--tx2)}
+.vm .wzh-uw{margin:0;padding:10px 12px;border-radius:12px;font-size:14px;background:color-mix(in srgb,var(--wait) 14%,var(--sf));color:var(--tx)}
+@keyframes wzhWej{from{opacity:0}to{opacity:1}}
+@keyframes wzhKarta{from{opacity:0;transform:translateY(16px) scale(.97)}to{opacity:1;transform:none}}
+
 @media (prefers-reduced-motion: reduce) {
   .vm *, .vm *::before, .vm *::after { animation: none !important; transition: none !important; }
 }

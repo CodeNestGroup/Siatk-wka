@@ -25,6 +25,8 @@ export type SesjaGracza = {
   role?: string | null
   role_id?: number | null
   admin?: boolean
+  /** Hasło tymczasowe od admina — AppShell pokazuje WymusZmianeHasla. */
+  zmien_haslo?: boolean
 }
 
 export function nazwaGracza(g: SesjaGracza | null | undefined): string {

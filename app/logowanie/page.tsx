@@ -14,18 +14,44 @@
  * - „Nie pamiętam hasła”: appka nie wysyła jeszcze maili, więc zamiast linku jest informacja,
  *   że hasło resetuje administrator (karta zawodnika → „Resetuj hasło”), a zawodnik zmienia je
  *   potem w /ustawienia. Reset mailem odłożony do własnej domeny (Etap 09).
+ * - Po udanym logowaniu (i gdy ktoś jest już zalogowany) cały ekran przykrywa nakładka
+ *   „Wczytywanie…” z odbijającą się piłką: najpierw karta się cofa, a granat rozlewa się kołem
+ *   od małej piłki w haśle „Do zobaczenia na boisku” (na telefonie, gdzie hasła nie ma — od
+ *   przycisku „Zaloguj się”), a formularz dostaje `inert` — do przejścia na /pulpit
+ *   nie da się już nic zmienić ani wysłać drugi raz. Po powrocie „wstecz” z bfcache strona się
+ *   przeładowuje, żeby nakładka nie została na stałe.
+ * - Minimalny czas wczytywania: przejście na /pulpit dopiero po MIN_OD_KLIKNIECIA_MS od kliknięcia
+ *   i co najmniej MIN_NAKLADKI_MS od pokazania nakładki — przy szybkim necie animacja inaczej
+ *   tylko mignęła. Przy „ogranicz ruch” (brak animacji) bez czekania.
  * - ?dalej przyjmujemy tylko jako ścieżkę w tej appce (zaczyna się od jednego „/”), żeby
  *   link z logowaniem nie mógł przekierować na obcą stronę.
  */
-import { useEffect, useRef, useState, type FormEvent } from "react"
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react"
 import { ArrowRight, CircleAlert } from "lucide-react"
 import { HasloLogowania, TloLogowania } from "@/components/vm/tlo-logowania"
 import { EscoLogo } from "@/components/vm/esco-logo"
 import { RamaGoscia } from "@/components/vm/rama-goscia"
 import { InstalacjaAppki } from "@/components/vm/instalacja-appki"
+import { PilkaSiatkowa } from "@/components/vm/pilka-siatkowa"
 
 const DOMYSLNIE_DALEJ = "/pulpit"
 const POPRAWNY_MAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
+
+// Ile najmniej trwa wczytywanie: od kliknięcia (koło + jeden podskok piłki) i od pojawienia się
+// nakładki (żeby koło zdążyło przykryć ekran, gdy serwer odpowiadał długo).
+const MIN_OD_KLIKNIECIA_MS = 1000
+const MIN_NAKLADKI_MS = 700
+
+type Punkt = { x: number; y: number }
+
+/** Skąd ma się rozlać nakładka: środek małej piłki w haśle, a gdy jej nie widać — elementu zapasowego. */
+function punktStartu(zapas?: Element | null): Punkt {
+  for (const el of [document.querySelector(".glog-kropka"), zapas]) {
+    const r = el?.getBoundingClientRect()
+    if (r && r.width > 0) return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+  }
+  return { x: window.innerWidth / 2, y: window.innerHeight / 2 }
+}
 
 function adresDalej(): string {
   const d = new URLSearchParams(window.location.search).get("dalej")
@@ -40,6 +66,8 @@ export default function LogowaniePage() {
   const [wysylanie, setWysylanie] = useState(false)
   const [blad, setBlad] = useState<string | null>(null)
   const [zapomniane, setZapomniane] = useState(false)
+  const [wchodzi, setWchodzi] = useState<Punkt | null>(null)
+  const przycisk = useRef<HTMLButtonElement>(null)
   const poleMail = useRef<HTMLInputElement>(null)
   const poleHaslo = useRef<HTMLInputElement>(null)
 
@@ -48,11 +76,20 @@ export default function LogowaniePage() {
     let aktywne = true
     fetch("/api/auth/ja", { cache: "no-store" })
       .then((r) => {
-        if (aktywne && r.ok) window.location.replace(adresDalej())
+        if (aktywne && r.ok) {
+          setWchodzi(punktStartu())
+          window.location.replace(adresDalej())
+        }
       })
       .catch(() => {})
+    // Powrót „wstecz” z bfcache odtworzyłby stronę z nakładką — przeładowujemy, żeby sprawdzić sesję od nowa.
+    const poPowrocie = (e: PageTransitionEvent) => {
+      if (e.persisted) window.location.reload()
+    }
+    window.addEventListener("pageshow", poPowrocie)
     return () => {
       aktywne = false
+      window.removeEventListener("pageshow", poPowrocie)
     }
   }, [])
 
@@ -69,6 +106,7 @@ export default function LogowaniePage() {
     if (!hasloOk) return poleHaslo.current?.focus()
 
     setWysylanie(true)
+    const klikniecie = performance.now()
     try {
       const r = await fetch("/api/auth/logowanie", {
         method: "POST",
@@ -87,6 +125,12 @@ export default function LogowaniePage() {
         }
         return
       }
+      setWchodzi(punktStartu(przycisk.current))
+      if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        const teraz = performance.now()
+        const czekaj = Math.max(klikniecie + MIN_OD_KLIKNIECIA_MS, teraz + MIN_NAKLADKI_MS) - teraz
+        await new Promise((ok) => setTimeout(ok, czekaj))
+      }
       // Pełne przejście, a nie router.push — nowa strona ma od razu wczytać się z ciasteczkiem sesji.
       window.location.assign(adresDalej())
     } catch {
@@ -97,7 +141,7 @@ export default function LogowaniePage() {
 
   return (
     <RamaGoscia bezPaskow>
-      <div className="glog">
+      <div className={`glog${wchodzi ? " glog-wyjscie" : ""}`} inert={!!wchodzi}>
       <TloLogowania />
       <main className="gmain">
         <section className="card gkarta" aria-labelledby="logowanie-tytul">
@@ -171,7 +215,7 @@ export default function LogowaniePage() {
               <span className="er" role="alert" style={{ fontSize: 14 }}><CircleAlert className="i" aria-hidden="true" />{blad}</span>
             ) : null}
 
-            <button type="submit" className="b1" style={{ justifyContent: "space-between" }} disabled={wysylanie}>
+            <button ref={przycisk} type="submit" className="b1" style={{ justifyContent: "space-between" }} disabled={wysylanie}>
               {wysylanie ? "Logowanie…" : "Zaloguj się"}
               <span className="bw"><ArrowRight className="i" aria-hidden="true" /></span>
             </button>
@@ -186,6 +230,26 @@ export default function LogowaniePage() {
         <HasloLogowania />
       </main>
       </div>
+      {wchodzi ? <WczytywanieAppki od={wchodzi} /> : null}
     </RamaGoscia>
+  )
+}
+
+/** Pełnoekranowa nakładka po udanym logowaniu: rozlewa się kołem od punktu `od`, potem
+ *  żółto-niebieska piłka odbija się od podłogi (spłaszcza się, cień rośnie i maleje). */
+function WczytywanieAppki({ od }: { od: Punkt }) {
+  return (
+    <div
+      className="lwcz"
+      role="status"
+      aria-live="polite"
+      style={{ "--ox": `${od.x}px`, "--oy": `${od.y}px` } as CSSProperties}
+    >
+      <div className="lwcz-tor" aria-hidden="true">
+        <span className="lwcz-cien" />
+        <span className="lwcz-pilka"><PilkaSiatkowa /></span>
+      </div>
+      <p className="lwcz-tx">Wczytywanie aplikacji…</p>
+    </div>
   )
 }
