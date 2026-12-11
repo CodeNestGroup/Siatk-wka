@@ -7,7 +7,7 @@
  * hala z mapą, składka, miejsca, uwaga o zapisach, zapis/wypis, kalendarz, WhatsApp), po prawej
  * „Skład główny” z listą miejsc i rezerwą. Przy rozegranym meczu lista pokazuje, kto zapłacił,
  * a nad nią podsumowanie składek, pod nią głosowanie na MVP; przy odwołanym zamiast listy jest informacja.
- * Eksportuje: SzczegolyMeczu({ mecz, najblizszy, przeszly, trwa, onPrzelacz, onNieobecnosc?, onGlosMvp?, onZamknij }).
+ * Eksportuje: SzczegolyMeczu({ mecz, najblizszy, przeszly, trwa, onPrzelacz, onGlosMvp?, onZamknij }).
  * Używany przez: app/pulpit/pulpit-ekran.tsx (kliknięcie wiersza terminarza, ?mecz=<id>).
  * Uwagi:
  * - Zapis/wypis robi rodzic (ten sam przelacz co w karcie i terminarzu) — okno dostaje świeży
@@ -15,15 +15,13 @@
  * - Esc i tło zamykają okno, fokus trafia na „Zamknij”, a po zamknięciu wraca na wiersz terminarza.
  * - Przy rozegranym meczu pod listą jest głosowanie na MVP (components/vm/glosowanie-mvp.tsx).
  * - „Zapłać” (rozegrany, nieopłacony mecz) prowadzi do /finanse?zaplac=<id> — tam jest okno płatności.
- * - „Cofnij nieobecność” (okno-nieobecnosci.tsx) — tylko przy zgłoszonej nieobecności; cofnięcie robi rodzic,
- *   bez onNieobecnosc (brak migracji) przycisku nie ma. „Nie będę” usunięte — jest „Wypisz się”.
+ * - Bez „Nie będę” / „Cofnij nieobecność”: wystarczy „Wypisz się”, a „Zapisz się” kasuje zgłoszoną nieobecność.
  */
 import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { ArrowRight, Banknote, CalendarPlus, Clock, Info, Send, UserMinus, UserPlus, X } from "lucide-react"
 import type { MeczPulpitu } from "@/lib/mecze"
 import { GlosowanieMvp } from "./glosowanie-mvp"
-import { PrzyciskNieobecnosci } from "./okno-nieobecnosci"
 import { ListaSkladu } from "./sklad-boisko"
 import { useBlokadaPrzewijania } from "./ui"
 import { MONG, WD, godziny, krotkieMiejsce, mapy, doKalendarza, tekstSkladu, tytulMeczu, zl } from "./mecz-format"
@@ -34,12 +32,11 @@ type Props = {
   przeszly: boolean
   trwa: boolean
   onPrzelacz: () => void
-  onNieobecnosc?: (cofnij: boolean) => void
   onGlosMvp?: () => void
   onZamknij: () => void
 }
 
-export function SzczegolyMeczu({ mecz: m, najblizszy, przeszly, trwa, onPrzelacz, onNieobecnosc, onGlosMvp, onZamknij }: Props) {
+export function SzczegolyMeczu({ mecz: m, najblizszy, przeszly, trwa, onPrzelacz, onGlosMvp, onZamknij }: Props) {
   const zamknij = useRef<HTMLButtonElement>(null)
   const [info, setInfo] = useState(false)
   const [lider, setLider] = useState<string | null>(null)
@@ -144,7 +141,6 @@ export function SzczegolyMeczu({ mecz: m, najblizszy, przeszly, trwa, onPrzelacz
                 <a className="lk" href={"https://wa.me/?text=" + encodeURIComponent(tekstSkladu(m))} target="_blank" rel="noopener noreferrer">
                   <Send className="i" aria-hidden="true" />Udostępnij w WhatsApp
                 </a>
-                <PrzyciskNieobecnosci m={m} trwa={trwa} onNieobecnosc={onNieobecnosc} />
               </div>
             ) : null}
           </section>

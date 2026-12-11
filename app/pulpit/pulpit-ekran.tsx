@@ -17,7 +17,7 @@
  *   otwarty mecz jest w adresie jako ?mecz=<id>.
  * - „Zapłać” przy rozegranym, nieopłaconym meczu prowadzi do /finanse?zaplac=<id> (okno płatności).
  * - Nieobecność: „Zgłoś nieobecność” (czerwony tekst po prawej nad terminarzem) otwiera okno z okresem (okno-nieobecnosci.tsx),
- *   „Nie będę” usunięte wszędzie (jest „Wypisz się”); w szczegółach meczu zostaje „Cofnij nieobecność”. Wszystko idzie do
+ *   „Nie będę” i „Cofnij nieobecność” usunięte (są „Wypisz się” / „Zapisz się”). Wszystko idzie do
  *   /api/mecze/nieobecnosc; toast „Cofnij” kasuje zgłoszenie i zapisuje z powrotem na mecze, z których
  *   zgłoszenie wypisało (wtedy na koniec listy — przy pełnym składzie na rezerwę). Bez migracji
  *   (`nieobecnosci` = false, z page.tsx) przyciski są ukryte.
@@ -293,7 +293,6 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
           przeszly={czyPrzeszly(otwartyMecz)}
           trwa={trwa === otwartyMecz.id}
           onPrzelacz={() => void przelacz(otwartyMecz)}
-          onNieobecnosc={nieobecnosci ? (cofnij) => void nieobecnosc([otwartyMecz.id], cofnij ? { zapisz: [] } : false) : undefined}
           onGlosMvp={() => setMojeGlosy((s) => new Set(s).add(otwartyMecz.id))}
           onZamknij={() => otworz(null)}
         />
