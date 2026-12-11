@@ -26,7 +26,7 @@ import { GlosowanieMvp } from "./glosowanie-mvp"
 import { PrzyciskNieobecnosci } from "./okno-nieobecnosci"
 import { ListaSkladu } from "./sklad-boisko"
 import { useBlokadaPrzewijania } from "./ui"
-import { MONG, WD, godziny, krotkieMiejsce, mapy, plikIcs, tekstSkladu, tytulMeczu, zl } from "./mecz-format"
+import { MONG, WD, godziny, krotkieMiejsce, mapy, doKalendarza, tekstSkladu, tytulMeczu, zl } from "./mecz-format"
 
 type Props = {
   mecz: MeczPulpitu
@@ -138,7 +138,7 @@ export function SzczegolyMeczu({ mecz: m, najblizszy, przeszly, trwa, onPrzelacz
                   {moj ? <UserMinus className="i i18" aria-hidden="true" /> : <UserPlus className="i i18" aria-hidden="true" />}
                   <span>{trwa ? "Zapisywanie…" : tglTxt}</span>
                 </button>
-                <button type="button" className="b2" onClick={() => plikIcs(m)}>
+                <button type="button" className="b2" onClick={() => doKalendarza(m)}>
                   <CalendarPlus className="i" aria-hidden="true" />Do kalendarza
                 </button>
                 <a className="lk" href={"https://wa.me/?text=" + encodeURIComponent(tekstSkladu(m))} target="_blank" rel="noopener noreferrer">
@@ -158,7 +158,7 @@ export function SzczegolyMeczu({ mecz: m, najblizszy, przeszly, trwa, onPrzelacz
               </button>
             </div>
             {info ? (
-              <p className="mut" style={{ margin: "12px 0 0", padding: "12px 14px", borderRadius: 10, background: "var(--sk)", fontSize: 14 }}>
+              <p className="mut" style={{ margin: "12px 0 0", fontSize: 14, whiteSpace: "normal" }}>
                 Zawodnicy stałego składu są powoływani automatycznie według kolejności #1–#{m.pojemnosc}. Po wypisaniu się zawodnika jego miejsce zajmuje pierwsza osoba z rezerwy (R1). Pozostali zawodnicy mogą zapisać się na wolne miejsca lub na listę rezerwową.
               </p>
             ) : null}

@@ -142,8 +142,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const pokaz = useCallback<PokazToast>((rodzaj, tekst, opcje) => {
     if (timer.current) clearTimeout(timer.current)
     setToast({ id: Date.now(), rodzaj, tekst, cofnij: opcje?.cofnij, akcja: opcje?.akcja })
-    // Błąd zostaje, aż użytkownik go zamknie — łatwo przegapić go po 6 sekundach.
-    if (rodzaj !== "err") timer.current = setTimeout(() => setToast(null), 6000)
+    // Błąd wisi dłużej (12 s), żeby dało się go przeczytać, ale też znika sam — wcześniej
+    // zostawał na stałe (np. „Mecz jest już rozliczony”) i zasłaniał ekran.
+    timer.current = setTimeout(() => setToast(null), rodzaj === "err" ? 12000 : 6000)
   }, [])
 
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
