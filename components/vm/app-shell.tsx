@@ -20,7 +20,8 @@
  * Uwagi: układ i zachowanie jak w prototypie — nagłówek chowa się przy przewijaniu w dół
  * i wraca przy przewijaniu w górę, wyszukiwarka otwiera się jako panel pod nagłówkiem
  * (Esc zamyka, strzałki + Enter wybierają wynik). Ustawienia i wylogowanie są w menu konta.
- * Admin widzi przełącznik Zawodnik/Admin (na telefonie ukryty — wtedy link w menu konta).
+ * Admin widzi przełącznik Zawodnik/Admin (także na telefonie, w mniejszej wersji) — to jedyne wejście między
+ * widokami; w menu konta i w Ustawieniach już go nie ma (decyzja Mateusza, uwagi z testów).
  * Prototyp nie miał widoku na telefon; dolny pasek (jak w obecnej appce) dopasowano w tym
  * samym stylu. Zakładki prowadzą na obecne adresy, więc do czasu przepisania danego ekranu
  * otwiera się jego stara wersja.
@@ -421,15 +422,6 @@ export function AppShell({
                         <span style={{ fontWeight: 500 }}>{nazwa}</span>
                         <span className="ddd">{gracz.email ?? (czyAdmin(gracz) ? "Administrator" : "Zawodnik")}</span>
                       </div>
-                      {czyAdmin(gracz) ? (
-                        <Link href={admin ? "/pulpit" : "/admin"} className="ddi" onClick={() => setMenuKonta(false)}>
-                          <LayoutDashboard className="i i18" aria-hidden="true" style={{ color: "var(--tx3)" }} />
-                          <span className="ddl">
-                            <span className="ddt">{admin ? "Widok zawodnika" : "Panel admina"}</span>
-                            <span className="ddd">{admin ? "Mecze, zapisy i płatności" : "Zarządzanie meczami i zawodnikami"}</span>
-                          </span>
-                        </Link>
-                      ) : null}
                       <Link href={admin ? "/admin/ustawienia" : "/ustawienia"} className="ddi" onClick={() => setMenuKonta(false)}>
                         <Settings2 className="i i18" aria-hidden="true" style={{ color: "var(--tx3)" }} />
                         <span className="ddl">

@@ -210,8 +210,8 @@ export async function doladujDepozyt(id: string, kwotaWej: unknown, admin: { id:
       insert into player_credit_ledger (player_id, amount, reason, created_by)
       values (${id}, ${kwota}, 'Doładowanie depozytu', ${admin.id})`
     await tx`
-      insert into transactions (date, title, type, amount, collected_by, category)
-      values ((now() at time zone 'Europe/Warsaw')::date, ${"Doładowanie depozytu: " + k.nazwa}, 'income', ${kwota}, ${admin.nazwa}, 'depozyt')`
+      insert into transactions (date, title, type, amount, collected_by, collected_by_player_id, category)
+      values ((now() at time zone 'Europe/Warsaw')::date, ${"Doładowanie depozytu: " + k.nazwa}, 'income', ${kwota}, ${admin.nazwa}, ${admin.id}, 'depozyt')`
     return k.nazwa
   })
 }

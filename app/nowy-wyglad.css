@@ -931,9 +931,10 @@
 .vm .stsz{padding:22px 24px;display:grid;grid-template-columns:minmax(0,1.4fr) repeat(4,minmax(0,1fr));gap:16px;align-items:center}
 .vm .szc{margin-top:20px;padding:28px;display:flex;flex-direction:column;gap:22px}
 .vm .szh{display:flex;align-items:flex-end;justify-content:space-between;gap:16px 32px;flex-wrap:wrap}
-.vm .szk{margin:0;display:flex;gap:36px}
-.vm .szk dt{font-size:13px;color:var(--tx3)}
-.vm .szk dd{margin:6px 0 0;font-size:44px;line-height:1}
+/* .szrk, nie .szk — .szk to szkielet ładowania (tło + pulsowanie), kolizja dawała migające kafelki. */
+.vm .szrk{margin:0;display:flex;gap:36px}
+.vm .szrk dt{font-size:13px;color:var(--tx3)}
+.vm .szrk dd{margin:6px 0 0;font-size:44px;line-height:1}
 .vm .szg{display:flex;flex-wrap:wrap;gap:18px 24px}
 .vm .szm{display:flex;flex-direction:column;gap:8px}
 .vm .szl{font:500 12px Inter,system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--tx3)}
@@ -990,8 +991,14 @@
   .vm .hcr{border-left:0;border-top:1px solid var(--ln)}
   .vm .wg{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+/* Na telefonie przełącznik zostaje (jedyne wejście do panelu admina), tylko mniejszy. */
 @media (max-width:900px){
-  .vm .hseg{display:none}
+  .vm .hseg{padding:2px}
+  .vm .hseg .sg{height:28px;padding:0 9px;font-size:12px}
+}
+/* Wąski telefon: przełącznik admina nie mieści się obok napisu VOLLEYMANAGER — zostaje samo logo ESCO. */
+@media (max-width:560px){
+  .vm .hdri:has(.hseg) .brsep,.vm .hdri:has(.hseg) .brtx{display:none}
 }
 @media (max-width:760px){
   .vm .wg{grid-template-columns:minmax(0,1fr);gap:16px;margin-top:16px}
@@ -1118,7 +1125,7 @@
 .vm .mrw .bd{height:26px;padding:0 10px;font-size:12px}
 .vm .blk{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding-top:14px;border-top:1px solid var(--ln);font-size:14px}
 .vm .wzh{display:flex;align-items:center;gap:12px}
-.vm .stp{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+.vm .stp{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
 .vm .sti{min-width:0}
 .vm .stb{width:100%;display:flex;align-items:flex-start;gap:8px;padding:12px 0 0;border-top:3px solid var(--ln);font-size:14px;font-weight:500;line-height:1.3;color:var(--tx3);text-align:left}
 .vm .stb:disabled{cursor:default}
@@ -1545,6 +1552,23 @@ html[data-motyw="dark"], html[data-motyw="dark"] body { background: #121A3A; col
 .vm .vstp>p{margin:0 0 0 auto;font-size:13px}
 @media (max-width:760px){.vm .vstp{margin-top:40px}.vm .vstp>p{margin-left:0}}
 .vm .vdok{display:flex;flex-direction:column;gap:20px;max-width:720px;margin:0 auto}
+/* Pulpit: bilet najbliższego meczu — lewa strona ciaśniej, skład szerzej (żeby mieściły się nazwiska). */
+@media (min-width:901px){
+  .vm .tkc{flex:0 1 420px;max-width:480px;padding:36px 8px 32px 36px;gap:20px}
+  .vm .tkc .tkh{margin-top:8px;font-size:38px}
+  .vm .tkc .tkd{margin-top:10px;font-size:22px}
+  .vm .tkc .tkd .tm{font-size:18px}
+  .vm .tkc .tkcd{margin-top:12px}
+  .vm .tkc .hdc{padding:12px 12px}
+  .vm .tkc .hdc .big{font-size:28px}
+  .vm .hcard>.rw8{flex:1 1 560px !important}
+}
+/* Komentarze: same ikonki edycji i usuwania (bez napisów). */
+.vm .ib.cmx{width:32px;height:32px;color:var(--tx3)}
+.vm .ib.cmx:hover{color:var(--tx);background:var(--sf2)}
+.vm .cmr .ib.cmx{margin:-6px -6px 0 0}
+.vm .cmr .ib.cmx:hover{color:var(--bad)}
+
 @media (prefers-reduced-motion:reduce){@view-transition{navigation:none}}
 @media (prefers-reduced-motion:reduce){
   .vm .jtd-linie path{animation:none;stroke-dashoffset:0}

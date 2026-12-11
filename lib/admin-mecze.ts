@@ -342,8 +342,8 @@ export async function rozliczMecz(id: string, admin: { id: string; nazwa: string
     const tytul = czystyTytul(m.tytul, m.data) || `Zbiórka na hali (${dataPl(m.data)})`
     if (gotowka > 0) {
       await tx`
-        insert into transactions (date, title, type, amount, collected_by, category)
-        values ((now() at time zone 'Europe/Warsaw')::date, ${"Zbiórka z meczu: " + tytul}, 'income', ${gotowka}, ${admin.nazwa}, 'mecz')`
+        insert into transactions (date, title, type, amount, collected_by, collected_by_player_id, category)
+        values ((now() at time zone 'Europe/Warsaw')::date, ${"Zbiórka z meczu: " + tytul}, 'income', ${gotowka}, ${admin.nazwa}, ${admin.id}, 'mecz')`
     }
     return { gotowka, tytul }
   })

@@ -231,7 +231,7 @@ export function StatystykiEkran({ dane }: { dane: Statystyki }) {
                       : "Brak rozegranych meczów w tym sezonie"}
                   </p>
                 </div>
-                <dl className="szk">
+                <dl className="szrk">
                   <div><dt>Seria obecności</dt><dd className="num">{seria}</dd></div>
                   <div><dt>Rekord sezonu</dt><dd className="num">{rekord}</dd></div>
                 </dl>

@@ -14,10 +14,12 @@
  * - Przełącznik push domyślnie włączony dla nowego ogłoszenia, przy edycji wyłączony (decyzja Mateusza).
  * - Przypięte może być jedno ogłoszenie — okno potwierdzenia mówi, które zostanie odpięte.
  * - Po zapisie API odsyła świeże dane; router.refresh() odświeża liczniki w AppShell.
+ * - Admin usuwa komentarz zawodnika (np. obraźliwy) ikoną kosza przy komentarzu — przez to samo API co
+ *   w widoku zawodnika (DELETE /api/ogloszenia/[id]/komentarze/[kid]), które rolę admina bierze z sesji.
  */
 import { useRef, useState } from "react"
 import { useRouter } from "next/navigation"
-import { ChevronRight, Pencil, Pin, Plus, Search } from "lucide-react"
+import { ChevronRight, Pencil, Pin, Plus, Search, Trash2 } from "lucide-react"
 import { PrzyciskGlowny, useToast } from "@/components/vm/ui"
 import { MON, WDS, fmtD, krotkieMiejsce } from "@/components/vm/mecz-format"
 import type { DaneOgloszenAdmina, MeczDoOgloszenia, OgloszenieAdmina } from "@/lib/admin-ogloszenia"
@@ -31,7 +33,7 @@ const CATC: Record<KodKategorii, string> = { imp: "#EF4444", gen: "var(--ink)", 
 const KOLEJNOSC: KodKategorii[] = ["imp", "cancel", "inv", "gen"]
 
 type Szkic = { t: string; kat: number | null; body: string; mecz: string; pin: boolean; push: boolean }
-type Okno = { k: "pub" } | { k: "del" } | { k: "discard"; dalej: string; wyjscie?: boolean }
+type Okno = { k: "pub" } | { k: "del" } | { k: "cdel"; id: string } | { k: "discard"; dalej: string; wyjscie?: boolean }
 const POLA: [keyof Szkic, string][] = [["t", "tytuł"], ["kat", "kategoria"], ["body", "treść"], ["mecz", "mecz"], ["pin", "przypięcie"]]
 
 const lokalnie = (iso: string) => {
@@ -108,8 +110,34 @@ export function OgloszeniaAdminaEkran({ poczatkowe, og }: { poczatkowe: DaneOglo
     }
   }
 
+  async function usunKomentarz(idOgl: string, idKom: string) {
+    setZajety(true)
+    try {
+      const r = await fetch(`/api/ogloszenia/${idOgl}/komentarze/${idKom}`, { method: "DELETE" })
+      const j = await r.json().catch(() => ({}))
+      if (!r.ok) { pokaz("err", j.blad || "Nie udało się usunąć komentarza."); return }
+      setDane((d) => ({ ...d, ogloszenia: d.ogloszenia.map((a) => (a.id === idOgl ? { ...a, komentarze: a.komentarze.filter((c) => c.id !== idKom) } : a)) }))
+      setDlg(null)
+      pokaz("ok", "Komentarz został usunięty.")
+      router.refresh()
+    } catch {
+      pokaz("err", "Brak połączenia. Spróbuj ponownie.")
+    } finally {
+      setZajety(false)
+    }
+  }
+
   function okno(): Potwierdzenie | null {
     if (!dlg) return null
+    if (dlg.k === "cdel") {
+      const c = aS?.komentarze.find((x) => x.id === dlg.id)
+      if (!aS || !c) return null
+      return {
+        kicker: "Ogłoszenia", tytul: "Usunąć komentarz?",
+        linie: [`${c.autor}: „${c.tresc.length > 120 ? c.tresc.slice(0, 120) + "…" : c.tresc}”`, "Tej operacji nie można cofnąć."],
+        nie: "Zostaw", tak: "Usuń komentarz", niebezpieczne: true, onTak: () => void usunKomentarz(aS.id, c.id),
+      }
+    }
     if (dlg.k === "discard") {
       return {
         kicker: "Ogłoszenia", tytul: "Odrzucić niezapisane zmiany?", linie: ["Zmiany w edytowanym ogłoszeniu nie zostały opublikowane."],
@@ -267,7 +295,8 @@ export function OgloszeniaAdminaEkran({ poczatkowe, og }: { poczatkowe: DaneOglo
                 {aS.komentarze.map((c) => (
                   <div className="cmr" key={c.id}>
                     <span className="av sm"><span className="avi">{inicjaly(c.autor)}</span></span>
-                    <div><p className="cma"><b>{c.autor}</b><span className="mut3">{kiedy(c.kiedy)}</span></p><p className="cmt">{c.tresc}</p></div>
+                    <div style={{ flex: 1, minWidth: 0 }}><p className="cma"><b>{c.autor}</b><span className="mut3">{kiedy(c.kiedy)}</span></p><p className="cmt">{c.tresc}</p></div>
+                    <button type="button" className="ib cmx" aria-label={`Usuń komentarz: ${c.autor}`} title="Usuń komentarz" onClick={() => setDlg({ k: "cdel", id: c.id })}><Trash2 className="i i18" aria-hidden="true" /></button>
                   </div>
                 ))}
               </div>
