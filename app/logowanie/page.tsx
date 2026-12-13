@@ -3,7 +3,7 @@
 /**
  * Logowanie (/logowanie) — nowy wygląd
  *
- * Co to jest: ekran logowania z prototypu („Witaj ponownie.” na tle filmu z hali + hasło obok, components/vm/tlo-logowania.tsx).
+ * Co to jest: ekran logowania z prototypu („Witaj ponownie.” na tle animowanego zdjęcia hali + hasło obok, components/vm/tlo-logowania.tsx).
  * Robi: wysyła e-mail i hasło do POST /api/auth/logowanie; serwer ustawia ciasteczko sesji
  * httpOnly, a strona przechodzi pod adres z ?dalej=… (domyślnie /pulpit — zakładka „Mecze”).
  * Zalogowanego od razu przekierowuje dalej.
