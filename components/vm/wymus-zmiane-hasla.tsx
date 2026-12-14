@@ -24,7 +24,7 @@ export function WymusZmianeHasla() {
   useEffect(() => przycisk.current?.focus(), [])
 
   return (
-    <div className="wzh" role="alertdialog" aria-modal="true" aria-labelledby="wzh-t" aria-describedby="wzh-o">
+    <div className="wzh-nak" role="alertdialog" aria-modal="true" aria-labelledby="wzh-t" aria-describedby="wzh-o">
       <div className="wzh-k">
         <span className="wzh-ik" aria-hidden="true"><KeyRound className="i" /></span>
         <h2 id="wzh-t" className="wzh-h">Ustaw własne hasło</h2>

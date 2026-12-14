@@ -1546,13 +1546,13 @@
    Zdjęcie i snopy leżą w dwóch takich samych scenach z tą samą animacją, więc snopy zawsze trafiają w lampy
    (wcześniej snopy liczone od kontenera, a zdjęcie przycięte przez cover — na telefonie świeciły obok lamp).
    Dwie sceny, nie jedna: snopy muszą być nad granatowym ::after (z-index 2), a zdjęcie pod nim.
-   Wejście z lekkiego powiększenia, potem bardzo powolny najazd tam i z powrotem. */
-.vm .glog-scena{position:absolute;z-index:0;width:max(100cqw,150cqh);height:max(100cqh,66.667cqw);left:calc(50% - max(50cqw,75cqh));top:calc(50% - max(50cqh,33.333cqw));transform-origin:62% 38%;will-change:transform;animation:glog-wejscie 1.6s cubic-bezier(.2,.8,.2,1) both,glog-najazd 40s ease-in-out 1.6s infinite alternate}
+   Ciągłe skalowanie o ułamki piksela powodowało migotanie (morę) cienkiej siatki na zdjęciu,
+   dlatego po wejściu zdjęcie pozostaje nieruchome. */
+.vm .glog-scena{position:absolute;z-index:0;width:max(100cqw,150cqh);height:max(100cqh,66.667cqw);left:calc(50% - max(50cqw,75cqh));top:calc(50% - max(50cqh,33.333cqw));transform-origin:62% 38%;animation:glog-wejscie 1.6s cubic-bezier(.2,.8,.2,1) both}
 /* screen na całej warstwie: scena z transform jest osobną grupą, więc blend na samych snopach nie widziałby zdjęcia. */
 .vm .glog-swiatla{z-index:2;mix-blend-mode:screen}
 .vm .glog-hala{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 @keyframes glog-wejscie{from{opacity:0;transform:scale(1.12)}to{opacity:1;transform:scale(1.03)}}
-@keyframes glog-najazd{from{transform:scale(1.03)}to{transform:scale(1.1) translate(-1.2%,.8%)}}
 .vm .glog-tlo::after{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(90deg,rgba(10,18,64,.82) 0%,rgba(10,18,64,.5) 48%,rgba(10,18,64,.28) 100%),linear-gradient(0deg,rgba(10,18,64,.7) 0%,rgba(10,18,64,0) 45%)}
 /* Snopy światła z reflektorów (nad granatem, żeby świeciły): stałe rozmycie, kołysanie samym transform.
    --x = reflektor na zdjęciu, --k = kąt wychylenia, --t = czas kołysania (różne, żeby nie szły równo). */
@@ -1781,7 +1781,7 @@ html[data-motyw="dark"], html[data-motyw="dark"] body { background: #121A3A; col
 
 /* Nakładka „Ustaw własne hasło” (components/vm/wymus-zmiane-hasla.tsx) — hasło tymczasowe od admina.
    Nad nagłówkiem i oknami (z-index), bez możliwości zamknięcia. */
-.vm .wzh{position:fixed;inset:0;z-index:1100;display:flex;align-items:center;justify-content:center;padding:24px;background:color-mix(in srgb,var(--bg) 82%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);animation:wzhWej .3s ease-out both}
+.vm .wzh-nak{position:fixed;inset:0;z-index:1100;display:flex;align-items:center;justify-content:center;padding:24px;background:color-mix(in srgb,var(--bg) 82%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);animation:wzhWej .3s ease-out both}
 .vm .wzh-k{width:min(440px,100%);display:flex;flex-direction:column;gap:16px;padding:32px;border-radius:24px;background:var(--sf);border:1px solid var(--ln);box-shadow:0 30px 60px -30px rgba(0,0,0,.45);animation:wzhKarta .4s cubic-bezier(.2,.8,.2,1) both}
 .vm .wzh-ik{display:grid;place-items:center;width:52px;height:52px;border-radius:16px;background:color-mix(in srgb,var(--wait) 18%,var(--sf));color:var(--wait)}
 .vm .wzh-ik .i{width:26px;height:26px}
