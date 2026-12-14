@@ -18,6 +18,8 @@
  * - Animujemy tylko transform/opacity (karta graficzna, bez przerysowywania strony); rozmycie snopów
  *   jest stałe, więc liczy się raz. Przy „ogranicz ruch” animacje są wyłączone (zostaje zdjęcie).
  * - Snopy (.glog-snop-1…4) mają pozycje pod 4 lampy z tego zdjęcia — po podmianie zdjęcia trzeba je przestawić.
+ *   Zdjęcie i snopy są w dwóch scenach .glog-scena o proporcjach zdjęcia, kadrowanych jak cover,
+ *   więc snopy trafiają w lampy na każdym ekranie (telefon pionowo, szeroki monitor).
  * - Style: .glog* w app/nowy-wyglad.css.
  */
 import { PilkaSiatkowa } from "@/components/vm/pilka-siatkowa"
@@ -25,12 +27,16 @@ import { PilkaSiatkowa } from "@/components/vm/pilka-siatkowa"
 export function TloLogowania() {
   return (
     <div className="glog-tlo" aria-hidden="true">
-      {/* eslint-disable-next-line @next/next/no-img-element -- dekoracja w tle, stały plik z public */}
-      <img className="glog-hala" src="/img/hala-noc-logowanie.webp" alt="" fetchPriority="high" decoding="async" />
-      <span className="glog-snop glog-snop-1" />
-      <span className="glog-snop glog-snop-2" />
-      <span className="glog-snop glog-snop-3" />
-      <span className="glog-snop glog-snop-4" />
+      <div className="glog-scena">
+        {/* eslint-disable-next-line @next/next/no-img-element -- dekoracja w tle, stały plik z public */}
+        <img className="glog-hala" src="/img/hala-noc-logowanie.webp" alt="" fetchPriority="high" decoding="async" />
+      </div>
+      <div className="glog-scena glog-swiatla">
+        <span className="glog-snop glog-snop-1" />
+        <span className="glog-snop glog-snop-2" />
+        <span className="glog-snop glog-snop-3" />
+        <span className="glog-snop glog-snop-4" />
+      </div>
       <span className="glog-kurz" />
     </div>
   )
