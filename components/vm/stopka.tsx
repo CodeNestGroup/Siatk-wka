@@ -1,10 +1,10 @@
 /**
  * Stopka aplikacji — sponsorzy i dokumenty
  *
- * Co to jest: stopka na dole każdego ekranu po zalogowaniu (wstawiana w AppShell, w <main>,
- * więc na telefonie nie chowa się pod dolnym paskiem zakładek).
- * Eksportuje: Stopka.
- * Używany przez: components/vm/app-shell.tsx.
+ * Co to jest: stopka ze sponsorami i dokumentami oraz lista dokumentów DOKUMENTY.
+ * Eksportuje: Stopka, DOKUMENTY.
+ * Używany przez: components/vm/strona-dokumentu.tsx (DOKUMENTY). Stopka nie jest nigdzie wstawiana —
+ *   szef zdecydował, że po zalogowaniu stopki ma nie być (usunięta z AppShell).
  * Uwagi: lista sponsorów i dokumenty to na razie szkielet — treści dokumentów są w przygotowaniu
  * (app/regulamin, app/polityka-prywatnosci, app/rodo). Nowego sponsora dopisz do SPONSORZY.
  */
