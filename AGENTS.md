@@ -114,3 +114,14 @@ Nad repo pracują dwie osoby, każda z własnym Claude. Sesje nie widzą się na
 - Nigdy nie używaj `git add .` ani `git add -A`.
 - Dodawaj tylko pliki, które zmieniłeś.
 - Pushuj tylko własny branch. Nigdy nie pushuj na main. Nigdy nie merguj bez zgody człowieka.
+
+## Podział pracy: Claude i Codex
+
+Gdy przy zadaniu pracują oba agenty, Codex robi ciężką robotę, a Claude oszczędza limit tokenów.
+
+- **Codex:** nowe funkcje, logika, SQL, API, poprawki błędów, refaktor, zmiany w wielu plikach. Zadania trafiają najpierw do Codexa.
+- **Claude:** wygląd i UX (układ, kolory, animacje, teksty w interfejsie) oraz review gotowych branchy Codexa (diff względem `main`).
+- **Review krzyżowe:** Claude przegląda branche Codexa, Codex przegląda branche Claude'a (`/codex:review --base main`) — raz na gotowy branch.
+- Zadanie z częściami z obu działek: zrób swoją część, a resztę wypisz na końcu odpowiedzi jako „Dla Claude:” albo „Dla Codexa:” — nie rób jej sam.
+- **Decyduje człowiek.** Jeśli wolisz zrobić coś inaczej niż w poleceniu, uważasz, że zadanie lepiej pasuje drugiemu agentowi, albo nie zgadzasz się z uwagą z review — napisz krótko opcje i dlaczego, i poczekaj na decyzję. Nie rozstrzygaj sam.
+- Agenty pracują po kolei w tym samym folderze. Równolegle tylko w osobnym `git worktree`, żeby nie przełączać sobie nawzajem branchy.
