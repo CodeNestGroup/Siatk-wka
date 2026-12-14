@@ -96,44 +96,77 @@ function Boisko({ mecz, podpisy, trwa, onZapis }: Props & { podpisy: Podpisy }) 
 // Ruch z ławki dopiero po otrzymaniu zmienionego składu z serwera.
 // Współrzędne liczymy od góry biletu. Po zmianie składu jego wysokość może się
 // zmienić (np. znika jeden rząd ławki), a boisko jest wyśrodkowane w pionie.
-function useAwans(sklad: ZawodnikWSkladzie[], rezerwa: ZawodnikWSkladzie[]) {
+function useRuchSkladu(sklad: ZawodnikWSkladzie[], rezerwa: ZawodnikWSkladzie[]) {
   const scena = useRef<HTMLDivElement>(null)
+  const bylPomiar = useRef(false)
+  const poprzedni = useRef(new Map<string, { x: number; y: number; szer: number; ja: boolean; kopia: SVGSVGElement }>())
   const lawka = useRef(new Map<string, { x: number; y: number }>())
 
   useLayoutEffect(() => {
     const el = scena.current
     if (!el || !el.animate || !window.ResizeObserver || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      poprzedni.current.clear()
+      bylPomiar.current = false
       lawka.current.clear()
       return
     }
 
     const bilet = el.closest(".hcard") ?? el
     const poprzednia = lawka.current
-    if (!poprzednia.size && !rezerwa.length) return
+    const stare = poprzedni.current
+    const gracze = [...sklad, ...rezerwa]
+    const koszulki = el.querySelectorAll<SVGSVGElement>(".bo-miejsce .bo-koszulka")
     const pozycja = (miejsce: Element, tlo: DOMRect) => {
       const r = miejsce.getBoundingClientRect()
       return { x: r.left + r.width / 2 - tlo.left, y: r.top - tlo.top }
     }
     const zapamietaj = () => {
       const tlo = bilet.getBoundingClientRect()
+      const scenaRect = el.getBoundingClientRect()
+      poprzedni.current = new Map(gracze.map((z, i) => {
+        const svg = koszulki[i]
+        const kopia = svg.cloneNode(true) as SVGSVGElement
+        const szer = svg.clientWidth
+        const punkt = pozycja(svg.parentElement!, scenaRect)
+        return [z.id, { ...punkt, szer, ja: z.ja, kopia }]
+      }))
       const miejsca = el.querySelectorAll(".bo-lawka li")
       lawka.current = new Map(rezerwa.map((z, i) => [z.id, pozycja(miejsca[i], tlo)]))
     }
     zapamietaj()
 
+    // Kopia pozostaje poza układem, nawet gdy zniknął cały rząd rezerwy.
+    for (const [id, { x, y, szer, ja, kopia }] of stare) {
+      if (poprzedni.current.has(id)) continue
+      const warstwa = document.createElement("div")
+      warstwa.className = "bo-wyjscie" + (ja ? " bo-ja" : "")
+      Object.assign(warstwa.style, { left: (x - szer / 2) + "px", top: y + "px", width: szer + "px" })
+      warstwa.append(kopia)
+      el.append(warstwa)
+      const ruch = warstwa.animate([{ opacity: 1 }, { opacity: 0, transform: "translateY(-16px) scale(.65)" }], { duration: 230 })
+      ruch.onfinish = ruch.oncancel = () => warstwa.remove()
+    }
+    if (stare.size || bylPomiar.current) {
+      gracze.forEach((z, i) => {
+        if (stare.has(z.id)) return
+        const przycisk = koszulki[i].parentElement!
+        przycisk.classList.add("bo-zapis")
+        przycisk.addEventListener("animationend", () => przycisk.classList.remove("bo-zapis"), { once: true })
+      })
+    }
+    bylPomiar.current = true
     const miejsca = el.querySelectorAll(".bo-rzad .bo-miejsce")
     sklad.forEach((z, i) => {
       const start = poprzednia.get(z.id)
       if (!start) return
       const cel = pozycja(miejsca[i], bilet.getBoundingClientRect())
       miejsca[i].animate([
-        { transform: `translate(${start.x - cel.x}px, ${start.y - cel.y}px) scale(.8)`, zIndex: 5 },
-        { transform: "translateY(-5px) scale(1.05)", offset: .78, zIndex: 5 },
-        { transform: "none", zIndex: 5 },
+        { transform: `translate(${start.x - cel.x}px, ${start.y - cel.y}px) scale(.8)` },
+        { transform: "translateY(-5px) scale(1.05)", offset: .78 },
+        { transform: "none" },
       ], { duration: 540, easing: "cubic-bezier(.3,0,.2,1)" })
     })
 
-    if (!rezerwa.length) return
     // Przesuwamy same przyciski, żeby pomiar listy nadal wskazywał docelowe miejsca.
     const kolejka = el.querySelectorAll(".bo-lawka button")
     rezerwa.forEach((z, i) => {
@@ -164,7 +197,7 @@ type ParkietProps = Pick<MeczPulpitu, "sklad" | "rezerwa"> & {
 }
 
 const Parkiet = memo(function Parkiet({ sklad, rezerwa, podpisy, wzor, moznaZapisac, onPokaz }: ParkietProps) {
-  const scena = useAwans(sklad, rezerwa)
+  const scena = useRuchSkladu(sklad, rezerwa)
 
   function miejsce(i: number) {
     const { zawodnik: z, numer } = miejsceNaBilecie(sklad, rezerwa, i)
