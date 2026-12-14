@@ -23,7 +23,7 @@ import { ArrowRight, Banknote, CalendarPlus, Clock, Info, Send, UserMinus, UserP
 import type { MeczPulpitu } from "@/lib/mecze"
 import { GlosowanieMvp } from "./glosowanie-mvp"
 import { ListaSkladu } from "./sklad-boisko"
-import { TrescZapisano, useBlokadaPrzewijania } from "./ui"
+import { zamknijPoAnimacji, TrescZapisano, useBlokadaPrzewijania } from "./ui"
 import { GODZ_WYPISU, koniecWypisu, stanZapisu, MONG, WD, godziny, krotkieMiejsce, mapy, doKalendarza, tekstSkladu, tytulMeczu, zl } from "./mecz-format"
 
 type Props = {
@@ -46,8 +46,12 @@ export function SzczegolyMeczu({ mecz: m, najblizszy, przeszly, trwa, ok = null,
 
   // Esc nasłuchujemy na dokumencie, nie na oknie: przycisk zapisu jest na chwilę wyłączany
   // (disabled), fokus spada wtedy na <body> i zdarzenie z klawiatury nie trafia do okna.
+  const okno = useRef<HTMLDivElement>(null)
   const zamknijRef = useRef(onZamknij)
-  zamknijRef.current = onZamknij
+  function zakoncz() {
+    zamknijPoAnimacji(okno.current, onZamknij)
+  }
+  zamknijRef.current = zakoncz
   useEffect(() => {
     const naKlawisz = (e: KeyboardEvent) => { if (e.key === "Escape") zamknijRef.current() }
     document.addEventListener("keydown", naKlawisz)
@@ -83,13 +87,14 @@ export function SzczegolyMeczu({ mecz: m, najblizszy, przeszly, trwa, ok = null,
 
   return (
     <div
+      ref={okno}
       className="ov mdo"
       role="dialog"
       aria-modal="true"
       aria-labelledby="mdh"
     >
-      <button type="button" className="ovb" aria-label="Zamknij szczegóły meczu" tabIndex={-1} onClick={onZamknij} style={{ position: "fixed" }} />
-      <button ref={zamknij} type="button" className="xb xbf" onClick={onZamknij} aria-label="Zamknij szczegóły meczu (Esc)" title="Zamknij (Esc)">
+      <button type="button" className="ovb" aria-label="Zamknij szczegóły meczu" tabIndex={-1} onClick={zakoncz} style={{ position: "fixed" }} />
+      <button ref={zamknij} type="button" className="xb xbf" onClick={zakoncz} aria-label="Zamknij szczegóły meczu (Esc)" title="Zamknij (Esc)">
         <X className="i i24" aria-hidden="true" />
       </button>
       <div className="mdw">

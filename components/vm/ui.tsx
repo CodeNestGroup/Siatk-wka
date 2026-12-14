@@ -6,7 +6,7 @@
  * Co to jest: komponenty React dla elementów, które mają więcej niż samą klasę CSS
  * (zachowanie, dostępność, powtarzalny układ). Proste elementy — karta, przycisk drugorzędny,
  * chip, odznaka statusu — to po prostu klasy z app/nowy-wyglad.css (`card`, `b2`, `chip`, `bd bd-in`…).
- * Eksportuje: TrescZapisano, Awatar, PrzyciskGlowny, Przelacznik, Segmenty, Okno, ToastProvider, useToast,
+ * Eksportuje: zamknijPoAnimacji, TrescZapisano, Awatar, PrzyciskGlowny, Przelacznik, Segmenty, Okno, ToastProvider, useToast,
  * useBlokadaPrzewijania.
  * Używany przez: components/vm/app-shell.tsx, nowe ekrany.
  * Uwagi: komponenty działają tylko wewnątrz elementu z klasą `vm` (daje go AppShell), bo tam
@@ -143,17 +143,42 @@ export function useToast() {
   return useContext(ToastKontekst)
 }
 
+// Odwracamy wejście od bieżącej klatki. Przy ograniczeniu ruchu nie ma animacji CSS.
+export function zamknijPoAnimacji(el: HTMLElement | null, koniec: () => void) {
+  if (el?.inert) return
+  const ruchy = el?.getAnimations?.() ?? []
+  if (!el || !ruchy.length || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    koniec()
+    return
+  }
+  el.inert = true
+  for (const ruch of ruchy) {
+    ruch.playbackRate = -1.35
+    ruch.play()
+  }
+  // Anulowanie animacji (np. zmiana preferencji w trakcie) też kończy zamykanie.
+  void Promise.allSettled(ruchy.map((ruch) => ruch.finished)).then(koniec)
+}
+
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toast, setToast] = useState<Toast | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
+  const dymek = useRef<HTMLDivElement>(null)
+  const numer = useRef(0)
+  const schowaj = useCallback(() => {
+    if (timer.current) clearTimeout(timer.current)
+    const id = numer.current
+    zamknijPoAnimacji(dymek.current, () => setToast((t) => t?.id === id ? null : t))
+  }, [])
+
   const pokaz = useCallback<PokazToast>((rodzaj, tekst, opcje) => {
     if (timer.current) clearTimeout(timer.current)
-    setToast({ id: Date.now(), rodzaj, tekst, cofnij: opcje?.cofnij, akcja: opcje?.akcja })
+    setToast({ id: ++numer.current, rodzaj, tekst, cofnij: opcje?.cofnij, akcja: opcje?.akcja })
     // Błąd wisi dłużej (12 s), żeby dało się go przeczytać, ale też znika sam — wcześniej
     // zostawał na stałe (np. „Mecz jest już rozliczony”) i zasłaniał ekran.
-    timer.current = setTimeout(() => setToast(null), rodzaj === "err" ? 12000 : 6000)
-  }, [])
+    timer.current = setTimeout(schowaj, rodzaj === "err" ? 12000 : 6000)
+  }, [schowaj])
 
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
 
@@ -164,16 +189,16 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <ToastKontekst.Provider value={pokaz}>
       {children}
       {toast ? (
-        <div key={toast.id} className="vmt" role="status" aria-live="polite">
+        <div ref={dymek} key={toast.id} className="vmt" role="status" aria-live="polite">
           {toast.rodzaj === "ok" ? <CircleCheck className="i i20" aria-hidden="true" style={{ color: kolor }} /> : <Info className="i i20" aria-hidden="true" style={{ color: kolor }} />}
           <span className="vmtx">{toast.tekst}</span>
           {toast.cofnij ? (
-            <button type="button" className="vmtb" onClick={() => { toast.cofnij?.(); setToast(null) }}>Cofnij</button>
+            <button type="button" className="vmtb" onClick={() => { schowaj(); toast.cofnij?.() }}>Cofnij</button>
           ) : null}
           {toast.akcja ? (
-            <button type="button" className="vmtb" onClick={() => { toast.akcja?.wykonaj(); setToast(null) }}>{toast.akcja.etykieta}</button>
+            <button type="button" className="vmtb" onClick={() => { schowaj(); toast.akcja?.wykonaj() }}>{toast.akcja.etykieta}</button>
           ) : null}
-          <button type="button" className="vmtc" onClick={() => setToast(null)} aria-label="Zamknij powiadomienie">
+          <button type="button" className="vmtc" onClick={schowaj} aria-label="Zamknij powiadomienie">
             <X className="i i18" aria-hidden="true" />
           </button>
           {toast.rodzaj !== "err" ? <span className="vmtp" aria-hidden="true" style={{ background: kolor }} /> : null}

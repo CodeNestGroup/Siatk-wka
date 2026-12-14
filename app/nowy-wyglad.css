@@ -112,7 +112,7 @@
 .vm .b1, .vm .b2 {
   display: inline-flex; align-items: center; gap: 10px; height: 44px; border-radius: 8px;
   font-size: 15px; font-weight: 500; text-decoration: none; white-space: nowrap;
-  transition: background-color .15s, border-color .15s;
+  transition: background-color .15s, border-color .15s, transform .11s;
 }
 .vm .b1 { background: var(--ink); color: var(--onink); padding: 0 4px 0 16px; }
 .vm .b1:hover { background: var(--inkh); }
@@ -510,7 +510,7 @@
 .vm .hdc .unit{margin-left:3px;font-size:15px;letter-spacing:0;color:var(--tx3)}
 .vm .hdc .sub{margin-top:3px;font-size:13px;color:var(--tx3)}
 .vm .hact{display:flex;flex-wrap:wrap;align-items:center;gap:12px 14px}
-.vm .tgl{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-width:220px;height:48px;padding:0 20px;border-radius:10px;font-size:16px;font-weight:600;white-space:nowrap;transition:background-color .15s,border-color .15s,color .15s}
+.vm .tgl{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-width:220px;height:48px;padding:0 20px;border-radius:10px;font-size:16px;font-weight:600;white-space:nowrap;transition:background-color .15s,border-color .15s,color .15s,transform .11s}
 .vm .leg{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--tx3)}
 .vm .leg>span{display:inline-flex;align-items:center;gap:7px}
 .vm .lg{display:inline-block;width:10px;height:10px;border-radius:3px}
@@ -764,7 +764,7 @@
 .vm .xbf{position:fixed;top:20px;right:24px;z-index:3;width:48px;height:48px;border-radius:999px;color:var(--tx);background:color-mix(in srgb,var(--sf) 55%,transparent)}
 .vm .xbf svg{stroke-width:2}
 .vm .xbf:hover{background:var(--sk);color:var(--tx)}
-.vm .mdw{position:relative;width:min(1180px,100%);margin:0 auto;animation:dlg .2s ease-out both;pointer-events:none}
+.vm .mdw{position:relative;width:min(1180px,100%);margin:0 auto;pointer-events:none}
 .vm .mdw section{pointer-events:auto}
 .vm .mdk{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}
 .vm .mdl{flex:1 1 380px;min-width:0;padding:32px;display:flex;flex-direction:column;gap:24px;border-radius:24px}
@@ -1456,10 +1456,17 @@
 .vm .inst-tx { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; font-size: 13px; }
 .vm .inst-tx .mut3 { font-size: 12px; }
 /* Szkielet ekranu na czas wczytywania (components/vm/ladowanie-ekranu.tsx) */
-.vm .szk-ekran { display: flex; flex-direction: column; gap: 14px; padding-top: 8px; }
+.vm .szk-ekran { min-height: 65svh; }
 .vm .szk { border-radius: 14px; background: color-mix(in srgb, currentColor 8%, transparent); animation: vmSzk 1.2s ease-in-out infinite; }
-.vm .szk-tytul { height: 28px; width: min(220px, 60%); border-radius: 8px; }
-.vm .szk-karta { height: 110px; }
+.vm .szk-ekran .szk-tytul { width: min(180px, 55%); height: 1.1em; border-radius: 8px; }
+.vm .szk-filtr { width: 140px; height: 44px; }
+.vm .szk-karta { min-height: 180px; }
+.vm .szk-lista { display: grid; gap: 16px; }
+.vm .szk-lista > div { height: 92px; }
+.vm .szk-ekran .szk-liczby { height: 72px; }
+.vm .szk-ekran .szk-akcja { height: 48px; }
+.vm .szk-ekran .szk-mecz { height: 140px; }
+.vm .szk-ekran .fktv { min-width: 3em; }
 @keyframes vmSzk { 0%, 100% { opacity: 1; } 50% { opacity: .5; } }
 
 /* Okno „Zgłoś nieobecność” (components/vm/okno-nieobecnosci.tsx) */
@@ -1789,6 +1796,15 @@ html[data-motyw="dark"], html[data-motyw="dark"] body { background: #121A3A; col
 }
 @keyframes tglPop { 0% { transform: scale(.94); } 60% { transform: scale(1.05); } 100% { transform: none; } }
 @keyframes tglRys { to { stroke-dashoffset: 0; } }
+
+@media (prefers-reduced-motion: no-preference) {
+  .vm .lk { transition: transform .11s; }
+  .vm :is(.b1, .b2, .tgl, .lk):not(:disabled, [aria-disabled="true"]):active {
+    transform: translateY(1px) scale(.97);
+  }
+  .vm .ov.mdo { animation: wzhWej .2s ease-out both; }
+  .vm .ov.mdo > .mdw { animation: vmDlg .2s ease-out both; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .vm *, .vm *::before, .vm *::after { animation: none !important; transition: none !important; }
