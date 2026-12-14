@@ -1431,13 +1431,15 @@
 .vm .glog-tlo::after{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(90deg,rgba(10,18,64,.82) 0%,rgba(10,18,64,.5) 48%,rgba(10,18,64,.28) 100%),linear-gradient(0deg,rgba(10,18,64,.7) 0%,rgba(10,18,64,0) 45%)}
 /* Snopy światła z reflektorów (nad granatem, żeby świeciły): stałe rozmycie, kołysanie samym transform.
    --x = reflektor na zdjęciu, --k = kąt wychylenia, --t = czas kołysania (różne, żeby nie szły równo). */
-.vm .glog-snop{position:absolute;z-index:2;top:-6%;left:calc(var(--x) - max(12vw,80px));width:max(24vw,160px);height:118%;transform-origin:50% 0;filter:blur(26px);mix-blend-mode:screen;opacity:0;will-change:transform;animation:glog-snop-wej 2.4s ease .5s forwards,glog-kolys var(--t) ease-in-out infinite alternate}
+.vm .glog-snop{position:absolute;z-index:2;top:var(--y);left:calc(var(--x) - max(8vw,60px));width:max(16vw,120px);height:118%;transform-origin:50% 0;filter:blur(26px);mix-blend-mode:screen;opacity:0;will-change:transform;animation:glog-snop-wej 2.4s ease .5s forwards,glog-kolys var(--t) ease-in-out infinite alternate}
 /* Kształt snopa na ::before — clip-path na tym samym elemencie co filter przycinał rozmycie (ostre krawędzie). */
 .vm .glog-snop::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,243,212,.42),rgba(255,243,212,.1) 45%,transparent 80%);clip-path:polygon(46% 0,54% 0,92% 100%,8% 100%)}
-.vm .glog-snop-1{--x:45%;--k:7deg;--t:17s}
-.vm .glog-snop-2{--x:63%;--k:-6deg;--t:21s;animation-delay:.8s,-6s}
-.vm .glog-snop-3{--x:86%;--k:5deg;--t:19s;animation-delay:1.1s,-11s}
-@keyframes glog-snop-wej{to{opacity:.7}}
+/* --x/--y = lampy na zdjęciu hala-noc-logowanie.webp (1536×1024), przeliczone o powiększenie 1.03 wokół 62%. */
+.vm .glog-snop-1{--x:54.5%;--y:19%;--k:5deg;--t:17s}
+.vm .glog-snop-2{--x:66.5%;--y:15.5%;--k:-4deg;--t:21s;animation-delay:.8s,-6s}
+.vm .glog-snop-3{--x:79.5%;--y:11.5%;--k:4deg;--t:19s;animation-delay:1.1s,-11s}
+.vm .glog-snop-4{--x:94.5%;--y:6%;--k:-5deg;--t:23s;animation-delay:1.4s,-15s}
+@keyframes glog-snop-wej{to{opacity:.55}}
 @keyframes glog-kolys{from{transform:rotate(calc(var(--k) * -1))}to{transform:rotate(var(--k))}}
 /* Kurz w świetle: dwie siatki drobinek (wysokości 220 i 264 px — obie mieszczą się w 1320 px),
    przesuwane w górę dokładnie o 1320 px, więc pętla jest bez szwu. */
@@ -1445,7 +1447,7 @@
 @keyframes glog-kurz{to{transform:translateY(-1320px)}}
 @media (prefers-reduced-motion:reduce){
   .vm .glog-hala{animation:none;transform:scale(1.03)}
-  .vm .glog-snop{animation:none;opacity:.7}
+  .vm .glog-snop{animation:none;opacity:.55}
   .vm .glog-kurz{animation:none}
 }
 .vm .glog-haslo{flex:999 1 420px;min-width:0;align-self:center;color:#fff;padding:24px;display:flex;flex-direction:column;align-items:center;text-align:center}

@@ -2,7 +2,8 @@
  * Tło logowania: animowane zdjęcie hali + hasło obok formularza
  *
  * Co to jest: pełnoszerokie tło ekranu logowania — zdjęcie hali siatkarskiej
- * (public/img/hala-logowanie.webp, 1280×720, ~27 KB) przyciemnione granatem z palety, ożywione samym CSS:
+ * (public/img/hala-noc-logowanie.webp, 1536×1024, ~180 KB, wygenerowane w ChatGPT; nowa nazwa pliku,
+ * żeby Service Worker nie podał starego zdjęcia z pamięci) przyciemnione granatem z palety, ożywione samym CSS:
  * bardzo powolny najazd kamery, kołyszące się snopy światła z reflektorów i unoszący się kurz.
  * Obok karty logowania sam napis „Do zobaczenia na boisku.” (bez podpisów — tak chciał Mateusz).
  * Zamiast kropki na końcu hasła jest mała piłka siatkowa (PilkaSiatkowa, .glog-kropka) — od niej
@@ -16,6 +17,7 @@
  *   raz zapętliło przewijanie na 100% CPU. Teraz nic nie jest dociągane ani pilnowane w JS.
  * - Animujemy tylko transform/opacity (karta graficzna, bez przerysowywania strony); rozmycie snopów
  *   jest stałe, więc liczy się raz. Przy „ogranicz ruch” animacje są wyłączone (zostaje zdjęcie).
+ * - Snopy (.glog-snop-1…4) mają pozycje pod 4 lampy z tego zdjęcia — po podmianie zdjęcia trzeba je przestawić.
  * - Style: .glog* w app/nowy-wyglad.css.
  */
 import { PilkaSiatkowa } from "@/components/vm/pilka-siatkowa"
@@ -24,10 +26,11 @@ export function TloLogowania() {
   return (
     <div className="glog-tlo" aria-hidden="true">
       {/* eslint-disable-next-line @next/next/no-img-element -- dekoracja w tle, stały plik z public */}
-      <img className="glog-hala" src="/img/hala-logowanie.webp" alt="" fetchPriority="high" decoding="async" />
+      <img className="glog-hala" src="/img/hala-noc-logowanie.webp" alt="" fetchPriority="high" decoding="async" />
       <span className="glog-snop glog-snop-1" />
       <span className="glog-snop glog-snop-2" />
       <span className="glog-snop glog-snop-3" />
+      <span className="glog-snop glog-snop-4" />
       <span className="glog-kurz" />
     </div>
   )
