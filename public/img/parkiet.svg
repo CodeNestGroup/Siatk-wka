@@ -1,68 +1,19 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 720 500" preserveAspectRatio="none">
-  <!-- Detale boiska biletu „Najbliższy mecz”. Kolor drewna pod przezroczystą taflą pochodzi z motywu aplikacji. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 500" preserveAspectRatio="none">
+  <!-- Boisko biletu „Najbliższy mecz”. Półprzezroczysta nawierzchnia przyjmuje kolor karty. -->
   <defs>
-    <linearGradient id="bok">
-      <stop stop-color="#293c87"/><stop offset=".08" stop-color="#4059a9"/>
-      <stop offset=".48" stop-color="#2a3e8b"/><stop offset=".9" stop-color="#364e9b"/><stop offset="1" stop-color="#233575"/>
+    <linearGradient id="pole" x2="0" y2="1">
+      <stop stop-color="#7895ff" stop-opacity=".065"/>
+      <stop offset="1" stop-color="#7895ff" stop-opacity=".14"/>
     </linearGradient>
-    <linearGradient id="strefa" x2=".28" y2="1">
-      <stop stop-color="#7290e6"/><stop offset=".44" stop-color="#526fcb"/>
-      <stop offset=".8" stop-color="#4762ba"/><stop offset="1" stop-color="#3c57b9"/>
-    </linearGradient>
-    <linearGradient id="lakier" x2="1" y2=".11">
-      <stop stop-color="#16296d" stop-opacity=".08"/><stop offset=".17" stop-color="white" stop-opacity=".09"/>
-      <stop offset=".39" stop-color="#fff" stop-opacity="0"/><stop offset=".82" stop-color="white" stop-opacity=".06"/>
-      <stop offset="1" stop-color="#16296d" stop-opacity=".12"/>
-    </linearGradient>
-    <pattern id="klepki" patternUnits="userSpaceOnUse" width="216" height="66">
-      <path fill="#fff" opacity=".055" d="M0 0h92v8H0zM40 8h128v9H40zM159 17h57v6h-57zM0 17h49v6H0zM80 23h89v8H80zM7 39h96v9H7zM112 48h104v8H112zM0 48h31v8H0zM51 56h84v10H51z"/>
-      <path fill="#192b70" opacity=".045" d="M92 0h100v8H92zM0 8h40v9H0zM54 17h78v6H54zM0 23h80v8H0zM38 31h96v8H38zM163 39h53v9h-53zM31 48h81v8H31zM135 56h81v10h-81z"/>
-      <path fill="none" stroke="#1b337e" stroke-width=".7" opacity=".09" d="M0 0h216M0 8h216M0 17h216M0 23h216M0 31h216M0 39h216M0 48h216M0 56h216M92 0v8m76 0v9m-119 0v6m120 0v8m-35 0v8m-31 0v9m9 0v8m-61 0v10"/>
+    <pattern id="oczka" width="8" height="6" patternUnits="userSpaceOnUse">
+      <path d="M0 6V0H8" fill="none" stroke="#7186c8" stroke-opacity=".44" stroke-width="1.5"/>
     </pattern>
-    <pattern id="oczka" width="7" height="6" patternUnits="userSpaceOnUse">
-      <path d="M0 6V0H7" fill="none" stroke="#192958" stroke-width="1.8"/>
-    </pattern>
-    <linearGradient id="slupek">
-      <stop stop-color="#1b348d"/><stop offset=".2" stop-color="#5979ec"/>
-      <stop offset=".55" stop-color="#3455cd"/><stop offset="1" stop-color="#1c3590"/>
-    </linearGradient>
-    <radialGradient id="cien">
-      <stop stop-color="#101c47" stop-opacity=".45"/><stop offset="1" stop-color="#101c47" stop-opacity="0"/>
-    </radialGradient>
-    <path id="pole" d="M119 41H601L671 443H49Z"/>
-    <g id="maszt">
-      <ellipse cx="70" cy="248" rx="26" ry="7" fill="url(#cien)"/>
-      <ellipse cx="70" cy="246" rx="12" ry="4" fill="#192959"/>
-      <path d="M70 244V187" stroke="#232e61" stroke-width="6" stroke-linecap="round"/>
-      <path d="M69 213V187" stroke="#d7eaff" stroke-width="2"/>
-      <path d="M71 204L93 202M71 221L93 226" fill="none" stroke="#263669" stroke-width="1.5"/>
-      <path d="M61 201Q70 197 79 201V245Q70 251 61 245Z" fill="url(#slupek)" stroke="#1f3685" stroke-width="1.2"/>
-      <ellipse cx="70" cy="201" rx="9" ry="2.4" fill="#88a5ff"/>
-      <path d="M62 205q8 3 16 0M62 239q8 3 16 0" stroke="#b1caff" opacity=".6" fill="none"/>
-      <path d="M65 225l10-6v4l-10 6zM65 218l10-6v4l-10 6z" fill="#fff" opacity=".78"/>
-      <path d="M91 177V226" stroke="#fff" stroke-width="3.5"/>
-      <path d="M91 177V203" stroke="#465b9e" stroke-dasharray="5 4" stroke-width="3.5"/>
-    </g>
   </defs>
-  <!-- Podest i pas ochronny -->
-  <path d="M10 464v10q0 11 13 11h674q13 0 13-11v-10" fill="url(#bok)"/>
-  <path d="M107 20H613Q623 20 625 29L710 464Q712 475 700 475H20Q8 475 10 464L95 29Q97 20 107 20Z M119 41H601L671 443H49Z" fill="url(#strefa)" stroke="#8ba4ee" stroke-width="1.5" fill-rule="evenodd"/>
-  <path d="M23 476h674M107 22h506" stroke="#b4c7ff" stroke-width="2" opacity=".5"/>
-  <path d="M59 459H258M462 459H661" stroke="#d7e2ff" opacity=".36" stroke-width="1.6"/>
-  <!-- Drewno, odbicia i linie ataku -->
-  <use xlink:href="#pole" fill="url(#klepki)" opacity=".72"/>
-  <use xlink:href="#pole" fill="url(#lakier)"/>
-  <path d="M99 151H621L647 304H73Z" fill="#2949c6" opacity=".09"/>
-  <use xlink:href="#pole" stroke="#fff" stroke-width="3" fill="none"/>
-  <path d="M100 151H620M87 224H633M73 304H647" stroke="white" stroke-width="2.4" opacity=".8" fill="none"/>
-  <path d="M75 151h25m520 0h25M49 304h24m574 0h24" stroke="white" stroke-width="2.4" stroke-dasharray="5 3" fill="none"/>
-  <!-- Siatka z taśmami, naciągami, antenkami i cieniem na parkiecie -->
-  <path d="M90 244Q360 250 630 244L636 253Q360 259 84 253Z" fill="url(#oczka)" opacity=".16"/>
-  <path d="M85 254Q360 260 635 254" stroke="#152661" stroke-width="4" opacity=".12" fill="none"/>
-  <path d="M91 203Q360 208 629 203V227Q360 233 91 227Z" fill="white" opacity=".2"/>
-  <path d="M91 203Q360 208 629 203V227Q360 233 91 227Z" fill="url(#oczka)" opacity=".8"/>
-  <path d="M91 204Q360 209 629 204" fill="none" stroke="#1b2451" stroke-width="8" opacity=".33"/>
-  <path d="M91 203Q360 208 629 203" fill="none" stroke="white" stroke-width="6"/>
-  <path d="M91 227Q360 233 629 227" fill="none" stroke="#fff" stroke-width="2.5"/>
-  <use xlink:href="#maszt"/><use xlink:href="#maszt" transform="translate(720) scale(-1 1)"/>
+  <g stroke="#829bdf" stroke-width="1.5">
+    <path d="M76 12H644Q654 12 655 22L702 478Q703 488 693 488H27Q17 488 18 478L65 22Q66 12 76 12Z" fill="url(#pole)" stroke-opacity=".56"/>
+    <path d="M54 124H666M28 376H692" stroke-opacity=".35"/>
+  </g>
+  <path d="M24 240Q360 246 696 240V260Q360 266 24 260Z" fill="url(#oczka)" stroke="#8195d2" stroke-opacity=".6"/>
+  <path d="M24 240Q360 246 696 240" fill="none" stroke="#6b80c7" stroke-width="2.6"/>
+  <path d="M24 234V267M696 234V267" stroke="#657bc3" stroke-width="5" stroke-linecap="round"/>
 </svg>

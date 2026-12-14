@@ -631,141 +631,90 @@
 .vm .rpi.on .rpl{color:var(--ink)}
 .vm .rpi svg{color:var(--ink)}
 
-/* Bilet zawodnika. Rzędy leżą po obu stronach siatki w parkiet.svg (720 × 500).
-   Kolory nawierzchni i podpisów zmieniają się wraz z motywem całej aplikacji. */
+/* Bilet zawodnika. Środki rzędów wypadają pomiędzy liniami w parkiet.svg. */
 .vm .bo-sklad {
-  --bo-tyl: #d7e3ff; --bo-przod: #b6cbf7; --bo-obrys: #546da6;
-  --bo-zielony: #65d8ac; --bo-etykieta: #106348; --bo-lawka: 1;
+  --bo-obrys: #869bdc; --bo-tkanina: var(--sf); --bo-numer: #29499c; --bo-ja: #077052;
   flex: 1 1 480px; container: sklad / inline-size; min-width: 0; margin: 0;
   display: flex; flex-direction: column; justify-content: center; align-items: center;
-  padding: 26px 32px 22px 12px; gap: 14px;
+  padding: 28px 32px 28px 12px; gap: 14px;
 }
 [data-motyw="dark"] .vm .bo-sklad {
-  --bo-tyl: #304892; --bo-przod: #203471; --bo-obrys: #b4c6ff;
-  --bo-etykieta: #13533f; --bo-lawka: .72;
+  --bo-obrys: #879eeb; --bo-tkanina: #253971; --bo-numer: #edf2ff; --bo-ja: #72edc2;
 }
 .vm .bo-sklad > :is(.bo-zespol, .rlist, .h3) { width: min(100%, 720px); }
 .vm .bo-sklad .rlist { grid-auto-flow: row; grid-template-rows: none !important; }
 .vm .bo-sklad .trw.hd { grid-column: 1 / -1; }
 .vm .bo-zespol { position: relative; isolation: isolate; }
-.vm .bo-scena { position: relative; height: clamp(382px, 66cqi, 474px); }
-.vm .bo-parkiet {
-  position: absolute; inset: 0; z-index: -1; pointer-events: none;
-  filter: drop-shadow(0 8px 7px color-mix(in srgb, var(--drop) 68%, transparent));
-}
-.vm .bo-parkiet::before, .vm .bo-parkiet::after, .vm .bo-scena::before {
-  content: ""; position: absolute; inset: 0; pointer-events: none;
-}
-.vm .bo-parkiet::before, .vm .bo-scena::before {
-  clip-path: polygon(16.4% 8%, 83.6% 8%, 93.3% 88.8%, 6.7% 88.8%);
-}
-.vm .bo-parkiet::before { background: linear-gradient(168deg, var(--bo-tyl), var(--bo-przod)); }
-/* Osobny adres omija poprzednią grafikę w pamięci PWA. */
-.vm .bo-parkiet::after { background: url("/img/parkiet.svg?v=2") center / 100% 100% no-repeat; }
-.vm .bo-scena::before {
-  background: linear-gradient(115deg, transparent 43%, #ffffff29 49%, #ffffff0a 52%, transparent 58%) 0 0 / 300% 100% no-repeat;
-  animation: boOdbicie 1.65s .24s ease-in-out both;
-}
-@keyframes boOdbicie { from { background-position: 100% 0; } to { background-position: 0 0; } }
-.vm .bo-scena::after {
-  content: ""; position: absolute; right: 0; bottom: 3.5%; width: clamp(28px, 6.8cqi, 48px); aspect-ratio: 1;
-  background: url("/img/pilka-meczowa.svg") center / contain no-repeat; pointer-events: none;
-  filter: drop-shadow(0 3px 2px #081c5a59); animation: boPilka .72s .1s ease-in backwards;
-}
-@keyframes boPilka {
-  0% { opacity: 0; transform: translate(-45%,-65%) rotate(-48deg); }
-  42% { opacity: 1; transform: translateX(-24%) rotate(-25deg); animation-timing-function: ease-out; }
-  64% { transform: translate(-12%,-18%) rotate(-13deg); }
-  86% { transform: translateX(-4%) rotate(-4deg); }
-}
-.vm .bo-marka {
-  position: absolute; top: 91.8%; left: 50%; transform: translate(-50%,-50%);
-  color: #f5f8ff; font: 600 clamp(9px, 1.55cqi, 11px)/1 var(--vm-display); letter-spacing: .24em; white-space: nowrap;
+.vm .bo-scena {
+  position: relative; height: clamp(330px, 59cqi, 410px);
+  background: url("/img/parkiet.svg?v=3") center / 100% 100% no-repeat;
 }
 .vm .bo-rzad {
   position: absolute; display: grid; grid-template-columns: repeat(3,minmax(0,1fr));
-  justify-items: center; align-items: start; top: 2.2%; inset-inline: 14%;
-  --rozmiar: clamp(38px, 7.3cqi, 52px); --czas: 0ms;
+  justify-items: center; align-content: center; align-items: start; height: 22%; top: 2.5%; inset-inline: 9%;
+  --rozmiar: clamp(33px, 6cqi, 40px); --czas: 0ms;
 }
-.vm .bo-rzad:nth-child(2) { top: 21.2%; inset-inline: 11.5%; --czas: 60ms; }
-.vm .bo-rzad:nth-child(3) { top: 48.5%; inset-inline: 9%; --rozmiar: clamp(42px, 8cqi, 57px); --czas: 120ms; }
-.vm .bo-rzad:nth-child(4) { top: 68.5%; inset-inline: 6%; --rozmiar: clamp(44px, 8.4cqi, 60px); --czas: 180ms; }
+.vm .bo-rzad:nth-child(2) { top: 25.5%; inset-inline: 7.5%; --czas: 50ms; }
+.vm .bo-rzad:nth-child(3) { top: 52.5%; inset-inline: 6%; --czas: 100ms; }
+.vm .bo-rzad:nth-child(4) { top: 75.5%; inset-inline: 4.5%; --czas: 150ms; }
 .vm .bo-miejsce {
-  display: flex; flex-direction: column; align-items: center; width: fit-content; min-width: 48px;
-  max-width: calc(100% - 6px); border-radius: 9px; gap: 2px; transform-origin: center top; -webkit-tap-highlight-color: transparent;
-  animation: boLadowanie .44s var(--czas, 0ms) cubic-bezier(.22,.6,.35,1) backwards;
+  display: flex; flex-direction: column; align-items: center; width: fit-content; min-width: 48px; min-height: 44px;
+  max-width: calc(100% - 6px); border-radius: 8px; gap: 4px; transform-origin: center top; -webkit-tap-highlight-color: transparent;
+  animation: boLadowanie .36s var(--czas, 0ms) ease-out backwards;
 }
-.vm .bo-rzad .bo-miejsce:nth-child(2) { animation-delay: calc(var(--czas) + 20ms); }
-.vm .bo-rzad .bo-miejsce:nth-child(3) { animation-delay: calc(var(--czas) + 40ms); }
-@keyframes boLadowanie {
-  0% { opacity: 0; transform: translateY(-12px) scale(.93); }
-  70% { opacity: 1; transform: translateY(2px); }
-}
+@keyframes boLadowanie { from { opacity: 0; transform: translateY(5px); } }
 .vm .bo-miejsce:disabled { opacity: 1; cursor: default; }
 .vm .bo-koszulka {
-  display: block; color: white; width: var(--rozmiar, 106px); height: auto; overflow: visible;
-  filter: drop-shadow(0 2px 2px #101e5633); transition: transform .24s ease;
+  display: block; color: var(--bo-obrys); width: var(--rozmiar, 84px); height: auto; overflow: visible;
+  transition: transform .22s ease;
 }
-.vm .bo-rezerwowy { color: #d4c3ff; }
-.vm .bo-ja .bo-koszulka { color: var(--bo-zielony); }
+.vm .bo-rezerwowy { color: var(--res); --bo-tkanina: var(--ressf); --bo-numer: var(--restx); }
+.vm .bo-ja .bo-koszulka {
+  color: var(--bo-ja); --bo-tkanina: color-mix(in srgb, var(--bo-ja) 14%, var(--sf)); --bo-numer: var(--bo-ja);
+}
 .vm .bo-ty {
-  position: absolute; left: calc(50% + var(--rozmiar) * .28); top: 0;
-  padding: 2px 6px; border-radius: 10px; font-size: 11px; font-weight: 600; line-height: 1.2;
-  background: var(--bo-etykieta); color: #fff; box-shadow: 0 0 0 1px #b0f6da;
+  position: absolute; left: calc(50% + var(--rozmiar) * .52); top: 0;
+  color: var(--bo-ja); font-size: 11px; font-weight: 500; line-height: 1.2;
 }
 .vm .bo-podpis {
-  max-width: 100%; display: flex; align-items: center; gap: 3px; padding: 4px 9px;
-  color: var(--tx); background: var(--sf); border-radius: 7px;
-  box-shadow: 0 1px 3px #14255921;
-  font-size: clamp(12px, 2cqi, 14px); font-weight: 500; line-height: 1.2; letter-spacing: -.01em;
-  transition: background-color .18s, box-shadow .18s;
+  max-width: 100%; display: flex; align-items: center; gap: 3px;
+  color: color-mix(in srgb, var(--tx) 76%, var(--tx2));
+  font-size: clamp(12px, 2cqi, 14px); font-weight: 400; line-height: 1.2; letter-spacing: -.01em;
+  transition: color .18s;
 }
-.vm .bo-miejsce:has(.bo-nazwisko) { gap: 1px; }
-.vm .bo-miejsce .bo-podpis:has(.bo-nazwisko) { padding: 2px 5px; font-size: clamp(11.5px, 1.8cqi, 13px); }
-.vm .bo-nazwisko { display: flex; flex-wrap: wrap; justify-content: center; min-width: 0; line-height: 1.06; }
+.vm .bo-nazwisko { display: flex; flex-wrap: wrap; justify-content: center; min-width: 0; line-height: 1.1; }
 .vm .bo-nazwisko > span { max-width: 100%; }
-.vm .bo-ja .bo-podpis { background: var(--bo-etykieta); color: #fff; font-weight: 600; }
-.vm .bo-miejsce.bo-ja .bo-material { transform-origin: center; animation: boZapis .45s ease-out; }
+.vm .bo-ja .bo-podpis { color: var(--bo-ja); font-weight: 500; }
+.vm .bo-miejsce.bo-ja .bo-material { transform-origin: center; animation: boZapis .4s ease-out; }
 @keyframes boZapis {
-  0% { opacity: .3; transform: scale(.74); }
-  60% { opacity: 1; transform: scale(1.12); }
+  0% { opacity: .3; transform: scale(.8); }
+  60% { transform: scale(1.08); }
 }
-.vm .bo-wolne .bo-koszulka {
-  color: color-mix(in srgb, var(--sf) 34%, transparent); --bo-numer: var(--tx2); filter: none;
-}
-.vm .bo-wolne .bo-podpis { color: var(--tx2); background: color-mix(in srgb, var(--sf) 78%, transparent); box-shadow: none; }
-.vm .bo-miejsce:focus-visible { outline: 3px solid #142458; box-shadow: 0 0 0 3px white; }
+.vm .bo-wolne .bo-koszulka { --bo-tkanina: transparent; --bo-numer: var(--tx2); }
+.vm .bo-wolne .bo-podpis { color: var(--tx2); }
+.vm .bo-miejsce:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .vm .bo-miejsce:nth-child(3) { --obrot: 12deg; }
-  .vm .bo-miejsce:enabled:hover .bo-koszulka { transform: perspective(350px) translate3d(0,-4px,32px) rotateY(var(--obrot, -12deg)); }
-  .vm .bo-miejsce:enabled:hover .bo-podpis { box-shadow: 0 0 0 2px var(--ink), 0 3px 8px #2c23552e; }
+  .vm .bo-miejsce:enabled:hover .bo-koszulka { transform: translateY(-3px) scale(1.06); }
+  .vm .bo-miejsce:enabled:hover .bo-podpis { color: var(--ink); }
 }
 .vm .bo-miejsce:enabled:active .bo-koszulka { transform: scale(.96); }
 
-/* Rezerwa nie ma limitu. Każdy kolejny rząd otrzymuje własne siedzisko. */
+/* Gdy nikt nie czeka, pod boiskiem pozostaje tylko licznik rezerwowych. */
+.vm .bo-rezerwa {
+  display: flex; align-items: center; justify-content: center; gap: 14px; margin: 10px auto 0;
+  font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: .12em; color: var(--tx3);
+}
+.vm .bo-rezerwa::before, .vm .bo-rezerwa::after {
+  content: ""; height: 1px; width: 15%; background: var(--ln);
+}
 .vm .bo-lawka {
-  --rzad: clamp(74px, 12cqi, 86px); --rozmiar: clamp(39px, 6.7cqi, 48px);
-  position: relative; display: flex; flex-wrap: wrap; justify-content: center; align-items: center;
-  width: min(88%, 580px); margin: 8px auto 0; list-style: none; padding: 0 3%;
+  --rozmiar: clamp(31px, 5cqi, 35px);
+  display: flex; flex-wrap: wrap; justify-content: center; row-gap: 12px;
+  width: min(100%, 540px); margin: 10px auto 0; list-style: none; padding: 0;
 }
-.vm .bo-lawka::before {
-  content: ""; position: absolute; inset: 0; pointer-events: none;
-  background: url("/img/lawka.svg") center top / 100% var(--rzad) repeat-y;
-  filter: brightness(var(--bo-lawka));
-}
-.vm .bo-lawka li {
-  height: var(--rzad); flex: 0 0 25%; min-width: 0;
-  display: flex; justify-content: center; align-items: flex-start;
-}
+.vm .bo-lawka li { flex: 0 0 25%; min-width: 0; display: flex; justify-content: center; }
 .vm .bo-lawka .bo-miejsce { gap: 3px; }
 .vm .bo-lawka .bo-podpis { font-size: clamp(12px, 1.9cqi, 13px); }
-.vm .bo-lawka .bo-miejsce:not(.bo-ja) .bo-podpis { color: var(--restx); background: color-mix(in srgb, var(--res) 12%, var(--sf)); }
-.vm .bo-pusta {
-  height: var(--rzad); padding-bottom: calc(var(--rzad) * .36); isolation: isolate;
-  color: #354c88; font-size: 12px; font-weight: 600; letter-spacing: .04em;
-}
-.vm .bo-pusta::before { z-index: -1; }
-[data-motyw="dark"] .vm .bo-pusta { color: #10193a; }
 .vm .bo-okno {
   position: fixed; inset: 0; width: min(360px, calc(100% - 32px)); padding: 0; margin: auto;
   border: 1px solid var(--ln); background: var(--sf); color: var(--tx); border-radius: 22px; box-shadow: 0 20px 60px var(--drop);
@@ -778,18 +727,9 @@
 .vm .bo-okno p { color: var(--tx2); margin: 8px 0 0; font-size: 15px; }
 .vm .bo-okno .tgl { width: 100%; min-width: 0; margin-top: 20px; }
 
-@container sklad (max-width: 540px) {
-  .vm .bo-rzad:first-child { inset-inline: 11%; --rozmiar: 39px; }
-  .vm .bo-rzad:nth-child(2) { inset-inline: 8%; --rozmiar: 39px; }
-  .vm .bo-rzad:nth-child(n+3) { inset-inline: 5%; --rozmiar: 44px; }
-  .vm .bo-podpis { padding: 3px 5px; }
-  .vm .bo-lawka { width: 100%; padding-inline: 2%; }
+@container sklad (max-width: 460px) {
+  .vm .bo-miejsce { max-width: calc(100% - 4px); }
   .vm .bo-lawka li { flex-basis: 33.333%; }
-}
-@container sklad (max-width: 370px) {
-  .vm .bo-rzad:first-child { inset-inline: 7%; }
-  .vm .bo-rzad:nth-child(2) { inset-inline: 4%; }
-  .vm .bo-rzad:nth-child(n+3) { inset-inline: 1%; }
 }
 .vm .tk-info { margin: 0; font-size: 14px; display: flex; align-items: center; gap: 8px; }
 @media (max-width: 1021px) {
