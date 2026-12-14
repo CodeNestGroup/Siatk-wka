@@ -674,8 +674,16 @@
   display: block; color: var(--bo-obrys); width: var(--rozmiar, 84px); height: auto; overflow: visible;
   filter: drop-shadow(0 2px 1.5px var(--bo-cien)); transition: transform .24s ease;
 }
-.vm .bo-rezerwowy { color: #8062cc; --bo-tkanina: #eee7ff; --bo-numer: #523a99; }
-.vm .bo-ja .bo-koszulka { color: #118265; --bo-tkanina: #73ebc2; --bo-numer: #074e3f; }
+.vm .bo-rezerwowy { color: var(--resd); --bo-tkanina: var(--ressf); --bo-numer: var(--restx); }
+.vm .bo-ja .bo-koszulka {
+  color: var(--ok); --bo-tkanina: color-mix(in srgb, var(--ok) 38%, var(--sf)); --bo-numer: var(--tx);
+}
+.vm .bo-ja .bo-rezerwowy { color: var(--resd); }
+.vm .trw .bo-mvp {
+  --rozmiar: 36px; --bo-tkanina: var(--well); --bo-numer: var(--wellfg); --bo-cien: var(--drop);
+  color: var(--wait); flex: none;
+}
+[data-motyw="dark"] .vm .trw .bo-mvp { --bo-tkanina: var(--ink); --bo-numer: var(--onink); }
 .vm .bo-ty {
   position: absolute; left: calc(50% + var(--rozmiar) * .5); top: 0;
   color: var(--bo-ja); font-size: 11px; font-weight: 550; line-height: 1.2;

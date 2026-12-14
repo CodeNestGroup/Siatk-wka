@@ -179,7 +179,7 @@ const Parkiet = memo(function Parkiet({ sklad, rezerwa, podpisy, wzor, moznaZapi
         aria-label={`${naLawce ? "Rezerwa" : "Miejsce"} ${numer}. ${opis}`}
         onClick={() => onPokaz(i)}
       >
-        <Koszulka wzor={wzor} numer={numer} wolna={!z} />
+        <Koszulka key={z?.id ?? "wolne"} wzor={wzor} numer={numer} wolna={!z} />
         {z?.ja && <span className="bo-ty">Ty</span>}
         <span className="bo-podpis">
           {z ? (
@@ -263,6 +263,7 @@ function OknoMiejsca({ mecz, wzor, wybrane, onZapis, onZamknij }: OknoMiejscaPro
  * obok nazwiska znaczek „Opłacone” / „Niezapłacone”; `mvp` — id lidera głosowania (podpis „MVP meczu”). Używana w karcie pulpitu i w szczegółach meczu.
  */
 export function ListaSkladu({ mecz, etykieta, podpisy, platnosci = false, mvp = null }: { mecz: MeczPulpitu; etykieta: string; podpisy?: Podpisy; platnosci?: boolean; mvp?: string | null }) {
+  const wzor = useId()
   const wiersze: { klucz: string; n: string; z: ZawodnikWSkladzie | null; cls: string; jc: string; naglowek?: string; rez?: boolean }[] = []
   for (let k = 0; k < mecz.pojemnosc; k++) {
     const z = mecz.sklad[k] ?? null
@@ -273,6 +274,7 @@ export function ListaSkladu({ mecz, etykieta, podpisy, platnosci = false, mvp = 
 
   return (
     <div className="rlist" role="list" aria-label={etykieta} style={{ gridTemplateRows: `repeat(${Math.max(8, Math.ceil(wiersze.length / 2))},44px)` }}>
+      {mvp && <WzorKoszulki id={wzor} />}
       {wiersze.map((w) =>
         w.naglowek ? (
           <div key={w.klucz} role="presentation" aria-hidden="true" className="trw hd">
@@ -286,7 +288,11 @@ export function ListaSkladu({ mecz, etykieta, podpisy, platnosci = false, mvp = 
               <span className="trn">Wolne miejsce</span>
             ) : (
               <>
-                <span className="av sm"><span className="avi">{inicjaly(w.z.nazwa)}</span></span>
+                {mvp === w.z.id && !w.rez ? (
+                  <Koszulka wzor={wzor} numer={Number(w.n)} mvp />
+                ) : (
+                  <span className="av sm"><span className="avi">{inicjaly(w.z.nazwa)}</span></span>
+                )}
                 <span className="trn"><b title={podpisy && w.z.nazwa}>{podpisy?.get(w.z.id) ?? w.z.nazwa}</b>{w.z.ja ? <small>{mvp === w.z.id && !w.rez ? "Ty · MVP meczu" : "Ty"}</small> : mvp === w.z.id && !w.rez ? <small>MVP meczu</small> : null}</span>
                 {platnosci && !w.rez ? (
                   w.z.zaplacone
