@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 560 88" preserveAspectRatio="none">
+  <!-- Ławka rezerwowych pod boiskiem. Każdy kolejny rząd koszulek ma własne siedzisko. -->
+  <defs>
+    <linearGradient id="siedzisko" x2="0" y2="1">
+      <stop stop-color="#8298dd"/><stop offset=".44" stop-color="#b6c8ff"/>
+      <stop offset="1" stop-color="#9eb4f4"/>
+    </linearGradient>
+    <linearGradient id="oparcie" x2="0" y2="1">
+      <stop stop-color="#dde6ff"/><stop offset="1" stop-color="#b1c2f0"/>
+    </linearGradient>
+    <linearGradient id="stelaz"><stop stop-color="#32488e"/><stop offset=".45" stop-color="#576fb5"/><stop offset="1" stop-color="#243871"/></linearGradient>
+    <radialGradient id="cien">
+      <stop stop-color="#1b2969" stop-opacity=".28"/><stop offset="1" stop-color="#112668" stop-opacity="0"/>
+    </radialGradient>
+    <g id="noga">
+      <ellipse cx="41" cy="74" rx="36" ry="6" fill="url(#cien)"/>
+      <path d="M42 20h9v39l-6 14H33l9-17Z" fill="#253b84"/>
+      <path d="M33 53h10v20H33Z" fill="url(#stelaz)"/>
+      <rect x="30" y="71" width="16" height="4" rx="2" fill="#233970"/>
+    </g>
+    <g id="sruby" fill="#758dc7">
+      <circle cx="46" cy="23" r="1.8"/><circle cx="46" cy="35" r="1.8"/>
+    </g>
+  </defs>
+  <ellipse cx="280" cy="70" rx="274" ry="11" fill="url(#cien)"/>
+  <use xlink:href="#noga"/><use xlink:href="#noga" transform="translate(560) scale(-1 1)"/>
+  <rect x="22" y="17" width="516" height="26" rx="4" fill="#647ec0"/>
+  <rect x="22" y="16" width="516" height="24" rx="4" fill="url(#oparcie)" stroke="#96abe3"/>
+  <path d="M27 18H533" stroke="white" opacity=".7"/>
+  <path d="M22 29H128M432 29H538" stroke="#748ed2" opacity=".32"/>
+  <use xlink:href="#sruby"/><use xlink:href="#sruby" transform="translate(560) scale(-1 1)"/>
+  <rect x="13" y="53" width="534" height="8" rx="3" fill="#415da3"/>
+  <path d="M23 44H537L547 54Q547 56 544 56H16Q13 56 13 54Z" fill="url(#siedzisko)" stroke="#859bd8"/>
+  <path d="M21 49H539" stroke="#677fbd" stroke-width="1.6"/>
+  <path d="M16 55H544" stroke="#dae6ff" stroke-width="1.6"/>
+</svg>
