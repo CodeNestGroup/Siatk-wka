@@ -26,7 +26,7 @@
  *   OKNO_MVP_DNI dni i tylko do oddania głosu (`glosyMvp` z page.tsx + onGlosMvp ze szczegółów).
  *   Samo głosowanie nie ma terminu (lib/mvp.ts), więc później jest dalej dostępne w szczegółach meczu.
  */
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useLayoutEffect, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { ArrowUpRight, CalendarPlus, CalendarX, Check, ChevronDown, CircleAlert, CreditCard, Info, MapPin, Star, UserMinus, UserPlus, Users, Wallet } from "lucide-react"
 import type { MeczPulpitu } from "@/lib/mecze"
@@ -326,6 +326,14 @@ function koniecMeczuMs(m: MeczPulpitu) {
 }
 
 function KartaNajblizszego({ m, teraz, dzis, trwa, ok, onPrzelacz }: { m: MeczPulpitu; teraz: number; dzis: string; trwa: boolean; ok: { rezerwa: boolean } | null; onPrzelacz: () => void }) {
+  const licznik = useRef<HTMLElement>(null)
+  const poprzedni = useRef(m)
+  useLayoutEffect(() => {
+    const stary = poprzedni.current
+    poprzedni.current = m
+    if (stary.id !== m.id || stary.sklad.length === m.sklad.length || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
+    licznik.current?.animate?.([{ transform: "scale(.8)", opacity: .5 }, { transform: "scale(1.2)" }, { transform: "none" }], { duration: 340 })
+  }, [m])
   const d = new Date(m.data + "T12:00:00")
   const dataDluga = WD[d.getDay()] + ", " + d.getDate() + " " + MONG[d.getMonth()]
   const przedrostek = m.data === dzis ? "Dziś, " : m.data === addDays(dzis, 1) ? "Jutro, " : ""
@@ -383,7 +391,7 @@ function KartaNajblizszego({ m, teraz, dzis, trwa, ok, onPrzelacz }: { m: MeczPu
           </div>
           <div>
             <dt><Users className="i" aria-hidden="true" />Zapisani</dt>
-            <dd className="num">{m.sklad.length}<span> / {m.pojemnosc}</span></dd>
+            <dd className="num"><b ref={licznik} style={{ display: "inline-block", fontWeight: "inherit" }}>{m.sklad.length}</b><span> / {m.pojemnosc}</span></dd>
           </div>
         </dl>
         <div className="tkb">

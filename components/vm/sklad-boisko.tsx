@@ -96,51 +96,91 @@ function Boisko({ mecz, podpisy, trwa, onZapis }: Props & { podpisy: Podpisy }) 
 // Ruch z ławki dopiero po otrzymaniu zmienionego składu z serwera.
 // Współrzędne liczymy od góry biletu. Po zmianie składu jego wysokość może się
 // zmienić (np. znika jeden rząd ławki), a boisko jest wyśrodkowane w pionie.
-function useAwans(sklad: ZawodnikWSkladzie[], rezerwa: ZawodnikWSkladzie[]) {
+function useRuchSkladu(sklad: ZawodnikWSkladzie[], rezerwa: ZawodnikWSkladzie[]) {
   const scena = useRef<HTMLDivElement>(null)
+  const bylPomiar = useRef(false)
+  const poprzedni = useRef(new Map<string, { x: number; y: number; szer: number; ja: boolean; kopia: SVGSVGElement }>())
   const lawka = useRef(new Map<string, { x: number; y: number }>())
 
   useLayoutEffect(() => {
     const el = scena.current
     if (!el || !el.animate || !window.ResizeObserver || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      poprzedni.current.clear()
+      bylPomiar.current = false
       lawka.current.clear()
       return
     }
 
     const bilet = el.closest(".hcard") ?? el
     const poprzednia = lawka.current
-    if (!poprzednia.size && !rezerwa.length) return
+    const stare = poprzedni.current
+    const gracze = [...sklad, ...rezerwa]
+    const miejsca = new Map<string, HTMLButtonElement>()
+    el.querySelectorAll<HTMLButtonElement>(".bo-miejsce[data-id]").forEach((przycisk) => {
+      miejsca.set(przycisk.dataset.id!, przycisk)
+    })
     const pozycja = (miejsce: Element, tlo: DOMRect) => {
       const r = miejsce.getBoundingClientRect()
       return { x: r.left + r.width / 2 - tlo.left, y: r.top - tlo.top }
     }
     const zapamietaj = () => {
       const tlo = bilet.getBoundingClientRect()
-      const miejsca = el.querySelectorAll(".bo-lawka li")
-      lawka.current = new Map(rezerwa.map((z, i) => [z.id, pozycja(miejsca[i], tlo)]))
+      const scenaRect = el.getBoundingClientRect()
+      poprzedni.current = new Map()
+      lawka.current = new Map()
+      for (const z of gracze) {
+        const przycisk = miejsca.get(z.id)
+        const svg = przycisk?.querySelector<SVGSVGElement>(".bo-koszulka")
+        if (!przycisk || !svg) continue
+        const kopia = svg.cloneNode(true) as SVGSVGElement
+        poprzedni.current.set(z.id, { ...pozycja(przycisk, scenaRect), szer: svg.clientWidth, ja: z.ja, kopia })
+        const li = przycisk.closest(".bo-lawka li")
+        if (li) lawka.current.set(z.id, pozycja(li, tlo))
+      }
     }
     zapamietaj()
 
-    const miejsca = el.querySelectorAll(".bo-rzad .bo-miejsce")
-    sklad.forEach((z, i) => {
+    // Kopia pozostaje poza układem, nawet gdy zniknął cały rząd rezerwy.
+    for (const [id, { x, y, szer, ja, kopia }] of stare) {
+      if (gracze.some((z) => z.id === id)) continue
+      const warstwa = document.createElement("div")
+      warstwa.className = "bo-wyjscie" + (ja ? " bo-ja" : "")
+      Object.assign(warstwa.style, { left: (x - szer / 2) + "px", top: y + "px", width: szer + "px" })
+      warstwa.append(kopia)
+      el.append(warstwa)
+      const ruch = warstwa.animate([{ opacity: 1 }, { opacity: 0, transform: "translateY(-16px) scale(.65)" }], { duration: 230 })
+      ruch.onfinish = ruch.oncancel = () => warstwa.remove()
+    }
+    if (stare.size || bylPomiar.current) {
+      gracze.forEach((z) => {
+        if (stare.has(z.id)) return
+        const przycisk = miejsca.get(z.id)
+        if (!przycisk) return
+        przycisk.classList.add("bo-zapis")
+        przycisk.addEventListener("animationend", () => przycisk.classList.remove("bo-zapis"), { once: true })
+      })
+    }
+    bylPomiar.current = true
+    sklad.forEach((z) => {
       const start = poprzednia.get(z.id)
-      if (!start) return
-      const cel = pozycja(miejsca[i], bilet.getBoundingClientRect())
-      miejsca[i].animate([
-        { transform: `translate(${start.x - cel.x}px, ${start.y - cel.y}px) scale(.8)`, zIndex: 5 },
-        { transform: "translateY(-5px) scale(1.05)", offset: .78, zIndex: 5 },
-        { transform: "none", zIndex: 5 },
+      const przycisk = miejsca.get(z.id)
+      if (!start || !przycisk) return
+      const cel = pozycja(przycisk, bilet.getBoundingClientRect())
+      przycisk.style.zIndex = "10"
+      const ruch = przycisk.animate([
+        { transform: `translate(${start.x - cel.x}px, ${start.y - cel.y}px) scale(.8)` },
+        { transform: "translateY(-5px) scale(1.05)", offset: .78 },
+        { transform: "none" },
       ], { duration: 540, easing: "cubic-bezier(.3,0,.2,1)" })
+      ruch.onfinish = ruch.oncancel = () => { przycisk.style.zIndex = "" }
     })
 
-    if (!rezerwa.length) return
     // Przesuwamy same przyciski, żeby pomiar listy nadal wskazywał docelowe miejsca.
-    const kolejka = el.querySelectorAll(".bo-lawka button")
-    rezerwa.forEach((z, i) => {
+    rezerwa.forEach((z) => {
       const start = poprzednia.get(z.id)
       const cel = lawka.current.get(z.id)
       if (!start || !cel || (start.x === cel.x && start.y === cel.y)) return
-      kolejka[i].animate([
+      miejsca.get(z.id)?.animate([
         { transform: `translate(${start.x - cel.x}px, ${start.y - cel.y}px)` },
         { transform: "none" },
       ], { duration: 320, easing: "ease-out" })
@@ -164,7 +204,7 @@ type ParkietProps = Pick<MeczPulpitu, "sklad" | "rezerwa"> & {
 }
 
 const Parkiet = memo(function Parkiet({ sklad, rezerwa, podpisy, wzor, moznaZapisac, onPokaz }: ParkietProps) {
-  const scena = useAwans(sklad, rezerwa)
+  const scena = useRuchSkladu(sklad, rezerwa)
 
   function miejsce(i: number) {
     const { zawodnik: z, numer } = miejsceNaBilecie(sklad, rezerwa, i)
@@ -173,13 +213,14 @@ const Parkiet = memo(function Parkiet({ sklad, rezerwa, podpisy, wzor, moznaZapi
     return (
       <button
         key={naLawce ? z.id : numer} type="button"
+        data-id={z?.id}
         className={`bo-miejsce ${!z ? "bo-wolne" : z.ja ? "bo-ja" : ""}`}
         disabled={!z && !moznaZapisac}
         aria-haspopup={z || moznaZapisac ? "dialog" : undefined}
         aria-label={`${naLawce ? "Rezerwa" : "Miejsce"} ${numer}. ${opis}`}
         onClick={() => onPokaz(i)}
       >
-        <Koszulka key={z?.id ?? "wolne"} wzor={wzor} numer={numer} wolna={!z} />
+        <Koszulka wzor={wzor} numer={numer} wolna={!z} />
         {z?.ja && <span className="bo-ty">Ty</span>}
         <span className="bo-podpis">
           {z ? (

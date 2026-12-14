@@ -640,21 +640,12 @@
 .vm .bo-parkiet {
   position: absolute; inset: 0; pointer-events: none;
   background: url("/img/parkiet.svg?v=4") center / 100% 100% no-repeat;
-  transform-origin: center bottom; animation: boWejscie .48s cubic-bezier(.22,.74,.27,1) backwards;
-}
-@keyframes boWejscie {
-  from { opacity: .35; transform: perspective(900px) rotateX(8deg) translateY(5px); }
+  transform-origin: center bottom;
 }
 .vm .bo-scena::before {
   content: ""; position: absolute; inset: 94% 2% 1.6%;
   background: var(--drop); filter: blur(6px); pointer-events: none;
 }
-.vm .bo-parkiet::after {
-  content: ""; position: absolute; inset: 0; clip-path: polygon(13.6% 5%, 86.4% 5%, 94.7% 90.6%, 5.3% 90.6%);
-  background: linear-gradient(111deg, transparent 38%, #ffffff21 49%, transparent 58%) 0 0 / 300% 100% no-repeat;
-  animation: boBlask 1.65s .2s ease-in-out both;
-}
-@keyframes boBlask { from { background-position: 100% 0; } to { background-position: 0 0; } }
 .vm .bo-rzad {
   position: absolute; display: grid; grid-template-columns: repeat(3,minmax(0,1fr));
   justify-items: center; align-content: center; align-items: start; height: 18%; top: 4.6%; inset-inline: 15%;
@@ -666,9 +657,8 @@
 .vm .bo-miejsce {
   display: flex; flex-direction: column; align-items: center; width: fit-content; min-width: 48px; min-height: 44px;
   max-width: calc(100% - 6px); border-radius: 8px; gap: 3px; transform-origin: center top; -webkit-tap-highlight-color: transparent;
-  animation: boLadowanie .38s calc(90ms + var(--czas, 0ms)) ease-out backwards;
+  position: relative;
 }
-@keyframes boLadowanie { from { opacity: 0; transform: translateY(-7px) scale(.96); } }
 .vm .bo-miejsce:disabled { opacity: 1; cursor: default; }
 .vm .bo-koszulka {
   display: block; color: var(--bo-obrys); width: var(--rozmiar, 84px); height: auto; overflow: visible;
@@ -697,10 +687,21 @@
 .vm .bo-nazwisko { display: flex; flex-wrap: wrap; justify-content: center; min-width: 0; line-height: 1.08; font-size: .96em; }
 .vm .bo-nazwisko > span { max-width: 100%; }
 .vm .bo-ja .bo-podpis { color: var(--bo-ja); font-weight: 500; }
-.vm .bo-miejsce.bo-ja .bo-material { transform-origin: center; animation: boZapis .4s ease-out; }
+.vm .bo-wyjscie { position: absolute; z-index: 6; pointer-events: none; }
+.vm .bo-wyjscie .bo-koszulka { width: 100%; }
+.vm .bo-zapis .bo-koszulka { animation: boZapis .48s ease-out; }
+.vm .bo-zapis::before {
+  content: ""; position: absolute; width: var(--rozmiar); aspect-ratio: 1;
+  background: var(--ok); border-radius: 50%; opacity: 0; animation: boWejscie .48s ease-out;
+}
+@keyframes boWejscie {
+  30% { opacity: .46; transform: scale(1.1); }
+  to { opacity: 0; transform: scale(1.8); }
+}
 @keyframes boZapis {
-  0% { opacity: .3; transform: scale(.8); }
-  60% { transform: scale(1.08); }
+  from { opacity: 0; transform: translateY(-20px) scale(.8); }
+  55% { transform: translateY(2px) scale(1.06,.94); }
+  78% { transform: translateY(-3px); }
 }
 .vm .bo-wolne .bo-koszulka {
   color: color-mix(in srgb, var(--bo-wolne) 70%, transparent);
