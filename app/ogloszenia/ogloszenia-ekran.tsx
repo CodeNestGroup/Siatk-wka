@@ -26,8 +26,9 @@ import { useRouter } from "next/navigation"
 import { ChevronRight, Pencil, Pin, Send, Trash2 } from "lucide-react"
 import type { Komentarz, KodKategorii, Ogloszenia, Ogloszenie } from "@/lib/ogloszenia"
 import type { MeczPulpitu } from "@/lib/mecze"
-import { Awatar, PrzyciskGlowny, useToast } from "@/components/vm/ui"
-import { MONG, WD, fmtD, godziny, zl } from "@/components/vm/mecz-format"
+import { useMeczeZWypisami } from "@/components/vm/use-mecze-z-wypisami"
+import { Awatar, PrzyciskGlowny, TrescZapisano, useToast } from "@/components/vm/ui"
+import { stanZapisu, MONG, WD, fmtD, godziny, zl } from "@/components/vm/mecz-format"
 
 const KOLOR: Record<KodKategorii, string> = { imp: "#EF4444", gen: "var(--ink)", cancel: "#8F99C6", inv: "#F59E0B" }
 const ETYKIETA_FILTRA: Partial<Record<KodKategorii, string>> = { imp: "Ważne", cancel: "Odwołane", inv: "Zaproszenia" }
@@ -126,7 +127,8 @@ export function OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera, a
   const router = useRouter()
   const rokTeraz = wWarszawie(terazSerwera).r
   const [ogloszenia, setOgloszenia] = useState(poczatkowe.ogloszenia)
-  const [mecze, setMecze] = useState(poczatkowe.mecze)
+  const [roznica, setRoznica] = useState(() => Date.parse(terazSerwera) - Date.now())
+  const [mecze, setMecze] = useMeczeZWypisami(poczatkowe.mecze, roznica)
   const [kat, setKat] = useState<number | "all">("all")
   const [filtrOtwarty, setFiltrOtwarty] = useState(false)
   const [wybrane, setWybrane] = useState<string | null>(poczatkowoWybrane)
@@ -138,6 +140,12 @@ export function OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera, a
   const [szkicEdycji, setSzkicEdycji] = useState("")
   const [doUsuniecia, setDoUsuniecia] = useState<string | null>(null)
   const [trwaZapis, setTrwaZapis] = useState(false)
+  // Ptaszek „Zapisano” na klikniętym przycisku przez chwilę po udanym zapisie (nie przy wypisie/cofaniu).
+  const [zapisano, setZapisano] = useState<{ id: string; rezerwa: boolean } | null>(null)
+  function pokazZapisano(id: string, rezerwa: boolean) {
+    setZapisano({ id, rezerwa })
+    window.setTimeout(() => setZapisano((z) => (z?.id === id ? null : z)), 1800)
+  }
   const szczegoly = useRef<HTMLElement>(null)
 
   // ── Filtr kategorii ──
@@ -253,7 +261,7 @@ export function OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera, a
     setTrwaZapis(true)
     try {
       const r = await fetch(`/api/mecze/${m.id}/zapis`, { method: wypis ? "DELETE" : "POST" })
-      const dane = (await r.json().catch(() => null)) as { blad?: string; mecze?: MeczPulpitu[]; wynik?: { miejsce?: "sklad" | "rezerwa"; zDepozytu?: boolean; zwrot?: boolean } } | null
+      const dane = (await r.json().catch(() => null)) as { blad?: string; mecze?: MeczPulpitu[]; teraz?: string; wynik?: { miejsce?: "sklad" | "rezerwa"; zDepozytu?: boolean; zwrot?: boolean } } | null
       if (!r.ok || !dane?.mecze) {
         toast("err", dane?.blad ?? "Nie udało się zapisać zmiany. Spróbuj ponownie.")
         if (r.status === 401) window.location.assign("/logowanie?dalej=/ogloszenia")
@@ -262,14 +270,16 @@ export function OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera, a
       const powiazane = new Set(mecze.map((x) => x.id))
       const swieze = dane.mecze.filter((x) => powiazane.has(x.id))
       setMecze(swieze)
+      if (dane.teraz) setRoznica(Date.parse(dane.teraz) - Date.now())
       if (cofanie) return
+      if (!wypis) pokazZapisano(m.id, dane.wynik?.miejsce === "rezerwa")
       const po = swieze.find((x) => x.id === m.id)
       const kiedy = fmtD(m.data)
       let tekst: string
       if (wypis) tekst = `Wypisanie z meczu ${kiedy} zostało zarejestrowane.` + (dane.wynik?.zwrot ? " Składka wróciła do depozytu." : "")
       else if (dane.wynik?.miejsce === "rezerwa") tekst = `Jesteś na rezerwie R${(po?.rezerwa.findIndex((z) => z.ja) ?? -1) + 1} meczu ${kiedy}.`
       else tekst = `Zapis na mecz ${kiedy} został przyjęty.` + (dane.wynik?.zDepozytu ? " Składkę pokrył depozyt." : "")
-      toast("ok", tekst, po ? { cofnij: () => void przelacz(po, true) } : undefined)
+      toast("ok", tekst, po && !stanZapisu(po).blokada ? { cofnij: () => void przelacz(po, true) } : undefined)
     } catch {
       toast("err", "Brak połączenia z serwerem. Sprawdź internet i spróbuj ponownie.")
     } finally {
@@ -279,6 +289,7 @@ export function OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera, a
 
   const mecz = pokazane?.idMeczu ? mecze.find((m) => m.id === pokazane.idMeczu) : undefined
   const zapisy = otwartyDoZapisu(mecz) ? mecz : null
+  const przyciskZapisu = zapisy ? stanZapisu(zapisy) : null
   const akapity = pokazane ? pokazane.tresc.split(/\n+/).map((x) => x.trim()).filter(Boolean) : []
   const anim = klucz % 2 ? "oa" : "ob"
   const pinKlasa = klucz % 2 ? "pa" : "pb"
@@ -373,8 +384,8 @@ export function OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera, a
                   </span>
                 </div>
                 <div className="hact">
-                  <button type="button" className={`tgl ${zapisy.moj ? "tgl-out" : "tgl-in"}`} onClick={() => void przelacz(zapisy)} disabled={trwaZapis} aria-live="polite">
-                    <span>{zapisy.moj ? "Wypisz się" : zapisy.sklad.length >= zapisy.pojemnosc ? "Zapisz się na rezerwę" : "Zapisz się"}</span>
+                  <button type="button" className={`tgl ${zapisano?.id === zapisy.id ? "tgl-ok" : zapisy.moj ? "tgl-out" : "tgl-in"}`} onClick={() => void przelacz(zapisy)} disabled={trwaZapis || zapisano?.id === zapisy.id || przyciskZapisu?.blokada} aria-live="polite">
+                    {zapisano?.id === zapisy.id ? <TrescZapisano rezerwa={zapisano.rezerwa} /> : <span>{przyciskZapisu?.tekst}</span>}
                   </button>
                   <button type="button" className="lk" onClick={() => router.push(`/pulpit?mecz=${zapisy.id}`)}>Pokaż listę zapisanych</button>
                 </div>
