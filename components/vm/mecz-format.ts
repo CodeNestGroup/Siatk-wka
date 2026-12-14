@@ -4,12 +4,21 @@
  * Co to jest: polskie nazwy dni i miesięcy (z prototypu), daty RRRR-MM-DD liczone bez stref
  * (południe, żeby zmiana czasu nie przesuwała dnia), tytuł „Mecz piątkowy”, link do map,
  * kwoty w zł, dodawanie do kalendarza (Apple / Google) i treść wiadomości ze składem do WhatsAppa.
- * Eksportuje: MON, MONG, WD, WDS, ADJ, pad2, dzienTyg, addDays, addM, fmtD, dzisWarszawa,
+ * Eksportuje: GODZ_WYPISU, koniecWypisu, MON, MONG, WD, WDS, ADJ, pad2, dzienTyg, addDays, addM, fmtD, dzisWarszawa,
  * tytulMeczu, godziny, krotkieMiejsce, mapy, zl, doKalendarza, tekstSkladu.
  * Używany przez: app/pulpit/pulpit-ekran.tsx, components/vm/szczegoly-meczu.tsx.
  * Uwagi: doKalendarza działa tylko w przeglądarce (czyta navigator.userAgent).
  */
 import type { MeczPulpitu } from "@/lib/mecze"
+
+/** Wypis zamyka się tyle godzin przed meczem (zapis — do rozpoczęcia). Serwer musi pilnować tego samego. */
+export const GODZ_WYPISU = 3
+
+/** Godzina końca wypisów, np. „17:00” (Europe/Warsaw — jak godziny meczu). */
+export function koniecWypisu(poczatekIso: string) {
+  return new Date(new Date(poczatekIso).getTime() - GODZ_WYPISU * 3600000)
+    .toLocaleTimeString("pl-PL", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Warsaw" })
+}
 
 export const MON = ["sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru"]
 export const MONG = ["stycznia", "lutego", "marca", "kwietnia", "maja", "czerwca", "lipca", "sierpnia", "września", "października", "listopada", "grudnia"]

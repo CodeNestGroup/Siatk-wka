@@ -26,7 +26,7 @@ import { useRouter } from "next/navigation"
 import { ChevronRight, Pencil, Pin, Send, Trash2 } from "lucide-react"
 import type { Komentarz, KodKategorii, Ogloszenia, Ogloszenie } from "@/lib/ogloszenia"
 import type { MeczPulpitu } from "@/lib/mecze"
-import { Awatar, PrzyciskGlowny, useToast } from "@/components/vm/ui"
+import { Awatar, PrzyciskGlowny, TrescZapisano, useToast } from "@/components/vm/ui"
 import { MONG, WD, fmtD, godziny, zl } from "@/components/vm/mecz-format"
 
 const KOLOR: Record<KodKategorii, string> = { imp: "#EF4444", gen: "var(--ink)", cancel: "#8F99C6", inv: "#F59E0B" }
@@ -138,6 +138,12 @@ export function OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera, a
   const [szkicEdycji, setSzkicEdycji] = useState("")
   const [doUsuniecia, setDoUsuniecia] = useState<string | null>(null)
   const [trwaZapis, setTrwaZapis] = useState(false)
+  // Ptaszek „Zapisano” na klikniętym przycisku przez chwilę po udanym zapisie (nie przy wypisie/cofaniu).
+  const [zapisano, setZapisano] = useState<{ id: string; rezerwa: boolean } | null>(null)
+  function pokazZapisano(id: string, rezerwa: boolean) {
+    setZapisano({ id, rezerwa })
+    window.setTimeout(() => setZapisano((z) => (z?.id === id ? null : z)), 1800)
+  }
   const szczegoly = useRef<HTMLElement>(null)
 
   // ── Filtr kategorii ──
@@ -263,6 +269,7 @@ export function OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera, a
       const swieze = dane.mecze.filter((x) => powiazane.has(x.id))
       setMecze(swieze)
       if (cofanie) return
+      if (!wypis) pokazZapisano(m.id, dane.wynik?.miejsce === "rezerwa")
       const po = swieze.find((x) => x.id === m.id)
       const kiedy = fmtD(m.data)
       let tekst: string
@@ -373,8 +380,8 @@ export function OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera, a
                   </span>
                 </div>
                 <div className="hact">
-                  <button type="button" className={`tgl ${zapisy.moj ? "tgl-out" : "tgl-in"}`} onClick={() => void przelacz(zapisy)} disabled={trwaZapis} aria-live="polite">
-                    <span>{zapisy.moj ? "Wypisz się" : zapisy.sklad.length >= zapisy.pojemnosc ? "Zapisz się na rezerwę" : "Zapisz się"}</span>
+                  <button type="button" className={`tgl ${zapisano?.id === zapisy.id ? "tgl-ok" : zapisy.moj ? "tgl-out" : "tgl-in"}`} onClick={() => void przelacz(zapisy)} disabled={trwaZapis || zapisano?.id === zapisy.id} aria-live="polite">
+                    {zapisano?.id === zapisy.id ? <TrescZapisano rezerwa={zapisano.rezerwa} /> : <span>{zapisy.moj ? "Wypisz się" : zapisy.sklad.length >= zapisy.pojemnosc ? "Zapisz się na rezerwę" : "Zapisz się"}</span>}
                   </button>
                   <button type="button" className="lk" onClick={() => router.push(`/pulpit?mecz=${zapisy.id}`)}>Pokaż listę zapisanych</button>
                 </div>

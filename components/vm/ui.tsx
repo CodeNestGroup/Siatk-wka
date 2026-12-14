@@ -6,7 +6,7 @@
  * Co to jest: komponenty React dla elementów, które mają więcej niż samą klasę CSS
  * (zachowanie, dostępność, powtarzalny układ). Proste elementy — karta, przycisk drugorzędny,
  * chip, odznaka statusu — to po prostu klasy z app/nowy-wyglad.css (`card`, `b2`, `chip`, `bd bd-in`…).
- * Eksportuje: Awatar, PrzyciskGlowny, Przelacznik, Segmenty, Okno, ToastProvider, useToast,
+ * Eksportuje: TrescZapisano, Awatar, PrzyciskGlowny, Przelacznik, Segmenty, Okno, ToastProvider, useToast,
  * useBlokadaPrzewijania.
  * Używany przez: components/vm/app-shell.tsx, nowe ekrany.
  * Uwagi: komponenty działają tylko wewnątrz elementu z klasą `vm` (daje go AppShell), bo tam
@@ -14,8 +14,16 @@
  * tak jak okna w prototypie.
  */
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react"
-import { ArrowRight, CircleCheck, Info, X, type LucideIcon } from "lucide-react"
+import { ArrowRight, Check, CircleCheck, Info, X, type LucideIcon } from "lucide-react"
 import { inicjaly } from "./use-sesja"
+
+/**
+ * Treść przycisku zapisu tuż po udanym zapisie: zielony, rysowany ptaszek (.tgl-ok w nowy-wyglad.css).
+ * Potwierdzenie ma być na przycisku, który ktoś właśnie kliknął — sam dymek na dole łatwo przeoczyć.
+ */
+export function TrescZapisano({ rezerwa }: { rezerwa: boolean }) {
+  return <><Check className="i i18 tgl-chk" strokeWidth={3} aria-hidden="true" /><span>{rezerwa ? "Na rezerwie" : "Zapisano"}</span></>
+}
 
 // ───────── Blokada przewijania strony pod oknem/nakładką ─────────
 

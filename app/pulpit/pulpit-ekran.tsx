@@ -33,8 +33,8 @@ import type { MeczPulpitu } from "@/lib/mecze"
 import { SkladBoisko } from "@/components/vm/sklad-boisko"
 import { SzczegolyMeczu } from "@/components/vm/szczegoly-meczu"
 import { OknoNieobecnosci, plural } from "@/components/vm/okno-nieobecnosci"
-import { useToast } from "@/components/vm/ui"
-import { MON, MONG, WD, WDS, addDays, addM, dzienTyg, dzisWarszawa, fmtD, godziny, krotkieMiejsce, mapy, pad2, doKalendarza, tytulMeczu, zl } from "@/components/vm/mecz-format"
+import { TrescZapisano, useToast } from "@/components/vm/ui"
+import { koniecWypisu, GODZ_WYPISU, MON, MONG, WD, WDS, addDays, addM, dzienTyg, dzisWarszawa, fmtD, godziny, krotkieMiejsce, mapy, pad2, doKalendarza, tytulMeczu, zl } from "@/components/vm/mecz-format"
 
 type Zakres = { id: "week" | "month" | "quarter" | "year"; n: string; s: string; d?: number; m?: number }
 const ZAKRESY: Zakres[] = [
@@ -52,6 +52,12 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
   const [roznica, setRoznica] = useState(() => new Date(terazSerwera).getTime() - Date.now())
   const [teraz, setTeraz] = useState(() => Date.now() + roznica)
   const [trwa, setTrwa] = useState<string | null>(null)
+  // Ptaszek „Zapisano” na klikniętym przycisku przez chwilę po udanym zapisie (nie przy wypisie/cofaniu).
+  const [zapisano, setZapisano] = useState<{ id: string; rezerwa: boolean } | null>(null)
+  function pokazZapisano(id: string, rezerwa: boolean) {
+    setZapisano({ id, rezerwa })
+    window.setTimeout(() => setZapisano((z) => (z?.id === id ? null : z)), 1800)
+  }
   const [rodzaj, setRodzaj] = useState<Rodzaj>("next")
   const [zakres, setZakres] = useState<Zakres["id"]>("month")
   const [zakresOtwarty, setZakresOtwarty] = useState(false)
@@ -93,6 +99,7 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
       setMecze(dane.mecze)
       if (dane.teraz) setRoznica(new Date(dane.teraz).getTime() - Date.now())
       if (cofanie) return
+      if (!wypis) pokazZapisano(m.id, dane.wynik?.miejsce === "rezerwa")
       const po = dane.mecze.find((x) => x.id === m.id)
       const kiedy = fmtD(m.data)
       let tekst: string
@@ -186,7 +193,7 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
     <>
       {najblizszy ? (
         <KartaNajblizszego
-          m={najblizszy} teraz={teraz} dzis={DZIS} trwa={trwa === najblizszy.id} onPrzelacz={() => void przelacz(najblizszy)}
+          m={najblizszy} teraz={teraz} dzis={DZIS} trwa={trwa === najblizszy.id} ok={zapisano?.id === najblizszy.id ? zapisano : null} onPrzelacz={() => void przelacz(najblizszy)}
         />
       ) : <BrakNajblizszego />}
 
@@ -279,7 +286,7 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
               <span role="columnheader">Zapis</span>
             </div>
             {lista.map((m, i) => (
-              <WierszTerminarza key={m.id} m={m} pierwszy={i === 0} przeszly={czyPrzeszly(m)} trwa={trwa === m.id} onPrzelacz={() => void przelacz(m)} onOtworz={() => otworz(m.id)} />
+              <WierszTerminarza key={m.id} m={m} pierwszy={i === 0} przeszly={czyPrzeszly(m)} trwa={trwa === m.id} ok={zapisano?.id === m.id ? zapisano : null} onPrzelacz={() => void przelacz(m)} onOtworz={() => otworz(m.id)} />
             ))}
             {lista.length === 0 ? <p className="mut3" style={{ margin: 0, padding: "20px 24px" }}>{biezacy.e}</p> : null}
           </div>
@@ -292,6 +299,7 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
           najblizszy={otwartyMecz.id === najblizszy?.id}
           przeszly={czyPrzeszly(otwartyMecz)}
           trwa={trwa === otwartyMecz.id}
+          ok={zapisano?.id === otwartyMecz.id ? zapisano : null}
           onPrzelacz={() => void przelacz(otwartyMecz)}
           onGlosMvp={() => setMojeGlosy((s) => new Set(s).add(otwartyMecz.id))}
           onZamknij={() => otworz(null)}
@@ -317,7 +325,7 @@ function koniecMeczuMs(m: MeczPulpitu) {
   return new Date(m.poczatekIso).getTime() + dl * 60_000
 }
 
-function KartaNajblizszego({ m, teraz, dzis, trwa, onPrzelacz }: { m: MeczPulpitu; teraz: number; dzis: string; trwa: boolean; onPrzelacz: () => void }) {
+function KartaNajblizszego({ m, teraz, dzis, trwa, ok, onPrzelacz }: { m: MeczPulpitu; teraz: number; dzis: string; trwa: boolean; ok: { rezerwa: boolean } | null; onPrzelacz: () => void }) {
   const d = new Date(m.data + "T12:00:00")
   const dataDluga = WD[d.getDay()] + ", " + d.getDate() + " " + MONG[d.getMonth()]
   const przedrostek = m.data === dzis ? "Dziś, " : m.data === addDays(dzis, 1) ? "Jutro, " : ""
@@ -342,6 +350,12 @@ function KartaNajblizszego({ m, teraz, dzis, trwa, onPrzelacz }: { m: MeczPulpit
           <p className="tk-termin">
             <time dateTime={m.data}>{data}</time>
             {czas && <time dateTime={m.poczatekIso}>{czas}</time>}
+          </p>
+          <p className="mut3 tk-info tk-wyp">
+            <Info className="i" aria-hidden="true" />
+            {zostalo > GODZ_WYPISU * 3600000
+              ? `Wypisanie możliwe do ${koniecWypisu(m.poczatekIso)} (${GODZ_WYPISU} godz. przed meczem).`
+              : "Wypisy zamknięte. Zapis możliwy do rozpoczęcia meczu."}
           </p>
           <div className="tkcd" role="timer" aria-live="off">
             <span>Do meczu</span>
@@ -371,17 +385,16 @@ function KartaNajblizszego({ m, teraz, dzis, trwa, onPrzelacz }: { m: MeczPulpit
         </dl>
         <div className="tkb">
           <div className="hact">
-            <button type="button" className={`tgl ${moj ? "tgl-out" : "tgl-in"}`} onClick={onPrzelacz} disabled={trwa} aria-live="polite">
-              {moj ? <UserMinus className="i i18" aria-hidden="true" /> : <UserPlus className="i i18" aria-hidden="true" />}
-              <span>{trwa ? "Zapisywanie…" : tglTxt}</span>
+            <button type="button" className={`tgl ${ok ? "tgl-ok" : moj ? "tgl-out" : "tgl-in"}`} onClick={onPrzelacz} disabled={trwa || !!ok} aria-live="polite">
+              {ok ? <TrescZapisano rezerwa={ok.rezerwa} /> : <>
+                {moj ? <UserMinus className="i i18" aria-hidden="true" /> : <UserPlus className="i i18" aria-hidden="true" />}
+                <span>{trwa ? "Zapisywanie…" : tglTxt}</span>
+              </>}
             </button>
             <button type="button" className="b2" title="Dodaj do kalendarza" aria-label="Dodaj do kalendarza" onClick={() => doKalendarza(m)}>
               <CalendarPlus className="i" aria-hidden="true" /><span>Do kalendarza</span>
             </button>
           </div>
-          <p className="mut3 tk-info">
-            <Info className="i" aria-hidden="true" />Zapisy i wypisy do rozpoczęcia meczu.
-          </p>
         </div>
       </div>
       <SkladBoisko mecz={m} trwa={trwa} onZapis={onPrzelacz} />
@@ -401,7 +414,7 @@ function BrakNajblizszego() {
   )
 }
 
-function WierszTerminarza({ m, pierwszy, przeszly, trwa, onPrzelacz, onOtworz }: { m: MeczPulpitu; pierwszy: boolean; przeszly: boolean; trwa: boolean; onPrzelacz: () => void; onOtworz: () => void }) {
+function WierszTerminarza({ m, pierwszy, przeszly, trwa, ok, onPrzelacz, onOtworz }: { m: MeczPulpitu; pierwszy: boolean; przeszly: boolean; trwa: boolean; ok: { rezerwa: boolean } | null; onPrzelacz: () => void; onOtworz: () => void }) {
   const w = dzienTyg(m.data)
   const d = new Date(m.data + "T12:00:00")
   const moj = m.moj !== null
@@ -438,8 +451,8 @@ function WierszTerminarza({ m, pierwszy, przeszly, trwa, onPrzelacz, onOtworz }:
       </span>
       <span role="cell" className="za">
         {mozna ? (
-          <button type="button" className={`tgl sm ${moj ? "tgl-out" : "tgl-in"}`} onClick={onPrzelacz} disabled={trwa} aria-label={`${tglTxt}: ${dl}`}>
-            {trwa ? "…" : tglTxt}
+          <button type="button" className={`tgl sm ${ok ? "tgl-ok" : moj ? "tgl-out" : "tgl-in"}`} onClick={onPrzelacz} disabled={trwa || !!ok} aria-label={ok ? `${ok.rezerwa ? "Na rezerwie" : "Zapisano"}: ${dl}` : `${tglTxt}: ${dl}`}>
+            {ok ? <TrescZapisano rezerwa={ok.rezerwa} /> : trwa ? "…" : tglTxt}
           </button>
         ) : doZaplaty ? (
           <Link href={`/finanse?zaplac=${m.id}`} className="b1" style={{ height: 40 }} aria-label={`Zapłać za mecz ${dl}`}>

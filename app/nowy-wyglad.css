@@ -1780,6 +1780,16 @@ html[data-motyw="dark"], html[data-motyw="dark"] body { background: #121A3A; col
 @keyframes wzhWej{from{opacity:0}to{opacity:1}}
 @keyframes wzhKarta{from{opacity:0;transform:translateY(16px) scale(.97)}to{opacity:1;transform:none}}
 
+/* Ptaszek „Zapisano” na przycisku zapisu (TrescZapisano w ui.tsx): zielone tło + rysowana kreska. */
+.vm .tgl-ok, .vm .tgl-ok:disabled { background: var(--ok); border: 1.5px solid var(--ok); color: var(--onink); opacity: 1; cursor: default; }
+.vm .tk .tk-wyp { margin-top: 10px; }
+@media (prefers-reduced-motion: no-preference) {
+  .vm .tgl-ok { animation: tglPop .45s cubic-bezier(.3, 1.6, .5, 1); }
+  .vm .tgl-chk path { stroke-dasharray: 24; stroke-dashoffset: 24; animation: tglRys .38s .1s ease-out forwards; }
+}
+@keyframes tglPop { 0% { transform: scale(.94); } 60% { transform: scale(1.05); } 100% { transform: none; } }
+@keyframes tglRys { to { stroke-dashoffset: 0; } }
+
 @media (prefers-reduced-motion: reduce) {
   .vm *, .vm *::before, .vm *::after { animation: none !important; transition: none !important; }
 }

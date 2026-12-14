@@ -7,7 +7,7 @@
  * hala z mapą, składka, miejsca, uwaga o zapisach, zapis/wypis, kalendarz, WhatsApp), po prawej
  * „Skład główny” z listą miejsc i rezerwą. Przy rozegranym meczu lista pokazuje, kto zapłacił,
  * a nad nią podsumowanie składek, pod nią głosowanie na MVP; przy odwołanym zamiast listy jest informacja.
- * Eksportuje: SzczegolyMeczu({ mecz, najblizszy, przeszly, trwa, onPrzelacz, onGlosMvp?, onZamknij }).
+ * Eksportuje: SzczegolyMeczu({ mecz, najblizszy, przeszly, trwa, ok?, onPrzelacz, onGlosMvp?, onZamknij }).
  * Używany przez: app/pulpit/pulpit-ekran.tsx (kliknięcie wiersza terminarza, ?mecz=<id>).
  * Uwagi:
  * - Zapis/wypis robi rodzic (ten sam przelacz co w karcie i terminarzu) — okno dostaje świeży
@@ -23,20 +23,22 @@ import { ArrowRight, Banknote, CalendarPlus, Clock, Info, Send, UserMinus, UserP
 import type { MeczPulpitu } from "@/lib/mecze"
 import { GlosowanieMvp } from "./glosowanie-mvp"
 import { ListaSkladu } from "./sklad-boisko"
-import { useBlokadaPrzewijania } from "./ui"
-import { MONG, WD, godziny, krotkieMiejsce, mapy, doKalendarza, tekstSkladu, tytulMeczu, zl } from "./mecz-format"
+import { TrescZapisano, useBlokadaPrzewijania } from "./ui"
+import { GODZ_WYPISU, koniecWypisu, MONG, WD, godziny, krotkieMiejsce, mapy, doKalendarza, tekstSkladu, tytulMeczu, zl } from "./mecz-format"
 
 type Props = {
   mecz: MeczPulpitu
   najblizszy: boolean
   przeszly: boolean
   trwa: boolean
+  /** Świeżo zapisany — przycisk pokazuje ptaszek „Zapisano” (rodzic czyści po chwili). */
+  ok?: { rezerwa: boolean } | null
   onPrzelacz: () => void
   onGlosMvp?: () => void
   onZamknij: () => void
 }
 
-export function SzczegolyMeczu({ mecz: m, najblizszy, przeszly, trwa, onPrzelacz, onGlosMvp, onZamknij }: Props) {
+export function SzczegolyMeczu({ mecz: m, najblizszy, przeszly, trwa, ok = null, onPrzelacz, onGlosMvp, onZamknij }: Props) {
   const zamknij = useRef<HTMLButtonElement>(null)
   const [info, setInfo] = useState(false)
   const [lider, setLider] = useState<string | null>(null)
@@ -68,7 +70,7 @@ export function SzczegolyMeczu({ mecz: m, najblizszy, przeszly, trwa, onPrzelacz
     ? "Mecz został odwołany. Składka nie zostanie naliczona."
     : przeszly
       ? "Mecz rozegrany. Składki rozlicza administrator po meczu."
-      : "Zapis i wypisanie możliwe do rozpoczęcia meczu."
+      : `Wypisanie możliwe do ${koniecWypisu(m.poczatekIso)} (${GODZ_WYPISU} godz. przed meczem), zapis do rozpoczęcia meczu.`
   const moj = m.moj !== null
   const aktywny = !m.odwolany && !przeszly && !m.rozliczony
   const tglTxt = moj ? "Wypisz się" : m.sklad.length >= m.pojemnosc ? "Zapisz się na rezerwę" : "Zapisz się"
@@ -131,9 +133,11 @@ export function SzczegolyMeczu({ mecz: m, najblizszy, przeszly, trwa, onPrzelacz
             ) : null}
             {aktywny ? (
               <div className="hact">
-                <button type="button" className={`tgl ${moj ? "tgl-out" : "tgl-in"}`} onClick={onPrzelacz} disabled={trwa} aria-live="polite">
-                  {moj ? <UserMinus className="i i18" aria-hidden="true" /> : <UserPlus className="i i18" aria-hidden="true" />}
-                  <span>{trwa ? "Zapisywanie…" : tglTxt}</span>
+                <button type="button" className={`tgl ${ok ? "tgl-ok" : moj ? "tgl-out" : "tgl-in"}`} onClick={onPrzelacz} disabled={trwa || !!ok} aria-live="polite">
+                  {ok ? <TrescZapisano rezerwa={ok.rezerwa} /> : <>
+                    {moj ? <UserMinus className="i i18" aria-hidden="true" /> : <UserPlus className="i i18" aria-hidden="true" />}
+                    <span>{trwa ? "Zapisywanie…" : tglTxt}</span>
+                  </>}
                 </button>
                 <button type="button" className="b2" onClick={() => doKalendarza(m)}>
                   <CalendarPlus className="i" aria-hidden="true" />Do kalendarza
