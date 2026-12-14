@@ -143,21 +143,21 @@ export function useToast() {
   return useContext(ToastKontekst)
 }
 
-// Odwracamy wejście od bieżącej klatki. Przy ograniczeniu ruchu nie ma animacji CSS.
+// Wyjście działa również wtedy, gdy animacja wejścia już się zakończyła.
 export function zamknijPoAnimacji(el: HTMLElement | null, koniec: () => void) {
   if (el?.inert) return
-  const ruchy = el?.getAnimations?.() ?? []
-  if (!el || !ruchy.length || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  if (el) el.inert = true
+  if (!el?.animate || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
     koniec()
     return
   }
-  el.inert = true
-  for (const ruch of ruchy) {
-    ruch.playbackRate = -1.35
-    ruch.play()
-  }
-  // Anulowanie animacji (np. zmiana preferencji w trakcie) też kończy zamykanie.
-  void Promise.allSettled(ruchy.map((ruch) => ruch.finished)).then(koniec)
+  // Osobne translate zachowuje centrowanie dymku przez transform.
+  const ruch = el.animate(
+    [{ opacity: getComputedStyle(el).opacity, translate: "0 0" }, { opacity: 0, translate: "0 10px" }],
+    { duration: 180, easing: "ease-in", fill: "forwards" },
+  )
+  // Anulowanie animacji też kończy zamykanie.
+  void ruch.finished.then(koniec, koniec)
 }
 
 export function ToastProvider({ children }: { children: ReactNode }) {
