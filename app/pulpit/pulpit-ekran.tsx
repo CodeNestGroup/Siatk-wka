@@ -350,12 +350,16 @@ function KartaNajblizszego({ m, teraz, dzis, trwa, ok, onPrzelacz }: { m: MeczPu
             <time dateTime={m.data}>{data}</time>
             {czas && <time dateTime={m.poczatekIso}>{czas}</time>}
           </p>
-          <p className="mut3 tk-info tk-wyp">
-            <Info className="i" aria-hidden="true" />
-            {!m.wypisZamkniety
-              ? `Wypisanie możliwe do ${koniecWypisu(m.wypisDoMs)} (${GODZ_WYPISU} godz. przed meczem).`
-              : "Wypisy ze składu zamknięte. Zapis i wypis z rezerwy do rozpoczęcia meczu."}
-          </p>
+          {/* Termin wypisu dopiero w dniu meczu (prośba Mateusza) — kilka dni wcześniej to szum.
+              Zamknięte wypisy pokazujemy zawsze: przy meczu po północy termin mija dzień wcześniej. */}
+          {m.data === dzis || m.wypisZamkniety ? (
+            <p className="mut3 tk-info tk-wyp">
+              <Info className="i" aria-hidden="true" />
+              {!m.wypisZamkniety
+                ? `Wypisanie możliwe do ${koniecWypisu(m.wypisDoMs)} (${GODZ_WYPISU} godz. przed meczem).`
+                : "Wypisy ze składu zamknięte. Zapis i wypis z rezerwy do rozpoczęcia meczu."}
+            </p>
+          ) : null}
           <div className="tkcd" role="timer" aria-live="off">
             <span>Do meczu</span>
             {dni > 0 && <span><span className="num">{dni}</span> {dni === 1 ? "dzień" : "dni"}</span>}
