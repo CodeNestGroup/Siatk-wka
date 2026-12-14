@@ -6,58 +6,83 @@
  * Eksportuje: SkladBoisko (bilet w app/pulpit/pulpit-ekran.tsx) i ListaSkladu
  * (również w components/vm/szczegoly-meczu.tsx, tam z płatnościami i MVP).
  * Numery oznaczają kolejność zapisów z lib/mecze.ts. Podział na drużyny nie jest znany.
- * Przy innej pojemności niż 12 pokazujemy zwykłą listę.
+ * Przy 12 miejscach pokazujemy boisko i ławkę, przy innej pojemności zwykłą listę.
  */
-import { memo, useEffect, useId, useRef, useState } from "react"
+import { memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { CircleCheck, CircleX, Plus, X } from "lucide-react"
 import type { MeczPulpitu, ZawodnikWSkladzie } from "@/lib/mecze"
 import { Koszulka, WzorKoszulki } from "./koszulka"
 import { zl } from "./mecz-format"
 import { inicjaly } from "./use-sesja"
 
+const POJEMNOSC_BOISKA = 12
 const odmiana = (n: number, a: string, b: string, c: string) => (n === 1 ? a : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? b : c)
+
+// Pełna nazwa to jedno pole „Imię i nazwisko”. Zachowujemy także nazwiska złożone
+// i nazwy jednowyrazowe. Przy porównaniu liczy się cały mecz, łącznie z rezerwą.
+function podpisyMeczu(zawodnicy: ZawodnikWSkladzie[]) {
+  const ile = new Map<string, number>()
+  const dane = zawodnicy.map(({ id, nazwa }) => {
+    const [imie, ...reszta] = nazwa.normalize("NFC").trim().split(/\s+/)
+    const nazwisko = reszta.join(" ") || imie
+    const klucz = nazwisko.toLocaleLowerCase("pl")
+    ile.set(klucz, (ile.get(klucz) ?? 0) + 1)
+    return { id, nazwisko, klucz, inicjal: reszta.length ? imie[0].toLocaleUpperCase("pl") : "" }
+  })
+  return new Map(dane.map(({ id, nazwisko, klucz, inicjal }) => [
+    id, inicjal && ile.get(klucz) !== 1 ? `${inicjal}. ${nazwisko}` : nazwisko,
+  ]))
+}
+
+// Gdy brakuje miejsca, łamiemy nazwisko na łączniku. Inicjał zostaje przy pierwszym członie.
+function Podpis({ tekst }: { tekst: string }) {
+  const podzial = tekst.indexOf("-") + 1
+  if (!podzial) return <span className="ell">{tekst}</span>
+  return (
+    <span className="bo-nazwisko">
+      <span className="ell">{tekst.slice(0, podzial)}</span>
+      <span className="ell">{tekst.slice(podzial)}</span>
+    </span>
+  )
+}
 
 type Props = { mecz: MeczPulpitu; trwa: boolean; onZapis: () => void }
 
 export function SkladBoisko({ mecz, trwa, onZapis }: Props) {
+  const podpisy = useMemo(() => podpisyMeczu([...mecz.sklad, ...mecz.rezerwa]), [mecz.sklad, mecz.rezerwa])
   return (
     <figure className="bo-sklad" aria-label="Skład najbliższego meczu">
-      {mecz.pojemnosc === 12 && !mecz.odwolany ? (
-        <Boisko key={mecz.id} mecz={mecz} trwa={trwa} onZapis={onZapis} />
+      {mecz.pojemnosc === POJEMNOSC_BOISKA && !mecz.odwolany ? (
+        <Boisko key={mecz.id} mecz={mecz} podpisy={podpisy} trwa={trwa} onZapis={onZapis} />
       ) : (
         <>
           <h3 className="h3">Lista zawodników</h3>
-          <ListaSkladu mecz={mecz} etykieta="Lista zawodników" />
+          <ListaSkladu mecz={mecz} etykieta="Lista zawodników" podpisy={podpisy} />
         </>
       )}
     </figure>
   )
 }
 
-function Boisko({ mecz, trwa, onZapis }: Props) {
+function miejsceNaBilecie(sklad: ZawodnikWSkladzie[], rezerwa: ZawodnikWSkladzie[], i: number) {
+  if (i < POJEMNOSC_BOISKA) return { zawodnik: sklad[i], numer: i + 1 }
+  const r = i - POJEMNOSC_BOISKA
+  return { zawodnik: rezerwa[r], numer: `R${r + 1}` }
+}
+
+type Podpisy = ReadonlyMap<string, string>
+
+function Boisko({ mecz, podpisy, trwa, onZapis }: Props & { podpisy: Podpisy }) {
   const wzor = useId()
   const [wybrane, setWybrane] = useState<number | null>(null)
   const moznaZapisac = !trwa && !mecz.moj && !mecz.rozliczony && mecz.sklad.length < mecz.pojemnosc
 
   return (
     <>
-      <div className="bo-tytul">
-        <h3 className="h3">Skład meczu</h3>
-        <span>Numery według kolejności zapisów</span>
-      </div>
-      <Parkiet sklad={mecz.sklad} wzor={wzor} moznaZapisac={moznaZapisac} onPokaz={setWybrane} />
-      {mecz.rezerwa.length > 0 && (
-        <div className="bo-rezerwa">
-          <h4>Rezerwa</h4>
-          <ol aria-label="Rezerwa">
-            {mecz.rezerwa.map((z, i) => (
-              <li key={z.id} className={z.ja ? "bo-ja" : ""}>
-                <b>R{i + 1}</b><span>{z.nazwa}{z.ja && <strong> · Ty</strong>}</span>
-              </li>
-            ))}
-          </ol>
-        </div>
-      )}
+      <Parkiet
+        sklad={mecz.sklad} rezerwa={mecz.rezerwa} podpisy={podpisy}
+        wzor={wzor} moznaZapisac={moznaZapisac} onPokaz={setWybrane}
+      />
       {wybrane !== null && (
         <OknoMiejsca
           mecz={mecz} wzor={wzor} wybrane={wybrane}
@@ -68,48 +93,113 @@ function Boisko({ mecz, trwa, onZapis }: Props) {
   )
 }
 
-// Odliczanie na bilecie zmienia się co sekundę. Sam parkiet zależy tylko od składu i dostępności zapisu.
-type ParkietProps = {
-  sklad: ZawodnikWSkladzie[]
+// Ruch z ławki dopiero po otrzymaniu zmienionego składu z serwera.
+// Współrzędne liczymy od góry biletu. Po zmianie składu jego wysokość może się
+// zmienić (np. znika jeden rząd ławki), a boisko jest wyśrodkowane w pionie.
+function useAwans(sklad: ZawodnikWSkladzie[], rezerwa: ZawodnikWSkladzie[]) {
+  const scena = useRef<HTMLDivElement>(null)
+  const lawka = useRef(new Map<string, { x: number; y: number }>())
+
+  useLayoutEffect(() => {
+    const el = scena.current
+    if (!el || !el.animate || !window.ResizeObserver || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      lawka.current.clear()
+      return
+    }
+
+    const bilet = el.closest(".hcard") ?? el
+    const poprzednia = lawka.current
+    if (!poprzednia.size && !rezerwa.length) return
+    const pozycja = (miejsce: Element, tlo: DOMRect) => {
+      const r = miejsce.getBoundingClientRect()
+      return { x: r.left + r.width / 2 - tlo.left, y: r.top - tlo.top }
+    }
+    const zapamietaj = () => {
+      const tlo = bilet.getBoundingClientRect()
+      const miejsca = el.querySelectorAll(".bo-lawka li")
+      lawka.current = new Map(rezerwa.map((z, i) => [z.id, pozycja(miejsca[i], tlo)]))
+    }
+    zapamietaj()
+
+    const miejsca = el.querySelectorAll(".bo-rzad .bo-miejsce")
+    sklad.forEach((z, i) => {
+      const start = poprzednia.get(z.id)
+      if (!start) return
+      const cel = pozycja(miejsca[i], bilet.getBoundingClientRect())
+      miejsca[i].animate([
+        { transform: `translate(${start.x - cel.x}px, ${start.y - cel.y}px) scale(.8)`, zIndex: 5 },
+        { transform: "translateY(-5px) scale(1.05)", offset: .78, zIndex: 5 },
+        { transform: "none", zIndex: 5 },
+      ], { duration: 540, easing: "cubic-bezier(.3,0,.2,1)" })
+    })
+
+    if (!rezerwa.length) return
+    const rozmiar = new ResizeObserver(zapamietaj)
+    rozmiar.observe(el)
+    rozmiar.observe(bilet)
+    return () => rozmiar.disconnect()
+  }, [sklad, rezerwa])
+
+  return scena
+}
+
+// Odliczanie zmienia się co sekundę. Rysujemy scenę tylko przy zmianie składu lub dostępności zapisu.
+type ParkietProps = Pick<MeczPulpitu, "sklad" | "rezerwa"> & {
+  podpisy: Podpisy
   wzor: string
   moznaZapisac: boolean
   onPokaz: (i: number) => void
 }
 
-const Parkiet = memo(function Parkiet({ sklad, wzor, moznaZapisac, onPokaz }: ParkietProps) {
+const Parkiet = memo(function Parkiet({ sklad, rezerwa, podpisy, wzor, moznaZapisac, onPokaz }: ParkietProps) {
+  const scena = useAwans(sklad, rezerwa)
+
+  function miejsce(i: number) {
+    const { zawodnik: z, numer } = miejsceNaBilecie(sklad, rezerwa, i)
+    const naLawce = typeof numer === "string"
+    const opis = z ? (z.ja ? "Ty, " : "") + z.nazwa : moznaZapisac ? "Wolne. Otwórz zapis na mecz" : "Wolne"
+    return (
+      <button
+        key={naLawce ? z.id : numer} type="button"
+        className={`bo-miejsce ${!z ? "bo-wolne" : z.ja ? "bo-ja" : ""}`}
+        disabled={!z && !moznaZapisac}
+        aria-haspopup={z || moznaZapisac ? "dialog" : undefined}
+        aria-label={`${naLawce ? "Rezerwa" : "Miejsce"} ${numer}. ${opis}`}
+        onClick={() => onPokaz(i)}
+      >
+        <Koszulka wzor={wzor} numer={numer} wolna={!z} />
+        {z?.ja && <span className="bo-ty">Ty</span>}
+        <span className="bo-podpis">
+          {z ? (
+            <Podpis tekst={podpisy.get(z.id) ?? z.nazwa} />
+          ) : (
+            <>{moznaZapisac && <Plus size={13} />}Wolne</>
+          )}
+        </span>
+      </button>
+    )
+  }
+
   return (
-    <>
+    <div className="bo-zespol" ref={scena}>
       <WzorKoszulki id={wzor} />
-      <div className="bo-scena" role="group" aria-label={`Zajęte miejsca: ${sklad.length} z 12`}>
+      <div className="bo-scena" role="group" aria-label={`Zajęte miejsca: ${sklad.length} z 12. Numery według kolejności zapisów.`}>
         {[0, 3, 6, 9].map((poczatek) => (
           <div className="bo-rzad" key={poczatek}>
-            {[poczatek, poczatek + 1, poczatek + 2].map((i) => {
-              const z = sklad[i]
-              const numer = i + 1
-              const otwieraZapis = !z && moznaZapisac
-              return (
-                <button
-                  key={z?.id ?? numer}
-                  type="button"
-                  className={`bo-miejsce ${!z ? "bo-wolne" : z.ja ? "bo-ja" : ""}`}
-                  disabled={!z && !moznaZapisac}
-                  aria-haspopup={z || otwieraZapis ? "dialog" : undefined}
-                  aria-label={`Miejsce ${numer}. ${z ? (z.ja ? "Ty, " : "") + z.nazwa : otwieraZapis ? "Wolne. Otwórz zapis na mecz" : "Wolne"}`}
-                  onClick={() => onPokaz(i)}
-                >
-                  <Koszulka wzor={wzor} numer={numer} wolna={!z} />
-                  {z?.ja && <span className="bo-ty">Ty</span>}
-                  <span className="bo-podpis">
-                    {z ? <Nazwa nazwa={z.nazwa} /> : <>{otwieraZapis && <Plus size={14} />}Wolne</>}
-                  </span>
-                </button>
-              )
-            })}
+            {[poczatek, poczatek + 1, poczatek + 2].map(miejsce)}
           </div>
         ))}
+        <div className="bo-parkiet" aria-hidden="true" />
         <span className="bo-marka" aria-hidden="true">ESCO VOLLEY</span>
       </div>
-    </>
+      {rezerwa.length ? (
+        <ol className="bo-lawka" aria-label="Ławka rezerwowych">
+          {rezerwa.map((z, i) => <li key={z.id}>{miejsce(POJEMNOSC_BOISKA + i)}</li>)}
+        </ol>
+      ) : (
+        <div className="bo-lawka bo-pusta">Ławka rezerwowych</div>
+      )}
+    </div>
   )
 })
 
@@ -123,7 +213,8 @@ type OknoMiejscaProps = {
 
 function OknoMiejsca({ mecz, wzor, wybrane, onZapis, onZamknij }: OknoMiejscaProps) {
   const okno = useRef<HTMLDialogElement>(null)
-  const zawodnik = mecz.sklad[wybrane]
+  const { zawodnik, numer } = miejsceNaBilecie(mecz.sklad, mecz.rezerwa, wybrane)
+  const rezerwa = typeof numer === "string"
 
   useEffect(() => { okno.current?.showModal() }, [])
 
@@ -139,9 +230,9 @@ function OknoMiejsca({ mecz, wzor, wybrane, onZapis, onZamknij }: OknoMiejscaPro
         <button type="button" className="xb" aria-label="Zamknij" onClick={() => okno.current?.close()}><X size={20} /></button>
         {zawodnik ? (
           <>
-            <Koszulka wzor={wzor} numer={wybrane + 1} />
+            <Koszulka wzor={wzor} numer={numer} />
             <h3 className="h2" id={wzor + "-tytul"}>{zawodnik.nazwa}</h3>
-            <p>{zawodnik.ja && "Ty · "}Miejsce {wybrane + 1} w składzie</p>
+            <p>{zawodnik.ja && "Ty · "}{rezerwa ? `Rezerwa · ${numer}` : `Miejsce ${numer} w składzie`}</p>
           </>
         ) : (
           <>
@@ -157,22 +248,12 @@ function OknoMiejsca({ mecz, wzor, wybrane, onZapis, onZamknij }: OknoMiejscaPro
   )
 }
 
-// Na wąskim boisku druga linia zaczyna się od nazwiska. Pełny tekst jest też w oknie po dotknięciu.
-function Nazwa({ nazwa }: { nazwa: string }) {
-  const [imie, ...reszta] = nazwa.split(/\s+/)
-  return (
-    <span className="bo-nazwa">
-      <span>{imie}</span>{reszta.length > 0 && <> <span>{reszta.join(" ")}</span></>}
-    </span>
-  )
-}
-
 /**
  * Lista składu: miejsca 1…pojemność (wolne jako „Wolne miejsce”), potem nagłówek i rezerwa R1…Rn.
  * Dwie kolumny wypełniane z góry na dół (jak w prototypie). `platnosci` — przy rozegranym meczu
  * obok nazwiska znaczek „Opłacone” / „Niezapłacone”; `mvp` — id lidera głosowania (podpis „MVP meczu”). Używana w karcie pulpitu i w szczegółach meczu.
  */
-export function ListaSkladu({ mecz, etykieta, platnosci = false, mvp = null }: { mecz: MeczPulpitu; etykieta: string; platnosci?: boolean; mvp?: string | null }) {
+export function ListaSkladu({ mecz, etykieta, podpisy, platnosci = false, mvp = null }: { mecz: MeczPulpitu; etykieta: string; podpisy?: Podpisy; platnosci?: boolean; mvp?: string | null }) {
   const wiersze: { klucz: string; n: string; z: ZawodnikWSkladzie | null; cls: string; jc: string; naglowek?: string; rez?: boolean }[] = []
   for (let k = 0; k < mecz.pojemnosc; k++) {
     const z = mecz.sklad[k] ?? null
@@ -197,7 +278,7 @@ export function ListaSkladu({ mecz, etykieta, platnosci = false, mvp = null }: {
             ) : (
               <>
                 <span className="av sm"><span className="avi">{inicjaly(w.z.nazwa)}</span></span>
-                <span className="trn"><b>{w.z.nazwa}</b>{w.z.ja ? <small>{mvp === w.z.id && !w.rez ? "Ty · MVP meczu" : "Ty"}</small> : mvp === w.z.id && !w.rez ? <small>MVP meczu</small> : null}</span>
+                <span className="trn"><b title={podpisy && w.z.nazwa}>{podpisy?.get(w.z.id) ?? w.z.nazwa}</b>{w.z.ja ? <small>{mvp === w.z.id && !w.rez ? "Ty · MVP meczu" : "Ty"}</small> : mvp === w.z.id && !w.rez ? <small>MVP meczu</small> : null}</span>
                 {platnosci && !w.rez ? (
                   w.z.zaplacone
                     ? <CircleCheck className="i ok" role="img" aria-label="Opłacone" />

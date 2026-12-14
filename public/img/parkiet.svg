@@ -1,84 +1,67 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 720 500" preserveAspectRatio="none">
-  <!-- Parkiet biletu „Najbliższy mecz”. Perspektywa i siatka dopasowane do czterech rzędów składu. -->
+  <!-- Detale boiska biletu „Najbliższy mecz”. Kolor drewna pod przezroczystą taflą pochodzi z motywu aplikacji. -->
   <defs>
     <linearGradient id="bok">
-      <stop stop-color="#0a1852"/><stop offset=".04" stop-color="#213ca6"/>
-      <stop offset=".45" stop-color="#0d1e6b"/><stop offset=".9" stop-color="#152a81"/><stop offset="1" stop-color="#0a1551"/>
+      <stop stop-color="#293c87"/><stop offset=".08" stop-color="#4059a9"/>
+      <stop offset=".48" stop-color="#2a3e8b"/><stop offset=".9" stop-color="#364e9b"/><stop offset="1" stop-color="#233575"/>
     </linearGradient>
     <linearGradient id="strefa" x2=".28" y2="1">
-      <stop stop-color="#577fff"/><stop offset=".3" stop-color="#3254d7"/>
-      <stop offset=".73" stop-color="#284cd2"/><stop offset="1" stop-color="#1832a7"/>
-    </linearGradient>
-    <linearGradient id="klon" x1="0" x2=".16" y2="1">
-      <stop stop-color="#fed197"/><stop offset=".3" stop-color="#efac69"/>
-      <stop offset=".67" stop-color="#f8be7b"/><stop offset="1" stop-color="#e89c56"/>
+      <stop stop-color="#7290e6"/><stop offset=".44" stop-color="#526fcb"/>
+      <stop offset=".8" stop-color="#4762ba"/><stop offset="1" stop-color="#3c57b9"/>
     </linearGradient>
     <linearGradient id="lakier" x2="1" y2=".11">
-      <stop stop-color="#ae541f" stop-opacity=".22"/><stop offset=".17" stop-color="#fff3db" stop-opacity=".24"/>
-      <stop offset=".39" stop-color="#fff" stop-opacity="0"/><stop offset=".82" stop-color="#fff4dd" stop-opacity=".23"/>
-      <stop offset="1" stop-color="#984421" stop-opacity=".18"/>
+      <stop stop-color="#16296d" stop-opacity=".08"/><stop offset=".17" stop-color="white" stop-opacity=".09"/>
+      <stop offset=".39" stop-color="#fff" stop-opacity="0"/><stop offset=".82" stop-color="white" stop-opacity=".06"/>
+      <stop offset="1" stop-color="#16296d" stop-opacity=".12"/>
     </linearGradient>
     <pattern id="klepki" patternUnits="userSpaceOnUse" width="216" height="66">
-      <path fill="#fff3c9" opacity=".37" d="M0 0h92v8H0zM40 8h128v9H40zM159 17h57v6h-57zM0 17h49v6H0zM80 23h89v8H80zM7 39h96v9H7zM112 48h104v8H112zM0 48h31v8H0zM51 56h84v10H51z"/>
-      <path fill="#aa4a1f" opacity=".25" d="M92 0h100v8H92zM0 8h40v9H0zM54 17h78v6H54zM0 23h80v8H0zM38 31h96v8H38zM163 39h53v9h-53zM31 48h81v8H31zM135 56h81v10h-81z"/>
-      <path fill="none" stroke="#984319" stroke-width=".65" opacity=".48" d="M0 0h216M0 8h216M0 17h216M0 23h216M0 31h216M0 39h216M0 48h216M0 56h216M92 0v8m76 0v9m-119 0v6m120 0v8m-35 0v8m-31 0v9m9 0v8m-61 0v10"/>
-      <path fill="none" stroke="#fff9dd" opacity=".5" stroke-width=".6" d="M20 5l52-1m59 2 43-2M0 12h26m31 1h80m45 2 22-1M93 19h48M8 26l55 1m33 2 40-2m24 1h32M15 35h52m12 2h29m42-2 64-2M5 43l55 1m64 1h66M58 52h38m38-2 50 2M29 63l70-2m56-2 40 4"/>
+      <path fill="#fff" opacity=".055" d="M0 0h92v8H0zM40 8h128v9H40zM159 17h57v6h-57zM0 17h49v6H0zM80 23h89v8H80zM7 39h96v9H7zM112 48h104v8H112zM0 48h31v8H0zM51 56h84v10H51z"/>
+      <path fill="#192b70" opacity=".045" d="M92 0h100v8H92zM0 8h40v9H0zM54 17h78v6H54zM0 23h80v8H0zM38 31h96v8H38zM163 39h53v9h-53zM31 48h81v8H31zM135 56h81v10h-81z"/>
+      <path fill="none" stroke="#1b337e" stroke-width=".7" opacity=".09" d="M0 0h216M0 8h216M0 17h216M0 23h216M0 31h216M0 39h216M0 48h216M0 56h216M92 0v8m76 0v9m-119 0v6m120 0v8m-35 0v8m-31 0v9m9 0v8m-61 0v10"/>
     </pattern>
-    <linearGradient id="blask" x2="0" y2="1">
-      <stop stop-color="white" stop-opacity=".38"/><stop offset="1" stop-color="white" stop-opacity="0"/>
-    </linearGradient>
-    <pattern id="oczka" width="6" height="5" patternUnits="userSpaceOnUse">
-      <path d="M0 5V0H6" fill="none" stroke="#121a3c" stroke-width="2.1"/>
+    <pattern id="oczka" width="7" height="6" patternUnits="userSpaceOnUse">
+      <path d="M0 6V0H7" fill="none" stroke="#192958" stroke-width="1.8"/>
     </pattern>
     <linearGradient id="slupek">
-      <stop stop-color="#102380"/><stop offset=".18" stop-color="#547dff"/><stop offset=".4" stop-color="#375eea"/>
-      <stop offset=".8" stop-color="#12329e"/><stop offset="1" stop-color="#101c5b"/>
+      <stop stop-color="#1b348d"/><stop offset=".2" stop-color="#5979ec"/>
+      <stop offset=".55" stop-color="#3455cd"/><stop offset="1" stop-color="#1c3590"/>
     </linearGradient>
     <radialGradient id="cien">
-      <stop stop-color="#121134" stop-opacity=".65"/><stop offset="1" stop-color="#121134" stop-opacity="0"/>
+      <stop stop-color="#101c47" stop-opacity=".45"/><stop offset="1" stop-color="#101c47" stop-opacity="0"/>
     </radialGradient>
     <path id="pole" d="M119 41H601L671 443H49Z"/>
-    <path id="rama" d="M107 20H613Q623 20 625 29L710 464Q712 475 700 475H20Q8 475 10 464L95 29Q97 20 107 20Z"/>
     <g id="maszt">
       <ellipse cx="70" cy="248" rx="26" ry="7" fill="url(#cien)"/>
-      <path d="M68 244l-13 25h10l10-25" fill="#060b3d" opacity=".18"/>
-      <ellipse cx="70" cy="246" rx="12" ry="4" fill="#131d50"/>
+      <ellipse cx="70" cy="246" rx="12" ry="4" fill="#192959"/>
       <path d="M70 244V187" stroke="#232e61" stroke-width="6" stroke-linecap="round"/>
       <path d="M69 213V187" stroke="#d7eaff" stroke-width="2"/>
-      <path d="M71 204L93 202M71 221L93 226" fill="none" stroke="#152149" stroke-width="1.5"/>
-      <path d="M61 201Q70 197 79 201V245Q70 251 61 245Z" fill="url(#slupek)" stroke="#0e1e6f" stroke-width="1.2"/>
-      <ellipse cx="70" cy="201" rx="9" ry="2.4" fill="#659aff"/>
-      <path d="M62 205q8 3 16 0M62 239q8 3 16 0" stroke="#96b8ff" opacity=".6" fill="none"/>
-      <path d="M65 225l10-6v4l-10 6zM65 218l10-6v4l-10 6z" fill="#ffda40"/>
+      <path d="M71 204L93 202M71 221L93 226" fill="none" stroke="#263669" stroke-width="1.5"/>
+      <path d="M61 201Q70 197 79 201V245Q70 251 61 245Z" fill="url(#slupek)" stroke="#1f3685" stroke-width="1.2"/>
+      <ellipse cx="70" cy="201" rx="9" ry="2.4" fill="#88a5ff"/>
+      <path d="M62 205q8 3 16 0M62 239q8 3 16 0" stroke="#b1caff" opacity=".6" fill="none"/>
+      <path d="M65 225l10-6v4l-10 6zM65 218l10-6v4l-10 6z" fill="#fff" opacity=".78"/>
       <path d="M91 177V226" stroke="#fff" stroke-width="3.5"/>
-      <path d="M91 177V203" stroke="#e02e40" stroke-dasharray="5 4" stroke-width="3.5"/>
-    </g>
-    <g id="paski" fill="#ffda38">
-      <path d="M75 453h10l-7 11H68zM90 453h10l-7 11H83zM105 453h10l-7 11H98z"/>
+      <path d="M91 177V203" stroke="#465b9e" stroke-dasharray="5 4" stroke-width="3.5"/>
     </g>
   </defs>
   <!-- Podest i pas ochronny -->
-  <path d="M10 464v13q0 11 13 11h674q13 0 13-11v-13" fill="url(#bok)"/>
-  <use xlink:href="#rama" fill="url(#strefa)" stroke="#7498ff" stroke-width="1.5"/>
-  <path d="M99 35L20 449M621 35l79 414" stroke="#b8d5ff" stroke-width="2" opacity=".36"/>
-  <path d="M23 476h674" stroke="#6589ff" stroke-width="2" opacity=".7"/>
-  <path d="M107 23h506" stroke="#c3e6ff" stroke-width="2" opacity=".8"/>
-  <use xlink:href="#paski"/><use xlink:href="#paski" transform="translate(720) scale(-1 1)"/>
+  <path d="M10 464v10q0 11 13 11h674q13 0 13-11v-10" fill="url(#bok)"/>
+  <path d="M107 20H613Q623 20 625 29L710 464Q712 475 700 475H20Q8 475 10 464L95 29Q97 20 107 20Z M119 41H601L671 443H49Z" fill="url(#strefa)" stroke="#8ba4ee" stroke-width="1.5" fill-rule="evenodd"/>
+  <path d="M23 476h674M107 22h506" stroke="#b4c7ff" stroke-width="2" opacity=".5"/>
+  <path d="M59 459H258M462 459H661" stroke="#d7e2ff" opacity=".36" stroke-width="1.6"/>
   <!-- Drewno, odbicia i linie ataku -->
-  <use xlink:href="#pole" fill="url(#klon)"/>
-  <use xlink:href="#pole" fill="url(#klepki)" opacity=".55"/>
+  <use xlink:href="#pole" fill="url(#klepki)" opacity=".72"/>
   <use xlink:href="#pole" fill="url(#lakier)"/>
-  <path fill="url(#blask)" d="M107 26h56l-65 344H40zM174 26h18l-46 315h-25zM565 26h49l56 328h-62zM531 26h20l40 324h-26z"/>
-  <path d="M99 151H621L647 304H73Z" fill="#e68035" opacity=".12"/>
-  <use xlink:href="#pole" stroke="#fffdf3" stroke-width="3" fill="none"/>
-  <path d="M100 151H620M87 224H633M73 304H647" stroke="#fffdf8" stroke-width="2.6" fill="none"/>
-  <path d="M75 151h25m520 0h25M49 304h24m574 0h24" stroke="white" stroke-width="2.6" stroke-dasharray="5 3" fill="none"/>
+  <path d="M99 151H621L647 304H73Z" fill="#2949c6" opacity=".09"/>
+  <use xlink:href="#pole" stroke="#fff" stroke-width="3" fill="none"/>
+  <path d="M100 151H620M87 224H633M73 304H647" stroke="white" stroke-width="2.4" opacity=".8" fill="none"/>
+  <path d="M75 151h25m520 0h25M49 304h24m574 0h24" stroke="white" stroke-width="2.4" stroke-dasharray="5 3" fill="none"/>
   <!-- Siatka z taśmami, naciągami, antenkami i cieniem na parkiecie -->
-  <path d="M90 244Q360 250 630 244L636 253Q360 259 84 253Z" fill="url(#oczka)" opacity=".22"/>
-  <path d="M85 254Q360 260 635 254" stroke="#7d381c" stroke-width="4" opacity=".19" fill="none"/>
-  <path d="M91 203Q360 208 629 203V227Q360 233 91 227Z" fill="#443447" opacity=".22"/>
-  <path d="M91 203Q360 208 629 203V227Q360 233 91 227Z" fill="url(#oczka)"/>
-  <path d="M91 204Q360 209 629 204" fill="none" stroke="#1b2451" stroke-width="8" opacity=".6"/>
+  <path d="M90 244Q360 250 630 244L636 253Q360 259 84 253Z" fill="url(#oczka)" opacity=".16"/>
+  <path d="M85 254Q360 260 635 254" stroke="#152661" stroke-width="4" opacity=".12" fill="none"/>
+  <path d="M91 203Q360 208 629 203V227Q360 233 91 227Z" fill="white" opacity=".2"/>
+  <path d="M91 203Q360 208 629 203V227Q360 233 91 227Z" fill="url(#oczka)" opacity=".8"/>
+  <path d="M91 204Q360 209 629 204" fill="none" stroke="#1b2451" stroke-width="8" opacity=".33"/>
   <path d="M91 203Q360 208 629 203" fill="none" stroke="white" stroke-width="6"/>
   <path d="M91 227Q360 233 629 227" fill="none" stroke="#fff" stroke-width="2.5"/>
   <use xlink:href="#maszt"/><use xlink:href="#maszt" transform="translate(720) scale(-1 1)"/>
