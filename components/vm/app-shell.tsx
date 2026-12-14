@@ -28,7 +28,6 @@
  * samym stylu. Zakładki prowadzą na obecne adresy, więc do czasu przepisania danego ekranu
  * otwiera się jego stara wersja.
  */
-import { Stopka } from "@/components/vm/stopka"
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
@@ -454,7 +453,7 @@ export function AppShell({
         {szukajOtwarte ? <Wyszukiwarka onZamknij={zamknijSzukaj} szukaj={szukaj} admin={admin} /> : null}
 
         <Siec />
-        <main inert={zmienHaslo} className="vmain">{children}<Stopka /></main>
+        <main inert={zmienHaslo} className="vmain">{children}</main>
 
         {/* Jedna zakładka (panel admina na start) nie potrzebuje dolnego paska. */}
         {zakladki.length > 1 ? <nav inert={zmienHaslo} className="bnav" aria-label={admin ? "Sekcje panelu admina" : "Główna nawigacja"}>
