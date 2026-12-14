@@ -4,7 +4,7 @@
  * Pulpit zawodnika — ekran (nowy wygląd)
  *
  * Co to jest: zakładka „Mecze” z prototypu: karta „Najbliższy mecz” (tytuł, data, odliczanie, hala
- * z linkiem do map, składka, liczba miejsc, zapis/wypis, do kalendarza) z możliwością zapisu z boiska
+ * z linkiem do map, składka, liczba miejsc, status gracza i kalendarz) z możliwością zapisu z boiska
  * oraz „Terminarz” z zakładkami Kolejne / Rozegrane / Odwołane i wyborem okresu.
  * Eksportuje: PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty?, nieobecnosci?, glosyMvp? }).
  * Używany przez: app/pulpit/page.tsx (dane pierwszego widoku liczy serwer).
@@ -28,7 +28,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
-import { CalendarPlus, CalendarX, Check, ChevronDown, CircleAlert, CreditCard, Info, Star, UserMinus, UserPlus } from "lucide-react"
+import { ArrowUpRight, CalendarPlus, CalendarX, Check, ChevronDown, CircleAlert, CircleCheck, Clock3, CreditCard, Info, MapPin, Star, UserMinus, UserPlus, Users, Wallet } from "lucide-react"
 import type { MeczPulpitu } from "@/lib/mecze"
 import { SkladBoisko } from "@/components/vm/sklad-boisko"
 import { SzczegolyMeczu } from "@/components/vm/szczegoly-meczu"
@@ -331,46 +331,50 @@ function KartaNajblizszego({ m, teraz, dzis, trwa, onPrzelacz }: { m: MeczPulpit
   const moj = m.moj !== null
   const pelny = m.sklad.length >= m.pojemnosc
   const tglTxt = moj ? "Wypisz się" : pelny ? "Zapisz się na rezerwę" : "Zapisz się"
-  const krotkie = krotkieMiejsce(m.miejsce)
+  const numerRezerwy = m.rezerwa.findIndex((z) => z.ja) + 1
+  const czas = godziny(m)
 
   return (
-    <section id="najblizszy" className="hcard" aria-labelledby="nm">
+    <section id="najblizszy" className="hcard bilet" aria-labelledby="nm">
       <div className="tkc">
         <div className="tk">
-          <p className="tkl">Najbliższy mecz</p>
+          <div className="tk-gora">
+            <p className="tkl">Najbliższy mecz</p>
+            {m.moj === "sklad" && <span className="tk-status ok"><CircleCheck className="i" aria-hidden="true" />W składzie</span>}
+            {m.moj === "rezerwa" && <span className="tk-status tk-rezerwa"><Clock3 className="i" aria-hidden="true" />Rezerwa{numerRezerwy > 0 && ` R${numerRezerwy}`}</span>}
+          </div>
           <h2 id="nm" className="tkh">{tytulMeczu(m)}</h2>
-          <p className="tkd"><span>{data}</span>{godziny(m) ? <span className="tm">{godziny(m)}</span> : null}</p>
-          <div className="tkcd" role="timer" aria-label={`Do meczu ${dni > 0 ? `${dni} ${dni === 1 ? "dzień" : "dni"} ` : ""}${h} godz. ${min} min`}>
-            <span className="mut3" style={{ fontSize: 13, marginRight: 4 }}>Do meczu</span>
-            {dni > 0 ? <span className="cdb"><span className="num">{dni}</span><span className="cdl">{dni === 1 ? "dzień" : "dni"}</span></span> : null}
-            <span className="cdb"><span className="num">{h}</span><span className="cdl">godz.</span></span>
-            <span className="cdb"><span className="num">{pad2(min)}</span><span className="cdl">min</span></span>
-            <span className="cdb" aria-hidden="true"><span className="num">{pad2(s)}</span><span className="cdl">sek.</span></span>
+          <p className="tk-termin">
+            <time dateTime={m.data}>{data}</time>
+            {czas && <time dateTime={m.poczatekIso}>{czas}</time>}
+          </p>
+          <div className="tkcd" role="timer" aria-live="off">
+            <span>Do meczu</span>
+            {dni > 0 && <span><span className="num">{dni}</span> {dni === 1 ? "dzień" : "dni"}</span>}
+            {zostalo >= 3600000 && <span><span className="num">{h}</span> godz.</span>}
+            {zostalo >= 60000 && <span><span className="num">{pad2(min)}</span> min</span>}
+            <span><span className="num">{pad2(s)}</span> s</span>
           </div>
         </div>
-        <dl className="hdl">
-          <div className="hdc lnk">
-            <dt>Gdzie</dt>
-            <dd className="num big txt" title={m.miejsce}>
-              <a className="hdla" href={mapy(m.miejsce)} target="_blank" rel="noopener noreferrer" aria-label={`${m.miejsce}. Otwiera Mapy Google w nowej karcie.`}>{krotkie}</a>
+        <dl className="tk-dane">
+          <div>
+            <dt><MapPin className="i" aria-hidden="true" />Miejsce</dt>
+            <dd className="num">
+              <a className="hdla" href={mapy(m.miejsce)} target="_blank" rel="noopener noreferrer" title={m.miejsce} aria-label={`${m.miejsce}. Otwiera Mapy Google w nowej karcie.`}>
+                <span>{krotkieMiejsce(m.miejsce)}</span><ArrowUpRight className="i" aria-hidden="true" />
+              </a>
             </dd>
-            <dd className="sub">Pokaż na mapie</dd>
           </div>
-          <div className="hdc">
-            <dt>Składka</dt>
-            <dd className="num big">{zl(m.skladka)}<span className="unit">zł</span></dd>
-            <dd className="sub">za mecz</dd>
+          <div>
+            <dt><Wallet className="i" aria-hidden="true" />Składka</dt>
+            <dd className="num">{zl(m.skladka)} <span>zł</span></dd>
           </div>
-          <div className="hdc">
-            <dt>Miejsca</dt>
-            <dd className="num big">{m.sklad.length}<span className="unit">/{m.pojemnosc}</span></dd>
-            <dd className="sub">{m.rezerwa.length ? `Rezerwa: ${m.rezerwa.length}` : "Bez rezerwy"}</dd>
+          <div>
+            <dt><Users className="i" aria-hidden="true" />Zapisani</dt>
+            <dd className="num">{m.sklad.length}<span> / {m.pojemnosc}</span></dd>
           </div>
         </dl>
         <div className="tkb">
-          <p className="mut3 tk-info">
-            <Info className="i" aria-hidden="true" />Zapisy i wypisy do rozpoczęcia meczu.
-          </p>
           <div className="hact">
             <button type="button" className={`tgl ${moj ? "tgl-out" : "tgl-in"}`} onClick={onPrzelacz} disabled={trwa} aria-live="polite">
               {moj ? <UserMinus className="i i18" aria-hidden="true" /> : <UserPlus className="i i18" aria-hidden="true" />}
@@ -380,6 +384,9 @@ function KartaNajblizszego({ m, teraz, dzis, trwa, onPrzelacz }: { m: MeczPulpit
               <CalendarPlus className="i" aria-hidden="true" /><span>Do kalendarza</span>
             </button>
           </div>
+          <p className="mut3 tk-info">
+            <Info className="i" aria-hidden="true" />Zapisy i wypisy do rozpoczęcia meczu.
+          </p>
         </div>
       </div>
       <SkladBoisko mecz={m} trwa={trwa} onZapis={onPrzelacz} />
