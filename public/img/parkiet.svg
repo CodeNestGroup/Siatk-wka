@@ -1,19 +1,83 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 500" preserveAspectRatio="none">
-  <!-- Boisko biletu „Najbliższy mecz”. Półprzezroczysta nawierzchnia przyjmuje kolor karty. -->
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 720 500" preserveAspectRatio="none">
+  <!-- Parkiet i siatka biletu „Najbliższy mecz”. Pozycje koszulek wyznacza .bo-rzad. -->
   <defs>
-    <linearGradient id="pole" x2="0" y2="1">
-      <stop stop-color="#7895ff" stop-opacity=".065"/>
-      <stop offset="1" stop-color="#7895ff" stop-opacity=".14"/>
+    <!-- Półprzezroczyste warstwy korzystają z koloru karty w obu motywach. -->
+    <linearGradient id="bok">
+      <stop stop-color="#3857ae"/><stop offset=".045" stop-color="#7592de" stop-opacity=".88"/>
+      <stop offset=".32" stop-color="#93adeb" stop-opacity=".85"/><stop offset=".73" stop-color="#627ec9"/>
+      <stop offset=".976" stop-color="#6c8cde"/><stop offset="1" stop-color="#354e9e"/>
     </linearGradient>
-    <pattern id="oczka" width="8" height="6" patternUnits="userSpaceOnUse">
-      <path d="M0 6V0H8" fill="none" stroke="#7186c8" stroke-opacity=".44" stroke-width="1.5"/>
+    <linearGradient id="rant" x2=".28" y2="1">
+      <stop stop-color="#668aed" stop-opacity=".38"/>
+      <stop offset=".54" stop-color="#4771d8" stop-opacity=".56"/>
+      <stop offset="1" stop-color="#5576d4" stop-opacity=".49"/>
+    </linearGradient>
+    <linearGradient id="parkiet" x2="0" y2="1">
+      <stop stop-color="#809ff7" stop-opacity=".18"/>
+      <stop offset="1" stop-color="#6287e8" stop-opacity=".285"/>
+    </linearGradient>
+    <linearGradient id="polysk" x2="1" y2=".24">
+      <stop stop-color="#314fa5" stop-opacity=".08"/>
+      <stop offset=".22" stop-color="#fff" stop-opacity=".065"/>
+      <stop offset=".53" stop-color="#fff" stop-opacity="0"/>
+      <stop offset=".85" stop-color="#fff" stop-opacity=".055"/>
+      <stop offset="1" stop-color="#284399" stop-opacity=".12"/>
+    </linearGradient>
+    <path id="pole" d="M98 25H622L682 453H38Z"/>
+    <pattern id="parkiet-faktura" patternUnits="userSpaceOnUse" width="270" height="66">
+      <path d="M0 0h110v11H0zM64 11h144v11H64zM204 22h66v11h-66zM10 33h78v11H10zM98 44h104v11H98zM211 55h59v11h-59z" fill="#fff" opacity=".045"/>
+      <path d="M110 0h111v11H110zM0 22h65v11H0zM89 33h125v11H89zM0 44h98v11H0zM74 55h103v11H74z" fill="#3556a3" opacity=".04"/>
+      <path d="M0 0H270M0 11H270M0 22H270M0 33H270M0 44H270M0 55H270" stroke="#516fc1" opacity=".08" stroke-width=".8"/>
     </pattern>
+    <linearGradient id="slupek">
+      <stop stop-color="#334c99"/><stop offset=".23" stop-color="#819fff"/>
+      <stop offset=".52" stop-color="#5373da"/><stop offset="1" stop-color="#243f98"/>
+    </linearGradient>
+    <linearGradient id="tasma" x2="0" y2="1">
+      <stop stop-color="white"/><stop offset="1" stop-color="#d4e4ff"/>
+    </linearGradient>
+    <pattern id="oczka" width="7" height="6" patternUnits="userSpaceOnUse">
+      <path d="M0 6V0H7" fill="none" stroke="#1b3372" stroke-width="1.7"/>
+    </pattern>
+    <radialGradient id="cien">
+      <stop stop-color="#0d1d53" stop-opacity=".58"/><stop offset="1" stop-color="#132058" stop-opacity="0"/>
+    </radialGradient>
+    <g id="maszt">
+      <ellipse cx="22" cy="58" rx="22" ry="7" fill="url(#cien)"/>
+      <ellipse cx="22" cy="56" rx="9" ry="3" fill="#233e89"/>
+      <path d="M21 21L39 23M21 47L39 45" stroke="#4f69aa" stroke-width="1.6"/>
+      <path d="M22 13V34" stroke="#38467e" stroke-width="5" stroke-linecap="round"/>
+      <path d="M21 13V28" stroke="#dfeaff" stroke-width="1.8"/>
+      <path d="M15 27Q22 24 29 27V55Q22 59 15 55Z" fill="url(#slupek)" stroke="#354d9a" stroke-width=".8"/>
+      <ellipse cx="22" cy="27" rx="7" ry="2" fill="#9db9ff"/>
+      <path d="M16 31q6 2 12 0M16 52q6 2 12 0" fill="none" stroke="#c6d9ff" stroke-width="1.1" opacity=".66"/>
+      <path d="M39 3V46" stroke="#f8fbff" stroke-width="3.2"/>
+      <path d="M39 3V22" stroke="#6079ca" stroke-width="3.2" stroke-dasharray="5 4"/>
+    </g>
   </defs>
-  <g stroke="#829bdf" stroke-width="1.5">
-    <path d="M76 12H644Q654 12 655 22L702 478Q703 488 693 488H27Q17 488 18 478L65 22Q66 12 76 12Z" fill="url(#pole)" stroke-opacity=".56"/>
-    <path d="M54 124H666M28 376H692" stroke-opacity=".35"/>
+  <!-- Podcięcie podstawy, obrzeże i odbicie wzdłuż krawędzi. -->
+  <path d="M8 460V470Q8 484 25 484H695Q712 484 712 470V460Q712 472 696 472H24Q8 472 8 460Z" fill="url(#bok)"/>
+  <path d="M94 8H626Q638 8 640 20L712 459Q714 474 697 474H23Q6 474 8 459L80 20Q82 8 94 8Z M98 25H622L682 453H38Z" fill="url(#rant)" fill-rule="evenodd"/>
+  <path d="M9 462Q9 473 23 473H697Q711 473 711 462M81 19Q83 9 95 9H625Q637 9 639 19" fill="none" stroke="#fff" stroke-width="2" opacity=".52"/>
+  <use xlink:href="#pole" fill="url(#parkiet)"/>
+  <path d="M85 115H635L667 347H53Z" fill="#4269d6" fill-opacity=".06"/>
+  <use xlink:href="#pole" fill="url(#parkiet-faktura)" opacity=".44"/>
+  <use xlink:href="#pole" fill="url(#polysk)"/>
+  <g stroke="white" opacity=".67" fill="none">
+    <use xlink:href="#pole" stroke-width="2.8"/>
+    <path d="M85 115H635M68 239H652M53 347H667" stroke-width="2.2"/>
+    <path d="M65 115H85M635 115H655M28 347H53M667 347H692" stroke-width="2" stroke-dasharray="4.5 4"/>
   </g>
-  <path d="M24 240Q360 246 696 240V260Q360 266 24 260Z" fill="url(#oczka)" stroke="#8195d2" stroke-opacity=".6"/>
-  <path d="M24 240Q360 246 696 240" fill="none" stroke="#6b80c7" stroke-width="2.6"/>
-  <path d="M24 234V267M696 234V267" stroke="#657bc3" stroke-width="5" stroke-linecap="round"/>
+  <!-- Siatka i jej cień na parkiecie. -->
+  <g transform="translate(40 183)">
+    <path d="M39 55Q320 60 601 55L605 62Q320 67 35 62Z" fill="url(#oczka)" opacity=".15"/>
+    <path d="M35 62Q320 67 605 62" fill="none" stroke="#112253" stroke-width="3" opacity=".12"/>
+    <path d="M39 22Q320 28 601 22V45Q320 51 39 45Z" fill="#eef5ff" opacity=".28"/>
+    <path d="M39 22Q320 28 601 22V45Q320 51 39 45Z" fill="url(#oczka)" opacity=".84"/>
+    <path d="M39 23Q320 29 601 23" stroke="#1e327c" stroke-opacity=".38" stroke-width="6" fill="none"/>
+    <path d="M39 20Q320 26 601 20V25Q320 31 39 25Z" fill="url(#tasma)"/>
+    <path d="M39 45Q320 51 601 45" stroke="#f4f9ff" stroke-width="2" fill="none"/>
+    <use xlink:href="#maszt"/>
+    <use xlink:href="#maszt" transform="translate(640) scale(-1 1)"/>
+  </g>
 </svg>
