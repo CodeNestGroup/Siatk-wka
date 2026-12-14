@@ -45,11 +45,10 @@ export function Koszulka({ wzor, numer, wolna = false, mvp = false }: { wzor: st
             </defs>
             <use href={`#${wzor}`} fill={`url(#${swiatlo})`} />
             <use href={`#${wzor}-stroj`} />
-            <text x="50" y="37" textAnchor="middle" fill="var(--bo-numer)" fontSize="16" fontWeight="900" textLength="48" lengthAdjust="spacingAndGlyphs">ESCO</text>
           </>
         )}
       </g>
-      <text x="50" y={wolna ? 62 : 76} textAnchor="middle" fill="var(--bo-numer)" fontWeight="750" fontSize={rezerwa ? numer.length > 2 ? 26 : 34 : 39} letterSpacing="-1">{numer}</text>
+      <text x="50" y={rezerwa ? 65 : 67} textAnchor="middle" fill="var(--bo-numer)" fontWeight="750" fontSize={rezerwa ? numer.length > 2 ? 26 : 34 : 39} letterSpacing="-1">{numer}</text>
     </svg>
   )
 }
