@@ -30,11 +30,12 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { ArrowUpRight, CalendarPlus, CalendarX, Check, ChevronDown, CircleAlert, CreditCard, Info, MapPin, Star, UserMinus, UserPlus, Users, Wallet } from "lucide-react"
 import type { MeczPulpitu } from "@/lib/mecze"
+import { useMeczeZWypisami } from "@/components/vm/use-mecze-z-wypisami"
 import { SkladBoisko } from "@/components/vm/sklad-boisko"
 import { SzczegolyMeczu } from "@/components/vm/szczegoly-meczu"
 import { OknoNieobecnosci, plural } from "@/components/vm/okno-nieobecnosci"
 import { TrescZapisano, useToast } from "@/components/vm/ui"
-import { koniecWypisu, GODZ_WYPISU, MON, MONG, WD, WDS, addDays, addM, dzienTyg, dzisWarszawa, fmtD, godziny, krotkieMiejsce, mapy, pad2, doKalendarza, tytulMeczu, zl } from "@/components/vm/mecz-format"
+import { koniecWypisu, stanZapisu, GODZ_WYPISU, MON, MONG, WD, WDS, addDays, addM, dzienTyg, dzisWarszawa, fmtD, godziny, krotkieMiejsce, mapy, pad2, doKalendarza, tytulMeczu, zl } from "@/components/vm/mecz-format"
 
 type Zakres = { id: "week" | "month" | "quarter" | "year"; n: string; s: string; d?: number; m?: number }
 const ZAKRESY: Zakres[] = [
@@ -47,9 +48,9 @@ type Rodzaj = "next" | "past" | "cancel"
 
 export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty = null, nieobecnosci = false, glosyMvp = [] }: { poczatkoweMecze: MeczPulpitu[]; terazSerwera: string; poczatkowoOtwarty?: string | null; nieobecnosci?: boolean; glosyMvp?: string[] }) {
   const toast = useToast()
-  const [mecze, setMecze] = useState(poczatkoweMecze)
   const [mojeGlosy, setMojeGlosy] = useState(() => new Set(glosyMvp))
   const [roznica, setRoznica] = useState(() => new Date(terazSerwera).getTime() - Date.now())
+  const [mecze, setMecze] = useMeczeZWypisami(poczatkoweMecze, roznica)
   const [teraz, setTeraz] = useState(() => Date.now() + roznica)
   const [trwa, setTrwa] = useState<string | null>(null)
   // Ptaszek „Zapisano” na klikniętym przycisku przez chwilę po udanym zapisie (nie przy wypisie/cofaniu).
@@ -106,8 +107,7 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
       if (wypis) tekst = `Wypisanie z meczu ${kiedy} zostało zarejestrowane.` + (dane.wynik?.zwrot ? " Składka wróciła do depozytu." : "")
       else if (dane.wynik?.miejsce === "rezerwa") tekst = `Jesteś na rezerwie R${(po?.rezerwa.findIndex((z) => z.ja) ?? -1) + 1} meczu ${kiedy}.`
       else tekst = `Zapis na mecz ${kiedy} został przyjęty.` + (dane.wynik?.zDepozytu ? " Składkę pokrył depozyt." : "")
-      const odwrotny = po
-      toast("ok", tekst, odwrotny ? { cofnij: () => void przelacz(odwrotny, true) } : undefined)
+      toast("ok", tekst, po && !stanZapisu(po).blokada ? { cofnij: () => void przelacz(po, true) } : undefined)
     } catch {
       toast("err", "Brak połączenia z serwerem. Sprawdź internet i spróbuj ponownie.")
     } finally {
@@ -337,8 +337,7 @@ function KartaNajblizszego({ m, teraz, dzis, trwa, ok, onPrzelacz }: { m: MeczPu
   const min = Math.floor((zostalo % 3600000) / 60000)
   const s = Math.floor((zostalo % 60000) / 1000)
   const moj = m.moj !== null
-  const pelny = m.sklad.length >= m.pojemnosc
-  const tglTxt = moj ? "Wypisz się" : pelny ? "Zapisz się na rezerwę" : "Zapisz się"
+  const { blokada, tekst: tglTxt } = stanZapisu(m)
   const czas = godziny(m)
 
   return (
@@ -353,8 +352,8 @@ function KartaNajblizszego({ m, teraz, dzis, trwa, ok, onPrzelacz }: { m: MeczPu
           </p>
           <p className="mut3 tk-info tk-wyp">
             <Info className="i" aria-hidden="true" />
-            {zostalo > GODZ_WYPISU * 3600000
-              ? `Wypisanie możliwe do ${koniecWypisu(m.poczatekIso)} (${GODZ_WYPISU} godz. przed meczem).`
+            {!m.wypisZamkniety
+              ? `Wypisanie możliwe do ${koniecWypisu(m.wypisDoMs)} (${GODZ_WYPISU} godz. przed meczem).`
               : "Wypisy zamknięte. Zapis możliwy do rozpoczęcia meczu."}
           </p>
           <div className="tkcd" role="timer" aria-live="off">
@@ -385,7 +384,7 @@ function KartaNajblizszego({ m, teraz, dzis, trwa, ok, onPrzelacz }: { m: MeczPu
         </dl>
         <div className="tkb">
           <div className="hact">
-            <button type="button" className={`tgl ${ok ? "tgl-ok" : moj ? "tgl-out" : "tgl-in"}`} onClick={onPrzelacz} disabled={trwa || !!ok} aria-live="polite">
+            <button type="button" className={`tgl ${ok ? "tgl-ok" : moj ? "tgl-out" : "tgl-in"}`} onClick={onPrzelacz} disabled={trwa || !!ok || blokada} aria-live="polite">
               {ok ? <TrescZapisano rezerwa={ok.rezerwa} /> : <>
                 {moj ? <UserMinus className="i i18" aria-hidden="true" /> : <UserPlus className="i i18" aria-hidden="true" />}
                 <span>{trwa ? "Zapisywanie…" : tglTxt}</span>
@@ -428,7 +427,7 @@ function WierszTerminarza({ m, pierwszy, przeszly, trwa, ok, onPrzelacz, onOtwor
   else odznaka = ["Niezapisany", "bd-none", null]
   const mozna = !m.odwolany && !przeszly && !m.rozliczony
   const doZaplaty = !m.odwolany && przeszly && !!wSkladzie && !wSkladzie.zaplacone && !wSkladzie.wyslane && m.skladka > 0
-  const tglTxt = moj ? "Wypisz się" : m.sklad.length >= m.pojemnosc ? "Zapisz się na rezerwę" : "Zapisz się"
+  const { blokada, tekst: tglTxt } = stanZapisu(m)
   const dl = WD[w] + " " + fmtD(m.data)
 
   return (
@@ -451,7 +450,7 @@ function WierszTerminarza({ m, pierwszy, przeszly, trwa, ok, onPrzelacz, onOtwor
       </span>
       <span role="cell" className="za">
         {mozna ? (
-          <button type="button" className={`tgl sm ${ok ? "tgl-ok" : moj ? "tgl-out" : "tgl-in"}`} onClick={onPrzelacz} disabled={trwa || !!ok} aria-label={ok ? `${ok.rezerwa ? "Na rezerwie" : "Zapisano"}: ${dl}` : `${tglTxt}: ${dl}`}>
+          <button type="button" className={`tgl sm ${ok ? "tgl-ok" : moj ? "tgl-out" : "tgl-in"}`} onClick={onPrzelacz} disabled={trwa || !!ok || blokada} aria-label={ok ? `${ok.rezerwa ? "Na rezerwie" : "Zapisano"}: ${dl}` : `${tglTxt}: ${dl}`}>
             {ok ? <TrescZapisano rezerwa={ok.rezerwa} /> : trwa ? "…" : tglTxt}
           </button>
         ) : doZaplaty ? (

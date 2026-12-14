@@ -22,13 +22,14 @@
  * - Tabela nie ma unikalnego klucza (mecz, zawodnik), więc zapis i wypis biorą blokadę na mecz
  *   (pg_advisory_xact_lock) — dwa szybkie kliknięcia nie wstawią dwóch wierszy i nie przepełnią składu.
  * - „Odwołany” rozpoznajemy po nazwie statusu (w bazie id 2 „Odwołany”), tak jak isMatchCancelled
- *   w lib/data.ts. Zapis/wypis możliwy do rozpoczęcia meczu (czas Europe/Warsaw).
+ *   w lib/data.ts. Zapis do rozpoczęcia, wypis do GODZ_WYPISU godzin wcześniej (Europe/Warsaw).
  * - Nieobecność (tabela match_absences, supabase/nieobecnosci-migration.sql): zgłoszenie wypisuje
  *   z meczu (ze zwrotem depozytu jak wypis) i zostawia ślad dla admina; zapis na mecz je kasuje.
  *   Bez tabeli w bazie `nieobecny` jest zawsze false, a zgłoszenie kończy się błędem 503.
  */
 import type postgres from "postgres"
 import { sql } from "@/lib/db"
+import { GODZ_WYPISU } from "@/lib/wypisy"
 import { czyJestNieobecnosc, czyJestZgloszenie } from "@/lib/zgloszenia"
 
 // wyslane: zawodnik zgłosił wpłatę („Oznacz jako wysłane”), admin jeszcze nie potwierdził (lib/finanse.ts).
@@ -47,6 +48,8 @@ export type MeczPulpitu = {
   odwolany: boolean
   rozliczony: boolean
   rozpoczety: boolean
+  wypisZamkniety: boolean
+  wypisDoMs: number // termin z bazy do aktualizacji otwartego ekranu
   sklad: ZawodnikWSkladzie[]
   rezerwa: ZawodnikWSkladzie[]
   moj: "sklad" | "rezerwa" | null
@@ -75,7 +78,15 @@ export type Tx = postgres.TransactionSql<{}>
 type WierszMeczu = {
   id: string; data: string; start: string | null; koniec: string | null; poczatek_iso: string; miejsce: string | null
   tytul: string | null; pojemnosc: number; skladka: number; odwolany: boolean; rozliczony: boolean; rozpoczety: boolean
+  wypis_zamkniety: boolean; wypis_do_ms: number
 }
+
+// Jak przy „rozpoczety” brak godziny oznacza północ, choć kalendarz wyświetla
+// domyślnie 19:00. Odejmujemy godziny od konkretnej chwili także przy zmianie czasu.
+const terminWypisu = (t: typeof sql | Tx) => t`
+  ((m.date + coalesce(m.time_start, time '00:00')) at time zone 'Europe/Warsaw')
+    - make_interval(hours => ${GODZ_WYPISU}::int)
+`
 
 // Funkcja, a nie stała: fragment SQL powstaje dopiero przy zapytaniu (build nie łączy się z bazą),
 // i z tym samym klientem co zapytanie (także wewnątrz transakcji).
@@ -91,7 +102,9 @@ const kolumnyMeczu = (t: typeof sql | Tx) => t`
   coalesce(m.price_per_player, 0)::float8 as skladka,
   coalesce(s.name ilike '%odwo%', false) as odwolany,
   coalesce(m.is_settled, false) as rozliczony,
-  (m.date + coalesce(m.time_start, time '00:00')) <= (now() at time zone 'Europe/Warsaw') as rozpoczety
+  (m.date + coalesce(m.time_start, time '00:00')) <= (now() at time zone 'Europe/Warsaw') as rozpoczety,
+  (${terminWypisu(t)}) < statement_timestamp() as wypis_zamkniety,
+  (extract(epoch from (${terminWypisu(t)})) * 1000)::float8 as wypis_do_ms
 `
 
 /** Mecze od roku wstecz w przód, ze składem i rezerwą, z perspektywy zalogowanego zawodnika. */
@@ -144,6 +157,8 @@ export async function pobierzMeczePulpitu(idGracza: string): Promise<MeczPulpitu
       odwolany: m.odwolany,
       rozliczony: m.rozliczony,
       rozpoczety: m.rozpoczety,
+      wypisZamkniety: m.wypis_zamkniety,
+      wypisDoMs: m.wypis_do_ms,
       sklad,
       rezerwa,
       moj: sklad.some((z) => z.ja) ? "sklad" : rezerwa.some((z) => z.ja) ? "rezerwa" : null,
@@ -251,6 +266,8 @@ async function skladMeczu(tx: Tx, idMeczu: string, pojemnosc: number) {
 }
 
 async function wypiszWTransakcji(tx: Tx, m: WierszMeczu & { data_pl: string }, idMeczu: string, idGracza: string) {
+  // Wspólna ścieżka wypisu i zgłoszenia nieobecności, również dla rezerwowych.
+  if (m.wypis_zamkniety) throw new BladZapisu(409, `Wypisy zamykają się ${GODZ_WYPISU} godz. przed meczem.`)
   const skladPrzed = await skladMeczu(tx, idMeczu, m.pojemnosc)
   const usuniete = await tx<{ paid_from_credit: boolean }[]>`
     delete from match_registrations where match_id = ${idMeczu} and player_id = ${idGracza}

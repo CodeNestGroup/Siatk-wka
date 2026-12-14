@@ -4,20 +4,28 @@
  * Co to jest: polskie nazwy dni i miesięcy (z prototypu), daty RRRR-MM-DD liczone bez stref
  * (południe, żeby zmiana czasu nie przesuwała dnia), tytuł „Mecz piątkowy”, link do map,
  * kwoty w zł, dodawanie do kalendarza (Apple / Google) i treść wiadomości ze składem do WhatsAppa.
- * Eksportuje: GODZ_WYPISU, koniecWypisu, MON, MONG, WD, WDS, ADJ, pad2, dzienTyg, addDays, addM, fmtD, dzisWarszawa,
+ * Eksportuje: GODZ_WYPISU, koniecWypisu, stanZapisu, MON, MONG, WD, WDS, ADJ, pad2, dzienTyg, addDays, addM, fmtD, dzisWarszawa,
  * tytulMeczu, godziny, krotkieMiejsce, mapy, zl, doKalendarza, tekstSkladu.
  * Używany przez: app/pulpit/pulpit-ekran.tsx, components/vm/szczegoly-meczu.tsx.
  * Uwagi: doKalendarza działa tylko w przeglądarce (czyta navigator.userAgent).
  */
 import type { MeczPulpitu } from "@/lib/mecze"
 
-/** Wypis zamyka się tyle godzin przed meczem (zapis — do rozpoczęcia). Serwer musi pilnować tego samego. */
-export const GODZ_WYPISU = 3
+import { GODZ_WYPISU } from "@/lib/wypisy"
 
-/** Godzina końca wypisów, np. „17:00” (Europe/Warsaw — jak godziny meczu). */
-export function koniecWypisu(poczatekIso: string) {
-  return new Date(new Date(poczatekIso).getTime() - GODZ_WYPISU * 3600000)
+export { GODZ_WYPISU }
+
+/** Godzina końca wypisów w strefie meczu, według terminu wyliczonego przez bazę. */
+export function koniecWypisu(wypisDoMs: number) {
+  return new Date(wypisDoMs)
     .toLocaleTimeString("pl-PL", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Warsaw" })
+}
+
+/** Zamknięcie wypisów nigdy nie blokuje zapisu, również na rezerwę. */
+export function stanZapisu(m: MeczPulpitu) {
+  const blokada = m.moj !== null && m.wypisZamkniety
+  const tekst = blokada ? "Wypisy zamknięte" : m.moj ? "Wypisz się" : m.sklad.length >= m.pojemnosc ? "Zapisz się na rezerwę" : "Zapisz się"
+  return { blokada, tekst }
 }
 
 export const MON = ["sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru"]

@@ -24,7 +24,7 @@ import type { MeczPulpitu } from "@/lib/mecze"
 import { GlosowanieMvp } from "./glosowanie-mvp"
 import { ListaSkladu } from "./sklad-boisko"
 import { TrescZapisano, useBlokadaPrzewijania } from "./ui"
-import { GODZ_WYPISU, koniecWypisu, MONG, WD, godziny, krotkieMiejsce, mapy, doKalendarza, tekstSkladu, tytulMeczu, zl } from "./mecz-format"
+import { GODZ_WYPISU, koniecWypisu, stanZapisu, MONG, WD, godziny, krotkieMiejsce, mapy, doKalendarza, tekstSkladu, tytulMeczu, zl } from "./mecz-format"
 
 type Props = {
   mecz: MeczPulpitu
@@ -70,10 +70,12 @@ export function SzczegolyMeczu({ mecz: m, najblizszy, przeszly, trwa, ok = null,
     ? "Mecz został odwołany. Składka nie zostanie naliczona."
     : przeszly
       ? "Mecz rozegrany. Składki rozlicza administrator po meczu."
-      : `Wypisanie możliwe do ${koniecWypisu(m.poczatekIso)} (${GODZ_WYPISU} godz. przed meczem), zapis do rozpoczęcia meczu.`
+      : m.wypisZamkniety
+        ? "Wypisy zamknięte. Zapis możliwy do rozpoczęcia meczu."
+        : `Wypisanie możliwe do ${koniecWypisu(m.wypisDoMs)} (${GODZ_WYPISU} godz. przed meczem), zapis do rozpoczęcia meczu.`
   const moj = m.moj !== null
   const aktywny = !m.odwolany && !przeszly && !m.rozliczony
-  const tglTxt = moj ? "Wypisz się" : m.sklad.length >= m.pojemnosc ? "Zapisz się na rezerwę" : "Zapisz się"
+  const { blokada, tekst: tglTxt } = stanZapisu(m)
   const oplaceni = m.sklad.filter((z) => z.zaplacone).length
   const ja = m.sklad.find((z) => z.ja)
   const doZaplaty = przeszly && !m.odwolany && !!ja && !ja.zaplacone && !ja.wyslane && m.skladka > 0
@@ -133,7 +135,7 @@ export function SzczegolyMeczu({ mecz: m, najblizszy, przeszly, trwa, ok = null,
             ) : null}
             {aktywny ? (
               <div className="hact">
-                <button type="button" className={`tgl ${ok ? "tgl-ok" : moj ? "tgl-out" : "tgl-in"}`} onClick={onPrzelacz} disabled={trwa || !!ok} aria-live="polite">
+                <button type="button" className={`tgl ${ok ? "tgl-ok" : moj ? "tgl-out" : "tgl-in"}`} onClick={onPrzelacz} disabled={trwa || !!ok || blokada} aria-live="polite">
                   {ok ? <TrescZapisano rezerwa={ok.rezerwa} /> : <>
                     {moj ? <UserMinus className="i i18" aria-hidden="true" /> : <UserPlus className="i i18" aria-hidden="true" />}
                     <span>{trwa ? "Zapisywanie…" : tglTxt}</span>
