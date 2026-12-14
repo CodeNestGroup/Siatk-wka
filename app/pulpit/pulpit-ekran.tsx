@@ -4,7 +4,7 @@
  * Pulpit zawodnika — ekran (nowy wygląd)
  *
  * Co to jest: zakładka „Mecze” z prototypu: karta „Najbliższy mecz” (tytuł, data, odliczanie, hala
- * z linkiem do map, składka, liczba miejsc, status gracza i kalendarz) z możliwością zapisu z boiska
+ * z linkiem do map, składka, liczba miejsc i kalendarz) z możliwością zapisu z boiska
  * oraz „Terminarz” z zakładkami Kolejne / Rozegrane / Odwołane i wyborem okresu.
  * Eksportuje: PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty?, nieobecnosci?, glosyMvp? }).
  * Używany przez: app/pulpit/page.tsx (dane pierwszego widoku liczy serwer).
@@ -28,7 +28,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
-import { ArrowUpRight, CalendarPlus, CalendarX, Check, ChevronDown, CircleAlert, CircleCheck, Clock3, CreditCard, Info, MapPin, Star, UserMinus, UserPlus, Users, Wallet } from "lucide-react"
+import { ArrowUpRight, CalendarPlus, CalendarX, Check, ChevronDown, CircleAlert, CreditCard, Info, MapPin, Star, UserMinus, UserPlus, Users, Wallet } from "lucide-react"
 import type { MeczPulpitu } from "@/lib/mecze"
 import { SkladBoisko } from "@/components/vm/sklad-boisko"
 import { SzczegolyMeczu } from "@/components/vm/szczegoly-meczu"
@@ -331,18 +331,13 @@ function KartaNajblizszego({ m, teraz, dzis, trwa, onPrzelacz }: { m: MeczPulpit
   const moj = m.moj !== null
   const pelny = m.sklad.length >= m.pojemnosc
   const tglTxt = moj ? "Wypisz się" : pelny ? "Zapisz się na rezerwę" : "Zapisz się"
-  const numerRezerwy = m.rezerwa.findIndex((z) => z.ja) + 1
   const czas = godziny(m)
 
   return (
     <section id="najblizszy" className="hcard bilet" aria-labelledby="nm">
       <div className="tkc">
         <div className="tk">
-          <div className="tk-gora">
-            <p className="tkl">Najbliższy mecz</p>
-            {m.moj === "sklad" && <span className="tk-status ok"><CircleCheck className="i" aria-hidden="true" />W składzie</span>}
-            {m.moj === "rezerwa" && <span className="tk-status tk-rezerwa"><Clock3 className="i" aria-hidden="true" />Rezerwa{numerRezerwy > 0 && ` R${numerRezerwy}`}</span>}
-          </div>
+          <p className="tkl">Najbliższy mecz</p>
           <h2 id="nm" className="tkh">{tytulMeczu(m)}</h2>
           <p className="tk-termin">
             <time dateTime={m.data}>{data}</time>

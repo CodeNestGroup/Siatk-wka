@@ -6,7 +6,7 @@
  * Eksportuje: SkladBoisko (bilet w app/pulpit/pulpit-ekran.tsx) i ListaSkladu
  * (również w components/vm/szczegoly-meczu.tsx, tam z płatnościami i MVP).
  * Numery oznaczają kolejność zapisów z lib/mecze.ts. Podział na drużyny nie jest znany.
- * Przy 12 miejscach pokazujemy boisko i podest rezerwowych, przy innej pojemności zwykłą listę.
+ * Przy 12 miejscach pokazujemy boisko i rząd rezerwowych, przy innej pojemności zwykłą listę.
  */
 import { memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { CircleCheck, CircleX, Plus, X } from "lucide-react"
@@ -203,9 +203,8 @@ const Parkiet = memo(function Parkiet({ sklad, rezerwa, podpisy, wzor, moznaZapi
         ))}
         <div className="bo-parkiet" aria-hidden="true" />
       </div>
-      <div className="bo-rezerwa">Rezerwa · {rezerwa.length}</div>
       {rezerwa.length > 0 && (
-        <ol className="bo-lawka" aria-label="Rezerwowi">
+        <ol className="bo-lawka" aria-label={`Rezerwowi: ${rezerwa.length}`}>
           {rezerwa.map((z, i) => <li key={z.id}>{miejsce(POJEMNOSC_BOISKA + i)}</li>)}
         </ol>
       )}
