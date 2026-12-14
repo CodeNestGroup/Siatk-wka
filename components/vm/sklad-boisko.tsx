@@ -115,7 +115,10 @@ function useRuchSkladu(sklad: ZawodnikWSkladzie[], rezerwa: ZawodnikWSkladzie[])
     const poprzednia = lawka.current
     const stare = poprzedni.current
     const gracze = [...sklad, ...rezerwa]
-    const koszulki = el.querySelectorAll<SVGSVGElement>(".bo-miejsce .bo-koszulka")
+    const miejsca = new Map<string, HTMLButtonElement>()
+    el.querySelectorAll<HTMLButtonElement>(".bo-miejsce[data-id]").forEach((przycisk) => {
+      miejsca.set(przycisk.dataset.id!, przycisk)
+    })
     const pozycja = (miejsce: Element, tlo: DOMRect) => {
       const r = miejsce.getBoundingClientRect()
       return { x: r.left + r.width / 2 - tlo.left, y: r.top - tlo.top }
@@ -123,21 +126,23 @@ function useRuchSkladu(sklad: ZawodnikWSkladzie[], rezerwa: ZawodnikWSkladzie[])
     const zapamietaj = () => {
       const tlo = bilet.getBoundingClientRect()
       const scenaRect = el.getBoundingClientRect()
-      poprzedni.current = new Map(gracze.map((z, i) => {
-        const svg = koszulki[i]
+      poprzedni.current = new Map()
+      lawka.current = new Map()
+      for (const z of gracze) {
+        const przycisk = miejsca.get(z.id)
+        const svg = przycisk?.querySelector<SVGSVGElement>(".bo-koszulka")
+        if (!przycisk || !svg) continue
         const kopia = svg.cloneNode(true) as SVGSVGElement
-        const szer = svg.clientWidth
-        const punkt = pozycja(svg.parentElement!, scenaRect)
-        return [z.id, { ...punkt, szer, ja: z.ja, kopia }]
-      }))
-      const miejsca = el.querySelectorAll(".bo-lawka li")
-      lawka.current = new Map(rezerwa.map((z, i) => [z.id, pozycja(miejsca[i], tlo)]))
+        poprzedni.current.set(z.id, { ...pozycja(przycisk, scenaRect), szer: svg.clientWidth, ja: z.ja, kopia })
+        const li = przycisk.closest(".bo-lawka li")
+        if (li) lawka.current.set(z.id, pozycja(li, tlo))
+      }
     }
     zapamietaj()
 
     // Kopia pozostaje poza układem, nawet gdy zniknął cały rząd rezerwy.
     for (const [id, { x, y, szer, ja, kopia }] of stare) {
-      if (poprzedni.current.has(id)) continue
+      if (gracze.some((z) => z.id === id)) continue
       const warstwa = document.createElement("div")
       warstwa.className = "bo-wyjscie" + (ja ? " bo-ja" : "")
       Object.assign(warstwa.style, { left: (x - szer / 2) + "px", top: y + "px", width: szer + "px" })
@@ -147,33 +152,35 @@ function useRuchSkladu(sklad: ZawodnikWSkladzie[], rezerwa: ZawodnikWSkladzie[])
       ruch.onfinish = ruch.oncancel = () => warstwa.remove()
     }
     if (stare.size || bylPomiar.current) {
-      gracze.forEach((z, i) => {
+      gracze.forEach((z) => {
         if (stare.has(z.id)) return
-        const przycisk = koszulki[i].parentElement!
+        const przycisk = miejsca.get(z.id)
+        if (!przycisk) return
         przycisk.classList.add("bo-zapis")
         przycisk.addEventListener("animationend", () => przycisk.classList.remove("bo-zapis"), { once: true })
       })
     }
     bylPomiar.current = true
-    const miejsca = el.querySelectorAll(".bo-rzad .bo-miejsce")
-    sklad.forEach((z, i) => {
+    sklad.forEach((z) => {
       const start = poprzednia.get(z.id)
-      if (!start) return
-      const cel = pozycja(miejsca[i], bilet.getBoundingClientRect())
-      miejsca[i].animate([
+      const przycisk = miejsca.get(z.id)
+      if (!start || !przycisk) return
+      const cel = pozycja(przycisk, bilet.getBoundingClientRect())
+      przycisk.style.zIndex = "10"
+      const ruch = przycisk.animate([
         { transform: `translate(${start.x - cel.x}px, ${start.y - cel.y}px) scale(.8)` },
         { transform: "translateY(-5px) scale(1.05)", offset: .78 },
         { transform: "none" },
       ], { duration: 540, easing: "cubic-bezier(.3,0,.2,1)" })
+      ruch.onfinish = ruch.oncancel = () => { przycisk.style.zIndex = "" }
     })
 
     // Przesuwamy same przyciski, żeby pomiar listy nadal wskazywał docelowe miejsca.
-    const kolejka = el.querySelectorAll(".bo-lawka button")
-    rezerwa.forEach((z, i) => {
+    rezerwa.forEach((z) => {
       const start = poprzednia.get(z.id)
       const cel = lawka.current.get(z.id)
       if (!start || !cel || (start.x === cel.x && start.y === cel.y)) return
-      kolejka[i].animate([
+      miejsca.get(z.id)?.animate([
         { transform: `translate(${start.x - cel.x}px, ${start.y - cel.y}px)` },
         { transform: "none" },
       ], { duration: 320, easing: "ease-out" })
@@ -206,6 +213,7 @@ const Parkiet = memo(function Parkiet({ sklad, rezerwa, podpisy, wzor, moznaZapi
     return (
       <button
         key={naLawce ? z.id : numer} type="button"
+        data-id={z?.id}
         className={`bo-miejsce ${!z ? "bo-wolne" : z.ja ? "bo-ja" : ""}`}
         disabled={!z && !moznaZapisac}
         aria-haspopup={z || moznaZapisac ? "dialog" : undefined}
