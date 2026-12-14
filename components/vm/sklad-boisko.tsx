@@ -6,7 +6,7 @@
  * Eksportuje: SkladBoisko (bilet w app/pulpit/pulpit-ekran.tsx) i ListaSkladu
  * (również w components/vm/szczegoly-meczu.tsx, tam z płatnościami i MVP).
  * Numery oznaczają kolejność zapisów z lib/mecze.ts. Podział na drużyny nie jest znany.
- * Przy 12 miejscach pokazujemy boisko i ławkę, przy innej pojemności zwykłą listę.
+ * Przy 12 miejscach pokazujemy boisko i pasek rezerwowych, przy innej pojemności zwykłą listę.
  */
 import { memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { CircleCheck, CircleX, Plus, X } from "lucide-react"
@@ -134,6 +134,18 @@ function useAwans(sklad: ZawodnikWSkladzie[], rezerwa: ZawodnikWSkladzie[]) {
     })
 
     if (!rezerwa.length) return
+    // Przesuwamy same przyciski, żeby pomiar listy nadal wskazywał docelowe miejsca.
+    const kolejka = el.querySelectorAll(".bo-lawka button")
+    rezerwa.forEach((z, i) => {
+      const start = poprzednia.get(z.id)
+      const cel = lawka.current.get(z.id)
+      if (!start || !cel || (start.x === cel.x && start.y === cel.y)) return
+      kolejka[i].animate([
+        { transform: `translate(${start.x - cel.x}px, ${start.y - cel.y}px)` },
+        { transform: "none" },
+      ], { duration: 320, easing: "ease-out" })
+    })
+
     const rozmiar = new ResizeObserver(zapamietaj)
     rozmiar.observe(el)
     rozmiar.observe(bilet)
@@ -189,15 +201,12 @@ const Parkiet = memo(function Parkiet({ sklad, rezerwa, podpisy, wzor, moznaZapi
             {[poczatek, poczatek + 1, poczatek + 2].map(miejsce)}
           </div>
         ))}
-        <div className="bo-parkiet" aria-hidden="true" />
-        <span className="bo-marka" aria-hidden="true">ESCO VOLLEY</span>
       </div>
-      {rezerwa.length ? (
-        <ol className="bo-lawka" aria-label="Ławka rezerwowych">
+      <div className="bo-rezerwa">Rezerwa · {rezerwa.length}</div>
+      {rezerwa.length > 0 && (
+        <ol className="bo-lawka" aria-label="Rezerwowi">
           {rezerwa.map((z, i) => <li key={z.id}>{miejsce(POJEMNOSC_BOISKA + i)}</li>)}
         </ol>
-      ) : (
-        <div className="bo-lawka bo-pusta">Ławka rezerwowych</div>
       )}
     </div>
   )
