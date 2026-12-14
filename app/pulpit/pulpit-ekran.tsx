@@ -4,7 +4,7 @@
  * Pulpit zawodnika — ekran (nowy wygląd)
  *
  * Co to jest: zakładka „Mecze” z prototypu: karta „Najbliższy mecz” (tytuł, data, odliczanie, hala
- * z linkiem do map, składka, liczba miejsc, zapis/wypis, do kalendarza) ze składem na boisku
+ * z linkiem do map, składka, liczba miejsc, zapis/wypis, do kalendarza) z możliwością zapisu z boiska
  * oraz „Terminarz” z zakładkami Kolejne / Rozegrane / Odwołane i wyborem okresu.
  * Eksportuje: PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty?, nieobecnosci?, glosyMvp? }).
  * Używany przez: app/pulpit/page.tsx (dane pierwszego widoku liczy serwer).
@@ -354,7 +354,7 @@ function KartaNajblizszego({ m, teraz, dzis, trwa, onPrzelacz }: { m: MeczPulpit
             <dd className="num big txt" title={m.miejsce}>
               <a className="hdla" href={mapy(m.miejsce)} target="_blank" rel="noopener noreferrer" aria-label={`${m.miejsce}. Otwiera Mapy Google w nowej karcie.`}>{krotkie}</a>
             </dd>
-            <dd className="sub">Kliknij, aby przejść do map</dd>
+            <dd className="sub">Pokaż na mapie</dd>
           </div>
           <div className="hdc">
             <dt>Składka</dt>
@@ -362,27 +362,27 @@ function KartaNajblizszego({ m, teraz, dzis, trwa, onPrzelacz }: { m: MeczPulpit
             <dd className="sub">za mecz</dd>
           </div>
           <div className="hdc">
-            <dt>Ilość miejsc</dt>
+            <dt>Miejsca</dt>
             <dd className="num big">{m.sklad.length}<span className="unit">/{m.pojemnosc}</span></dd>
             <dd className="sub">{m.rezerwa.length ? `Rezerwa: ${m.rezerwa.length}` : "Bez rezerwy"}</dd>
           </div>
         </dl>
         <div className="tkb">
-          <p className="mut3" style={{ margin: 0, fontSize: 14, display: "flex", alignItems: "center", gap: 8 }}>
-            <Info className="i" aria-hidden="true" />Zapis i wypisanie możliwe do rozpoczęcia meczu.
+          <p className="mut3 tk-info">
+            <Info className="i" aria-hidden="true" />Zapisy i wypisy do rozpoczęcia meczu.
           </p>
           <div className="hact">
             <button type="button" className={`tgl ${moj ? "tgl-out" : "tgl-in"}`} onClick={onPrzelacz} disabled={trwa} aria-live="polite">
               {moj ? <UserMinus className="i i18" aria-hidden="true" /> : <UserPlus className="i i18" aria-hidden="true" />}
               <span>{trwa ? "Zapisywanie…" : tglTxt}</span>
             </button>
-            <button type="button" className="b2" onClick={() => doKalendarza(m)}>
-              <CalendarPlus className="i" aria-hidden="true" />Do kalendarza
+            <button type="button" className="b2" title="Dodaj do kalendarza" aria-label="Dodaj do kalendarza" onClick={() => doKalendarza(m)}>
+              <CalendarPlus className="i" aria-hidden="true" /><span>Do kalendarza</span>
             </button>
           </div>
         </div>
       </div>
-      <SkladBoisko mecz={m} />
+      <SkladBoisko mecz={m} trwa={trwa} onZapis={onPrzelacz} />
     </section>
   )
 }
