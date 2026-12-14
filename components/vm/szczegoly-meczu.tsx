@@ -71,7 +71,7 @@ export function SzczegolyMeczu({ mecz: m, najblizszy, przeszly, trwa, ok = null,
     : przeszly
       ? "Mecz rozegrany. Składki rozlicza administrator po meczu."
       : m.wypisZamkniety
-        ? "Wypisy zamknięte. Zapis możliwy do rozpoczęcia meczu."
+        ? "Wypisy ze składu zamknięte. Zapis i wypis z rezerwy do rozpoczęcia meczu."
         : `Wypisanie możliwe do ${koniecWypisu(m.wypisDoMs)} (${GODZ_WYPISU} godz. przed meczem), zapis do rozpoczęcia meczu.`
   const moj = m.moj !== null
   const aktywny = !m.odwolany && !przeszly && !m.rozliczony

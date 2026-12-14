@@ -12,7 +12,7 @@
  * components/vm/szczegoly-meczu.tsx.
  * Uwagi:
  * - Na liście są wszystkie mecze w okresie, na które da się jeszcze zgłosić nieobecność (nieodwołane,
- *   nierozliczone, z otwartymi wypisami) — także te bez zapisu, bo admin dopisuje stały skład sam i ma wiedzieć,
+ *   nierozliczone; ze składu tylko przed terminem wypisów) — także te bez zapisu, bo admin dopisuje stały skład sam i ma wiedzieć,
  *   kogo pominąć. W prototypie były tylko mecze z zapisem; zapisane są oznaczone „Wypisanie”.
  * - Mecze z już zgłoszoną nieobecnością są widoczne, ale nieaktywne. Wysyłkę robi rodzic (onZglos).
  */
@@ -68,7 +68,7 @@ function Tresc({ mecze, dzis, teraz, trwa, onZglos, onZamknij }: Props) {
   }
 
   const wOkresie = mecze
-    .filter((m) => !m.odwolany && !m.rozliczony && !m.rozpoczety && !m.wypisZamkniety && teraz <= m.wypisDoMs && m.data >= od && m.data <= doD)
+    .filter((m) => !m.odwolany && !m.rozliczony && !m.rozpoczety && (m.moj !== "sklad" || (!m.wypisZamkniety && teraz <= m.wypisDoMs)) && m.data >= od && m.data <= doD)
     .sort((a, b) => (a.poczatekIso < b.poczatekIso ? -1 : 1))
   const doZgloszenia = wOkresie.filter((m) => !m.nieobecny && !zostaja[m.id])
   const n = doZgloszenia.length

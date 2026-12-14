@@ -266,9 +266,10 @@ async function skladMeczu(tx: Tx, idMeczu: string, pojemnosc: number) {
 }
 
 async function wypiszWTransakcji(tx: Tx, m: WierszMeczu & { data_pl: string }, idMeczu: string, idGracza: string) {
-  // Wspólna ścieżka wypisu i zgłoszenia nieobecności, również dla rezerwowych.
-  if (m.wypis_zamkniety) throw new BladZapisu(409, `Wypisy zamykają się ${GODZ_WYPISU} godz. przed meczem.`)
+  // Wspólna ścieżka wypisu i zgłoszenia nieobecności. Termin dotyczy tylko składu — rezerwowy
+  // może zejść z listy do rozpoczęcia meczu, bo nikomu nie psuje składu (decyzja Mateusza).
   const skladPrzed = await skladMeczu(tx, idMeczu, m.pojemnosc)
+  if (m.wypis_zamkniety && skladPrzed.includes(idGracza)) throw new BladZapisu(409, `Wypisy ze składu zamykają się ${GODZ_WYPISU} godz. przed meczem.`)
   const usuniete = await tx<{ paid_from_credit: boolean }[]>`
     delete from match_registrations where match_id = ${idMeczu} and player_id = ${idGracza}
     returning coalesce(paid_from_credit, false) as paid_from_credit

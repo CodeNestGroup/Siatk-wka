@@ -21,9 +21,9 @@ export function koniecWypisu(wypisDoMs: number) {
     .toLocaleTimeString("pl-PL", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Warsaw" })
 }
 
-/** Zamknięcie wypisów nigdy nie blokuje zapisu, również na rezerwę. */
+/** Zamknięcie wypisów blokuje tylko wypis ze składu — nigdy zapisu ani wypisu z rezerwy. */
 export function stanZapisu(m: MeczPulpitu) {
-  const blokada = m.moj !== null && m.wypisZamkniety
+  const blokada = m.moj === "sklad" && m.wypisZamkniety
   const tekst = blokada ? "Wypisy zamknięte" : m.moj ? "Wypisz się" : m.sklad.length >= m.pojemnosc ? "Zapisz się na rezerwę" : "Zapisz się"
   return { blokada, tekst }
 }

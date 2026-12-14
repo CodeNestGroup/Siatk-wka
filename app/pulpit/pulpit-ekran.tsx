@@ -354,7 +354,7 @@ function KartaNajblizszego({ m, teraz, dzis, trwa, ok, onPrzelacz }: { m: MeczPu
             <Info className="i" aria-hidden="true" />
             {!m.wypisZamkniety
               ? `Wypisanie możliwe do ${koniecWypisu(m.wypisDoMs)} (${GODZ_WYPISU} godz. przed meczem).`
-              : "Wypisy zamknięte. Zapis możliwy do rozpoczęcia meczu."}
+              : "Wypisy ze składu zamknięte. Zapis i wypis z rezerwy do rozpoczęcia meczu."}
           </p>
           <div className="tkcd" role="timer" aria-live="off">
             <span>Do meczu</span>
