@@ -25,6 +25,8 @@
  *   kwotaZwrotuDepozytu — nie bieżąca składka, bo admin mógł ją zmienić). Zmniejszenie limitu miejsc
  *   oddaje depozyt tym, którzy przez to spadli na rezerwę (inaczej płacili za mecz, w którym nie grali),
  *   a usunięcie osób / większy limit pobiera depozyt od awansowanych z rezerwy (pobierzDepozytPrzyAwansie).
+ * - Po rozpoczęciu osoba z potwierdzoną gotówką nie wypadnie ze składu, dopóki admin nie cofnie wpłaty.
+ *   Dopisanie osoby ze zgłoszoną nieobecnością usuwa to zgłoszenie (formularz o tym uprzedza).
  * - Push wysyłamy przez after() — niedoczekany promise mógł zginąć, gdy Vercel zamrażał funkcję po odpowiedzi.
  * - Rozegranego (nieodwołanego) ani rozliczonego meczu nie da się usunąć. Lista obejmuje rok wstecz
  *   plus starsze mecze z nieopłaconą składką, żeby zaległości nie znikały z Finansów (zakresMeczow).
@@ -310,6 +312,7 @@ export async function dodajMecze(n: NowyMecz, idAdmina: string) {
 
 /** Zapis zmian z edycji meczu: pola, skład (usunięci / dopisani na koniec) i płatności (po rozpoczęciu). */
 export async function zapiszZmianyMeczu(id: string, z: ZmianyMeczu, idAdmina: string) {
+  const zNieobecnosciami = await czyJestNieobecnosc()
   const push = await sql.begin(async (tx) => {
     const m = await meczZBlokada(tx, id)
     if (m.rozliczony) throw new BladZapisu(409, "Mecz jest rozliczony — jego dane są zablokowane.")
@@ -335,6 +338,20 @@ export async function zapiszZmianyMeczu(id: string, z: ZmianyMeczu, idAdmina: st
 
     const skladPrzed = ids.slice(0, m.pojemnosc)
     const awansujacy = zostaja.slice(0, z.pojemnosc).filter((pid) => !skladPrzed.includes(pid))
+
+    // Gotówka potwierdzona po rozpoczęciu nie może zniknąć razem z miejscem w składzie: usunięcie
+    // albo spadek na rezerwę kasował wpłatę, której rozliczenie już nie liczyło. Admin najpierw cofa
+    // wpłatę (oddaje pieniądze) i zapisuje, dopiero potem zmienia skład.
+    if (m.rozpoczety) {
+      const skladPo = zostaja.concat(nowi).slice(0, z.pojemnosc)
+      const wypadaGotowka = skladPrzed.filter((pid) => !skladPo.includes(pid) &&
+        wiersze.some((w) => w.player_id === pid && w.is_paid && !w.z_depozytu))
+      if (wypadaGotowka.length) {
+        const n = await tx<{ nazwa: string }[]>`
+          select coalesce(nullif(trim(full_name), ''), email, 'Zawodnik') as nazwa from players where id = any(${wypadaGotowka}::uuid[]) order by 1`
+        throw new BladZapisu(409, `Wpłata gotówką jest już potwierdzona: ${n.map((x) => x.nazwa).join(", ")}. Najpierw cofnij wpłatę i zapisz, potem zmień skład.`)
+      }
+    }
     await zablokujDepozyty(tx, nowi.concat(awansujacy))
 
     if (usunieci.length) {
@@ -344,6 +361,12 @@ export async function zapiszZmianyMeczu(id: string, z: ZmianyMeczu, idAdmina: st
     for (let k = 0; k < nowi.length; k++) {
       const gotowka = m.rozpoczety && z.potwierdzonaGotowka.includes(nowi[k])
       await dopisz(tx, { id, data: z.data, skladka: z.skladka }, nowi[k], zostaja.length + k < z.pojemnosc, k, idAdmina, gotowka)
+    }
+
+    // Dopisanie przez admina zastępuje zgłoszoną nieobecność — jak samodzielny zapis zawodnika.
+    // Wcześniej zostawał jednocześnie nieobecny, zapisany i obciążony.
+    if (zNieobecnosciami && nowi.length) {
+      await tx`delete from match_absences where match_id = ${id} and player_id = any(${nowi}::uuid[])`
     }
 
     // Nowi mają już płatność z dopisz. U pozostałych zmieniamy wyłącznie wskazane wpłaty w składzie.
