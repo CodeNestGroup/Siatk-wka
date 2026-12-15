@@ -3,8 +3,11 @@
  * Eksportuje: uruchomScene — zwraca funkcję zatrzymaj zwalniającą zasoby GPU.
  * Używany przez: TloLogowania, tylko po sprawdzeniu możliwości urządzenia.
  * Uwagi: połysk i światło na podłodze są malowane raz, bez map cieni i odbić w czasie rzeczywistym.
- * Kolor ośmiu paneli, szwy i mikrowgłębienia piłki powstają razem przy starcie sceny.
- * Kamera obraca się wokół osi odbicia. Kadr uwzględnia miejsce pod hasłem lub nad kartą.
+ * Piłka to gotowy render (public/img/pilka-logowania.webp, przezroczyste tło) jako Sprite —
+ *   zawsze zwrócony do kamery, obrót w płaszczyźnie obrazu. Wcześniej była rysowana w kodzie
+ *   (8 paneli + relief), ale render wyglądał lepiej. Odbija się przy siatce, w głębi hali
+ *   (Mateusz: „nie tak blisko”), więc ma stały rozmiar w metrach, a nie ułamek ekranu.
+ * Kamera patrzy na stały punkt kadru (zKadru). Kadr uwzględnia miejsce pod hasłem lub nad kartą.
  */
 import * as T from "three"
 
@@ -81,59 +84,6 @@ function parkiet(telefon: boolean) {
       ctx.fillRect(0, 0, 2048, 1024)
     }
   })
-}
-
-function pilka(telefon: boolean) {
-  const w = telefon ? 768 : 1536
-  const h = w / 2
-  const kolor = new ImageData(w, h)
-  const relief = new ImageData(w, h)
-  // Cztery pary skrzydeł. Przesunięcie południków zależy od szerokości
-  // geograficznej, więc wzór zamyka się dokładnie po pełnym obrocie.
-  const para = w / 4
-  const radian = h / Math.PI
-  const rzedy = 84
-  for (let y = 0; y < h; y++) {
-    const v = (y + .5) / h
-    const kat = (v - .5) * Math.PI
-    const obwod = Math.cos(kat)
-    const luk = -.22 * Math.sin(3 * kat) + .45 * kat
-    const nachylenie = (-.66 * Math.cos(3 * kat) + .45) * obwod
-    const skalaSzwu = obwod / Math.sqrt(1 + nachylenie ** 2)
-    const polPasa = radian * (.265 + .06 * nachylenie ** 2)
-    // Mniej punktów w krótszych rzędach przy biegunach, co drugi rząd przesunięty.
-    const rzad = Math.floor(v * rzedy)
-    const punkty = Math.round(1.73 * rzedy * Math.sin(Math.PI * (rzad + .5) / rzedy))
-    const dy = (v * rzedy - rzad - .5) * .866
-    for (let x = 0; x < w; x++) {
-      const u = x + .5 - luk * radian
-      const brzeg = Math.abs(u - para * Math.round(u / para)) - polPasa
-      const odleglosc = brzeg * skalaSzwu
-      const zolty = T.MathUtils.clamp(.5 + odleglosc, 0, 1)
-      const szew = Math.max(0, 1 - Math.abs(odleglosc) / (radian * .018))
-      const kolumna = (x + .5) / w * punkty + .5 * (rzad % 2)
-      const dx = kolumna - Math.round(kolumna)
-      const dolek = Math.max(0, 1 - 19 * (dx * dx + dy * dy))
-      const ton = 1 - .42 * szew ** 2 - .09 * dolek
-      const i = 4 * (y * w + x)
-      kolor.data[i] = (28 + 214 * zolty) * ton
-      kolor.data[i + 1] = (44 + 139 * zolty) * ton
-      kolor.data[i + 2] = (156 - 151 * zolty) * ton
-      kolor.data[i + 3] = 255
-      relief.data[i] = 255 * (1 - .95 * szew ** 2) * (1 - .38 * dolek)
-      relief.data[i + 3] = 255
-    }
-  }
-  const map = tekstura(w, h, ctx => ctx.putImageData(kolor, 0, 0))
-  const bumpMap = tekstura(w, h, ctx => ctx.putImageData(relief, 0, 0))
-  bumpMap.colorSpace = T.NoColorSpace
-  map.wrapS = bumpMap.wrapS = T.RepeatWrapping
-  const segmenty = telefon ? 40 : 72
-  const bryla = new T.SphereGeometry(1, segmenty, segmenty / 2)
-  bryla.rotateZ(Math.PI / 2)
-  return new T.Mesh(bryla, new T.MeshPhysicalMaterial({
-    map, bumpMap, bumpScale: .48, roughness: .55, clearcoat: .12, clearcoatRoughness: .38,
-  }))
 }
 
 function hala(scena: T.Scene, telefon: boolean) {
@@ -263,10 +213,17 @@ function hala(scena: T.Scene, telefon: boolean) {
   const kontra = new T.DirectionalLight(0xffdfba, 3.5)
   kontra.position.set(4, 3, -4)
   scena.add(klucz, kontra, new T.HemisphereLight(0xe4eeff, 0x907497, 1.5))
-  // Deformacja w osi świata, niezależna od obrotu paneli.
-  const kula = new T.Group()
-  const panele = pilka(telefon)
-  kula.add(panele)
+  // Render piłki jest jasny jak ze studia — lekko przygaszony kolorem, żeby pasował do nocnej hali.
+  const kula = new T.Sprite(new T.SpriteMaterial({ color: 0xf2ede2, transparent: true }))
+  kula.visible = false
+  new T.TextureLoader().load("/img/pilka-logowania.webp", mapa => {
+    // Scena mogła zostać zatrzymana przed wczytaniem obrazka — wtedy nie zostawiamy tekstury w GPU.
+    if (!kula.parent) return mapa.dispose()
+    mapa.colorSpace = T.SRGBColorSpace
+    kula.material.map = mapa
+    kula.material.needsUpdate = true
+    kula.visible = true
+  })
   const plama = tekstura(128, 128, ctx => {
     const gradient = ctx.createRadialGradient(64, 64, 0, 64, 64, 64)
     gradient.addColorStop(0, "#fff")
@@ -280,13 +237,19 @@ function hala(scena: T.Scene, telefon: boolean) {
   }))
   cien.rotation.x = -Math.PI / 2
   scena.add(kula, cien)
-  return { kula, panele, cien, kurz, liczba, prawySlupek }
+  return { kula, cien, kurz, liczba, prawySlupek }
 }
 
-const zPilki = 6.5
+// Punkt, na który patrzy kamera (dawniej tor piłki tuż przed nią) — od niego zależy kadr hali.
+const zKadru = 6.5
+// Piłka: realnie ~0,105 m promienia; trochę większa, żeby z głębi hali była czytelna.
+const PROMIEN_PILKI = .3
+const SKOK_PILKI = 1.45
+// Odstęp toru piłki od siatki, po stronie kamery.
+const PRZED_SIATKA = .9
 const zKamery = 12
 
-function odbicie({ kula, panele, cien }: ReturnType<typeof hala>, czas: number, promien: number, skok: number) {
+function odbicie({ kula, cien }: ReturnType<typeof hala>, czas: number, promien: number, skok: number) {
   const okres = 1.24
   const kontakt = .08
   // Start w najwyższym punkcie. Na obu końcach paraboli spód piłki dotyka parkietu.
@@ -296,9 +259,10 @@ function odbicie({ kula, panele, cien }: ReturnType<typeof hala>, czas: number, 
   const nacisk = Math.sin(Math.PI * Math.max(0, faza - (okres - kontakt)) / kontakt)
   const pion = 1 - .09 * nacisk + .04 * (1 - wysokosc) ** 2 * Math.min(1, 6 * wysokosc)
   const bok = promien / Math.sqrt(pion)
-  kula.scale.set(bok, promien * pion, bok)
-  kula.position.y = kula.scale.y + skok * wysokosc
-  panele.rotation.set(czas * .35, -.32 * Math.cos(czas * .27), -.16, "ZYX")
+  // Sprite ma środek w połowie wysokości, więc spód dotyka parkietu przy y = połowa skali.
+  kula.scale.set(2 * bok, 2 * promien * pion, 1)
+  kula.position.y = promien * pion + skok * wysokosc
+  kula.material.rotation = -czas * 1.6
   cien.scale.setScalar(promien * (3.3 + 2.4 * wysokosc))
   cien.material.opacity = .98 - .68 * wysokosc
 }
@@ -413,7 +377,7 @@ export function uruchomScene(kontener: HTMLElement, { profil, poGotowosci, poBle
       const dy = Math.min(1, poziom / .5) * (telefon ? .08 * Math.sin(czas * .23) : .16 * y)
       const najazd = Math.pow(Math.max(0, 1 - czas / 1.6), 4)
       kamera.position.set(os + dx, poziom + dy, zKamery + .65 * najazd)
-      kamera.lookAt(os, poziom, zPilki)
+      kamera.lookAt(os, poziom, zKadru)
       odbicie(obiekty, czas, promien, skok)
       const { kurz } = obiekty
       kurz.position.set(dx * .23, dy * .23, 0)
@@ -455,11 +419,9 @@ export function uruchomScene(kontener: HTMLElement, { profil, poGotowosci, poBle
       // żeby przy obrocie kamery tor nie uciekał w stronę formularza.
       const wasko = !haslo?.offsetHeight
       const pas = wasko ? karta?.offsetTop ?? h * .15 : h
-      const gora = wasko ? 0 : haslo.offsetTop + haslo.offsetHeight
       const dol = pas * .89
-      const miejsce = Math.max(1, dol - gora)
       const ogniskowa = Math.max(w * .32, pas * 1.25)
-      const metrNaPiksel = (zKamery - zPilki) / ogniskowa
+      const metrNaPiksel = (zKamery - zKadru) / ogniskowa
       const przesuniecie = wasko ? w * .22 : Math.min(w * .2, 225)
       // Prawy słupek w okolicy 90% szerokości kadru daje punkt odniesienia
       // dla ruchu lamp. Na szerokim monitorze zostajemy blisko środka boiska.
@@ -470,8 +432,11 @@ export function uruchomScene(kontener: HTMLElement, { profil, poGotowosci, poBle
       const horyzont = dol - poziom / metrNaPiksel
       kamera.fov = T.MathUtils.radToDeg(2 * Math.atan(h / (2 * ogniskowa)))
       kamera.setViewOffset(w, h, -przesuniecie, h / 2 - horyzont, w, h)
-      promien = metrNaPiksel * Math.min(w * .105, miejsce * .22)
-      skok = miejsce * .93 * metrNaPiksel - 2 * promien
+      promien = PROMIEN_PILKI
+      skok = SKOK_PILKI
+      // Siatka leży w grupie boiska (x = 2,1, obrót -0,22), więc jej z zależy od x piłki.
+      const zSiatki = Math.sin(.22) * (os - 2.1) / Math.cos(.22)
+      const zPilki = zSiatki + PRZED_SIATKA
       obiekty.kula.position.set(os, promien, zPilki)
       obiekty.cien.position.set(os, .002, zPilki)
     }
