@@ -8,7 +8,7 @@
  * Robi: definiuje tokeny jasnego motywu na `.vm` i ciemnego pod `[data-motyw="dark"] .vm`,
  * plus klasy: karty, przyciski (b1/b2/tgl), pola formularzy, chipy, odznaki statusu, awatary,
  * przełączniki, okna dialogowe, menu rozwijane, nagłówek z zakładkami, dolny pasek na
- * telefonie, wyszukiwarkę, toast i przenikanie tła logowania do sceny 3D.
+ * telefonie, wyszukiwarkę, toast, kartę zawodnika i przenikanie tła logowania do sceny 3D.
  * Używany przez: app/layout.tsx (import globalny), komponenty z components/vm/.
  * Uwagi: wszystko jest zawężone do `.vm`, więc stare ekrany (shadcn) wyglądają jak dotąd,
  * dopóki nie zostaną przepisane. Atrybut `data-motyw` na <html> ustawia skrypt z
@@ -1819,6 +1819,83 @@ html[data-motyw="dark"], html[data-motyw="dark"] body { background: #121A3A; col
   }
   .vm .ov.mdo { animation: wzhWej .2s ease-out both; }
   .vm .ov.mdo > .mdw { animation: vmDlg .2s ease-out both; }
+}
+
+/* Karta zawodnika. Barwy nadruku ESCO pozostają takie same w obu motywach. */
+.vm .kz-okno {
+  margin: auto; padding: 0; width: min(412px, calc(100% - 16px)); max-width: none;
+  max-height: calc(100dvh - 24px); border: 0; border-radius: 22px;
+  color: var(--tx); background: var(--sf); overscroll-behavior: contain;
+}
+.vm .kz-okno::backdrop { background: rgba(5, 9, 29, .72); }
+.vm .kz-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 10px 16px 16px; }
+.vm .kz-pasek { display: flex; align-items: center; justify-content: space-between; }
+.vm .kz-panel > button { justify-content: center; width: 100%; }
+.vm .kz-scena {
+  perspective: 1000px; container-type: inline-size; touch-action: pan-y pinch-zoom;
+  user-select: none; -webkit-user-select: none; cursor: pointer;
+}
+.vm .kz-pochyl { transform-style: preserve-3d; }
+.vm .kz-obrot {
+  display: grid; transform-style: preserve-3d;
+  transition: transform .52s cubic-bezier(.25,.68,.26,1);
+}
+.vm .kz-obrot.tyl, .vm .kz-rewers { transform: rotateY(180deg); }
+.vm .kz-strona {
+  grid-area: 1/1; position: relative; align-self: center; min-width: 0; overflow: hidden;
+  border-radius: 5cqw; background: #0e1433; color: white; box-shadow: 0 8px 18px -8px var(--drop);
+  -webkit-backface-visibility: hidden; backface-visibility: hidden;
+}
+.vm .kz-awers { aspect-ratio: 4/5; width: 100%; }
+.vm .kz-awers canvas { display: block; width: 100%; }
+.vm .kz-awers .av {
+  position: absolute; left: 34%; top: 17.64%; width: 32%; height: auto; aspect-ratio: 1;
+  background: #0e1433; border-radius: 50%;
+}
+.vm .kz-awers .avi { font: 700 16cqw/1 var(--vm-display); color: white; }
+.vm .kz-numer {
+  position: absolute; left: 62%; top: 36%; width: 17%;
+  --bo-tkanina: #fff; --bo-obrys: #0e1433; --bo-numer: #0e1433; --bo-cien: #0e143355; --rozmiar: 100%;
+}
+.vm .kz-rewers {
+  display: grid; gap: 2.2cqw; min-height: 125cqw; padding: 5cqw;
+  border-top: 1.6cqw solid #ffd12a; font-size: max(12px, 3.6cqw); line-height: 1.25;
+}
+.vm .kz-rewers h3 { font: 600 4.7cqw/1.2 var(--vm-display); overflow-wrap: anywhere; }
+.vm .kz-rewers dl {
+  display: grid; grid-template-columns: repeat(3, 1fr); text-align: center;
+  background: #ffd12a; color: #0e1433; border-radius: 10px; padding: 2cqw 0;
+}
+.vm .kz-rewers dd { font: 700 7cqw/1.1 var(--vm-display); }
+.vm .kz-seria { display: flex; align-items: center; justify-content: space-between; color: #c9d3f1; }
+.vm .kz-seria b { color: white; }
+.vm .kz-mecze { display: flex; gap: 1cqw; }
+.vm .kz-mecze i { width: 3cqw; height: 3cqw; border: 1px solid #939fbd; border-radius: 2px; }
+.vm .kz-mecze .gra { background: #ffd12a; border-color: #ffd12a; }
+.vm .kz-rewers ul { display: grid; }
+.vm .kz-rewers li {
+  display: flex; align-items: center; gap: 3cqw; padding: 1.65cqw 0;
+  color: #ffd12a; border-top: 1px solid #ffffff26;
+}
+.vm .kz-rewers svg { flex: none; width: 5cqw; height: 5cqw; }
+.vm .kz-rewers p { color: white; font-size: max(12px, 3.3cqw); }
+.vm .kz-rewers .kz-brak, .vm .kz-brak p { color: #adb5cd; }
+.vm .kz-podium { cursor: pointer; }
+.vm .kz-gracz { min-height: 40px; display: flex; align-items: center; gap: 10px; max-width: 100%; text-align: left; }
+.vm .kz-gracz .ell, .vm .podl button .pdn {
+  text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--ln2);
+}
+.vm .kz-gracz:hover .ell, .vm .podl button:hover .pdn { text-decoration-color: currentColor; }
+.vm .podl button { display: flex; flex-direction: column; align-items: center; gap: 2px; overflow-wrap: anywhere; }
+.vm .kz-akcje { display: flex; flex-wrap: wrap; gap: 10px; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .vm .kz-pochyl { transform: var(--pochyl, rotateX(0) rotateY(0)); transition: transform .14s ease-out; }
+  .vm .kz-strona::after {
+    content: ""; position: absolute; inset: -20% -30%; pointer-events: none; opacity: 0;
+    background: linear-gradient(115deg, transparent 38%, #ffffff30 50%, transparent 62%);
+    transform: translateX(var(--blask, 0%)); transition: opacity .2s, transform .14s ease-out;
+  }
+  .vm .kz-scena:hover .kz-strona::after { opacity: 1; }
 }
 
 /* Drużyny zachowują kolory piłki w obu motywach. */
