@@ -4,7 +4,7 @@
  * Co to jest: polskie nazwy dni i miesięcy (z prototypu), daty RRRR-MM-DD liczone bez stref
  * (południe, żeby zmiana czasu nie przesuwała dnia), tytuł „Mecz piątkowy”, link do map,
  * kwoty w zł, dodawanie do kalendarza (Apple / Google) i treść wiadomości ze składem do WhatsAppa.
- * Eksportuje: GODZ_WYPISU, koniecWypisu, stanZapisu, MON, MONG, WD, WDS, ADJ, pad2, dzienTyg, addDays, addM, fmtD, dzisWarszawa,
+ * Eksportuje: GODZ_WYPISU, koniecWypisu, INFO_AWANS_PO_TERMINIE, stanZapisu, MON, MONG, WD, WDS, ADJ, pad2, dzienTyg, addDays, addM, fmtD, dzisWarszawa,
  * tytulMeczu, godziny, krotkieMiejsce, mapy, zl, doKalendarza, tekstSkladu.
  * Używany przez: app/pulpit/pulpit-ekran.tsx, components/vm/szczegoly-meczu.tsx.
  * Uwagi: doKalendarza działa tylko w przeglądarce (czyta navigator.userAgent).
@@ -22,6 +22,9 @@ export function koniecWypisu(wypisDoMs: number) {
 }
 
 /** Zamknięcie wypisów blokuje tylko wypis ze składu — nigdy zapisu ani wypisu z rezerwy. */
+/** Rezerwa awansuje automatycznie także po terminie wypisów — wtedy nie da się już wypisać (decyzja Mateusza: zostaje, ale z informacją). */
+export const INFO_AWANS_PO_TERMINIE = `Awans z rezerwy mniej niż ${GODZ_WYPISU} godz. przed meczem oznacza grę i składkę bez możliwości wypisu.`
+
 export function stanZapisu(m: MeczPulpitu) {
   const blokada = m.moj === "sklad" && m.wypisZamkniety
   const tekst = blokada ? "Wypisy zamknięte" : m.moj ? "Wypisz się" : m.sklad.length >= m.pojemnosc ? "Zapisz się na rezerwę" : "Zapisz się"

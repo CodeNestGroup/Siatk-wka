@@ -35,7 +35,7 @@ import { SkladBoisko } from "@/components/vm/sklad-boisko"
 import { SzczegolyMeczu } from "@/components/vm/szczegoly-meczu"
 import { OknoNieobecnosci, plural } from "@/components/vm/okno-nieobecnosci"
 import { TrescZapisano, useToast } from "@/components/vm/ui"
-import { koniecWypisu, stanZapisu, GODZ_WYPISU, MON, MONG, WD, WDS, addDays, addM, dzienTyg, dzisWarszawa, fmtD, godziny, krotkieMiejsce, mapy, pad2, doKalendarza, tytulMeczu, zl } from "@/components/vm/mecz-format"
+import { koniecWypisu, stanZapisu, GODZ_WYPISU, INFO_AWANS_PO_TERMINIE, MON, MONG, WD, WDS, addDays, addM, dzienTyg, dzisWarszawa, fmtD, godziny, krotkieMiejsce, mapy, pad2, doKalendarza, tytulMeczu, zl } from "@/components/vm/mecz-format"
 
 type Zakres = { id: "week" | "month" | "quarter" | "year"; n: string; s: string; d?: number; m?: number }
 const ZAKRESY: Zakres[] = [
@@ -105,7 +105,7 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
       const kiedy = fmtD(m.data)
       let tekst: string
       if (wypis) tekst = `Wypisanie z meczu ${kiedy} zostało zarejestrowane.` + (dane.wynik?.zwrot ? " Składka wróciła do depozytu." : "")
-      else if (dane.wynik?.miejsce === "rezerwa") tekst = `Jesteś na rezerwie R${(po?.rezerwa.findIndex((z) => z.ja) ?? -1) + 1} meczu ${kiedy}.`
+      else if (dane.wynik?.miejsce === "rezerwa") tekst = `Jesteś na rezerwie R${(po?.rezerwa.findIndex((z) => z.ja) ?? -1) + 1} meczu ${kiedy}. ${INFO_AWANS_PO_TERMINIE}`
       else tekst = `Zapis na mecz ${kiedy} został przyjęty.` + (dane.wynik?.zDepozytu ? " Składkę pokrył depozyt." : "")
       toast("ok", tekst, po && !stanZapisu(po).blokada ? { cofnij: () => void przelacz(po, true) } : undefined)
     } catch {
@@ -367,6 +367,7 @@ function KartaNajblizszego({ m, teraz, dzis, trwa, ok, onPrzelacz, onDruzyny }: 
               {!m.wypisZamkniety
                 ? `Wypisanie możliwe do ${koniecWypisu(m.wypisDoMs)} (${GODZ_WYPISU} godz. przed meczem).`
                 : "Wypisy ze składu zamknięte. Zapis i wypis z rezerwy do rozpoczęcia meczu."}
+              {m.moj === "rezerwa" ? ` ${INFO_AWANS_PO_TERMINIE}` : null}
             </p>
           ) : null}
           {m.sklad.some((o) => o.druzyna) && (
