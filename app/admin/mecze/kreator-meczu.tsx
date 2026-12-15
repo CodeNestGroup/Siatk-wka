@@ -6,9 +6,8 @@
  * Co to jest: pięć kroków na bazie prototypu Claude Design (Admin.dc.html, zakładka „Mecze”, „Nowy mecz”):
  * Szablon → Termin (data, godziny i powtarzanie w jednym kroku — uwagi z testów, krótszy kreator) →
  * Składka i skład → Miejsce → Podsumowanie (pola do poprawienia, skład, terminy i informacja o powiadomieniu).
- * Eksportuje: KreatorMeczu, nowyKreator(dane), typ StanKreatora.
- * Używany przez: app/admin/mecze/mecze-admina-ekran.tsx (stan trzyma ekran, żeby wybór meczu
- * z listy mógł zapytać o przerwanie kreatora).
+ * Eksportuje: KreatorMeczu, nowyKreator(dane), wDates, typ StanKreatora.
+ * Używany przez: app/admin/mecze/mecze-admina-ekran.tsx w oknie „Nowy mecz”.
  * Uwagi:
  * - Szablony liczy serwer z ostatnich meczów (bez tabeli szablonów — decyzja Mateusza), więc
  *   przycisku „Zapisz jako szablon” z prototypu nie ma. Wybór szablonu ustawia też datę na
@@ -20,12 +19,12 @@
  * - „Popraw nazwę hali” w kroku Miejsce zmienia nazwę wybranej hali we wszystkich meczach
  *   (onZmienHale → /api/admin/mecze/hala). Hale to tylko tekst matches.location, bez osobnej tabeli.
  */
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { ArrowRight, Bell, Check, GripVertical, Pencil, Plus, Search, X } from "lucide-react"
 import { Awatar, PrzyciskGlowny, Segmenty } from "@/components/vm/ui"
 import { WD, addDays, addM, dzienTyg } from "@/components/vm/mecz-format"
 import type { DaneMeczowAdmina } from "@/lib/admin-mecze"
-import { FormularzMeczu, PoleLiczby, Wybierak, czasZly, dfull, mdl, norm, plural, rozbijHale, skladkaZla, type PolaMeczu } from "./formularz-meczu"
+import { FormularzMeczu, PoleLiczby, Wybierak, czasZly, dfull, mdl, norm, plural, rozbijHale, skladkaZla, zajeteDaty, type PolaMeczu } from "./formularz-meczu"
 
 type Czestosc = "one" | "w1" | "w2" | "m1"
 const FREQ: { id: Czestosc; l: string; d: number }[] = [{ id: "one", l: "Jednorazowo", d: 0 }, { id: "w1", l: "Co tydzień", d: 7 }, { id: "w2", l: "Co 2 tygodnie", d: 14 }, { id: "m1", l: "Co miesiąc", d: -1 }]
@@ -75,6 +74,11 @@ export function KreatorMeczu({ w, setW, dane, zajety, onAnuluj, onDodaj, onZmien
   onDodaj: (body: Record<string, unknown>) => void
   onZmienHale: (stara: string, nowa: string, gotowe: () => void) => void
 }) {
+  const kroki = useRef<HTMLOListElement>(null)
+  useEffect(() => {
+    kroki.current?.closest(".dlg")?.scrollTo(0, 0)
+    kroki.current?.querySelector<HTMLButtonElement>('[aria-current="step"]')?.focus({ preventScroll: true })
+  }, [w.step])
   const f = w.f
   const nazwa = (id: string) => dane.zawodnicy.find((z) => z.id === id)?.nazwa ?? "Zawodnik"
   const staly = dane.zawodnicy.filter((z) => z.kolejka).map((z) => z.id)
@@ -82,6 +86,11 @@ export function KreatorMeczu({ w, setW, dane, zajety, onAnuluj, onDodaj, onZmien
   const capN = parseInt(f.pojemnosc, 10) || 2
   const dates = wDates(f), nD = dates.length
   const fr = FREQ.find((x) => x.id === f.freq) ?? FREQ[0]
+  const zajete = zajeteDaty(dane.mecze, f)
+  const konflikt = dates.some((d) => zajete.has(d))
+  // Przeliczamy całą serię od nowa, także przy powtarzaniu co miesiąc.
+  const propozycja = konflikt ? Array.from({ length: 52 }, (_, i) => addDays(f.data, 7 * (i + 1)))
+    .find((data) => wDates({ ...f, data }).every((d) => !zajete.has(d))) : undefined
 
   const ws = (p: Partial<StanKreatora>) => setW((x) => ({ ...x, ...p }))
   const wf = (p: Partial<StanKreatora["f"]>, keepTpl = false) => setW((x) => ({ ...x, f: { ...x.f, ...p }, tpl: keepTpl ? x.tpl : null }))
@@ -92,7 +101,7 @@ export function KreatorMeczu({ w, setW, dane, zajety, onAnuluj, onDodaj, onZmien
     if (k === 2) return !!(f.data && f.start && f.koniec && f.koniec > f.start) && (f.freq === "one" || (cnt >= 2 && cnt <= 26))
     if (k === 3) return !skladkaZla(f) && cap >= 2 && cap <= 40 && sel.length > 0
     if (k === 4) return !!f.hala.trim()
-    if (k === 5) return [2, 3, 4].every(ok)
+    if (k === 5) return !konflikt && [2, 3, 4].every(ok)
     return true
   }
   const dalej = () => {
@@ -101,10 +110,20 @@ export function KreatorMeczu({ w, setW, dane, zajety, onAnuluj, onDodaj, onZmien
     onDodaj({ tytul: f.tytul.trim(), daty: dates, start: f.start, koniec: f.koniec, hala: f.hala, skladka: Number(f.skladka), pojemnosc: Number(f.pojemnosc), osoby: sel })
   }
 
+  const ostrzezenie = konflikt && (
+    <div className="ma-konflikt" role="status">
+      <strong>Hala jest już zajęta · {rozbijHale(f.hala)[0]}</strong>
+      <span>{dates.filter((d) => zajete.has(d)).map(mdl).join(", ")}. Zmień termin, godziny lub halę.</span>
+      {propozycja && <button type="button" className="lk" onClick={() => wf({ data: propozycja }, true)}>
+        {nD > 1 ? "Przesuń serię od " : "Przenieś na "}{dfull(propozycja)}
+      </button>}
+    </div>
+  )
   const listaTerminow = (
     <div className="fl">
       <span>{nD === 1 ? "Jedno spotkanie: " + dfull(dates[0]) : `${nD} ${plural(nD, "spotkanie", "spotkania", "spotkań")}, ${fr.l.toLowerCase()}, do ${dfull(dates[nD - 1])}`}</span>
-      <div className="pills" aria-label="Terminy">{dates.map((d) => <span className="chip" key={d}>{mdl(d)}</span>)}</div>
+      <div className="pills" aria-label="Terminy">{dates.map((d) => <span className="chip" data-zajety={zajete.has(d)} key={d}>{mdl(d)}</span>)}</div>
+      {ostrzezenie}
     </div>
   )
   const czestosc = <Segmenty etykieta="Powtarzanie" opcje={FREQ.map((x) => ({ id: x.id, l: x.l }))} wartosc={f.freq} onZmiana={(id) => wf({ freq: id, count: id === "one" ? f.count : String(Math.max(2, parseInt(f.count, 10) || 4)) }, true)} />
@@ -121,16 +140,11 @@ export function KreatorMeczu({ w, setW, dane, zajety, onAnuluj, onDodaj, onZmien
   }
 
   return (
-    <section className="card ed" aria-labelledby="wzh">
-      <div className="wzh">
-        <h2 id="wzh" className="h2 sm">Nowy mecz</h2>
-        <span className="sp" />
-        <button type="button" className="ib" onClick={onAnuluj} aria-label="Zamknij kreator"><X className="i i20" aria-hidden="true" /></button>
-      </div>
-      <ol className="stp" aria-label="Kroki kreatora">
+    <section className="ed ma-kreator" aria-label="Kreator meczu" inert={zajety}>
+      <ol ref={kroki} data-krok={w.step + " z 5 · " + STEPS[w.step - 1]} className="stp" aria-label="Kroki kreatora">
         {STEPS.map((l, k) => (
           <li key={l} className={`sti ${w.step === k + 1 ? "on" : k + 1 < w.step ? "dn" : ""}`}>
-            <button type="button" className="stb" disabled={k + 1 > w.max} aria-current={w.step === k + 1 ? "step" : undefined} onClick={() => { if (k + 1 <= w.max) ws({ step: k + 1 }) }}>
+            <button type="button" className="stb" aria-label={l} disabled={k + 1 > w.max} aria-current={w.step === k + 1 ? "step" : undefined} onClick={() => { if (k + 1 <= w.max) ws({ step: k + 1 }) }}>
               <span className="stn">{k + 1}</span><span className="stl">{l}</span>
             </button>
           </li>
@@ -256,6 +270,7 @@ export function KreatorMeczu({ w, setW, dane, zajety, onAnuluj, onDodaj, onZmien
               dodaj={{ l: "Dodaj halę", onZapisz: (n, a) => wf({ hala: a ? n + ", " + a : n }) }}
             />
           </div>
+          {ostrzezenie}
           {dane.hale.includes(f.hala) ? (
             <PoprawHale key={f.hala} hala={f.hala} zajety={zajety} onZapisz={(nowa, gotowe) => onZmienHale(f.hala, nowa, () => { wf({ hala: nowa }); gotowe() })} />
           ) : null}
@@ -265,7 +280,7 @@ export function KreatorMeczu({ w, setW, dane, zajety, onAnuluj, onDodaj, onZmien
       {w.step === 5 ? (
         <>
           <FormularzMeczu
-            pola={f} osoby={sel.map((id) => ({ id, nazwa: nazwa(id) }))} gotowka={[]} edycja po={false}
+            pola={f} osoby={sel.map((id) => ({ id, nazwa: nazwa(id) }))}
             zawodnicy={dane.zawodnicy} hale={dane.hale} pre="w"
             onPola={(p) => wf(p, !("start" in p || "koniec" in p || "hala" in p || "skladka" in p || "pojemnosc" in p))}
             onOsoby={ustawSklad}

@@ -7,21 +7,20 @@
  * meczu, i w kreatorze nowego meczu: lista wyboru z szukaniem (Wybierak), pole liczby z −/+
  * (PoleLiczby), pola meczu z listą składu (FormularzMeczu) i okno potwierdzenia (OknoPotwierdzenia).
  * Eksportuje: Wybierak, PoleLiczby, FormularzMeczu, OknoPotwierdzenia, typy PolaMeczu/OsobaFormularza/
- * Potwierdzenie, pomocnicze norm, plural, dfull, mdl, rozbijHale, polaPoprawne.
- * Używany przez: app/admin/mecze/mecze-admina-ekran.tsx, app/admin/mecze/kreator-meczu.tsx.
+ * Potwierdzenie, pomocnicze norm, plural, dfull, mdl, rozbijHale, polaPoprawne, zajeteDaty.
+ * Używany przez: mecze-admina-ekran.tsx, kreator-meczu.tsx, sklad-admina.tsx i losowanie-druzyn.tsx.
  * Uwagi:
  * - Szukanie jak w prototypie: każde wpisane słowo musi zaczynać któreś słowo opcji (bez ogonków).
  * - Hala to tekst `location`; „Dodaj halę” skleja nazwę i adres jako „Nazwa, adres”, a lista
  *   rozdziela je z powrotem na pierwszym przecinku (bez tabeli hal w bazie — decyzja Mateusza).
- * - Nowa osoba nie ma potwierdzonej gotówki. Dopiero kliknięcie dodaje ją do listy wpłat.
- * - Przełącznik płatności jest tylko po rozpoczęciu meczu i tylko w składzie; opłaconych z depozytu
- *   nie da się przełączyć (serwer i tak ich nie zmienia).
+ * - Lista składu w formularzu jest potrzebna tylko w ostatnim kroku kreatora.
+ * - Zajętość hali sprawdzamy na podstawie wczytanego terminarza admina.
  */
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { ArrowRight, Check, ChevronDown, Info, Plus, Search, X } from "lucide-react"
 import { Awatar, PrzyciskGlowny, useBlokadaPrzewijania } from "@/components/vm/ui"
-import { MONG, WD, WDS, fmtD, zl } from "@/components/vm/mecz-format"
-import type { ZawodnikKreatora } from "@/lib/admin-mecze"
+import { MONG, WDS, fmtD } from "@/components/vm/mecz-format"
+import type { MeczAdmina, ZawodnikKreatora } from "@/lib/admin-mecze"
 
 export const norm = (s: string) => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ł/g, "l")
 export const plural = (n: number, a: string, b: string, c: string) => (n === 1 ? a : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? b : c)
@@ -30,9 +29,16 @@ export const mdl = (iso: string) => WDS[new Date(iso + "T12:00:00").getDay()] + 
 export const rozbijHale = (s: string): [string, string] => { const i = s.indexOf(", "); return i > 0 ? [s.slice(0, i), s.slice(i + 2)] : [s, ""] }
 
 export type PolaMeczu = { tytul: string; data: string; start: string; koniec: string; hala: string; skladka: string; pojemnosc: string }
-export type OsobaFormularza = { id: string; nazwa: string; zDepozytu?: boolean }
+export type OsobaFormularza = { id: string; nazwa: string }
 
-const zlote = (n: number) => zl(n) + " zł"
+export function zajeteDaty(mecze: MeczAdmina[], p: PolaMeczu, pomin?: string) {
+  const hala = p.hala.trim().toLowerCase()
+  return new Set(mecze.filter((m) =>
+    m.id !== pomin && m.status !== "cancel" && m.miejsce.trim().toLowerCase() === hala &&
+    p.start && p.koniec > p.start && p.start < m.koniec && p.koniec > m.start
+  ).map((m) => m.data))
+}
+
 export const czasZly = (p: PolaMeczu) => !!(p.start && p.koniec && p.koniec <= p.start)
 export const skladkaZla = (p: PolaMeczu) => p.skladka.trim() === "" || !(Number(p.skladka) >= 0)
 export const polaPoprawne = (p: PolaMeczu) => {
@@ -79,7 +85,7 @@ export function Wybierak({
   const wybierz = (o?: Opcja) => {
     if (!o) return
     onWybierz(o.id)
-    if (zostaw) { setQ(""); setAkt(0) } else if (tryb !== "inline") zamknij()
+    if (zostaw) { setQ(""); setAkt(0); pole.current?.focus({ preventScroll: true }) } else if (tryb !== "inline") zamknij()
   }
   const przelacz = () => { if (otwarte) { zamknij(); return } setQ(""); setAkt(null); setNowa(null); setOtwarte(true) }
 
@@ -173,105 +179,77 @@ export function PoleLiczby({ wartosc, onZmiana, min, max, etykieta }: { wartosc:
   )
 }
 
-// ───────── Pola meczu + skład (podgląd albo edycja) ─────────
+// ───────── Pola meczu i opcjonalnie skład w kreatorze ─────────
 
 export function FormularzMeczu({
-  pola, osoby, gotowka, edycja, po, zawodnicy, hale, pre, onPola, onOsoby, onPlatnosc,
+  pola, osoby = [], zawodnicy = [], hale, pre, onPola, onOsoby,
 }: {
   pola: PolaMeczu
-  osoby: OsobaFormularza[]
-  gotowka: string[]
-  edycja: boolean
-  po: boolean // mecz już się zaczął — w składzie widać płatności
-  zawodnicy: ZawodnikKreatora[]
+  osoby?: OsobaFormularza[]
+  zawodnicy?: ZawodnikKreatora[]
   hale: string[]
   pre: string
-  onPola?: (p: Partial<PolaMeczu>) => void
+  onPola: (p: Partial<PolaMeczu>) => void
   onOsoby?: (ids: string[]) => void
-  onPlatnosc?: (id: string) => void
 }) {
   const capN = parseInt(pola.pojemnosc, 10) || 0
   const sklad = osoby.slice(0, capN), rezerwa = osoby.slice(capN)
   const ids = osoby.map((o) => o.id)
-  const zaplacone = (o: OsobaFormularza) => !!o.zDepozytu || gotowka.includes(o.id)
-  const paidN = sklad.filter(zaplacone).length
   const [hala, adres] = rozbijHale(pola.hala)
   const listaHal = hale.includes(pola.hala) || !pola.hala ? hale : [pola.hala, ...hale]
   const dostepni = zawodnicy.filter((z) => !ids.includes(z.id))
   const zle = czasZly(pola)
 
   const wiersz = (o: OsobaFormularza, n: string, res: boolean) => {
-    const zap = zaplacone(o)
     return (
       <div role="listitem" className={`trw ${res ? "res" : ""}`} key={o.id}>
         <span className={`tno ${res ? "res" : ""}`}>{n}</span>
         <Awatar nazwa={o.nazwa} rozmiar="sm" />
         <span className="trn"><b>{o.nazwa}</b></span>
-        {po && !res ? (
-          edycja && !o.zDepozytu
-            ? <button type="button" className={`chip pay ${zap ? "ok" : "no"}`} aria-pressed={zap} aria-label={`Wpłata gotówką — ${o.nazwa}`} onClick={() => onPlatnosc?.(o.id)}>{zap ? "Zapłacone" : "Niezapłacone"}</button>
-            : <span className={`chip pay ro ${zap ? "ok" : "no"}`} title={o.zDepozytu ? "Opłacone z depozytu" : undefined}>{zap ? "Zapłacone" : "Niezapłacone"}</span>
-        ) : null}
-        {edycja ? (
-          <button type="button" className="ib sm" onClick={() => onOsoby?.(ids.filter((x) => x !== o.id))} aria-label={`Wypisz ze składu: ${o.nazwa}`}>
-            <X className="i i18" aria-hidden="true" />
-          </button>
-        ) : null}
+        <button type="button" className="ib sm" onClick={() => onOsoby?.(ids.filter((x) => x !== o.id))} aria-label={`Wypisz ze składu: ${o.nazwa}`}>
+          <X className="i i18" aria-hidden="true" />
+        </button>
       </div>
     )
   }
 
   return (
     <>
-      {edycja ? (
-        <div className="edf f4">
-          <label className="fl s4">Tytuł<input className="in" value={pola.tytul} onChange={(e) => onPola?.({ tytul: e.target.value })} placeholder="Bez tytułu" maxLength={80} /></label>
-          <label className="fl s2">Data<input className="in" type="date" value={pola.data} onChange={(e) => { if (e.target.value) onPola?.({ data: e.target.value }) }} /></label>
-          <label className="fl">Początek<input className="in" type="time" value={pola.start} onChange={(e) => onPola?.({ start: e.target.value })} /></label>
-          <div className="fl">
-            <label htmlFor={`${pre}-end`}>Koniec</label>
-            <input id={`${pre}-end`} className={`in ${zle ? "err" : ""}`} type="time" value={pola.koniec} onChange={(e) => onPola?.({ koniec: e.target.value })} aria-invalid={zle} />
-            {zle ? <span className="fe" role="alert">Koniec musi być po początku.</span> : null}
-          </div>
-          <div className="fl s2">
-            <span id={`${pre}-hl`}>Hala</span>
-            <Wybierak
-              tryb="pole" aria="Hala" etykieta={hala || "Wybierz halę"} podpis={adres} wybrana={pola.hala}
-              opcje={listaHal.map((h) => { const [t, d] = rozbijHale(h); return { id: h, t, d } })}
-              ph="Szukaj hali po nazwie albo adresie" brak="Żadna hala nie pasuje. Dodaj ją przyciskiem powyżej."
-              onWybierz={(id) => onPola?.({ hala: id })}
-              dodaj={{ l: "Dodaj halę", onZapisz: (n, a) => onPola?.({ hala: a ? n + ", " + a : n }) }}
-            />
-          </div>
-          <label className="fl">Składka (zł)<input className={`in ${skladkaZla(pola) ? "err" : ""}`} type="number" min={0} inputMode="numeric" value={pola.skladka} onChange={(e) => onPola?.({ skladka: e.target.value })} /></label>
-          <div className="fl"><span>Limit miejsc</span><PoleLiczby wartosc={pola.pojemnosc} onZmiana={(v) => onPola?.({ pojemnosc: v })} min={2} max={40} etykieta="Limit miejsc" /></div>
+      <div className="edf f4">
+        <label className="fl s4">Tytuł<input className="in" value={pola.tytul} onChange={(e) => onPola({ tytul: e.target.value })} placeholder="Bez tytułu" maxLength={80} /></label>
+        <label className="fl s2">Data<input className="in" type="date" value={pola.data} onChange={(e) => { if (e.target.value) onPola({ data: e.target.value }) }} /></label>
+        <label className="fl">Początek<input className="in" type="time" value={pola.start} onChange={(e) => onPola({ start: e.target.value })} /></label>
+        <div className="fl">
+          <label htmlFor={`${pre}-end`}>Koniec</label>
+          <input id={`${pre}-end`} className={`in ${zle ? "err" : ""}`} type="time" value={pola.koniec} onChange={(e) => onPola({ koniec: e.target.value })} aria-invalid={zle} />
+          {zle ? <span className="fe" role="alert">Koniec musi być po początku.</span> : null}
         </div>
-      ) : (
-        <div className="edf f4">
-          <div className="fl s4"><span>Tytuł</span><span className={`fv ${pola.tytul ? "" : "mut3"}`}><span className="fvt">{pola.tytul || "Bez tytułu"}</span></span></div>
-          <div className="fl s2"><span>Data</span><span className="fv"><span className="fvt">{WD[new Date(pola.data + "T12:00:00").getDay()] + ", " + dfull(pola.data)}</span></span></div>
-          <div className="fl"><span>Początek</span><span className="fv"><span className="fvt">{pola.start}</span></span></div>
-          <div className="fl"><span>Koniec</span><span className="fv"><span className="fvt">{pola.koniec}</span></span></div>
-          <div className="fl s2"><span>Hala</span><span className="fv"><span className="fvt">{hala}</span>{adres ? <span className="fvs">{adres}</span> : null}</span></div>
-          <div className="fl"><span>Składka</span><span className="fv"><span className="fvt">{zlote(Number(pola.skladka) || 0)}</span></span></div>
-          <div className="fl"><span>Limit miejsc</span><span className="fv"><span className="fvt">{capN + " " + plural(capN, "miejsce", "miejsca", "miejsc")}</span></span></div>
+        <div className="fl s2">
+          <span id={`${pre}-hl`}>Hala</span>
+          <Wybierak
+            tryb="pole" aria="Hala" etykieta={hala || "Wybierz halę"} podpis={adres} wybrana={pola.hala}
+            opcje={listaHal.map((h) => { const [t, d] = rozbijHale(h); return { id: h, t, d } })}
+            ph="Szukaj hali po nazwie albo adresie" brak="Żadna hala nie pasuje. Dodaj ją przyciskiem powyżej."
+            onWybierz={(id) => onPola({ hala: id })}
+            dodaj={{ l: "Dodaj halę", onZapisz: (n, a) => onPola({ hala: a ? n + ", " + a : n }) }}
+          />
         </div>
-      )}
-      <div className="eds">
+        <label className="fl">Składka (zł)<input className={`in ${skladkaZla(pola) ? "err" : ""}`} type="number" min={0} inputMode="numeric" value={pola.skladka} onChange={(e) => onPola({ skladka: e.target.value })} /></label>
+        <div className="fl"><span>Limit miejsc</span><PoleLiczby wartosc={pola.pojemnosc} onZmiana={(v) => onPola({ pojemnosc: v })} min={2} max={40} etykieta="Limit miejsc" /></div>
+      </div>
+      {onOsoby && <div className="eds">
         <div className="edsh">
           <h3 className="h3">Skład</h3>
           <span className="num">{sklad.length}<span className="mut3">/{capN || pola.pojemnosc}</span></span>
-          <span className="mut3 sqt">{po ? `Zapłaciło ${paidN} z ${sklad.length}` : rezerwa.length ? `Rezerwa: ${rezerwa.length}` : ""}</span>
+          <span className="mut3 sqt">{rezerwa.length ? `Rezerwa: ${rezerwa.length}` : ""}</span>
           <span className="sp" />
-          {edycja ? (
-            <Wybierak
-              tryb="przycisk" aria="Zawodnicy do dodania" zostaw
-              przycisk={<><Plus className="i i18" aria-hidden="true" /> Dodaj zawodnika</>}
-              opcje={dostepni.map((z) => ({ id: z.id, t: z.nazwa, tag: z.kolejka ? "#" + z.kolejka : "Pozostali" }))}
-              ph="Szukaj zawodnika" brak={dostepni.length ? "Nikt nie pasuje do wpisanego tekstu." : "Wszyscy aktywni są już w składzie."}
-              onWybierz={(id) => onOsoby?.(ids.concat([id]))}
-            />
-          ) : null}
+          <Wybierak
+            tryb="przycisk" aria="Zawodnicy do dodania" zostaw
+            przycisk={<><Plus className="i i18" aria-hidden="true" /> Dodaj zawodnika</>}
+            opcje={dostepni.map((z) => ({ id: z.id, t: z.nazwa, tag: z.kolejka ? "#" + z.kolejka : "Pozostali" }))}
+            ph="Szukaj zawodnika" brak={dostepni.length ? "Nikt nie pasuje do wpisanego tekstu." : "Wszyscy aktywni są już w składzie."}
+            onWybierz={(id) => onOsoby?.(ids.concat([id]))}
+          />
         </div>
         <div className="rlist full" role="list" aria-label="Skład">
           {sklad.map((o, k) => wiersz(o, String(k + 1), false))}
@@ -279,7 +257,7 @@ export function FormularzMeczu({
           {rezerwa.map((o, k) => wiersz(o, "R" + (k + 1), true))}
         </div>
         {osoby.length === 0 ? <p className="mut3 emp">Skład jest pusty.</p> : null}
-      </div>
+      </div>}
     </>
   )
 }
@@ -315,8 +293,8 @@ export function OknoPotwierdzenia({ dane, onZamknij, zajety }: { dane: Potwierdz
   }, [klucz])
   if (!dane) return null
   return (
-    <div className="ov" role="alertdialog" aria-modal="true" aria-labelledby="dgh" onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); onZamknij() } }}>
-      <button type="button" className="ovb" aria-label="Zamknij okno" tabIndex={-1} onClick={onZamknij} />
+    <div className="ov" role="alertdialog" aria-modal="true" aria-labelledby="dgh" onKeyDown={(e) => { if (e.key === "Escape" && !zajety) { e.stopPropagation(); onZamknij() } }}>
+      <button type="button" className="ovb" aria-label="Zamknij okno" disabled={zajety} tabIndex={-1} onClick={onZamknij} />
       <section className="card dlg dgd">
         <p className="tkl">{dane.kicker}</p>
         <h2 id="dgh" className="dgt">{dane.tytul}</h2>
@@ -331,7 +309,7 @@ export function OknoPotwierdzenia({ dane, onZamknij, zajety }: { dane: Potwierdz
         {dane.pole ? <label className="fl" style={{ marginTop: 16 }}>{dane.pole.l}<input className="in" value={pole} maxLength={300} onChange={(e) => setPole(e.target.value)} placeholder={dane.pole.ph} /></label> : null}
         {dane.uwaga ? <p className="nf" style={{ marginTop: 16 }}><Info className="i i18" aria-hidden="true" />{dane.uwaga}</p> : null}
         <div className="dft">
-          <button ref={nie} type="button" className="b2" onClick={onZamknij}>{dane.nie}</button>
+          <button ref={nie} disabled={zajety} type="button" className="b2" onClick={onZamknij}>{dane.nie}</button>
           <PrzyciskGlowny className={dane.niebezpieczne ? "dng" : ""} disabled={zajety} onClick={() => dane.onTak(pole)}>{dane.tak}</PrzyciskGlowny>
         </div>
       </section>
