@@ -1418,6 +1418,9 @@
 .vm .otr .pos{color:var(--ok)}
 .vm .olk{text-align:left;font-weight:500;transition:color .15s}
 .vm .olk:hover{color:var(--ink)}
+/* Wiersz-link (depozyt w Finansach admina): cały wiersz klikalny, strzałka mówi „otwórz”. */
+.vm a.tdl{color:inherit;text-decoration:none}
+.vm a.tdl:hover .olk{color:var(--ink)}
 .vm .owd{width:min(640px,100%);padding:32px;display:flex;flex-direction:column;gap:20px}
 @media (max-width:1180px){.vm .fnr{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:760px){.vm .kp{padding:6px 20px}
