@@ -21,6 +21,8 @@
  * - Na telefonie (jedna kolumna) wybór meczu przewija do jego szczegółów.
  * - Losowanie i przypięcia dotyczą zapisanego składu, więc są dostępne poza edycją.
  * - Pod składem: kto zgłosił nieobecność (MeczAdmina.nieobecni) — tylko do wglądu, zgłasza zawodnik.
+ *   Dopisanie takiej osoby usuwa zgłoszenie — „Sprawdź zmiany” o tym uprzedza, tak jak o potwierdzonej
+ *   gotówce, która blokuje usunięcie ze składu (reguły serwera w lib/admin-mecze.ts).
  */
 import { useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
@@ -129,7 +131,14 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
     const regs = d.osoby.length
     const note = wszyscy ? `Powiadomienie dostanie ${regs} ${plural(regs, "zapisana osoba", "zapisane osoby", "zapisanych osób")}.` : sq ? `Powiadomienie dostaną osoby, których dotyczy zmiana składu: ${sq}.` : "Ta zmiana nie wysyła powiadomień."
     const wypisaniZDep = m.osoby.filter((o) => o.zDepozytu && !d.osoby.includes(o.id)).length
-    return { rows, fields, potwierdzonaGotowka, cofnietaGotowka, note: note + (wypisaniZDep ? " Wypisanym osobom, które zapłaciły z depozytu, kwota wróci na depozyt." : "") }
+    // Te same reguły co na serwerze (lib/admin-mecze.ts) — uprzedzamy, zanim admin zatwierdzi.
+    const skladPo = d.osoby.slice(0, Number(p.pojemnosc) || 0)
+    const wypadaGotowka = m.status === "due" ? gotowkaPrzed.filter((id) => przed.slice(0, m.pojemnosc).includes(id) && !skladPo.includes(id)) : []
+    const wracaja = m.nieobecni.filter((o) => d.osoby.includes(o.id) && !przed.includes(o.id))
+    const uwagi = (wypisaniZDep ? " Wypisanym osobom, które zapłaciły z depozytu, kwota wróci na depozyt." : "")
+      + (wracaja.length ? ` Dopisanie usunie zgłoszoną nieobecność: ${wracaja.map((o) => o.nazwa).join(", ")}.` : "")
+      + (wypadaGotowka.length ? ` Nie da się tego zapisać: ${wypadaGotowka.map((id) => nazwy.get(id) ?? "Zawodnik").join(", ")} ma potwierdzoną wpłatę gotówką. Najpierw cofnij wpłatę i zapisz, potem zmień skład.` : "")
+    return { rows, fields, potwierdzonaGotowka, cofnietaGotowka, note: note + uwagi }
   }
   const dirty = !!(m0 && draft && draft.id === m0.id && mDiff(m0, draft).rows.length)
 
