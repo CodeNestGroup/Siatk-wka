@@ -10,7 +10,9 @@
  * Eksportuje: FinanseAdminaEkran({ poczatkowe, ja }).
  * Używany przez: app/admin/finanse/page.tsx.
  * Uwagi:
- * - „Rozlicz” prowadzi do meczu na ekranie Mecze (tam jest rozliczenie), depozyt — do karty zawodnika.
+ * - „Rozlicz” prowadzi do meczu na ekranie Mecze (tam jest rozliczenie; ten sam adres co w kolejce
+ *   na pulpicie), cały wiersz depozytu — do karty zawodnika (tam „Doładuj depozyt”). Celowo bez
+ *   dodatkowych przycisków: jedna akcja na wiersz, żeby ekran nie obrósł linkami (prośba Mateusza).
  * - „Przypomnij” (nagłówek „Do załatwienia”) wysyła dłużnikom push z kwotą — /api/admin/finanse/przypomnij.
  * - „Zapłacone” przy meczu już rozliczonym dopisuje wpływ w kasie (decyzja Mateusza) — mówi o tym okno.
  * - Zamknięcie edytowanej operacji ze zmianami pyta o ich odrzucenie (jak w prototypie; nowej — nie).
@@ -219,7 +221,7 @@ export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinanso
                   <span className="dot bad" />
                   <span className="trn"><b>Mecz {fmtD(m.data)}</b><small>{m.niezaplacone ? m.niezaplacone + " " + plural(m.niezaplacone, "osoba nie zapłaciła", "osoby nie zapłaciły", "osób nie zapłaciło") : "Wszyscy zapłacili"}</small></span>
                   <span className="tn">{kw(m.zebrane)}</span>
-                  <Link className="b2 sm" href={`/admin/mecze?mecz=${m.id}`}>Rozlicz</Link>
+                  <Link className="b2 sm" href={`/admin/mecze?mecz=${m.id}&filtr=due`}>Rozlicz</Link>
                 </div>
               ))}
               {dane.zalegle.map((u) => (
@@ -238,11 +240,12 @@ export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinanso
             <div className="lch"><h3 id="dph" className="h3">Depozyty zawodników</h3><span className="sp" /><span className="num tn" style={{ fontSize: 20 }}>{kw(depT)}</span></div>
             <div>
               {dane.depozyty.map((d) => (
-                <div className="tdr" key={d.id}>
+                <Link className="tdr tdl" key={d.id} href={`/admin/zawodnicy?zawodnik=${d.id}`} aria-label={`${d.nazwa}, depozyt ${kw(d.saldo)} — otwórz kartę zawodnika`}>
                   <Awatar nazwa={d.nazwa} rozmiar="sm" />
-                  <Link className="olk trn" href={`/admin/zawodnicy?zawodnik=${d.id}`}>{d.nazwa}</Link>
+                  <span className="olk trn">{d.nazwa}</span>
                   <span className="tn">{kw(d.saldo)}</span>
-                </div>
+                  <ChevronRight className="i i18 mut3" aria-hidden="true" />
+                </Link>
               ))}
             </div>
             {!dane.depozyty.length ? <p className="mut3" style={{ margin: 0 }}>Nikt nie ma teraz depozytu.</p> : null}
