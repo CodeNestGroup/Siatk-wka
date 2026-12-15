@@ -1589,6 +1589,12 @@
 .vm .glog-3d-gotowa{opacity:1}
 .vm .glog-3d~.glog-swiatla,.vm .glog-3d~.glog-kurz{transition:opacity .8s ease,visibility .8s}
 .vm .glog-3d-gotowa~.glog-swiatla,.vm .glog-3d-gotowa~.glog-kurz{opacity:0;visibility:hidden}
+/* Lista meczów admina w sekcjach (Do rozliczenia / Nadchodzące / Rozegrane) z nagłówkami miesięcy. */
+.vm .mgr+.mgr{margin-top:14px}
+.vm .mgh{display:flex;align-items:center;gap:8px;margin:0;padding:6px 10px 4px;font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--tx2)}
+.vm .mgh.due{color:var(--bad)}
+.vm .mgo{margin:0 10px 6px;font-size:13px;color:var(--tx3);line-height:1.35}
+.vm .mgm{margin:6px 0 2px;padding:0 10px;font-size:12px;font-weight:500;color:var(--tx3)}
 @media (prefers-reduced-motion:reduce){
   .vm .glog-scena{animation:none;transform:scale(1.03)}
   .vm .glog-snop{animation:none;opacity:.55}

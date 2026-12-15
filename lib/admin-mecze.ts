@@ -89,7 +89,8 @@ const krotkaData = (iso: string) => Number(iso.slice(8, 10)) + "." + iso.slice(5
 
 // Zakres meczów panelu: ostatni rok i przyszłe, plus starsze z nieopłaconą składką (bez odwołanych).
 // Sam limit 366 dni chował stare zaległości z Finansów admina i z sumy „Do zebrania”.
-const zakresMeczow = () => sql`(m.date >= (now() at time zone 'Europe/Warsaw')::date - 366
+// Eksportowane też dla licznika przy zakładce (lib/admin.ts), żeby liczył to samo co lista.
+export const zakresMeczow = () => sql`(m.date >= (now() at time zone 'Europe/Warsaw')::date - 366
   or (coalesce(m.price_per_player, 0) > 0
     and exists (select 1 from match_registrations zr where zr.match_id = m.id and not coalesce(zr.is_paid, false))
     and not exists (select 1 from matches_status zs where zs.id = m.status_id and zs.name ilike '%odwo%')))`
