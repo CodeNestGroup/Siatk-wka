@@ -5,7 +5,7 @@
  *
  * Co to jest: okno z prototypu (Main.dc.html, „md”): po lewej karta meczu (rodzaj, tytuł, data,
  * hala z mapą, składka, miejsca, uwaga o zapisach, zapis/wypis, kalendarz, WhatsApp), po prawej
- * „Skład główny” z listą miejsc i rezerwą. Przy rozegranym meczu lista pokazuje, kto zapłacił,
+ * „Skład główny” z podziałem na drużyny, listą miejsc i rezerwą. Przy rozegranym meczu lista pokazuje, kto zapłacił,
  * a nad nią podsumowanie składek, pod nią głosowanie na MVP; przy odwołanym zamiast listy jest informacja.
  * Eksportuje: SzczegolyMeczu({ mecz, najblizszy, przeszly, trwa, ok?, onPrzelacz, onGlosMvp?, onZamknij }).
  * Używany przez: app/pulpit/pulpit-ekran.tsx (kliknięcie wiersza terminarza, ?mecz=<id>).
@@ -22,6 +22,7 @@ import Link from "next/link"
 import { ArrowRight, Banknote, CalendarPlus, Clock, Info, Send, UserMinus, UserPlus, X } from "lucide-react"
 import type { MeczPulpitu } from "@/lib/mecze"
 import { GlosowanieMvp } from "./glosowanie-mvp"
+import { PodzialDruzyn } from "./podzial-druzyn"
 import { ListaSkladu } from "./sklad-boisko"
 import { zamknijPoAnimacji, TrescZapisano, useBlokadaPrzewijania } from "./ui"
 import { GODZ_WYPISU, koniecWypisu, stanZapisu, MONG, WD, godziny, krotkieMiejsce, mapy, doKalendarza, tekstSkladu, tytulMeczu, zl } from "./mecz-format"
@@ -181,6 +182,7 @@ export function SzczegolyMeczu({ mecz: m, najblizszy, przeszly, trwa, ok = null,
               </p>
             ) : (
               <div className="mtab">
+                <PodzialDruzyn sklad={m.sklad} />
                 <ListaSkladu mecz={m} etykieta="Lista zawodników" platnosci={przeszly} mvp={lider} />
                 <div className="leg" aria-hidden="true">
                   <span><i className="lg me" />Ty</span>

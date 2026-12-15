@@ -4,7 +4,7 @@
  * Co to jest: opakowanie tras — sprawdza sesję i uprawnienia admina, czyta JSON, łapie błędy
  * i po udanej akcji odsyła świeże dane ekranu, żeby lista od razu pokazała zmiany.
  * Eksportuje: obsluzAdmina(nazwa, akcja).
- * Używany przez: app/api/admin/mecze/route.ts, [id]/route.ts, [id]/rozlicz/route.ts, zbiorczo/route.ts.
+ * Używany przez: app/api/admin/mecze/route.ts, [id]/route.ts, [id]/rozlicz/route.ts, [id]/druzyny/route.ts, zbiorczo/route.ts.
  * Uwagi: 401 bez sesji, 403 nie-admin, 400 zły JSON, kody BladZapisu z lib/admin-mecze.ts, 500 reszta.
  */
 import { NextResponse } from "next/server"
