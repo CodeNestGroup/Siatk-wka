@@ -15,6 +15,9 @@
  *   i kto dostanie powiadomienie; odrzucenie niezapisanych zmian też pyta.
  * - Po zapisie API odsyła świeże dane, a router.refresh() odświeża licznik „Do rozliczenia”
  *   przy zakładce w AppShell.
+ * - Szkic zachowuje odcisk z chwili otwarcia. Po konflikcie admin może sprawdzić swoje
+ *   zmiany przed odrzuceniem szkicu i ponownym wczytaniem meczu.
+ * - Wysyłamy tylko zmienione decyzje o gotówce, bo samo dopisanie osoby nie oznacza wpłaty.
  * - Na telefonie (jedna kolumna) wybór meczu przewija do jego szczegółów.
  * - Losowanie i przypięcia dotyczą zapisanego składu, więc są dostępne poza edycją.
  * - Pod składem: kto zgłosił nieobecność (MeczAdmina.nieobecni) — tylko do wglądu, zgłasza zawodnik.
@@ -40,17 +43,17 @@ const MST: Record<Filtr, { l: string; one: string; c: string }> = {
 }
 const ODZNAKA: Partial<Record<StatusMeczu, [string, string]>> = { cancel: ["bd-off", "Odwołany"], due: ["bd-due", "Do rozliczenia"], done: ["bd-paid", "Rozliczony"] }
 
-type Szkic = { id: string; pola: PolaMeczu; osoby: string[]; niezaplacone: string[] }
-type Okno = { k: "msettle" | "mcancel" | "mdelete" | "mreview" | "mdiscard" | "bcancel" | "bdelete" | "wdiscard"; next?: string | null; exit?: boolean; kreator?: boolean }
+type Szkic = { id: string; odciskZapisow: string; pola: PolaMeczu; osoby: string[]; gotowka: string[] }
+type Okno = { k: "mconflict"; blad: string } | { k: "msettle" | "mcancel" | "mdelete" | "mreview" | "mdiscard" | "bcancel" | "bdelete" | "wdiscard"; next?: string | null; exit?: boolean; kreator?: boolean }
 
 const mlabel = (m: MeczAdmina) => m.tytul || WD[new Date(m.data + "T12:00:00").getDay()] + " " + fmtD(m.data)
 const powodTxt = (m: MeczAdmina) => m.powod ?? ""
 const zlote = (n: number) => zl(n) + " zł"
 const szkicZ = (m: MeczAdmina): Szkic => ({
-  id: m.id,
+  id: m.id, odciskZapisow: m.odciskZapisow,
   pola: { tytul: m.tytul, data: m.data, start: m.start, koniec: m.koniec, hala: m.miejsce, skladka: String(m.skladka), pojemnosc: String(m.pojemnosc) },
   osoby: m.osoby.map((o) => o.id),
-  niezaplacone: m.osoby.filter((o) => !o.zaplacone).map((o) => o.id),
+  gotowka: m.osoby.filter((o) => o.zaplacone && !o.zDepozytu).map((o) => o.id),
 })
 
 function posortuj(lista: MeczAdmina[], f: Filtr) {
@@ -110,16 +113,23 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
     const przed = m.osoby.map((o) => o.id)
     const poz = (lista: string[], cap: number, id: string) => { const k = lista.indexOf(id); return k < 0 ? "poza składem" : k < cap ? "w składzie" : "rezerwa R" + (k - cap + 1) }
     const ludzie = [...new Set(przed.concat(d.osoby))]
-    let sq = 0, pay = 0
+    let sq = 0
     ludzie.forEach((id) => { const a = poz(przed, m.pojemnosc, id), c = poz(d.osoby, Number(p.pojemnosc) || 0, id); if (a !== c) { rows.push({ l: nazwy.get(id) ?? "Zawodnik", a, b: c }); sq++ } })
     if (sq) fields.push("skład")
-    const b0 = szkicZ(m).niezaplacone
-    ludzie.forEach((id) => { const a = b0.includes(id), c = d.niezaplacone.includes(id); if (a !== c && przed.includes(id) && d.osoby.includes(id)) { rows.push({ l: nazwy.get(id) ?? "Zawodnik", a: a ? "składka niezapłacona" : "składka zapłacona", b: c ? "składka niezapłacona" : "składka zapłacona" }); pay++ } })
-    if (pay) fields.push("płatności")
+    const gotowkaPrzed = szkicZ(m).gotowka
+    const potwierdzonaGotowka: string[] = [], cofnietaGotowka: string[] = []
+    for (const id of d.osoby.slice(0, Number(p.pojemnosc))) {
+      const oplacono = d.gotowka.includes(id)
+      if (gotowkaPrzed.includes(id) === oplacono) continue
+      if (oplacono) potwierdzonaGotowka.push(id)
+      else cofnietaGotowka.push(id)
+      rows.push({ l: nazwy.get(id) ?? "Zawodnik", b: oplacono ? "potwierdzenie wpłaty gotówką" : "cofnięcie wpłaty gotówką" })
+    }
+    if (potwierdzonaGotowka.length || cofnietaGotowka.length) fields.push("płatności")
     const regs = d.osoby.length
     const note = wszyscy ? `Powiadomienie dostanie ${regs} ${plural(regs, "zapisana osoba", "zapisane osoby", "zapisanych osób")}.` : sq ? `Powiadomienie dostaną osoby, których dotyczy zmiana składu: ${sq}.` : "Ta zmiana nie wysyła powiadomień."
     const wypisaniZDep = m.osoby.filter((o) => o.zDepozytu && !d.osoby.includes(o.id)).length
-    return { rows, fields, note: note + (wypisaniZDep ? " Wypisanym osobom, które zapłaciły z depozytu, kwota wróci na depozyt." : "") }
+    return { rows, fields, potwierdzonaGotowka, cofnietaGotowka, note: note + (wypisaniZDep ? " Wypisanym osobom, które zapłaciły z depozytu, kwota wróci na depozyt." : "") }
   }
   const dirty = !!(m0 && draft && draft.id === m0.id && mDiff(m0, draft).rows.length)
 
@@ -129,6 +139,10 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
     try {
       const r = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
       const j = await r.json().catch(() => ({}))
+      if (method === "PATCH" && r.status === 409) {
+        setDlg({ k: "mconflict", blad: j.blad || "Dane meczu zmieniły się w międzyczasie." })
+        return
+      }
       if (!r.ok) { pokaz("err", j.blad || "Nie udało się zapisać zmian."); return }
       setDane(j.dane)
       ok(j)
@@ -196,11 +210,21 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
     const kicker = mlabel(m0)
     const sklad = m0.osoby.slice(0, m0.pojemnosc)
     switch (dlg.k) {
+      case "mconflict":
+        return {
+          kicker, tytul: "Nie zapisano zmian", linie: [dlg.blad], uwaga: "Odświeżenie zastąpi niezapisane zmiany aktualnymi danymi meczu.",
+          nie: "Wróć do szkicu", tak: "Odśwież mecz",
+          onTak: () => window.location.assign(`/admin/mecze?mecz=${m0.id}&edycja=1&filtr=${mf}`),
+        }
       case "mreview": {
         const df = mDiff(m0, cur)
         return {
           kicker, tytul: "Sprawdź zmiany przed zapisem", diff: df.rows, uwaga: df.note, nie: "Wróć do edycji", tak: "Zapisz zmiany",
-          onTak: () => wyslij(`/api/admin/mecze/${m0.id}`, "PATCH", { ...cur.pola, skladka: Number(cur.pola.skladka), pojemnosc: Number(cur.pola.pojemnosc), osoby: cur.osoby, niezaplacone: cur.niezaplacone }, () => {
+          onTak: () => wyslij(`/api/admin/mecze/${m0.id}`, "PATCH", {
+            ...cur.pola, skladka: Number(cur.pola.skladka), pojemnosc: Number(cur.pola.pojemnosc),
+            osoby: cur.osoby, odciskZapisow: cur.odciskZapisow,
+            potwierdzonaGotowka: df.potwierdzonaGotowka, cofnietaGotowka: df.cofnietaGotowka,
+          }, () => {
             zamknijEdycje(); pokaz("ok", `Zapisano zmiany w meczu ${fmtD(cur.pola.data)}.`)
           }),
         }
@@ -354,11 +378,14 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
               </div>
               {notka ? <p className="note">{notka}</p> : null}
               <FormularzMeczu
-                pola={cur.pola} osoby={osobyF} niezaplacone={cur.niezaplacone}
+                pola={cur.pola} osoby={osobyF} gotowka={cur.gotowka}
                 edycja={medit && !zablokowany} po={st === "due" || st === "done"} zawodnicy={dane.zawodnicy} hale={dane.hale} pre="m"
                 onPola={(p) => zmienSzkic({ pola: { ...cur.pola, ...p } })}
-                onOsoby={(ids) => zmienSzkic({ osoby: ids })}
-                onPlatnosc={(id) => zmienSzkic({ niezaplacone: cur.niezaplacone.includes(id) ? cur.niezaplacone.filter((x) => x !== id) : cur.niezaplacone.concat([id]) })}
+                onOsoby={(ids) => zmienSzkic({
+                  osoby: ids,
+                  gotowka: cur.gotowka.filter((id) => ids.includes(id) || m0.osoby.some((o) => o.id === id)),
+                })}
+                onPlatnosc={(id) => zmienSzkic({ gotowka: cur.gotowka.includes(id) ? cur.gotowka.filter((x) => x !== id) : cur.gotowka.concat([id]) })}
               />
               {!medit && (
                 <LosowanieDruzyn key={m0.id} mecz={m0} zajety={zajety}

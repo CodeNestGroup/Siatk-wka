@@ -11,13 +11,16 @@
  *   w SKŁADZIE GŁÓWNYM (pierwsze `capacity` zapisów wg created_at) — rezerwowy, który nie zagrał, nie płaci.
  * - Status: is_paid → opłacone; inaczej zgłoszona wpłata (payment_reported_at) → wysłane; inaczej → nieopłacone.
  *   Potwierdza administrator, ustawiając is_paid (tak jak w starej appce).
+ * - Zgłoszenie i cofnięcie sprawdzają składkę pod blokadą meczu, żeby nie zmienić
+ *   zgłoszenia po potwierdzeniu wpłaty przez admina.
  * - Kolumny zgłoszenia dochodzą migracją supabase/zgloszenie-wplaty-migration.sql. Dopóki nie jest
  *   uruchomiona, wszystko działa, tylko bez stanu „wysłane” (sprawdzamy obecność kolumny).
  * - Dane do płatności (BLIK, konto, gotówka) są w zmiennych środowiskowych serwera, nie w repo:
  *   PLATNOSC_BLIK_TELEFON, PLATNOSC_KONTO (+ opcjonalnie PLATNOSC_KONTO_ODBIORCA), PLATNOSC_GOTOWKA_ODBIERA.
  */
+import type { ISql } from "postgres"
 import { sql } from "@/lib/db"
-import { BladZapisu } from "@/lib/mecze"
+import { BladZapisu, zablokujMecz } from "@/lib/mecze"
 import { czyJestZgloszenie } from "@/lib/zgloszenia"
 
 export const SPOSOBY = ["blik", "przelew", "gotowka"] as const
@@ -63,17 +66,17 @@ type Wiersz = {
   sposob: string | null; zgloszono: string | null; sezon: string | null
 }
 
-export async function pobierzFinanse(idGracza: string): Promise<Finanse> {
-  const zgloszenia = await czyJestZgloszenie()
+function wierszeWplat(db: ISql, idGracza: string, zgloszenia: boolean, idMeczu?: string) {
   // Skład główny liczony w SQL: duplikaty tej samej osoby pomijane (jak w lib/mecze.ts), potem
   // numer w kolejności zapisu; składka należy się, gdy numer ≤ pojemność.
   const kolZgloszenia = zgloszenia
-    ? sql`r.payment_method as sposob, to_char((r.payment_reported_at at time zone 'Europe/Warsaw')::date, 'YYYY-MM-DD') as zgloszono`
-    : sql`null::text as sposob, null::text as zgloszono`
-  const wiersze = await sql<Wiersz[]>`
+    ? db`r.payment_method as sposob, to_char((r.payment_reported_at at time zone 'Europe/Warsaw')::date, 'YYYY-MM-DD') as zgloszono`
+    : db`null::text as sposob, null::text as zgloszono`
+  return db<Wiersz[]>`
     with jedyne as (
       select distinct on (match_id, player_id) *
       from match_registrations
+      ${idMeczu ? db`where match_id = ${idMeczu}` : db``}
       order by match_id, player_id, created_at nulls last, id
     ),
     numerowane as (
@@ -94,6 +97,11 @@ export async function pobierzFinanse(idGracza: string): Promise<Finanse> {
       and (m.date + coalesce(m.time_start, time '00:00')) <= (now() at time zone 'Europe/Warsaw')
     order by m.date desc, m.time_start desc nulls last
   `
+}
+
+export async function pobierzFinanse(idGracza: string): Promise<Finanse> {
+  const zgloszenia = await czyJestZgloszenie()
+  const wiersze = await wierszeWplat(sql, idGracza, zgloszenia)
   const [saldo] = await sql<{ balance: number }[]>`select coalesce(balance, 0)::float8 as balance from player_balances where id = ${idGracza}`
   const sezony = await sql<{ id: string; nazwa: string; od: string; do: string | null; aktywny: boolean }[]>`
     select id::text, name as nazwa, to_char(started_at, 'YYYY-MM-DD') as od,
@@ -119,29 +127,23 @@ export async function pobierzFinanse(idGracza: string): Promise<Finanse> {
   }
 }
 
-/** Wiersz zapisu zawodnika, za który należy się składka — albo błąd z czytelnym komunikatem. */
-async function wierszDoZgloszenia(idMeczu: string, idGracza: string) {
+async function zmienZgloszenie(idMeczu: string, idGracza: string, sposob: KodSposobu | null) {
   if (!(await czyJestZgloszenie())) throw new BladZapisu(409, "Zgłaszanie wpłat nie jest jeszcze włączone. Wpłatę potwierdzi administrator.")
-  const { wplaty } = await pobierzFinanse(idGracza)
-  const w = wplaty.find((x) => x.idMeczu === idMeczu)
-  if (!w) throw new BladZapisu(404, "Za ten mecz nie ma składki do zapłaty.")
-  return w
+  await sql.begin(async (tx) => {
+    await zablokujMecz(tx, idMeczu)
+    const [w] = await wierszeWplat(tx, idGracza, true, idMeczu)
+    if (!w) throw new BladZapisu(404, "Za ten mecz nie ma składki do zapłaty.")
+    if (w.is_paid) throw new BladZapisu(409, sposob ? "Ta składka jest już opłacona." : "Administrator już potwierdził tę wpłatę.")
+    await tx`
+      update match_registrations set payment_reported_at = ${sposob ? tx`now()` : tx`null`}, payment_method = ${sposob}
+      where match_id = ${idMeczu} and player_id = ${idGracza} and not coalesce(is_paid, false)`
+  })
 }
 
 export async function zglosWplate(idMeczu: string, idGracza: string, sposob: KodSposobu) {
-  const w = await wierszDoZgloszenia(idMeczu, idGracza)
-  if (w.status === "oplacone") throw new BladZapisu(409, "Ta składka jest już opłacona.")
-  await sql`
-    update match_registrations set payment_reported_at = now(), payment_method = ${sposob}
-    where match_id = ${idMeczu} and player_id = ${idGracza} and not coalesce(is_paid, false)
-  `
+  await zmienZgloszenie(idMeczu, idGracza, sposob)
 }
 
 export async function cofnijZgloszenie(idMeczu: string, idGracza: string) {
-  const w = await wierszDoZgloszenia(idMeczu, idGracza)
-  if (w.status === "oplacone") throw new BladZapisu(409, "Administrator już potwierdził tę wpłatę.")
-  await sql`
-    update match_registrations set payment_reported_at = null, payment_method = null
-    where match_id = ${idMeczu} and player_id = ${idGracza} and not coalesce(is_paid, false)
-  `
+  await zmienZgloszenie(idMeczu, idGracza, null)
 }

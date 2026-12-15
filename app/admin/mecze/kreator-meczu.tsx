@@ -15,6 +15,7 @@
  *   najbliższy taki dzień tygodnia.
  * - „Stały skład” = zawodnicy z players.is_core_roster wg core_order (pierwsze `limit` miejsc to
  *   skład, reszta rezerwa); „Niestandardowy” pozwala dobrać osoby i ułożyć kolejność przeciąganiem.
+ * - Kreator nie potwierdza gotówki. Przy tworzeniu meczu składkę może pokryć depozyt.
  * - Każdy termin to osobny mecz z tym samym składem (zapis w lib/admin-mecze.ts, dodajMecze).
  * - „Popraw nazwę hali” w kroku Miejsce zmienia nazwę wybranej hali we wszystkich meczach
  *   (onZmienHale → /api/admin/mecze/hala). Hale to tylko tekst matches.location, bez osobnej tabeli.
@@ -264,7 +265,7 @@ export function KreatorMeczu({ w, setW, dane, zajety, onAnuluj, onDodaj, onZmien
       {w.step === 5 ? (
         <>
           <FormularzMeczu
-            pola={f} osoby={sel.map((id) => ({ id, nazwa: nazwa(id) }))} niezaplacone={[]} edycja po={false}
+            pola={f} osoby={sel.map((id) => ({ id, nazwa: nazwa(id) }))} gotowka={[]} edycja po={false}
             zawodnicy={dane.zawodnicy} hale={dane.hale} pre="w"
             onPola={(p) => wf(p, !("start" in p || "koniec" in p || "hala" in p || "skladka" in p || "pojemnosc" in p))}
             onOsoby={ustawSklad}

@@ -12,6 +12,7 @@
  * Uwagi:
  * - Potwierdzenia pokazuje rodzic (`potwierdz`); na ten czas karta jest ukryta (`ukryta`), ale
  *   zostaje zamontowana, żeby nie zgubić wpisanych zmian — tak jak w prototypie.
+ * - Doładowanie blokujemy do końca wysyłki, także po powrocie z okna potwierdzenia.
  * - Zamknięcie z niezapisanymi zmianami pyta o ich odrzucenie.
  * - „Usuń zawodnika” anonimizuje konto (historia meczów i kasy zostaje) — patrz lib/admin-zawodnicy.ts.
  */
@@ -29,12 +30,13 @@ const QL: Record<Kolejka, string> = { core: "stały skład", res: "rezerwa", non
 const zlote = (n: number) => zl(n) + " zł"
 
 export function KartaZawodnika({
-  z, rozegrane, ja, ukryta, onZamknij, potwierdz, wyslij, pokazHaslo,
+  z, rozegrane, ja, ukryta, zajety, onZamknij, potwierdz, wyslij, pokazHaslo,
 }: {
   z: ZawodnikAdmina
   rozegrane: number
   ja: string
   ukryta: boolean
+  zajety: boolean
   onZamknij: () => void
   potwierdz: (p: Potwierdzenie | null) => void
   wyslij: Wyslij
@@ -187,7 +189,7 @@ export function KartaZawodnika({
             </dl>
             <div className="pwx">
               <button type="button" className="lk" onClick={przelaczHistorie} aria-expanded={hist}>Historia meczów ({rozegrane})</button>
-              <button type="button" className="lk" onClick={() => setTop(!top)} aria-expanded={top}>Doładuj depozyt</button>
+              <button type="button" className="lk" disabled={zajety} onClick={() => setTop(!top)} aria-expanded={top}>Doładuj depozyt</button>
             </div>
             {hist ? (
               <div className="phl" role="list" aria-label="Historia meczów">
@@ -201,7 +203,7 @@ export function KartaZawodnika({
             {top ? (
               <div className="ptu">
                 <label className="fl">Kwota doładowania (zł)<input className="in" type="number" min="0" value={amt} onChange={(e) => setAmt(e.target.value)} placeholder="Np. 100" /></label>
-                <PrzyciskGlowny className="bez" ikona={Check} disabled={!(Number(amt) > 0)} onClick={doladuj}>Doładuj</PrzyciskGlowny>
+                <PrzyciskGlowny className="bez" ikona={Check} disabled={zajety || !(Number(amt) > 0)} onClick={doladuj}>Doładuj</PrzyciskGlowny>
               </div>
             ) : null}
             <div className="pwf">
