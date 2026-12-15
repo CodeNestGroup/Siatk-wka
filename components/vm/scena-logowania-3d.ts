@@ -1,12 +1,10 @@
 /**
- * Co to jest: nocna hala na ekranie logowania, z parkietem, siatką i piłką.
+ * Co to jest: nocna hala na ekranie logowania, z parkietem, siatką, lampami i kurzem w świetle.
  * Eksportuje: uruchomScene — zwraca funkcję zatrzymaj zwalniającą zasoby GPU.
  * Używany przez: TloLogowania, tylko po sprawdzeniu możliwości urządzenia.
  * Uwagi: połysk i światło na podłodze są malowane raz, bez map cieni i odbić w czasie rzeczywistym.
- * Piłka to gotowy render (public/img/pilka-logowania.webp, przezroczyste tło) jako Sprite —
- *   zawsze zwrócony do kamery, obrót w płaszczyźnie obrazu. Wcześniej była rysowana w kodzie
- *   (8 paneli + relief), ale render wyglądał lepiej. Odbija się przy siatce, w głębi hali
- *   (Mateusz: „nie tak blisko”), więc ma stały rozmiar w metrach, a nie ułamek ekranu.
+ * Bez piłki: była (rysowana w kodzie, potem z gotowego renderu, odbijająca się przy siatce),
+ *   ale odwracała uwagę od logowania — Mateusz zdecydował, że zostaje sama hala, kurz i paralaksa.
  * Kamera patrzy na stały punkt kadru (zKadru). Kadr uwzględnia miejsce pod hasłem lub nad kartą.
  */
 import * as T from "three"
@@ -213,59 +211,13 @@ function hala(scena: T.Scene, telefon: boolean) {
   const kontra = new T.DirectionalLight(0xffdfba, 3.5)
   kontra.position.set(4, 3, -4)
   scena.add(klucz, kontra, new T.HemisphereLight(0xe4eeff, 0x907497, 1.5))
-  // Render piłki jest jasny jak ze studia — lekko przygaszony kolorem, żeby pasował do nocnej hali.
-  const kula = new T.Sprite(new T.SpriteMaterial({ color: 0xf2ede2, transparent: true }))
-  kula.visible = false
-  new T.TextureLoader().load("/img/pilka-logowania.webp", mapa => {
-    // Scena mogła zostać zatrzymana przed wczytaniem obrazka — wtedy nie zostawiamy tekstury w GPU.
-    if (!kula.parent) return mapa.dispose()
-    mapa.colorSpace = T.SRGBColorSpace
-    kula.material.map = mapa
-    kula.material.needsUpdate = true
-    kula.visible = true
-  })
-  const plama = tekstura(128, 128, ctx => {
-    const gradient = ctx.createRadialGradient(64, 64, 0, 64, 64, 64)
-    gradient.addColorStop(0, "#fff")
-    gradient.addColorStop(.34, "#ffffffd9")
-    gradient.addColorStop(1, "#ffffff00")
-    ctx.fillStyle = gradient
-    ctx.fillRect(0, 0, 128, 128)
-  })
-  const cien = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({
-    color: 0x070b26, map: plama, transparent: true, depthWrite: false,
-  }))
-  cien.rotation.x = -Math.PI / 2
-  scena.add(kula, cien)
-  return { kula, cien, kurz, liczba, prawySlupek }
+  return { kurz, liczba, prawySlupek }
 }
 
-// Punkt, na który patrzy kamera (dawniej tor piłki tuż przed nią) — od niego zależy kadr hali.
+// Punkt, na który patrzy kamera — od niego zależy kadr hali.
 const zKadru = 6.5
-// Piłka: realnie ~0,105 m promienia; trochę większa, żeby z głębi hali była czytelna.
-const PROMIEN_PILKI = .3
-const SKOK_PILKI = 1.45
-// Odstęp toru piłki od siatki, po stronie kamery.
-const PRZED_SIATKA = .9
 const zKamery = 12
 
-function odbicie({ kula, cien }: ReturnType<typeof hala>, czas: number, promien: number, skok: number) {
-  const okres = 1.24
-  const kontakt = .08
-  // Start w najwyższym punkcie. Na obu końcach paraboli spód piłki dotyka parkietu.
-  const faza = (czas + (okres - kontakt) / 2) % okres
-  const lot = Math.min(1, faza / (okres - kontakt))
-  const wysokosc = 4 * lot * (1 - lot)
-  const nacisk = Math.sin(Math.PI * Math.max(0, faza - (okres - kontakt)) / kontakt)
-  const pion = 1 - .09 * nacisk + .04 * (1 - wysokosc) ** 2 * Math.min(1, 6 * wysokosc)
-  const bok = promien / Math.sqrt(pion)
-  // Sprite ma środek w połowie wysokości, więc spód dotyka parkietu przy y = połowa skali.
-  kula.scale.set(2 * bok, 2 * promien * pion, 1)
-  kula.position.y = promien * pion + skok * wysokosc
-  kula.material.rotation = -czas * 1.6
-  cien.scale.setScalar(promien * (3.3 + 2.4 * wysokosc))
-  cien.material.opacity = .98 - .68 * wysokosc
-}
 
 type Opcje = {
   profil: { telefon: boolean; gl: WebGL2RenderingContext }
@@ -338,7 +290,7 @@ export function uruchomScene(kontener: HTMLElement, { profil, poGotowosci, poBle
   let pomiar = 0, klatki = 0
   let jakosc: "pelna" | "niska" | "sprawdzona" = "pelna"
   let x = 0, y = 0
-  let promien = 0, skok = 0, os = 0, poziom = 0
+  let os = 0, poziom = 0
   let gotowa = false
   let obiekty: ReturnType<typeof hala>
 
@@ -378,7 +330,6 @@ export function uruchomScene(kontener: HTMLElement, { profil, poGotowosci, poBle
       const najazd = Math.pow(Math.max(0, 1 - czas / 1.6), 4)
       kamera.position.set(os + dx, poziom + dy, zKamery + .65 * najazd)
       kamera.lookAt(os, poziom, zKadru)
-      odbicie(obiekty, czas, promien, skok)
       const { kurz } = obiekty
       kurz.position.set(dx * .23, dy * .23, 0)
       // Różne fazy ruchu zapobiegają przesuwaniu się całej chmury w jednym rytmie.
@@ -415,8 +366,8 @@ export function uruchomScene(kontener: HTMLElement, { profil, poGotowosci, poBle
       const w = kontener.clientWidth, h = kontener.clientHeight
       if (!w || !h || !renderer) return
       renderer.setSize(w, h, false)
-      // Oś optyczna przechodzi przez tor piłki. Przesuwamy okno projekcji,
-      // żeby przy obrocie kamery tor nie uciekał w stronę formularza.
+      // Przesuwamy okno projekcji, żeby środek kadru (oś obrotu kamery przy paralaksie)
+      // nie uciekał w stronę formularza.
       const wasko = !haslo?.offsetHeight
       const pas = wasko ? karta?.offsetTop ?? h * .15 : h
       const dol = pas * .89
@@ -432,13 +383,6 @@ export function uruchomScene(kontener: HTMLElement, { profil, poGotowosci, poBle
       const horyzont = dol - poziom / metrNaPiksel
       kamera.fov = T.MathUtils.radToDeg(2 * Math.atan(h / (2 * ogniskowa)))
       kamera.setViewOffset(w, h, -przesuniecie, h / 2 - horyzont, w, h)
-      promien = PROMIEN_PILKI
-      skok = SKOK_PILKI
-      // Siatka leży w grupie boiska (x = 2,1, obrót -0,22), więc jej z zależy od x piłki.
-      const zSiatki = Math.sin(.22) * (os - 2.1) / Math.cos(.22)
-      const zPilki = zSiatki + PRZED_SIATKA
-      obiekty.kula.position.set(os, promien, zPilki)
-      obiekty.cien.position.set(os, .002, zPilki)
     }
     rozmiar()
     obserwator = new ResizeObserver(rozmiar)
