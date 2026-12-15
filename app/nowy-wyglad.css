@@ -8,7 +8,7 @@
  * Robi: definiuje tokeny jasnego motywu na `.vm` i ciemnego pod `[data-motyw="dark"] .vm`,
  * plus klasy: karty, przyciski (b1/b2/tgl), pola formularzy, chipy, odznaki statusu, awatary,
  * przełączniki, okna dialogowe, menu rozwijane, nagłówek z zakładkami, dolny pasek na
- * telefonie, wyszukiwarkę, toast.
+ * telefonie, wyszukiwarkę, toast i przenikanie tła logowania do sceny 3D.
  * Używany przez: app/layout.tsx (import globalny), komponenty z components/vm/.
  * Uwagi: wszystko jest zawężone do `.vm`, więc stare ekrany (shadcn) wyglądają jak dotąd,
  * dopóki nie zostaną przepisane. Atrybut `data-motyw` na <html> ustawia skrypt z
@@ -1540,7 +1540,7 @@
 @view-transition{navigation:auto}
 .vm .stage.gst{view-transition-name:scena-goscia}
 ::view-transition-group(scena-goscia){animation-duration:.5s;animation-timing-function:cubic-bezier(.2,.8,.2,1)}
-/* Logowanie: animowane zdjęcie hali w tle (components/vm/tlo-logowania.tsx). .glog obejmuje całą szerokość
+/* Logowanie: zdjęcie hali pod opcjonalną sceną 3D (components/vm/tlo-logowania.tsx). .glog obejmuje całą szerokość
    między nagłówkiem a stopką; zdjęcie przyciemnione granatem, karta logowania na wierzchu. */
 .vm .glog{position:relative;flex:1;display:flex;isolation:isolate;overflow:hidden;background:#0A1240}
 .vm .glog>.gmain{position:relative;z-index:1;align-items:center;min-height:100svh}
@@ -1575,6 +1575,12 @@
    przesuwane w górę dokładnie o 1320 px, więc pętla jest bez szwu. */
 .vm .glog-kurz{position:absolute;z-index:2;left:0;right:0;top:0;height:calc(100% + 1320px);background-image:radial-gradient(circle,rgba(255,255,255,.7) 0 1px,transparent 1.6px),radial-gradient(circle,rgba(255,236,190,.55) 0 1.3px,transparent 2px);background-size:190px 220px,330px 264px;background-position:0 0,95px 120px;opacity:.32;mix-blend-mode:screen;will-change:transform;-webkit-mask-image:linear-gradient(90deg,transparent 15%,#000 55%);mask-image:linear-gradient(90deg,transparent 15%,#000 55%);animation:glog-kurz 90s linear infinite}
 @keyframes glog-kurz{to{transform:translateY(-1320px)}}
+/* Pierwsza klatka zastępuje efekty zdjęcia, ale zostaje pod granatowym gradientem. */
+.vm .glog-3d{position:absolute;inset:0;z-index:0;opacity:0;transition:opacity .8s ease;pointer-events:none}
+.vm .glog-3d canvas{display:block;width:100%;height:100%;pointer-events:none}
+.vm .glog-3d-gotowa{opacity:1}
+.vm .glog-3d~.glog-swiatla,.vm .glog-3d~.glog-kurz{transition:opacity .8s ease,visibility .8s}
+.vm .glog-3d-gotowa~.glog-swiatla,.vm .glog-3d-gotowa~.glog-kurz{opacity:0;visibility:hidden}
 @media (prefers-reduced-motion:reduce){
   .vm .glog-scena{animation:none;transform:scale(1.03)}
   .vm .glog-snop{animation:none;opacity:.55}
