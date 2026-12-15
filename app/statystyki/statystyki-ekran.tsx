@@ -9,14 +9,16 @@
  * Eksportuje: StatystykiEkran({ dane }).
  * Używany przez: app/statystyki/page.tsx.
  * Uwagi:
+ * - Karty na podium, w tabeli i w moich statystykach dotyczą wybranego sezonu.
  * - Wszystkie sezony przychodzą z serwera naraz (lib/statystyki.ts); wybór sezonu tylko filtruje.
  * - Podium liczone jak w prototypie (rzut izometryczny, bryły 2–1–3); brakujące miejsca
  *   (mniej niż 3 osoby z meczami) po prostu się nie rysują.
  * - „Obecność w miesiącach” tylko dla bieżącego sezonu (jak w prototypie).
  */
 import { useRef, useState } from "react"
-import { Check, ChevronDown } from "lucide-react"
+import { Check, ChevronDown, IdCard } from "lucide-react"
 import type { SezonStat, Statystyki, WierszRankingu } from "@/lib/statystyki"
+import { KartaZawodnika, przygotujKarte } from "@/components/vm/karta-zawodnika"
 import { Awatar } from "@/components/vm/ui"
 import { MON, MONG, WDS, fmtD } from "@/components/vm/mecz-format"
 
@@ -59,7 +61,8 @@ function Bryla({ k, w, ja }: { k: number; w: WierszRankingu; ja: boolean }) {
 export function StatystykiEkran({ dane }: { dane: Statystyki }) {
   const { sezony, ja } = dane
   const [zakladka, setZakladka] = useState<Zakladka>("rank")
-  const [idSezonu, setIdSezonu] = useState(sezony[0]?.id ?? "")
+  const [idSezonu, setIdSezonu] = useState(sezony.find((x) => x.biezacy)?.id ?? sezony[0]?.id ?? "")
+  const [karta, setKarta] = useState<ReturnType<typeof przygotujKarte> | null>(null)
   const [wyborOtwarty, setWyborOtwarty] = useState(false)
   const przycisk = useRef<HTMLButtonElement>(null)
   const s = sezony.find((x) => x.id === idSezonu) ?? sezony[0]
@@ -76,6 +79,10 @@ export function StatystykiEkran({ dane }: { dane: Statystyki }) {
         <div className="card" style={{ padding: "32px 28px" }}><p style={{ margin: 0 }}>Nie ma jeszcze żadnego sezonu.</p></div>
       </>
     )
+  }
+
+  function otworz(w: WierszRankingu) {
+    setKarta(przygotujKarte(w, s.rozegrane, s.nazwa, s.biezacy))
   }
 
   const ranking = s.ranking
@@ -153,7 +160,7 @@ export function StatystykiEkran({ dane }: { dane: Statystyki }) {
 
       {zakladka === "rank" ? (
         <>
-          <PodiumPelne s={s} ja={ja} />
+          <PodiumPelne s={s} ja={ja} otworz={otworz} />
           <div className="card" style={{ marginTop: 20, overflowX: "auto" }}>
             <div role="table" aria-label="Ranking frekwencji" style={{ minWidth: 780 }}>
               <div role="row" className="lbl" style={{ display: "grid", gridTemplateColumns: "64px minmax(0,2fr) 80px minmax(0,1.4fr) 60px", gap: 16, padding: "12px 20px", borderBottom: "1px solid var(--ln)" }}>
@@ -164,10 +171,12 @@ export function StatystykiEkran({ dane }: { dane: Statystyki }) {
                 return (
                   <div key={w.id} role="row" className="rw" style={{ display: "grid", gridTemplateColumns: "64px minmax(0,2fr) 80px minmax(0,1.4fr) 60px", gap: 16, alignItems: "center", padding: "8px 20px", borderTop: k === 0 ? "0" : "1px solid var(--ln)", background: w.id === ja ? "var(--sk)" : "transparent" }}>
                     <span role="cell" className={`num ${k === 0 && w.mecze > 0 ? "gold1" : ""}`} style={{ fontSize: 22 }}>{k + 1}</span>
-                    <span role="cell" style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
-                      <Awatar nazwa={w.nazwa} rozmiar="sm" />
-                      <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{w.nazwa + (w.id === ja ? " (Ty)" : "")}</span>
-                      <span className="tg2">{w.pozycja != null && s.biezacy ? "#" + w.pozycja : ""}</span>
+                    <span role="cell" style={{ minWidth: 0 }}>
+                      <button type="button" className="kz-gracz" onClick={() => otworz(w)} aria-label={`Karta zawodnika — ${w.nazwa}`}>
+                        <Awatar nazwa={w.nazwa} rozmiar="sm" />
+                        <span className="ell">{w.nazwa + (w.id === ja ? " (Ty)" : "")}</span>
+                        <span className="tg2">{w.pozycja != null && s.biezacy ? "#" + w.pozycja : ""}</span>
+                      </button>
                     </span>
                     <span role="cell" className="tn">{w.mecze}</span>
                     <span role="cell" style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -198,6 +207,9 @@ export function StatystykiEkran({ dane }: { dane: Statystyki }) {
                     </div>
                   </div>
                 </div>
+                <div><button type="button" className="b1 bez" onClick={() => otworz(moj)}>
+                  <IdCard className="i i20" aria-hidden="true" />Moja karta
+                </button></div>
                 <dl className="stmy">
                   {mojeStaty.map((t) => (
                     <div key={t.l}><dt className="mut" style={{ fontSize: 14 }}>{t.l}</dt><dd className="num" style={{ margin: "6px 0 0", fontSize: 56, lineHeight: 1, fontWeight: 300 }}>{t.v}</dd></div>
@@ -291,12 +303,13 @@ export function StatystykiEkran({ dane }: { dane: Statystyki }) {
           })}
         </div>
       ) : null}
+      {karta && <KartaZawodnika karta={karta} zamknij={() => setKarta(null)} />}
     </>
   )
 }
 
 /** Podium z podpisami (imię, mecze i frekwencja, MVP) jak w prototypie. */
-function PodiumPelne({ s, ja }: { s: SezonStat; ja: string }) {
+function PodiumPelne({ s, ja, otworz }: { s: SezonStat; ja: string; otworz: (w: WierszRankingu) => void }) {
   const top = s.ranking.filter((w) => w.mecze > 0).slice(0, 3)
   if (!top.length) return null
   // Przy dwóch osobach trzecie miejsce zostawało puste i podium wisiało przy lewej krawędzi —
@@ -316,11 +329,11 @@ function PodiumPelne({ s, ja }: { s: SezonStat; ja: string }) {
         {kolejnosc.map((w, k) => (
           <div key={k}>
             {w ? (
-              <>
+              <button type="button" onClick={() => otworz(w)} aria-label={`Karta zawodnika — ${nazwa(w)}`}>
                 <span className="pdn">{nazwa(w)}</span>
                 <span>{`${w.mecze}/${s.rozegrane} · ${proc(w.mecze, s.rozegrane)}`}</span>
                 <span>MVP: {w.mvp}</span>
-              </>
+              </button>
             ) : null}
           </div>
         ))}
