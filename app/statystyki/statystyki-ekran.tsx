@@ -322,7 +322,12 @@ function PodiumPelne({ s, ja, otworz }: { s: SezonStat; ja: string; otworz: (w: 
       <div className="podw">
         <svg className="podsvg" viewBox={dwa ? "0 0 324.5 236" : "0 0 520 236"} aria-hidden="true">
           {kolejnosc.map((w, k) => { if (!w) return null; const sh = pp(PODB[k].cx + 0.5, PODB[k].cy + 0.5, 0); return <ellipse key={"c" + k} cx={r1(sh[0])} cy={r1(sh[1])} rx="62" ry="22" className="psh" /> })}
-          {kolejnosc.map((w, k) => (w ? <Bryla key={w.id} k={k} w={w} ja={w.id === ja} /> : null))}
+          {/* Klawiatura i czytnik korzystają z przycisków pod podium. */}
+          {kolejnosc.map((w, k) => w && (
+            <g key={w.id} className="kz-podium" onClick={() => otworz(w)}>
+              <Bryla k={k} w={w} ja={w.id === ja} />
+            </g>
+          ))}
         </svg>
       </div>
       <div className="podl">
