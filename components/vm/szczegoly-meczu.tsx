@@ -24,7 +24,7 @@ import type { MeczPulpitu } from "@/lib/mecze"
 import { GlosowanieMvp } from "./glosowanie-mvp"
 import { ListaSkladu } from "./sklad-boisko"
 import { zamknijPoAnimacji, TrescZapisano, useBlokadaPrzewijania } from "./ui"
-import { GODZ_WYPISU, koniecWypisu, stanZapisu, MONG, WD, godziny, krotkieMiejsce, mapy, doKalendarza, tekstSkladu, tytulMeczu, zl } from "./mecz-format"
+import { GODZ_WYPISU, INFO_AWANS_PO_TERMINIE, koniecWypisu, stanZapisu, MONG, WD, godziny, krotkieMiejsce, mapy, doKalendarza, tekstSkladu, tytulMeczu, zl } from "./mecz-format"
 
 type Props = {
   mecz: MeczPulpitu
@@ -70,13 +70,16 @@ export function SzczegolyMeczu({ mecz: m, najblizszy, przeszly, trwa, ok = null,
   const d = new Date(m.data + "T12:00:00")
   const data = WD[d.getDay()] + ", " + d.getDate() + " " + MONG[d.getMonth()]
   const rodzaj = m.odwolany ? "Mecz odwołany" : przeszly ? "Mecz rozegrany" : najblizszy ? "Najbliższy mecz" : "Kolejny mecz"
+  // Rezerwowy (albo ktoś, kto przy pełnym składzie trafi na rezerwę) musi wiedzieć, że awans po terminie wypisów jest wiążący.
+  const dotyczyRezerwy = m.moj === "rezerwa" || (!m.moj && m.sklad.length >= m.pojemnosc)
   const uwaga = m.odwolany
     ? "Mecz został odwołany. Składka nie zostanie naliczona."
     : przeszly
       ? "Mecz rozegrany. Składki rozlicza administrator po meczu."
-      : m.wypisZamkniety
+      : (m.wypisZamkniety
         ? "Wypisy ze składu zamknięte. Zapis i wypis z rezerwy do rozpoczęcia meczu."
-        : `Wypisanie możliwe do ${koniecWypisu(m.wypisDoMs)} (${GODZ_WYPISU} godz. przed meczem), zapis do rozpoczęcia meczu.`
+        : `Wypisanie możliwe do ${koniecWypisu(m.wypisDoMs)} (${GODZ_WYPISU} godz. przed meczem), zapis do rozpoczęcia meczu.`)
+        + (dotyczyRezerwy ? ` ${INFO_AWANS_PO_TERMINIE}` : "")
   const moj = m.moj !== null
   const aktywny = !m.odwolany && !przeszly && !m.rozliczony
   const { blokada, tekst: tglTxt } = stanZapisu(m)
