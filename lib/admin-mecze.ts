@@ -26,6 +26,8 @@
  *   oddaje depozyt tym, którzy przez to spadli na rezerwę (inaczej płacili za mecz, w którym nie grali),
  *   a usunięcie osób / większy limit pobiera depozyt od awansowanych z rezerwy (pobierzDepozytPrzyAwansie).
  * - Push wysyłamy przez after() — niedoczekany promise mógł zginąć, gdy Vercel zamrażał funkcję po odpowiedzi.
+ * - Rozegranego (nieodwołanego) ani rozliczonego meczu nie da się usunąć. Lista obejmuje rok wstecz
+ *   plus starsze mecze z nieopłaconą składką, żeby zaległości nie znikały z Finansów (zakresMeczow).
  * - Awansowani z rezerwy (usunięcia, większy limit) dostają push z lib/mecze.ts powiadomOAwansie — z informacją,
  *   czy awans jest już wiążący (po terminie wypisów liczonym od daty po zapisie formularza).
  * - Hal i szablonów nie ma w bazie (decyzja Mateusza): hale = różne `location` z meczów,
@@ -80,6 +82,13 @@ type Tx = postgres.TransactionSql<{}>
 
 const dataPl = (iso: string) => iso.slice(8, 10) + "." + iso.slice(5, 7) + "." + iso.slice(0, 4)
 const krotkaData = (iso: string) => Number(iso.slice(8, 10)) + "." + iso.slice(5, 7)
+
+// Zakres meczów panelu: ostatni rok i przyszłe, plus starsze z nieopłaconą składką (bez odwołanych).
+// Sam limit 366 dni chował stare zaległości z Finansów admina i z sumy „Do zebrania”.
+const zakresMeczow = () => sql`(m.date >= (now() at time zone 'Europe/Warsaw')::date - 366
+  or (coalesce(m.price_per_player, 0) > 0
+    and exists (select 1 from match_registrations zr where zr.match_id = m.id and not coalesce(zr.is_paid, false))
+    and not exists (select 1 from matches_status zs where zs.id = m.status_id and zs.name ilike '%odwo%')))`
 const czystyTytul = (t: string | null, data: string) => { const x = (t ?? "").trim(); return x && x !== data ? x : "" }
 
 type WierszZapisu = { id: string; player_id: string; is_paid: boolean; z_depozytu: boolean }
@@ -104,13 +113,13 @@ export async function pobierzDaneMeczowAdmina(): Promise<DaneMeczowAdmina> {
         (select a.content from announcements a join announcements_category c on c.id = a.category_id and c.name ilike '%odwo%'
           where a.match_id = m.id order by a.created_at desc limit 1) as powod
       from matches m left join matches_status s on s.id = m.status_id
-      where m.date >= (now() at time zone 'Europe/Warsaw')::date - 366
+      where ${zakresMeczow()}
       order by m.date, m.time_start nulls last`
   const zapisy = await sql<(WierszZapisu & { match_id: string; nazwa: string | null; team: Druzyna | null; team_pinned: boolean })[]>`
       select r.id, r.match_id, r.player_id, r.team, r.team_pinned, p.full_name as nazwa, coalesce(r.is_paid, false) as is_paid, coalesce(r.paid_from_credit, false) as z_depozytu
       from match_registrations r join players p on p.id = r.player_id
       join matches m on m.id = r.match_id
-      where m.date >= (now() at time zone 'Europe/Warsaw')::date - 366
+      where ${zakresMeczow()}
       order by r.created_at nulls last, r.id`
   const zawodnicy = await sql<{ id: string; nazwa: string; staly: boolean }[]>`
       select id, coalesce(nullif(trim(full_name), ''), email, 'Zawodnik') as nazwa, coalesce(is_core_roster, false) as staly
@@ -133,7 +142,7 @@ export async function pobierzDaneMeczowAdmina(): Promise<DaneMeczowAdmina> {
     ? await sql<{ match_id: string; player_id: string; nazwa: string | null }[]>`
         select a.match_id, a.player_id, coalesce(nullif(trim(p.full_name), ''), p.email) as nazwa
         from match_absences a join players p on p.id = a.player_id join matches m on m.id = a.match_id
-        where m.date >= (now() at time zone 'Europe/Warsaw')::date - 366
+        where ${zakresMeczow()}
         order by a.created_at`
     : []
   const nieobecniWg = new Map<string, { id: string; nazwa: string }[]>()
@@ -478,6 +487,12 @@ export async function usunMecze(ids: string[], idAdmina: string) {
   await sql.begin(async (tx) => {
     for (const id of [...ids].sort()) {
       const m = await meczZBlokada(tx, id)
+      // Rozegrany albo rozliczony mecz zostaje: usunięcie kasowało zaległości, zostawiało wpływ w kasie
+      // bez meczu i oddawało depozyt osobom, które zagrały. Odwołany po terminie można usunąć —
+      // depozyty oddano przy odwołaniu.
+      if (m.rozliczony || (m.rozpoczety && !m.odwolany)) {
+        throw new BladZapisu(409, `Mecz ${krotkaData(m.data)} już się odbył — rozegranego ani rozliczonego meczu nie można usunąć.`)
+      }
       await zwrocDepozyty(tx, m, "Zwrot depozytu — usunięto mecz", idAdmina)
       await tx`delete from matches where id = ${id}`
     }

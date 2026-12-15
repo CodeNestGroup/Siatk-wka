@@ -370,7 +370,8 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
                     <button type="button" className="b2" onClick={() => { setMedit(true); setDraft(null) }}><Pencil className="i i18" aria-hidden="true" /> Edytuj</button>
                     {/* Odwołanie i usunięcie także tu, nie tylko w stopce edycji — Mateusz nie znajdował ich bez wchodzenia w „Edytuj”. */}
                     {st === "up" ? <button type="button" className="b2" onClick={() => setDlg({ k: "mcancel" })}>Odwołaj mecz</button> : null}
-                    <button type="button" className="b2 dng" onClick={() => setDlg({ k: "mdelete" })}><Trash2 className="i i18" aria-hidden="true" /> Usuń mecz</button>
+                    {/* Rozegranego/rozliczonego meczu serwer nie usuwa — kasowało to zaległości i historię wpłat. */}
+                    {st === "up" || st === "cancel" ? <button type="button" className="b2 dng" onClick={() => setDlg({ k: "mdelete" })}><Trash2 className="i i18" aria-hidden="true" /> Usuń mecz</button> : null}
                   </>
                 ) : (
                   <span className="mut3 edd">{df ? "Zmienione: " + df.fields.join(", ") : "Bez zmian"}</span>
@@ -406,7 +407,7 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
               {medit ? (
                 <div className="edft">
                   {st === "up" ? <button type="button" className="b2" onClick={() => setDlg({ k: "mcancel" })}>Odwołaj mecz</button> : null}
-                  <button type="button" className="b2 dng" onClick={() => setDlg({ k: "mdelete" })}>Usuń mecz</button>
+                  {st === "up" || st === "cancel" ? <button type="button" className="b2 dng" onClick={() => setDlg({ k: "mdelete" })}>Usuń mecz</button> : null}
                   <span className="sp" />
                   <button type="button" className="b2" disabled={!dirty} onClick={() => setDraft(null)}>Resetuj</button>
                   <button type="button" className="b2" onClick={wyjdzZEdycji}>Wyjdź</button>
