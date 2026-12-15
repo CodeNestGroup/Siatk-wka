@@ -129,7 +129,7 @@ export function SzczegolyMeczu({ mecz: m, najblizszy, przeszly, trwa, ok = null,
                 <dd className="sub">za mecz</dd>
               </div>
               <div className="hdc">
-                <dt>Ilość miejsc</dt>
+                <dt>Liczba miejsc</dt>
                 <dd className="num big">{m.odwolany ? 0 : m.sklad.length}<span className="unit">/{m.pojemnosc}</span></dd>
                 <dd className="sub">{m.odwolany ? "Mecz odwołany" : m.rezerwa.length ? `Rezerwa: ${m.rezerwa.length}` : "Bez rezerwy"}</dd>
               </div>
