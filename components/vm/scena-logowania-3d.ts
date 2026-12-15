@@ -4,6 +4,7 @@
  * Używany przez: TloLogowania, tylko po sprawdzeniu możliwości urządzenia.
  * Uwagi: połysk i światło na podłodze są malowane raz, bez map cieni i odbić w czasie rzeczywistym.
  * Kolor ośmiu paneli, szwy i mikrowgłębienia piłki powstają razem przy starcie sceny.
+ * Kamera obraca się wokół osi odbicia. Kadr uwzględnia miejsce pod hasłem lub nad kartą.
  */
 import * as T from "three"
 
@@ -71,6 +72,14 @@ function parkiet(telefon: boolean) {
     cien.addColorStop(1, "#100d23aa")
     ctx.fillStyle = cien
     ctx.fillRect(0, 0, 2048, 1024)
+    // Poza boiskiem rozciągamy tylko jednolicie ciemny skraj tekstury.
+    for (const [x, y, dx, dy] of [[0, 0, 128, 0], [2048, 0, -128, 0], [0, 0, 0, 80], [0, 1024, 0, -80]]) {
+      const brzeg = ctx.createLinearGradient(x, y, x + dx, y + dy)
+      brzeg.addColorStop(.05, "#110f25")
+      brzeg.addColorStop(1, "#110f2500")
+      ctx.fillStyle = brzeg
+      ctx.fillRect(0, 0, 2048, 1024)
+    }
   })
 }
 
@@ -134,7 +143,10 @@ function hala(scena: T.Scene, telefon: boolean) {
   boisko.position.x = 2.1
   boisko.rotation.y = -.22
   scena.add(boisko)
-  const podloga = new T.Mesh(new T.PlaneGeometry(32, 22.4), new T.MeshBasicMaterial({ map: parkiet(telefon) }))
+  const drewno = parkiet(telefon)
+  drewno.center.set(.5, .5)
+  drewno.repeat.set(192 / 32, 160 / 22.4)
+  const podloga = new T.Mesh(new T.PlaneGeometry(192, 160), new T.MeshBasicMaterial({ map: drewno }))
   podloga.rotation.x = -Math.PI / 2
   boisko.add(podloga)
 
@@ -154,6 +166,7 @@ function hala(scena: T.Scene, telefon: boolean) {
   siec.position.y = 1.93
   siec.renderOrder = 2
   boisko.add(siec)
+  const prawySlupek = boisko.localToWorld(new T.Vector3(4.95, 0, 0))
   for (const x of [-4.95, 4.95]) {
     const slupek = new T.Mesh(new T.CylinderGeometry(.055, .055, 2.65, 12), new T.MeshPhongMaterial({ color: 0xa2acc5 }))
     slupek.position.set(x, 1.325, 0)
@@ -173,14 +186,16 @@ function hala(scena: T.Scene, telefon: boolean) {
     for (let x = 0; x < 512; x += 32) ctx.fillRect(x, 0, 1, 128)
     for (const y of [24, 27, 119]) ctx.fillRect(0, y, 512, 1)
   })
-  const tyl = new T.Mesh(new T.PlaneGeometry(60, 12), new T.MeshBasicMaterial({ map: sciana, fog: false }))
-  tyl.position.set(0, 6, -10)
+  sciana.wrapS = T.RepeatWrapping
+  sciana.repeat.x = 4
+  const tyl = new T.Mesh(new T.PlaneGeometry(240, 20), new T.MeshBasicMaterial({ map: sciana, fog: false }))
+  tyl.position.set(0, 10, -10)
   scena.add(tyl)
 
   const belki = []
   for (let z = -12; z <= 3; z += 2) {
-    belki.push(-18, 6.5, z, 18, 6.5, z, -18, 7, z, 18, 7, z)
-    for (let x = -18; x < 18; x++) belki.push(x, 6.5, z, x + 1, 7, z, x + 1, 7, z, x + 2, 6.5, z)
+    belki.push(-48, 6.5, z, 48, 6.5, z, -48, 7, z, 48, 7, z)
+    for (let x = -48; x < 48; x++) belki.push(x, 6.5, z, x + 1, 7, z, x + 1, 7, z, x + 2, 6.5, z)
   }
   scena.add(new T.LineSegments(new T.BufferGeometry().setAttribute("position", new T.Float32BufferAttribute(belki, 3)),
     new T.LineBasicMaterial({ color: 0x554857 })))
@@ -248,13 +263,44 @@ function hala(scena: T.Scene, telefon: boolean) {
   const kontra = new T.DirectionalLight(0xffdfba, 3.5)
   kontra.position.set(4, 3, -4)
   scena.add(klucz, kontra, new T.HemisphereLight(0xe4eeff, 0x907497, 1.5))
-  const kula = pilka(telefon)
+  // Deformacja w osi świata, niezależna od obrotu paneli.
+  const kula = new T.Group()
+  const panele = pilka(telefon)
+  kula.add(panele)
+  const plama = tekstura(128, 128, ctx => {
+    const gradient = ctx.createRadialGradient(64, 64, 0, 64, 64, 64)
+    gradient.addColorStop(0, "#fff")
+    gradient.addColorStop(.34, "#ffffffd9")
+    gradient.addColorStop(1, "#ffffff00")
+    ctx.fillStyle = gradient
+    ctx.fillRect(0, 0, 128, 128)
+  })
   const cien = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({
-    color: 0x070b26, map: blask, transparent: true, depthWrite: false,
+    color: 0x070b26, map: plama, transparent: true, depthWrite: false,
   }))
   cien.rotation.x = -Math.PI / 2
   scena.add(kula, cien)
-  return { kula, cien, kurz, liczba }
+  return { kula, panele, cien, kurz, liczba, prawySlupek }
+}
+
+const zPilki = 6.5
+const zKamery = 12
+
+function odbicie({ kula, panele, cien }: ReturnType<typeof hala>, czas: number, promien: number, skok: number) {
+  const okres = 1.24
+  const kontakt = .08
+  // Start w najwyższym punkcie. Na obu końcach paraboli spód piłki dotyka parkietu.
+  const faza = (czas + (okres - kontakt) / 2) % okres
+  const lot = Math.min(1, faza / (okres - kontakt))
+  const wysokosc = 4 * lot * (1 - lot)
+  const nacisk = Math.sin(Math.PI * Math.max(0, faza - (okres - kontakt)) / kontakt)
+  const pion = 1 - .09 * nacisk + .04 * (1 - wysokosc) ** 2 * Math.min(1, 6 * wysokosc)
+  const bok = promien / Math.sqrt(pion)
+  kula.scale.set(bok, promien * pion, bok)
+  kula.position.y = kula.scale.y + skok * wysokosc
+  panele.rotation.set(czas * .35, -.32 * Math.cos(czas * .27), -.16, "ZYX")
+  cien.scale.setScalar(promien * (3.3 + 2.4 * wysokosc))
+  cien.material.opacity = .98 - .68 * wysokosc
 }
 
 type Opcje = {
@@ -267,7 +313,7 @@ export function uruchomScene(kontener: HTMLElement, { profil, poGotowosci, poBle
   const { gl, telefon } = profil
   const canvas = gl.canvas as HTMLCanvasElement
   const scena = new T.Scene()
-  const kamera = new T.PerspectiveCamera(45, 1, .1, 50)
+  const kamera = new T.PerspectiveCamera(45, 1, .02, 50)
   let renderer: T.WebGLRenderer | undefined
   let obserwator: ResizeObserver | undefined
   let klatka = 0
@@ -277,8 +323,8 @@ export function uruchomScene(kontener: HTMLElement, { profil, poGotowosci, poBle
   let celX = 0, celY = 0
 
   function mysz(e: PointerEvent) {
-    celX = e.clientX / window.innerWidth - .5
-    celY = e.clientY / window.innerHeight - .5
+    celX = T.MathUtils.clamp(2 * e.clientX / window.innerWidth - 1, -1, 1)
+    celY = T.MathUtils.clamp(1 - 2 * e.clientY / window.innerHeight, -1, 1)
   }
 
   function odlacz() {
@@ -328,7 +374,7 @@ export function uruchomScene(kontener: HTMLElement, { profil, poGotowosci, poBle
   let pomiar = 0, klatki = 0
   let jakosc: "pelna" | "niska" | "sprawdzona" = "pelna"
   let x = 0, y = 0
-  let promien = 0, pozycjaX = 0, pozycjaY = 0, os = 0
+  let promien = 0, skok = 0, os = 0, poziom = 0
   let gotowa = false
   let obiekty: ReturnType<typeof hala>
 
@@ -363,15 +409,14 @@ export function uruchomScene(kontener: HTMLElement, { profil, poGotowosci, poBle
       const lagodzenie = 1 - Math.exp(-3 * dt)
       x += (celX - x) * lagodzenie
       y += (celY - y) * lagodzenie
+      const dx = telefon ? .26 * Math.sin(czas * .32) : .52 * x
+      const dy = Math.min(1, poziom / .5) * (telefon ? .08 * Math.sin(czas * .23) : .16 * y)
       const najazd = Math.pow(Math.max(0, 1 - czas / 1.6), 4)
-      kamera.position.set(os + (telefon ? .035 * Math.sin(czas * .22) : x * .26),
-        1.5 - y * .1, 12 + .65 * najazd)
-      const { kula, cien, kurz } = obiekty
-      const oddech = Math.sin(czas * 1.05)
-      kula.position.set(pozycjaX, pozycjaY + promien * .085 * oddech, 6.5)
-      kula.rotation.set(czas * .35, -.32 * Math.cos(czas * .27), -.16, "ZYX")
-      cien.position.set(pozycjaX, .01, 6.5)
-      cien.material.opacity = .85 - .1 * oddech
+      kamera.position.set(os + dx, poziom + dy, zKamery + .65 * najazd)
+      kamera.lookAt(os, poziom, zPilki)
+      odbicie(obiekty, czas, promien, skok)
+      const { kurz } = obiekty
+      kurz.position.set(dx * .23, dy * .23, 0)
       // Różne fazy ruchu zapobiegają przesuwaniu się całej chmury w jednym rytmie.
       const pyl = kurz.geometry.attributes.position
       const liczba = Math.min(pyl.count, kurz.geometry.drawRange.count)
@@ -399,29 +444,42 @@ export function uruchomScene(kontener: HTMLElement, { profil, poGotowosci, poBle
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, telefon ? 1.25 : 1.75))
     obiekty = hala(scena, telefon)
     kontener.appendChild(canvas)
-    const karta = kontener.closest(".glog")?.querySelector<HTMLElement>(".gkarta")
+    const ekran = kontener.closest(".glog")
+    const karta = ekran?.querySelector<HTMLElement>(".gkarta")
+    const haslo = ekran?.querySelector<HTMLElement>(".glog-h")
     function rozmiar() {
       const w = kontener.clientWidth, h = kontener.clientHeight
       if (!w || !h || !renderer) return
       renderer.setSize(w, h, false)
-      // Horyzont i górna taśma siatki mają wypaść podobnie jak na zdjęciu.
-      const przesuniecie = .045 * h
-      kamera.setViewOffset(w, h, 0, -przesuniecie, w, h)
-      // Na wąskim ekranie formularz zajmuje całą szerokość. Zostaje pas nad kartą.
-      const wasko = w <= 900
-      const pas = karta?.offsetTop ?? h * .15
-      os = wasko ? 3.7 : 0
-      const metrNaPiksel = 2 * (12 - 6.5) * Math.tan(Math.PI / 8) / h
-      promien = metrNaPiksel * (wasko ? Math.min(w * .115, pas * .36) : Math.min(w * .098, h * .11))
-      pozycjaX = os + metrNaPiksel * (wasko ? w * .23 : Math.min(w * .18, 245))
-      pozycjaY = 1.5 + metrNaPiksel * (przesuniecie + (wasko ? (h - pas) / 2 : -h * .125))
-      obiekty.kula.scale.setScalar(promien)
-      obiekty.cien.scale.setScalar(4 * promien)
+      // Oś optyczna przechodzi przez tor piłki. Przesuwamy okno projekcji,
+      // żeby przy obrocie kamery tor nie uciekał w stronę formularza.
+      const wasko = !haslo?.offsetHeight
+      const pas = wasko ? karta?.offsetTop ?? h * .15 : h
+      const gora = wasko ? 0 : haslo.offsetTop + haslo.offsetHeight
+      const dol = pas * .89
+      const miejsce = Math.max(1, dol - gora)
+      const ogniskowa = Math.max(w * .32, pas * 1.25)
+      const metrNaPiksel = (zKamery - zPilki) / ogniskowa
+      const przesuniecie = wasko ? w * .22 : Math.min(w * .2, 225)
+      // Prawy słupek w okolicy 90% szerokości kadru daje punkt odniesienia
+      // dla ruchu lamp. Na szerokim monitorze zostajemy blisko środka boiska.
+      const slupek = obiekty.prawySlupek
+      const doSlupka = (w * .4 - przesuniecie) * (zKamery - slupek.z) / ogniskowa
+      os = wasko ? 3.2 : Math.max(2.1, slupek.x - doSlupka)
+      poziom = Math.min(1.5, pas * .34 * metrNaPiksel)
+      const horyzont = dol - poziom / metrNaPiksel
+      kamera.fov = T.MathUtils.radToDeg(2 * Math.atan(h / (2 * ogniskowa)))
+      kamera.setViewOffset(w, h, -przesuniecie, h / 2 - horyzont, w, h)
+      promien = metrNaPiksel * Math.min(w * .105, miejsce * .22)
+      skok = miejsce * .93 * metrNaPiksel - 2 * promien
+      obiekty.kula.position.set(os, promien, zPilki)
+      obiekty.cien.position.set(os, .002, zPilki)
     }
     rozmiar()
     obserwator = new ResizeObserver(rozmiar)
     obserwator.observe(kontener)
     if (karta) obserwator.observe(karta)
+    if (haslo) obserwator.observe(haslo)
     if (!telefon) window.addEventListener("pointermove", mysz)
     document.addEventListener("visibilitychange", widocznosc)
     widocznosc()
