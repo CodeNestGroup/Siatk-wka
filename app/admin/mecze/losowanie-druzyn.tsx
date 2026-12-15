@@ -55,11 +55,11 @@ export function LosowanieDruzyn({ mecz, zajety, onZapisz }: Props) {
         <>
           {sklad.length > 0 && (
             <button type="button" className="lk" aria-expanded={otwarte} aria-controls="przypiecia" onClick={() => setOtwarte(!otwarte)}>
-              <Pin className="i" aria-hidden="true" />{otwarte ? "Zwiń przypięcia" : "Ustaw przypięcia"} ({ile})
+              <Pin className="i" aria-hidden="true" />{otwarte ? "Gotowe" : ile ? `Przypięte osoby: ${ile}` : "Przypnij osoby do drużyn"}
             </button>
           )}
           <div id="przypiecia" hidden={!otwarte || !sklad.length}>
-            <p className="mut">Kolejne dotknięcia nazwiska przypinają do żółtej, potem do niebieskiej, a na końcu odpinają. Losowanie zapisze przypięcia i dobierze resztę składu.</p>
+            <p className="mut">Kliknij nazwisko: raz — żółci, drugi raz — niebiescy, trzeci — odpięty. Resztę składu dobierze losowanie.</p>
             <div className="wybor-druzyn">
               {wybory.map(({ id, przypiecie }, i) => {
                 const nazwa = sklad[i].nazwa

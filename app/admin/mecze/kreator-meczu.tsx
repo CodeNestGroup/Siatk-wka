@@ -192,7 +192,7 @@ export function KreatorMeczu({ w, setW, dane, zajety, onAnuluj, onDodaj, onZmien
                   <div role="listitem" className={`trw ${k < capN ? "" : "res"}`} key={id}><span className={`tno ${k < capN ? "" : "res"}`}>{k < capN ? k + 1 : "R" + (k - capN + 1)}</span><Awatar nazwa={nazwa(id)} rozmiar="sm" /><span className="trn"><b>{nazwa(id)}</b></span></div>
                 ))}
               </div>
-              {staly.length === 0 ? <p className="mut3 emp">Stały skład jest pusty — ustaw go na ekranie Zawodnicy albo wybierz „Niestandardowy”.</p> : null}
+              {staly.length === 0 ? <p className="mut3 emp">Stały skład jest pusty — ustaw go na ekranie Zawodnicy (karta zawodnika → Edytuj → Kolejka powołań) albo wybierz „Niestandardowy”.</p> : null}
             </div>
           ) : (
             <div className="pk">
