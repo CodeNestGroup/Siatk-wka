@@ -7,6 +7,8 @@
  * sprawdzOperacje(body), dodajOperacje, zmienOperacje, usunOperacje, oznaczZaplacone.
  * Używany przez: app/admin/finanse/page.tsx, app/api/admin/finanse/**.
  * Uwagi:
+ * - oznaczZaplacone pod blokadą meczu sprawdza, czy mecz trwa/trwał, nie jest odwołany i zawodnik
+ *   nadal jest w składzie — lista zaległości mogła być nieaktualna.
  * - Wywołujący musi wcześniej sprawdzić, że zalogowany jest adminem (guard w page.tsx / wspolne.ts).
  * - Kwota w `transactions` jest dodatnia, kierunek daje `type` (income/expense); tu zwracamy kwotę ze znakiem.
  * - Kategorie w bazie to kody (mecz = Składki, hala, sprzet, depozyt, sponsor, inne); nieznany kod → „inne”.
@@ -133,10 +135,22 @@ export async function oznaczZaplacone(idMeczu: string, idGracza: string, admin: 
   if (typeof idMeczu !== "string" || typeof idGracza !== "string" || !idMeczu || !idGracza) throw new BladZapisu(400, "Nieprawidłowe dane.")
   return sql.begin(async (tx) => {
     await zablokujMecz(tx, idMeczu)
-    const [m] = await tx<{ rozliczony: boolean; skladka: number; data: string }[]>`
-      select coalesce(is_settled, false) as rozliczony, coalesce(price_per_player, 0)::float8 as skladka, to_char(date, 'YYYY-MM-DD') as data
-      from matches where id::text = ${idMeczu}`
+    const [m] = await tx<{ rozliczony: boolean; skladka: number; data: string; pojemnosc: number; odwolany: boolean; rozpoczety: boolean }[]>`
+      select coalesce(m.is_settled, false) as rozliczony, coalesce(m.price_per_player, 0)::float8 as skladka, to_char(m.date, 'YYYY-MM-DD') as data,
+        coalesce(m.capacity, m.max_players, 12)::int as pojemnosc, coalesce(s.name ilike '%odwo%', false) as odwolany,
+        (m.date + coalesce(m.time_start, time '00:00')) <= (now() at time zone 'Europe/Warsaw') as rozpoczety
+      from matches m left join matches_status s on s.id = m.status_id where m.id::text = ${idMeczu}`
     if (!m) throw new BladZapisu(404, "Tego meczu już nie ma.")
+    // Lista zaległości mogła być otwarta przed zmianą składu, limitu albo odwołaniem — sprawdzamy stan
+    // pod blokadą meczu, żeby kasa nie dostała wpływu za kogoś, kto składki już nie jest winien.
+    if (m.odwolany) throw new BladZapisu(409, "Mecz jest odwołany — odśwież listę.")
+    if (!m.rozpoczety) throw new BladZapisu(409, "Mecz jeszcze się nie rozpoczął — wpłatę oznacz w panelu meczu.")
+    if (m.skladka <= 0) throw new BladZapisu(409, "Ten mecz nie ma składki — odśwież listę.")
+    const zapisani = await tx<{ player_id: string }[]>`
+      select player_id::text from match_registrations where match_id::text = ${idMeczu} order by created_at nulls last, id`
+    if (![...new Set(zapisani.map((z) => z.player_id))].slice(0, m.pojemnosc).includes(idGracza)) {
+      throw new BladZapisu(409, "Zawodnik nie jest już w składzie tego meczu — odśwież listę.")
+    }
     const r = await tx`
       update match_registrations set is_paid = true
       where match_id::text = ${idMeczu} and player_id::text = ${idGracza} and not coalesce(is_paid, false) returning id`
