@@ -122,7 +122,7 @@ export function TloLogowania() {
 export function HasloLogowania() {
   return (
     <div className="glog-haslo">
-      <h2 className="glog-h">Do zobaczenia<br />na boisku<PilkaSiatkowa className="glog-kropka" /></h2>
+      <h2 className="glog-h">Do zobaczenia{" "}<br />na boisku<PilkaSiatkowa className="glog-kropka" /></h2>
     </div>
   )
 }

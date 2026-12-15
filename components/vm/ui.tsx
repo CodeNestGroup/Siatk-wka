@@ -177,7 +177,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     setToast({ id: ++numer.current, rodzaj, tekst, cofnij: opcje?.cofnij, akcja: opcje?.akcja })
     // Błąd wisi dłużej (12 s), żeby dało się go przeczytać, ale też znika sam — wcześniej
     // zostawał na stałe (np. „Mecz jest już rozliczony”) i zasłaniał ekran.
-    timer.current = setTimeout(schowaj, rodzaj === "err" ? 12000 : 6000)
+    // Toast z „Cofnij”/akcją też 12 s — po 6 s ludzie nie zdążali cofnąć przypadkowego zapisu/wypisu.
+    timer.current = setTimeout(schowaj, rodzaj === "err" || opcje?.cofnij || opcje?.akcja ? 12000 : 6000)
   }, [schowaj])
 
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
