@@ -2,14 +2,16 @@
  * Mecze i zapisy — logika serwerowa nowej wersji appki
  *
  * Co to jest: zapytania SQL do pulpitu (lista meczów ze składami) oraz zapis i wypis zawodnika
- * w transakcji. Jedyne miejsce, które w nowej wersji zmienia `match_registrations`.
+ * w transakcji.
  * Eksportuje: typy MeczPulpitu/ZawodnikWSkladzie, pobierzMeczePulpitu(idGracza),
  * zapiszNaMecz(idMeczu, idGracza), wypiszZMeczu(idMeczu, idGracza), zglosNieobecnosc(idMeczu, idGracza),
  * cofnijNieobecnosc(idMeczu, idGracza), kwotaZwrotuDepozytu(tx, idMeczu, idGracza, skladka),
- * pobierzDepozytPrzyAwansie(tx, mecz, skladPrzed, skladPo, kto), BladZapisu.
+ * pobierzDepozytPrzyAwansie(tx, mecz, skladPrzed, skladPo, kto), zablokujDepozyty, BladZapisu.
  * Używany przez: app/api/pulpit/route.ts, app/api/mecze/[id]/zapis/route.ts,
  * app/api/mecze/nieobecnosc/route.ts, app/pulpit/page.tsx.
  * Uwagi (reguły przeniesione ze starego kodu, starej appki (usunięty components/dashboard/match-detail.tsx)):
+ * - Przed odczytem dostępnych środków blokujemy depozyty po blokadzie meczu, bo ten sam
+ *   zawodnik może równocześnie zapisywać się na inne mecze.
  * - Skład = pierwsze `capacity` zapisów wg created_at, reszta to rezerwa.
  * - Zapis do składu z wystarczającym depozytem od razu go zużywa (paid_from_credit + wpis -składka
  *   w player_credit_ledger). Rezerwa depozytu nie zużywa — nie wiadomo, czy zagra. Gdy osoba z rezerwy
@@ -74,6 +76,18 @@ function czystyTytul(tytul: string | null, data: string): string | null {
 
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export type Tx = postgres.TransactionSql<{}>
+
+/** Dwa argumenty oddzielają blokady depozytów od jednoargumentowych blokad meczów.
+ * Sortujemy klucze blokad, nie skład. Saldo czytamy w osobnym zapytaniu już po oczekiwaniu. */
+export async function zablokujDepozyty(tx: Tx, ids: string[]) {
+  if (!ids.length) return
+  await tx`
+    select pg_advisory_xact_lock(hashtext('depozyt'), klucz)
+    from (
+      select distinct hashtext(id::text) as klucz from unnest(${ids}::uuid[]) as zawodnicy(id)
+      order by klucz
+    ) as blokady`
+}
 
 type WierszMeczu = {
   id: string; data: string; start: string | null; koniec: string | null; poczatek_iso: string; miejsce: string | null
@@ -196,8 +210,12 @@ export async function zapiszNaMecz(idMeczu: string, idGracza: string) {
     if (juz >= 0) return { miejsce: juz < m.pojemnosc ? ("sklad" as const) : ("rezerwa" as const), zDepozytu: false }
 
     const naRezerwe = ids.length >= m.pojemnosc
-    const [saldo] = await tx<{ balance: number }[]>`select coalesce(balance, 0)::float8 as balance from player_balances where id = ${idGracza}`
-    const zDepozytu = !naRezerwe && m.skladka > 0 && (saldo?.balance ?? 0) >= m.skladka
+    let zDepozytu = false
+    if (!naRezerwe && m.skladka > 0) {
+      await zablokujDepozyty(tx, [idGracza])
+      const [saldo] = await tx<{ balance: number }[]>`select coalesce(balance, 0)::float8 as balance from player_balances where id = ${idGracza}`
+      zDepozytu = (saldo?.balance ?? 0) >= m.skladka
+    }
 
     await tx`
       insert into match_registrations (match_id, player_id, is_paid, paid_from_credit)
@@ -234,6 +252,7 @@ export async function kwotaZwrotuDepozytu(tx: Tx, idMeczu: string, idGracza: str
  * Awans z rezerwy do składu (ktoś się wypisał, admin usunął osoby albo zwiększył limit): awansowany
  * z wystarczającym depozytem płaci z niego tak samo, jak przy zapisie prosto do składu. Wcześniej
  * zostawał z „Do zapłaty” w Finansach, choć miał depozyt (test funkcjonalny 9.12).
+ * Wywołujący blokuje depozyty awansujących razem z pozostałymi obciążeniami w transakcji.
  * `przed` / `po` = skład (pierwsze `capacity` osób) przed i po zmianie. Nie rusza opłaconych
  * (gotówką albo depozytem) ani tych, którym depozytu nie starcza. `kto` = kto wywołał zmianę (created_by).
  */
@@ -285,7 +304,9 @@ async function wypiszWTransakcji(tx: Tx, m: WierszMeczu & { data_pl: string }, i
   }
   // Wypis ze składu robi miejsce pierwszej osobie z rezerwy — ona płaci depozytem, jeśli go ma.
   if (skladPrzed.includes(idGracza)) {
-    await pobierzDepozytPrzyAwansie(tx, { id: idMeczu, skladka: m.skladka, dataTxt: m.data_pl }, skladPrzed, await skladMeczu(tx, idMeczu, m.pojemnosc), idGracza)
+    const skladPo = await skladMeczu(tx, idMeczu, m.pojemnosc)
+    await zablokujDepozyty(tx, skladPo.filter((id) => !skladPrzed.includes(id)))
+    await pobierzDepozytPrzyAwansie(tx, { id: idMeczu, skladka: m.skladka, dataTxt: m.data_pl }, skladPrzed, skladPo, idGracza)
   }
   return { zwrot, usunieto: true }
 }

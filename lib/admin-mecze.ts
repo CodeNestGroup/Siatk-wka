@@ -14,6 +14,8 @@
  *   na id meczu, lib/mecze.ts), więc admin i zawodnik nie nadpiszą sobie składu.
  * - Skład = pierwsze `capacity` zapisów wg created_at. Kolejność nowych zapisów ustawiamy jawnie
  *   (created_at + k ms) — w jednej transakcji now() jest stałe i kolejność by się rozsypała.
+ * - Blokujemy depozyty dopisywanych i awansujących razem, żeby dwa mecze nie wydały
+ *   tych samych środków ani nie blokowały zawodników w odwrotnej kolejności.
  * - Depozyt jak w lib/mecze.ts: miejsce w składzie z wystarczającym depozytem od razu go zużywa,
  *   wypisanie / odwołanie / usunięcie meczu oddaje to, co za mecz zeszło z depozytu (suma z ledgera,
  *   kwotaZwrotuDepozytu — nie bieżąca składka, bo admin mógł ją zmienić). Zmniejszenie limitu miejsc
@@ -37,7 +39,7 @@
 import type postgres from "postgres"
 import { after } from "next/server"
 import { sql } from "@/lib/db"
-import { BladZapisu, czyUuid, kwotaZwrotuDepozytu, pobierzDepozytPrzyAwansie } from "@/lib/mecze"
+import { BladZapisu, czyUuid, kwotaZwrotuDepozytu, pobierzDepozytPrzyAwansie, zablokujDepozyty } from "@/lib/mecze"
 import { czyJestNieobecnosc } from "@/lib/zgloszenia"
 import { sendPushToAll } from "@/lib/push-server"
 
@@ -249,6 +251,8 @@ export async function dodajMecze(n: NowyMecz, idAdmina: string) {
     const [sezon] = await tx<{ id: string }[]>`select id from seasons where closed_at is null order by created_at desc limit 1`
     const [st] = await tx<{ id: number }[]>`select id from matches_status where name ilike 'zaplan%' order by id limit 1`
     const out: string[] = []
+    // Nowe mecze są niewidoczne dla innych transakcji. Ten sam skład blokujemy raz na całą serię.
+    await zablokujDepozyty(tx, osoby.slice(0, n.pojemnosc))
     for (const data of n.daty.sort()) {
       const [m] = await tx<{ id: string }[]>`
         insert into matches (title, date, time_start, time_end, location, price_per_player, capacity, max_players, status_id, is_settled, season_id)
@@ -291,6 +295,10 @@ export async function zapiszZmianyMeczu(id: string, z: ZmianyMeczu, idAdmina: st
     const aktywni = await tx<{ id: string }[]>`select id from players where player_status_id = 1 and id = any(${z.osoby}::uuid[])`
     const nowi = z.osoby.filter((x) => !ids.includes(x) && aktywni.some((a) => a.id === x))
 
+    const skladPrzed = ids.slice(0, m.pojemnosc)
+    const awansujacy = zostaja.slice(0, z.pojemnosc).filter((pid) => !skladPrzed.includes(pid))
+    await zablokujDepozyty(tx, nowi.concat(awansujacy))
+
     if (usunieci.length) {
       await zwrocDepozyty(tx, m, "Zwrot depozytu — wypisano z meczu", idAdmina, usunieci)
       await tx`delete from match_registrations where match_id = ${id} and player_id = any(${usunieci}::uuid[])`
@@ -315,7 +323,7 @@ export async function zapiszZmianyMeczu(id: string, z: ZmianyMeczu, idAdmina: st
     // Odwrotnie: kto awansował z rezerwy (usunięcia, większy limit), płaci depozytem, jeśli go ma.
     // Po rozpoczęciu nie — wtedy płatności ustawia admin przełącznikami powyżej.
     if (!m.rozpoczety) {
-      await pobierzDepozytPrzyAwansie(tx, { id, skladka: z.skladka, dataTxt: dataPl(z.data) }, ids.slice(0, m.pojemnosc), po.ids.slice(0, z.pojemnosc), idAdmina)
+      await pobierzDepozytPrzyAwansie(tx, { id, skladka: z.skladka, dataTxt: dataPl(z.data) }, skladPrzed, po.ids.slice(0, z.pojemnosc), idAdmina)
     }
     return { istotne, wszyscy: zostaja.concat(nowi), nowi, usunieci, data: z.data }
   })
