@@ -10,8 +10,8 @@
  * Używany przez: app/admin/mecze/page.tsx, app/api/admin/mecze/**.
  * Uwagi:
  * - Wywołujący musi sprawdzić, że zalogowany jest adminem (guard w page.tsx, wspolne.ts w API).
- * - Zmiany jednego meczu biorą tę samą blokadę co zapis/wypis zawodnika (pg_advisory_xact_lock
- *   na id meczu, lib/mecze.ts), więc admin i zawodnik nie nadpiszą sobie składu.
+ * - Blokujemy mecz przed odczytem, tak jak przy zapisach i potwierdzaniu wpłat,
+ *   żeby rozliczenie obejmowało wszystkie potwierdzone do tej chwili składki.
  * - Odcisk zapisów sprawdzamy pod blokadą przed pierwszą zmianą, żeby starszy formularz
  *   nie cofnął zapisu, wypisu ani płatności.
  * - Skład = pierwsze `capacity` zapisów wg created_at. Kolejność nowych zapisów ustawiamy jawnie
@@ -42,7 +42,7 @@ import { createHash } from "node:crypto"
 import type postgres from "postgres"
 import { after } from "next/server"
 import { sql } from "@/lib/db"
-import { BladZapisu, czyUuid, kwotaZwrotuDepozytu, pobierzDepozytPrzyAwansie, zablokujDepozyty } from "@/lib/mecze"
+import { BladZapisu, czyUuid, kwotaZwrotuDepozytu, pobierzDepozytPrzyAwansie, zablokujDepozyty, zablokujMecz } from "@/lib/mecze"
 import { czyJestNieobecnosc } from "@/lib/zgloszenia"
 import { sendPushToAll } from "@/lib/push-server"
 
@@ -198,7 +198,7 @@ export function sprawdzNowy(b: Record<string, unknown>): NowyMecz {
 type WierszMeczu = { id: string; data: string; tytul: string | null; pojemnosc: number; skladka: number; odwolany: boolean; rozliczony: boolean; rozpoczety: boolean }
 
 async function meczZBlokada(tx: Tx, id: string) {
-  await tx`select pg_advisory_xact_lock(hashtext(${id}))`
+  await zablokujMecz(tx, id)
   const [m] = await tx<WierszMeczu[]>`
     select m.id, to_char(m.date, 'YYYY-MM-DD') as data, m.title as tytul, coalesce(m.capacity, m.max_players, 12)::int as pojemnosc,
       coalesce(m.price_per_player, 0)::float8 as skladka, coalesce(s.name ilike '%odwo%', false) as odwolany,
@@ -385,7 +385,7 @@ export async function odwolajMecze(ids: string[], powod: string, idAdmina: strin
     const [kat] = await tx<{ id: number }[]>`select id from announcements_category where name ilike '%odwo%' order by id limit 1`
     if (!st) throw new BladZapisu(500, "W bazie brakuje statusu „Odwołany”.")
     const out: { data: string; osoby: string[] }[] = []
-    for (const id of ids) {
+    for (const id of [...ids].sort()) {
       const m = await meczZBlokada(tx, id)
       if (m.odwolany || m.rozpoczety || m.rozliczony) throw new BladZapisu(409, `Mecz ${krotkaData(m.data)} nie jest już nadchodzący — nie można go odwołać.`)
       await zwrocDepozyty(tx, m, "Zwrot depozytu — odwołano mecz", idAdmina)
@@ -412,7 +412,7 @@ export async function odwolajMecze(ids: string[], powod: string, idAdmina: strin
 /** Usuwa mecze razem z zapisami i powiązanymi ogłoszeniami (kaskada w bazie); depozyty wracają. */
 export async function usunMecze(ids: string[], idAdmina: string) {
   await sql.begin(async (tx) => {
-    for (const id of ids) {
+    for (const id of [...ids].sort()) {
       const m = await meczZBlokada(tx, id)
       await zwrocDepozyty(tx, m, "Zwrot depozytu — usunięto mecz", idAdmina)
       await tx`delete from matches where id = ${id}`

@@ -12,6 +12,8 @@
  * - Kategorie w bazie to kody (mecz = Składki, hala, sprzet, depozyt, sponsor, inne); nieznany kod → „inne”.
  *   Etykiety są w ekranie klienckim (komponenty klienckie importują z lib tylko typy).
  * - Edycja/usunięcie operacji zmienia tylko kasę — nie cofa rozliczenia meczu ani depozytu (decyzja Mateusza).
+ * - Przed sprawdzeniem stanu rozliczenia blokujemy mecz tak samo jak rozliczMecz,
+ *   bo niezależna blokada wiersza nie chroni przed pominięciem wpłaty.
  * - „Zapłacone” przy zaległej składce: is_paid = true; jeśli mecz jest już rozliczony, dopisujemy wpływ
  *   „Składka: …” (kategoria mecz), bo rozliczenie zaksięgowało wcześniej tylko zebraną wtedy gotówkę.
  * - Mecze i składy z pobierzDaneMeczowAdmina, żeby skład/rezerwa/status liczyły się jak na ekranie Mecze.
@@ -22,7 +24,7 @@
  * - Bez select * z players — kolumna password nie może opuścić bazy. Zapytania po kolei (bez Promise.all).
  */
 import { sql } from "@/lib/db"
-import { BladZapisu } from "@/lib/mecze"
+import { BladZapisu, zablokujMecz } from "@/lib/mecze"
 import { pobierzDaneMeczowAdmina } from "@/lib/admin-mecze"
 
 const KODY = ["mecz", "hala", "sprzet", "sponsor", "depozyt", "inne"] as const
@@ -130,9 +132,10 @@ export async function usunOperacje(id: string) {
 export async function oznaczZaplacone(idMeczu: string, idGracza: string, admin: { id: string; nazwa: string }) {
   if (typeof idMeczu !== "string" || typeof idGracza !== "string" || !idMeczu || !idGracza) throw new BladZapisu(400, "Nieprawidłowe dane.")
   return sql.begin(async (tx) => {
+    await zablokujMecz(tx, idMeczu)
     const [m] = await tx<{ rozliczony: boolean; skladka: number; data: string }[]>`
       select coalesce(is_settled, false) as rozliczony, coalesce(price_per_player, 0)::float8 as skladka, to_char(date, 'YYYY-MM-DD') as data
-      from matches where id::text = ${idMeczu} for update`
+      from matches where id::text = ${idMeczu}`
     if (!m) throw new BladZapisu(404, "Tego meczu już nie ma.")
     const r = await tx`
       update match_registrations set is_paid = true

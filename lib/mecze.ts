@@ -6,10 +6,12 @@
  * Eksportuje: typy MeczPulpitu/ZawodnikWSkladzie, pobierzMeczePulpitu(idGracza),
  * zapiszNaMecz(idMeczu, idGracza), wypiszZMeczu(idMeczu, idGracza), zglosNieobecnosc(idMeczu, idGracza),
  * cofnijNieobecnosc(idMeczu, idGracza), kwotaZwrotuDepozytu(tx, idMeczu, idGracza, skladka),
- * pobierzDepozytPrzyAwansie(tx, mecz, skladPrzed, skladPo, kto), zablokujDepozyty, BladZapisu.
+ * pobierzDepozytPrzyAwansie(tx, mecz, skladPrzed, skladPo, kto), zablokujDepozyty, zablokujMecz, BladZapisu.
  * Używany przez: app/api/pulpit/route.ts, app/api/mecze/[id]/zapis/route.ts,
  * app/api/mecze/nieobecnosc/route.ts, app/pulpit/page.tsx.
  * Uwagi (reguły przeniesione ze starego kodu, starej appki (usunięty components/dashboard/match-detail.tsx)):
+ * - Zmiany płatności i rozliczenie biorą tę samą blokadę co zapisy, żeby wpłata
+ *   trafiła do rozliczenia albo została zaksięgowana po nim.
  * - Przed odczytem dostępnych środków blokujemy depozyty po blokadzie meczu, bo ten sam
  *   zawodnik może równocześnie zapisywać się na inne mecze.
  * - Skład = pierwsze `capacity` zapisów wg created_at, reszta to rezerwa.
@@ -181,8 +183,13 @@ export async function pobierzMeczePulpitu(idGracza: string): Promise<MeczPulpitu
   })
 }
 
+export async function zablokujMecz(tx: Tx, idMeczu: string) {
+  // UUID może przyjść w adresie wielkimi literami. Klucz musi być taki sam jak dla id z bazy.
+  await tx`select pg_advisory_xact_lock(hashtext(${idMeczu.toLowerCase()}))`
+}
+
 async function meczDoZmiany(tx: Tx, idMeczu: string) {
-  await tx`select pg_advisory_xact_lock(hashtext(${idMeczu}))`
+  await zablokujMecz(tx, idMeczu)
   const [m] = await tx<(WierszMeczu & { data_pl: string })[]>`
     select ${kolumnyMeczu(tx)}, to_char(m.date, 'DD.MM.YYYY') as data_pl
     from matches m left join matches_status s on s.id = m.status_id
