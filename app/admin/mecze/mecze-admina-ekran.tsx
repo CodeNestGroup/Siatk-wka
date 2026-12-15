@@ -20,13 +20,17 @@
  * - Wysyłamy tylko zmienione decyzje o gotówce, bo samo dopisanie osoby nie oznacza wpłaty.
  * - Na telefonie (jedna kolumna) wybór meczu przewija do jego szczegółów.
  * - Losowanie i przypięcia dotyczą zapisanego składu, więc są dostępne poza edycją.
+ * - Odwołanie / usunięcie (prośba Mateusza, żeby było wiadomo, gdzie klikać): ikonki po najechaniu na mecz
+ *   na liście (na telefonie przy wybranym meczu), przyciski w stopce „Edytuj” i w pasku „Zaznacz kilka”.
+ *   W pasku oba przyciski są zawsze — nieaktywny mówi w podpowiedzi, czemu (np. mecz już rozegrany).
+ *   Dozwolone wg moznaUsunacMecz / status „up”; resztę (głosy MVP, zgłoszone wpłaty) sprawdza serwer.
  * - Pod składem: kto zgłosił nieobecność (MeczAdmina.nieobecni) — tylko do wglądu, zgłasza zawodnik.
  *   Dopisanie takiej osoby usuwa zgłoszenie — „Sprawdź zmiany” o tym uprzedza, tak jak o potwierdzonej
  *   gotówce, która blokuje usunięcie ze składu (reguły serwera w lib/admin-mecze.ts).
  */
 import { useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
-import { ChevronRight, Pencil, Plus, Search, Trash2 } from "lucide-react"
+import { Ban, ChevronRight, Pencil, Plus, Search, Trash2 } from "lucide-react"
 import { PrzyciskGlowny, useToast } from "@/components/vm/ui"
 import { MON, WD, WDS, fmtD, krotkieMiejsce, zl } from "@/components/vm/mecz-format"
 import type { DaneMeczowAdmina, MeczAdmina, StatusMeczu } from "@/lib/admin-mecze"
@@ -46,7 +50,7 @@ const MST: Record<Filtr, { l: string; one: string; c: string }> = {
 const ODZNAKA: Partial<Record<StatusMeczu, [string, string]>> = { cancel: ["bd-off", "Odwołany"], due: ["bd-due", "Do rozliczenia"], done: ["bd-paid", "Rozliczony"] }
 
 type Szkic = { id: string; odciskZapisow: string; pola: PolaMeczu; osoby: string[]; gotowka: string[] }
-type Okno = { k: "mconflict"; blad: string } | { k: "msettle" | "mcancel" | "mdelete" | "mreview" | "mdiscard" | "bcancel" | "bdelete" | "wdiscard"; next?: string | null; exit?: boolean; kreator?: boolean }
+type Okno = { k: "mconflict"; blad: string } | { k: "msettle" | "mcancel" | "mdelete" | "mreview" | "mdiscard" | "bcancel" | "bdelete" | "wdiscard"; ids?: string[]; next?: string | null; exit?: boolean; kreator?: boolean }
 
 const mlabel = (m: MeczAdmina) => m.tytul || WD[new Date(m.data + "T12:00:00").getDay()] + " " + fmtD(m.data)
 const powodTxt = (m: MeczAdmina) => m.powod ?? ""
@@ -190,21 +194,28 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
   const ile = (f: Filtr) => dane.mecze.filter((m) => wFiltrze(m, f)).length
   const zaznaczone = chk.filter((id) => dane.mecze.some((m) => m.id === id))
   const moznaOdwolacZazn = zaznaczone.every((id) => dane.mecze.find((m) => m.id === id)?.status === "up")
+  const moznaUsunacZazn = zaznaczone.every((id) => { const m = dane.mecze.find((x) => x.id === id); return !!m && moznaUsunacMecz(m) })
 
   // ───── Okna potwierdzenia ─────
   function okno(): Potwierdzenie | null {
     if (!dlg) return null
     const zamknijEdycje = () => { setDlg(null); setMedit(false); setDraft(null) }
     if (dlg.k === "bcancel" || dlg.k === "bdelete") {
-      const del = dlg.k === "bdelete", n = zaznaczone.length
+      // Bez `ids` — zaznaczone w „Zaznacz kilka”; z `ids` — jeden mecz z ikonki na liście.
+      const del = dlg.k === "bdelete", ids = dlg.ids ?? zaznaczone, n = ids.length
+      const jeden = dlg.ids && n === 1 ? dane.mecze.find((m) => m.id === ids[0]) ?? null : null
+      const rozegrane = del && ids.some((id) => dane.mecze.find((m) => m.id === id)?.status === "due")
       return {
-        kicker: "Zaznaczone mecze: " + n, tytul: del ? "Usunąć zaznaczone mecze?" : "Odwołać zaznaczone mecze?",
-        linie: del ? ["Usunięte zostaną też ich zapisy i powiązane ogłoszenia.", "Tej operacji nie można cofnąć."] : ["Zapisani na te mecze dostaną powiadomienie.", "Składki za te terminy nie będą naliczane."],
+        kicker: jeden ? "Mecz " + fmtD(jeden.data) : "Zaznaczone mecze: " + n,
+        tytul: jeden ? `${del ? "Usunąć" : "Odwołać"} mecz ${fmtD(jeden.data)}?` : del ? "Usunąć zaznaczone mecze?" : "Odwołać zaznaczone mecze?",
+        linie: del
+          ? ["Usunięte zostaną też zapisy i powiązane ogłoszenia."].concat(rozegrane ? ["Rozegrane mecze znikną też z frekwencji i statystyk sezonu."] : [], ["Tej operacji nie można cofnąć."])
+          : ["Zapisani dostaną powiadomienie z powodem.", jeden ? "Składka za ten termin nie będzie naliczana." : "Składki za te terminy nie będą naliczane."],
         pole: del ? undefined : { l: "Powód (zobaczą go zawodnicy)", ph: "Np. przerwa świąteczna" },
-        nie: "Zostaw", tak: del ? "Usuń mecze" : "Odwołaj mecze", niebezpieczne: true,
-        onTak: (powod) => wyslij("/api/admin/mecze/zbiorczo", "POST", { akcja: del ? "usun" : "odwolaj", ids: zaznaczone, powod }, () => {
-          setDlg(null); setChk([])
-          if (del && msel && zaznaczone.includes(msel)) { setMsel(null); setMedit(false); setDraft(null) }
+        nie: "Zostaw", tak: (del ? "Usuń " : "Odwołaj ") + (jeden ? "mecz" : "mecze"), niebezpieczne: true,
+        onTak: (powod) => wyslij("/api/admin/mecze/zbiorczo", "POST", { akcja: del ? "usun" : "odwolaj", ids, powod }, () => {
+          setDlg(null); setChk((c) => c.filter((x) => !ids.includes(x)))
+          if (del && msel && ids.includes(msel)) { setMsel(null); setMedit(false); setDraft(null) }
           pokaz("ok", del ? `Usunięto ${n} ${plural(n, "mecz", "mecze", "meczów")}.` : `Odwołano ${n} ${plural(n, "mecz", "mecze", "meczów")}. Zapisani dostali powiadomienie.`)
         }),
       }
@@ -286,9 +297,7 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
 
   // ───── Szczegóły ─────
   const st = m0?.status
-  // Rozegrany, nierozliczony mecz bez wpłat i depozytu też da się usunąć (omyłkowy/testowy). Zgłoszone wpłaty
-  // i głosy MVP sprawdza dopiero serwer (usunMecze) — wtedy pokaże komunikat.
-  const moznaUsunac = st === "up" || st === "cancel" || (st === "due" && !!m0 && !m0.osoby.some((o) => o.zaplacone || o.zDepozytu))
+  const moznaUsunac = !!m0 && moznaUsunacMecz(m0)
   const zablokowany = st === "done" || st === "cancel"
   const df = m0 && cur && dirty ? mDiff(m0, cur) : null
   const osobyF = cur ? cur.osoby.map((id) => ({ id, nazwa: nazwy.get(id) ?? "Zawodnik", zDepozytu: m0?.osoby.find((o) => o.id === id)?.zDepozytu })) : []
@@ -338,6 +347,12 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
                     <span className="mtt"><b>{mlabel(m)}</b><small>{m.status === "cancel" ? "Odwołany" + (powodTxt(m) ? ": " + powodTxt(m) : "") : `${m.start}–${m.koniec}, ${krotkieMiejsce(m.miejsce)}`}</small></span>
                     {b ? <span className={`bd ${b[0]}`}>{b[1]}</span> : null}
                   </button>
+                  {!bulk && (m.status === "up" || moznaUsunacMecz(m)) ? (
+                    <span className="mha">
+                      {m.status === "up" ? <button type="button" className="mhb" title="Odwołaj mecz" aria-label={`Odwołaj mecz ${fmtD(m.data)}`} onClick={() => setDlg({ k: "bcancel", ids: [m.id] })}><Ban className="i" aria-hidden="true" /></button> : null}
+                      {moznaUsunacMecz(m) ? <button type="button" className="mhb dng" title="Usuń mecz" aria-label={`Usuń mecz ${fmtD(m.data)}`} onClick={() => setDlg({ k: "bdelete", ids: [m.id] })}><Trash2 className="i" aria-hidden="true" /></button> : null}
+                    </span>
+                  ) : null}
                 </div>
               )
             })}
@@ -347,8 +362,8 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
             <div className="blk">
               <span style={{ fontWeight: 500 }}>Zaznaczono: {zaznaczone.length}</span>
               <span className="sp" />
-              {moznaOdwolacZazn ? <button type="button" className="b2 sm" onClick={() => setDlg({ k: "bcancel" })}>Odwołaj</button> : null}
-              <button type="button" className="b2 sm dng" onClick={() => setDlg({ k: "bdelete" })}>Usuń</button>
+              <button type="button" className="b2 sm" disabled={!moznaOdwolacZazn} title={moznaOdwolacZazn ? undefined : "Odwołać można tylko nadchodzące mecze"} onClick={() => setDlg({ k: "bcancel" })}>Odwołaj</button>
+              <button type="button" className="b2 sm dng" disabled={!moznaUsunacZazn} title={moznaUsunacZazn ? undefined : "Wśród zaznaczonych jest mecz rozliczony albo z wpłatami — takiego nie można usunąć"} onClick={() => setDlg({ k: "bdelete" })}>Usuń</button>
             </div>
           ) : null}
         </section>
@@ -380,10 +395,7 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
                   <>
                     {st === "due" ? <PrzyciskGlowny onClick={() => setDlg({ k: "msettle" })}>Rozlicz mecz</PrzyciskGlowny> : null}
                     <button type="button" className="b2" onClick={() => { setMedit(true); setDraft(null) }}><Pencil className="i i18" aria-hidden="true" /> Edytuj</button>
-                    {/* Odwołanie i usunięcie także tu, nie tylko w stopce edycji — Mateusz nie znajdował ich bez wchodzenia w „Edytuj”. */}
-                    {st === "up" ? <button type="button" className="b2" onClick={() => setDlg({ k: "mcancel" })}>Odwołaj mecz</button> : null}
-                    {/* Rozliczonego ani rozegranego z wpłatami serwer nie usuwa — kasowało to zaległości i historię wpłat. */}
-                    {moznaUsunac ? <button type="button" className="b2 dng" onClick={() => setDlg({ k: "mdelete" })}><Trash2 className="i i18" aria-hidden="true" /> Usuń mecz</button> : null}
+                    {/* Odwołanie i usunięcie: ikonki na liście meczów i stopka „Edytuj” (decyzja Mateusza). */}
                   </>
                 ) : (
                   <span className="mut3 edd">{df ? "Zmienione: " + df.fields.join(", ") : "Bez zmian"}</span>
@@ -433,4 +445,10 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
       <OknoPotwierdzenia dane={okno()} onZamknij={() => setDlg(null)} zajety={zajety} />
     </>
   )
+}
+
+/** Usunąć można nadchodzący, odwołany albo rozegrany nierozliczony mecz bez wpłat i składek z depozytu.
+ *  Zgłoszone wpłaty i głosy MVP sprawdza dopiero serwer (usunMecze) — wtedy pokaże komunikat. */
+function moznaUsunacMecz(m: MeczAdmina) {
+  return m.status === "up" || m.status === "cancel" || (m.status === "due" && !m.osoby.some((o) => o.zaplacone || o.zDepozytu))
 }
