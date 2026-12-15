@@ -1940,10 +1940,9 @@ html[data-motyw="dark"], html[data-motyw="dark"] body { background: #121A3A; col
 .vm .kz-rewers .kz-brak, .vm .kz-brak p { color: #adb5cd; }
 .vm .kz-podium { cursor: pointer; }
 .vm .kz-gracz { min-height: 40px; display: flex; align-items: center; gap: 10px; max-width: 100%; text-align: left; }
-.vm .kz-gracz .ell, .vm .podl button .pdn {
-  text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--ln2);
-}
-.vm .kz-gracz:hover .ell, .vm .podl button:hover .pdn { text-decoration-color: currentColor; }
+/* Bez podkreślenia nazwisk (prośba Mateusza: źle wyglądało) — klikalność zdradza kursor i kolor po najechaniu. */
+.vm .kz-gracz .ell, .vm .podl button .pdn { transition: color .15s; }
+.vm .kz-gracz:hover .ell, .vm .podl button:hover .pdn { color: var(--ink); }
 .vm .podl button { display: flex; flex-direction: column; align-items: center; gap: 2px; overflow-wrap: anywhere; }
 .vm .kz-akcje { display: flex; flex-wrap: wrap; gap: 10px; }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
