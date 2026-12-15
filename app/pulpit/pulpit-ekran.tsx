@@ -4,7 +4,7 @@
  * Pulpit zawodnika — ekran (nowy wygląd)
  *
  * Co to jest: zakładka „Mecze” z prototypu: karta „Najbliższy mecz” (tytuł, data, odliczanie, hala
- * z linkiem do map, składka, liczba miejsc i kalendarz) z możliwością zapisu z boiska
+ * z linkiem do map, składka, liczba miejsc i kalendarz) z zapisem z boiska i skrótem do drużyn
  * oraz „Terminarz” z zakładkami Kolejne / Rozegrane / Odwołane i wyborem okresu.
  * Eksportuje: PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty?, nieobecnosci?, glosyMvp? }).
  * Używany przez: app/pulpit/page.tsx (dane pierwszego widoku liczy serwer).
@@ -193,6 +193,7 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
     <>
       {najblizszy ? (
         <KartaNajblizszego
+          onDruzyny={() => otworz(najblizszy.id)}
           m={najblizszy} teraz={teraz} dzis={DZIS} trwa={trwa === najblizszy.id} ok={zapisano?.id === najblizszy.id ? zapisano : null} onPrzelacz={() => void przelacz(najblizszy)}
         />
       ) : <BrakNajblizszego />}
@@ -325,7 +326,7 @@ function koniecMeczuMs(m: MeczPulpitu) {
   return new Date(m.poczatekIso).getTime() + dl * 60_000
 }
 
-function KartaNajblizszego({ m, teraz, dzis, trwa, ok, onPrzelacz }: { m: MeczPulpitu; teraz: number; dzis: string; trwa: boolean; ok: { rezerwa: boolean } | null; onPrzelacz: () => void }) {
+function KartaNajblizszego({ m, teraz, dzis, trwa, ok, onPrzelacz, onDruzyny }: { onDruzyny: () => void; m: MeczPulpitu; teraz: number; dzis: string; trwa: boolean; ok: { rezerwa: boolean } | null; onPrzelacz: () => void }) {
   const licznik = useRef<HTMLElement>(null)
   const poprzedni = useRef(m)
   useLayoutEffect(() => {
@@ -368,6 +369,11 @@ function KartaNajblizszego({ m, teraz, dzis, trwa, ok, onPrzelacz }: { m: MeczPu
                 : "Wypisy ze składu zamknięte. Zapis i wypis z rezerwy do rozpoczęcia meczu."}
             </p>
           ) : null}
+          {m.sklad.some((o) => o.druzyna) && (
+            <button type="button" className="lk tk-info" onClick={onDruzyny} aria-haspopup="dialog">
+              <Users className="i" aria-hidden="true" />Zobacz drużyny
+            </button>
+          )}
           <div className="tkcd" role="timer" aria-live="off">
             <span>Do meczu</span>
             {dni > 0 && <span><span className="num">{dni}</span> {dni === 1 ? "dzień" : "dni"}</span>}

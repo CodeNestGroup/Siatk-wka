@@ -3,10 +3,10 @@
  *
  * Co to jest: zapytania SQL ekranu „Mecze” admina (/admin/mecze): lista meczów ze składami,
  * zawodnicy i hale do wyboru, szablony z ostatnich meczów, a także zapisy: nowe mecze (kreator),
- * zmiany meczu, rozliczenie, odwołanie i usuwanie.
+ * zmiany meczu, losowanie drużyn, rozliczenie, odwołanie i usuwanie.
  * Eksportuje: typy DaneMeczowAdmina/MeczAdmina/OsobaMeczu/ZawodnikKreatora/SzablonMeczu/ZmianyMeczu/
  * NowyMecz, pobierzDaneMeczowAdmina(), dodajMecze, zapiszZmianyMeczu, rozliczMecz, odwolajMecze, usunMecze,
- * zmienNazweHali.
+ * zmienNazweHali, zapiszDruzyny.
  * Używany przez: app/admin/mecze/page.tsx, app/api/admin/mecze/**.
  * Uwagi:
  * - Wywołujący musi sprawdzić, że zalogowany jest adminem (guard w page.tsx, wspolne.ts w API).
@@ -36,6 +36,7 @@
  */
 import type postgres from "postgres"
 import { after } from "next/server"
+import { losujZoltych, zaDuzoPrzypiec, type Druzyna, type WyborDruzyny } from "@/lib/druzyny"
 import { sql } from "@/lib/db"
 import { BladZapisu, czyUuid, kwotaZwrotuDepozytu, pobierzDepozytPrzyAwansie } from "@/lib/mecze"
 import { czyJestNieobecnosc } from "@/lib/zgloszenia"
@@ -45,7 +46,7 @@ export const DOMYSLNA_HALA = "Hala Sportowa ESCO Jaworze"
 export const DOMYSLNY_POWOD = "Mecz został odwołany."
 
 export type StatusMeczu = "up" | "due" | "done" | "cancel"
-export type OsobaMeczu = { id: string; nazwa: string; zaplacone: boolean; zDepozytu: boolean }
+export type OsobaMeczu = { id: string; nazwa: string; zaplacone: boolean; zDepozytu: boolean; druzyna: Druzyna | null; przypiety: boolean }
 export type MeczAdmina = {
   id: string
   data: string // RRRR-MM-DD
@@ -86,8 +87,8 @@ export async function pobierzDaneMeczowAdmina(): Promise<DaneMeczowAdmina> {
       from matches m left join matches_status s on s.id = m.status_id
       where m.date >= (now() at time zone 'Europe/Warsaw')::date - 366
       order by m.date, m.time_start nulls last`
-  const zapisy = await sql<{ match_id: string; player_id: string; nazwa: string | null; zaplacone: boolean; z_depozytu: boolean }[]>`
-      select r.match_id, r.player_id, p.full_name as nazwa, coalesce(r.is_paid, false) as zaplacone, coalesce(r.paid_from_credit, false) as z_depozytu
+  const zapisy = await sql<{ match_id: string; player_id: string; nazwa: string | null; zaplacone: boolean; z_depozytu: boolean; team: Druzyna | null; team_pinned: boolean }[]>`
+      select r.match_id, r.player_id, r.team, r.team_pinned, p.full_name as nazwa, coalesce(r.is_paid, false) as zaplacone, coalesce(r.paid_from_credit, false) as z_depozytu
       from match_registrations r join players p on p.id = r.player_id
       join matches m on m.id = r.match_id
       where m.date >= (now() at time zone 'Europe/Warsaw')::date - 366
@@ -122,7 +123,7 @@ export async function pobierzDaneMeczowAdmina(): Promise<DaneMeczowAdmina> {
   const wgMeczu = new Map<string, OsobaMeczu[]>()
   for (const z of zapisy) {
     const lista = wgMeczu.get(z.match_id) ?? []
-    if (!lista.some((x) => x.id === z.player_id)) lista.push({ id: z.player_id, nazwa: z.nazwa?.trim() || "Zawodnik", zaplacone: z.zaplacone, zDepozytu: z.z_depozytu })
+    if (!lista.some((x) => x.id === z.player_id)) lista.push({ id: z.player_id, nazwa: z.nazwa?.trim() || "Zawodnik", zaplacone: z.zaplacone, zDepozytu: z.z_depozytu, druzyna: z.team, przypiety: z.team_pinned })
     wgMeczu.set(z.match_id, lista)
   }
   let k = 0
@@ -304,9 +305,14 @@ export async function zapiszZmianyMeczu(id: string, z: ZmianyMeczu, idAdmina: st
         where match_id = ${id} and not coalesce(paid_from_credit, false)`
     }
 
+    const po = await zapisy(tx, id)
+    // Po zmniejszeniu limitu stara drużyna nie może wrócić przy ponownym awansie.
+    const skladPrzed = ids.slice(0, m.pojemnosc)
+    const spadli = po.ids.slice(z.pojemnosc).filter((pid) => skladPrzed.includes(pid))
+    if (spadli.length) await wyczyscDruzyny(tx, id, spadli)
+
     // Mniejszy limit: kto spadł na rezerwę z miejscem opłaconym depozytem, dostaje zwrot (po bloku płatności,
     // żeby ten nie oznaczył go jako opłaconego gotówką).
-    const po = await zapisy(tx, id)
     const naRezerwie = po.ids.slice(z.pojemnosc).filter((pid) => po.wiersze.some((w) => w.player_id === pid && w.z_depozytu))
     if (naRezerwie.length) {
       await zwrocDepozyty(tx, m, "Zwrot depozytu — przesunięto na rezerwę, mecz", idAdmina, naRezerwie)
@@ -315,7 +321,7 @@ export async function zapiszZmianyMeczu(id: string, z: ZmianyMeczu, idAdmina: st
     // Odwrotnie: kto awansował z rezerwy (usunięcia, większy limit), płaci depozytem, jeśli go ma.
     // Po rozpoczęciu nie — wtedy płatności ustawia admin przełącznikami powyżej.
     if (!m.rozpoczety) {
-      await pobierzDepozytPrzyAwansie(tx, { id, skladka: z.skladka, dataTxt: dataPl(z.data) }, ids.slice(0, m.pojemnosc), po.ids.slice(0, z.pojemnosc), idAdmina)
+      await pobierzDepozytPrzyAwansie(tx, { id, skladka: z.skladka, dataTxt: dataPl(z.data) }, skladPrzed, po.ids.slice(0, z.pojemnosc), idAdmina)
     }
     return { istotne, wszyscy: zostaja.concat(nowi), nowi, usunieci, data: z.data }
   })
@@ -326,6 +332,40 @@ export async function zapiszZmianyMeczu(id: string, z: ZmianyMeczu, idAdmina: st
     wyslij({ title: "Dodano Cię do meczu " + krotkaData(push.data), body: "Admin dopisał Cię do meczu. Sprawdź, czy jesteś w składzie, czy na rezerwie.", url: "/pulpit", onlyPlayerIds: push.nowi })
     wyslij({ title: "Wypisano Cię z meczu " + krotkaData(push.data), body: "Admin zmienił skład meczu.", url: "/pulpit", onlyPlayerIds: push.usunieci })
   }
+}
+
+async function wyczyscDruzyny(tx: Tx, id: string, osoby: string[]) {
+  await tx`update match_registrations set team = null, team_pinned = false
+    where match_id = ${id} and player_id = any(${osoby}::uuid[])`
+}
+
+/** Serwer losuje pod blokadą zapisów, więc wynik zawsze dotyczy składu widzianego przez admina. */
+export async function zapiszDruzyny(id: string, body: Record<string, unknown>) {
+  const { akcja, sklad } = body
+  if ((akcja !== "losuj" && akcja !== "wyczysc") || !Array.isArray(sklad) ||
+      !sklad.every((o): o is WyborDruzyny => typeof o?.id === "string" &&
+        (o.przypiecie === null || o.przypiecie === 1 || o.przypiecie === 2))) {
+    throw new BladZapisu(400, "Nieprawidłowe dane drużyn.")
+  }
+  await sql.begin(async (tx) => {
+    const m = await meczZBlokada(tx, id)
+    if (m.odwolany || m.rozliczony) throw new BladZapisu(409, "Nie można zmieniać drużyn po odwołaniu lub rozliczeniu meczu.")
+    const { ids } = await zapisy(tx, id)
+    const aktualny = ids.slice(0, m.pojemnosc)
+    if (sklad.length !== aktualny.length || sklad.some((o, i) => o.id !== aktualny[i])) {
+      throw new BladZapisu(409, "Skład się zmienił. Odśwież stronę i sprawdź przypięcia.")
+    }
+    if (akcja === "wyczysc") return wyczyscDruzyny(tx, id, aktualny)
+    if (sklad.length < 2) throw new BladZapisu(400, "Do losowania potrzeba co najmniej dwóch osób.")
+    if (zaDuzoPrzypiec(sklad)) throw new BladZapisu(400, "Zbyt wiele osób przypięto do jednej drużyny.")
+    const zolci = losujZoltych(sklad)
+    const przypieci = sklad.filter((o) => o.przypiecie !== null).map((o) => o.id)
+    await tx`
+      update match_registrations
+      set team = case when player_id = any(${zolci}::uuid[]) then 1 else 2 end,
+          team_pinned = (player_id = any(${przypieci}::uuid[]))
+      where match_id = ${id} and player_id = any(${aktualny}::uuid[])`
+  })
 }
 
 /** Rozliczenie: blokuje mecz i księguje gotówkę zebraną za ten mecz jako przychód. */

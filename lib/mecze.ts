@@ -1,8 +1,8 @@
 /**
  * Mecze i zapisy — logika serwerowa nowej wersji appki
  *
- * Co to jest: zapytania SQL do pulpitu (lista meczów ze składami) oraz zapis i wypis zawodnika
- * w transakcji. Jedyne miejsce, które w nowej wersji zmienia `match_registrations`.
+ * Co to jest: zapytania SQL do pulpitu (lista meczów ze składami i drużynami) oraz zapis i wypis zawodnika
+ * w transakcji.
  * Eksportuje: typy MeczPulpitu/ZawodnikWSkladzie, pobierzMeczePulpitu(idGracza),
  * zapiszNaMecz(idMeczu, idGracza), wypiszZMeczu(idMeczu, idGracza), zglosNieobecnosc(idMeczu, idGracza),
  * cofnijNieobecnosc(idMeczu, idGracza), kwotaZwrotuDepozytu(tx, idMeczu, idGracza, skladka),
@@ -28,12 +28,13 @@
  *   Bez tabeli w bazie `nieobecny` jest zawsze false, a zgłoszenie kończy się błędem 503.
  */
 import type postgres from "postgres"
+import type { Druzyna } from "@/lib/druzyny"
 import { sql } from "@/lib/db"
 import { GODZ_WYPISU } from "@/lib/wypisy"
 import { czyJestNieobecnosc, czyJestZgloszenie } from "@/lib/zgloszenia"
 
 // wyslane: zawodnik zgłosił wpłatę („Oznacz jako wysłane”), admin jeszcze nie potwierdził (lib/finanse.ts).
-export type ZawodnikWSkladzie = { id: string; nazwa: string; zaplacone: boolean; wyslane: boolean; ja: boolean }
+export type ZawodnikWSkladzie = { id: string; nazwa: string; zaplacone: boolean; wyslane: boolean; ja: boolean; druzyna: Druzyna | null }
 
 export type MeczPulpitu = {
   id: string
@@ -121,8 +122,8 @@ export async function pobierzMeczePulpitu(idGracza: string): Promise<MeczPulpitu
 
   // Kolumna zgłoszenia wpłaty dochodzi migracją (supabase/zgloszenie-wplaty-migration.sql) — bez niej „false”.
   const kolWyslane = (await czyJestZgloszenie()) ? sql`r.payment_reported_at is not null` : sql`false`
-  const zapisy = await sql<{ match_id: string; player_id: string; nazwa: string | null; zaplacone: boolean; wyslane: boolean }[]>`
-    select r.match_id, r.player_id, p.full_name as nazwa, coalesce(r.is_paid, false) as zaplacone, ${kolWyslane} as wyslane
+  const zapisy = await sql<{ match_id: string; player_id: string; nazwa: string | null; zaplacone: boolean; wyslane: boolean; team: Druzyna | null }[]>`
+    select r.match_id, r.player_id, r.team, p.full_name as nazwa, coalesce(r.is_paid, false) as zaplacone, ${kolWyslane} as wyslane
     from match_registrations r
     join players p on p.id = r.player_id
     where r.match_id = any(${mecze.map((m) => m.id)}::uuid[])
@@ -136,7 +137,7 @@ export async function pobierzMeczePulpitu(idGracza: string): Promise<MeczPulpitu
   for (const z of zapisy) {
     const lista = wgMeczu.get(z.match_id) ?? []
     // Drugi zapis tej samej osoby (stary kod potrafił je wstawić) pomijamy, żeby nie zajmował miejsca.
-    if (!lista.some((x) => x.id === z.player_id)) lista.push({ id: z.player_id, nazwa: z.nazwa?.trim() || "Zawodnik", zaplacone: z.zaplacone, wyslane: z.wyslane && !z.zaplacone, ja: z.player_id === idGracza })
+    if (!lista.some((x) => x.id === z.player_id)) lista.push({ id: z.player_id, nazwa: z.nazwa?.trim() || "Zawodnik", zaplacone: z.zaplacone, wyslane: z.wyslane && !z.zaplacone, ja: z.player_id === idGracza, druzyna: z.team })
     wgMeczu.set(z.match_id, lista)
   }
 
