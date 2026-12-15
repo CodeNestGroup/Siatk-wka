@@ -1611,6 +1611,25 @@
 /* Okno nieobecności: input[type=date] ma dużą szerokość własną i na 375 px wypychał pole „Do” poza okno. */
 .vm .absd{grid-template-columns:repeat(2,minmax(0,1fr))}
 .vm .absd .in{min-width:0;width:100%}
+/* iPhone: Safari ignoruje width pola daty z natywnym wyglądem — pola „Od”/„Do” wystawały poza okno
+   (test na telefonie 15.12). Bez natywnego wyglądu pole słucha szerokości; tekst daty do lewej jak w .in. */
+.vm .absd .in{-webkit-appearance:none;appearance:none;display:block;min-height:48px}
+.vm .absd .in::-webkit-date-and-time-value{text-align:left}
+/* Okna (Okno z ui.tsx) w appce na ekranie głównym zaczynały się pod paskiem statusu: tytuł i X
+   rozmywał systemowy efekt krawędzi, a X był trudny do trafienia. Dół wchodził pod pasek gestów. */
+.vm .ov{padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom))}
+.vm .dlg{max-height:calc(100dvh - max(16px,env(safe-area-inset-top)) - max(16px,env(safe-area-inset-bottom)))}
+@media (max-width:900px){
+  .vm .ov{padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom))}
+  .vm .dlg{max-height:calc(100dvh - max(12px,env(safe-area-inset-top)) - max(12px,env(safe-area-inset-bottom)))}
+}
+/* Na telefonie trzy karty podsumowania jedna pod drugą zajmowały pół ekranu i spychały listę meczów:
+   okres na całą szerokość, liczby meczów obok siebie. */
+@media (max-width:640px){
+  .vm .abss{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .vm .abss>div:first-child{grid-column:1/-1}
+  .vm .abss dd{font-size:18px}
+}
 /* Obsłużone mecze były przygaszane przezroczystością — tekst spadał poniżej WCAG AA (ok. 3:1). */
 .vm .absm:disabled{opacity:1}
 .vm .absm.kp .absmt{opacity:1}
