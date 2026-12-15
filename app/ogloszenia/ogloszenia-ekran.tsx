@@ -16,6 +16,8 @@
  * - Wybrane ogłoszenie jest w adresie jako ?o=<id>, żeby dało się podać link do ogłoszenia.
  * - Daty formatujemy w strefie Europe/Warsaw, żeby serwer i przeglądarka pokazały to samo.
  * - Na wąskim ekranie (jedna kolumna) lista nie jest przyklejona i po wyborze przewijamy do szczegółów.
+ * - Kropka w kolorze kategorii (lista, filtr, szczegóły); ogłoszenie o odwołanym spotkaniu ma czerwony
+ *   podpis „Spotkanie odwołane: pn 14.12” (meczOdwolany).
  * - Ankiet z prototypu nie ma — baza nie ma na nie tabel (dojdą z panelem admina).
  * - Pod własnym komentarzem są ikonki (bez napisów) „Edytuj” (pole w miejscu treści, Enter zapisuje, Esc anuluje) i „Usuń”
  *   (z potwierdzeniem w tym samym wierszu) → /api/ogloszenia/[id]/komentarze/[kid], który zwraca świeżą listę.
@@ -23,17 +25,19 @@
  */
 import { useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
-import { ChevronRight, Pencil, Pin, Send, Trash2 } from "lucide-react"
+import { CalendarX, ChevronRight, Pencil, Pin, Send, Trash2 } from "lucide-react"
 import type { Komentarz, KodKategorii, Ogloszenia, Ogloszenie } from "@/lib/ogloszenia"
 import type { MeczPulpitu } from "@/lib/mecze"
 import { useMeczeZWypisami } from "@/components/vm/use-mecze-z-wypisami"
 import { Awatar, PrzyciskGlowny, TrescZapisano, useToast } from "@/components/vm/ui"
-import { stanZapisu, MONG, WD, fmtD, godziny, zl } from "@/components/vm/mecz-format"
+import { stanZapisu, MONG, WD, WDS, fmtD, godziny, zl } from "@/components/vm/mecz-format"
 
 const KOLOR: Record<KodKategorii, string> = { imp: "#EF4444", gen: "var(--ink)", cancel: "#8F99C6", inv: "#F59E0B" }
 const ETYKIETA_FILTRA: Partial<Record<KodKategorii, string>> = { imp: "Ważne", cancel: "Odwołane", inv: "Zaproszenia" }
 const NA_KARTCE: Record<KodKategorii, string> = { imp: "WAŻNE", gen: "OGÓLNE", cancel: "ODWOŁANE", inv: "ZAPROSZENIE" }
 const odm = (n: number, a: string, b: string, c: string) => (n === 1 ? a : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? b : c)
+// Kropka w kolorze kategorii przy każdym ogłoszeniu i w filtrze (prośba Mateusza: jak w panelu admina).
+const Kropka = ({ kod }: { kod: KodKategorii }) => <span className="ofld" style={{ background: KOLOR[kod] }} aria-hidden="true" />
 const lKom = (n: number) => n + " " + odm(n, "komentarz", "komentarze", "komentarzy")
 
 // ── Daty w strefie Europe/Warsaw ──
@@ -287,6 +291,13 @@ export function OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera, a
     }
   }
 
+  // Ogłoszenie o odwołanym spotkaniu ma być widać od razu: podpis z datą meczu na liście i w szczegółach.
+  // Bierzemy powiązany mecz (odwolany) albo — gdy go nie ma w danych — samą kategorię „Odwołanie”.
+  function meczOdwolany(a: Ogloszenie) {
+    const m = a.idMeczu ? mecze.find((x) => x.id === a.idMeczu) : undefined
+    if (m?.odwolany) return `Spotkanie odwołane: ${WDS[new Date(m.data + "T12:00:00").getDay()]} ${fmtD(m.data)}`
+    return a.kategoria.kod === "cancel" && !m ? "Spotkanie odwołane" : null
+  }
   const mecz = pokazane?.idMeczu ? mecze.find((m) => m.id === pokazane.idMeczu) : undefined
   const zapisy = otwartyDoZapisu(mecz) ? mecz : null
   const przyciskZapisu = zapisy ? stanZapisu(zapisy) : null
@@ -307,6 +318,7 @@ export function OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera, a
             aria-label={`Kategoria: ${biezaca.l}. ${filtrOtwarty ? "Zwiń" : "Rozwiń"} listę kategorii`}
             onClick={() => setFiltrOtwarty((v) => !v)}
           >
+            {biezaca.kod ? <Kropka kod={biezaca.kod} /> : null}
             {biezaca.l}
             <span className="scn">{ile(biezaca.id)}</span>
             <ChevronRight className="i i18 oflc" aria-hidden="true" />
@@ -314,6 +326,7 @@ export function OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera, a
           <div className="ofo" id="ofo" role="group" aria-label="Kategorie ogłoszeń" aria-hidden={!filtrOtwarty}>
             {OPCJE.filter((o) => o.id !== biezaca.id).map((o, i) => (
               <button key={o.id} type="button" className="ofi" style={{ ["--i" as string]: i }} tabIndex={filtrOtwarty ? 0 : -1} onClick={() => wybierzKategorie(o.id)}>
+                {o.kod ? <Kropka kod={o.kod} /> : null}
                 {o.l}
                 <span className="scn">{ile(o.id)}</span>
               </button>
@@ -327,15 +340,18 @@ export function OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera, a
           {lista.map((a) => {
             const n = a.komentarze.length
             const wl = a.id === pokazane?.id
+            const odw = meczOdwolany(a)
             return (
               <div key={a.id} role="listitem">
                 <button type="button" className={`orow ${wl ? "on" : ""}`} aria-current={wl ? "true" : undefined} onClick={() => wybierz(a)}>
                   <span className="orh">
+                    <Kropka kod={a.kategoria.kod} />
                     <span>{a.kategoria.nazwa}</span>
                     {a.przypiete ? <Pin className="i orp" role="img" aria-label="Przypięte" /> : null}
                     {czyNowe(a) ? <span className="onew">Nowe</span> : null}
                   </span>
                   <span className="ort">{a.tytul}</span>
+                  {odw ? <span className="oodw"><CalendarX className="i" aria-hidden="true" />{odw}</span> : null}
                   <span className="orm">{a.autor} · {kiedyOgl(a.kiedy, rokTeraz)} · {n ? lKom(n) : "bez komentarzy"}</span>
                 </button>
               </div>
@@ -350,8 +366,10 @@ export function OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera, a
               <div className="ordl">
                 <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
                   <span className="lbl" style={{ display: "inline-flex", alignItems: "center", gap: 7 }}>
+                    <Kropka kod={pokazane.kategoria.kod} />
                     {pokazane.kategoria.nazwa}
                   </span>
+                  {meczOdwolany(pokazane) ? <span className="oodw"><CalendarX className="i" aria-hidden="true" />{meczOdwolany(pokazane)}</span> : null}
                   {pokazane.przypiete ? <span className="chip">Przypięte</span> : null}
                 </div>
                 <h3 id="ordh" className="ordh">{pokazane.tytul}</h3>

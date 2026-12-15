@@ -1617,6 +1617,9 @@
 @media (min-width:1181px){.vm .wg.w4{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media (max-width:760px){.vm .tdo{padding:16px;margin-bottom:16px}.vm .tdoi{gap:10px}}
 .vm .zhint{grid-column:1/-1;margin:0 0 4px;font-size:13px;line-height:1.45;max-width:72ch}
+/* Ogłoszenia zawodnika: podpis „Spotkanie odwołane: pn 14.12” — ma rzucać się w oczy na liście i w szczegółach. */
+.vm .oodw{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;height:26px;padding:0 10px;border-radius:999px;background:color-mix(in srgb,var(--bad) 12%,var(--sf));color:var(--bad);font-size:13px;font-weight:600}
+.vm .oodw .i{width:15px;height:15px}
 @media (prefers-reduced-motion:reduce){
   .vm .glog-scena{animation:none;transform:scale(1.03)}
   .vm .glog-snop{animation:none;opacity:.55}
