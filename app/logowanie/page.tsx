@@ -3,7 +3,7 @@
 /**
  * Logowanie (/logowanie) — nowy wygląd
  *
- * Co to jest: ekran logowania z prototypu („Witaj ponownie.” na tle animowanego zdjęcia hali + hasło obok, components/vm/tlo-logowania.tsx).
+ * Co to jest: ekran logowania z prototypu („Witaj ponownie.” na tle hali 3D lub zdjęcia + hasło obok, components/vm/tlo-logowania.tsx).
  * Robi: wysyła e-mail i hasło do POST /api/auth/logowanie; serwer ustawia ciasteczko sesji
  * httpOnly, a strona przechodzi pod adres z ?dalej=… (domyślnie /pulpit — zakładka „Mecze”).
  * Zalogowanego od razu przekierowuje dalej.
@@ -142,7 +142,7 @@ export default function LogowaniePage() {
   return (
     <RamaGoscia bezPaskow>
       <div className={`glog${wchodzi ? " glog-wyjscie" : ""}`} inert={!!wchodzi}>
-      <TloLogowania />
+      <TloLogowania wychodzi={!!wchodzi} />
       <main className="gmain">
         <section className="card gkarta" aria-labelledby="logowanie-tytul">
           <span className="glogo"><EscoLogo /></span>
