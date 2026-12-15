@@ -1829,6 +1829,10 @@ html[data-motyw="dark"], html[data-motyw="dark"] body { background: #121A3A; col
   border: 1px solid var(--ln); border-radius: 12px; overflow: hidden;
   font-size: 14px; line-height: 1.4; overflow-wrap: anywhere;
 }
+/* Oba nagłówki mają tę samą wysokość, nawet gdy dłuższa nazwa zajmie dwa wiersze. */
+@supports (grid-template-rows: subgrid) {
+  .vm .druzyna { display: grid; grid-row: span 2; grid-template-rows: subgrid; row-gap: 0; }
+}
 .vm .druzyna h4 {
   margin: 0; padding: 10px; display: flex; align-items: center; justify-content: space-between;
   gap: 6px; background: var(--barwa); color: var(--napis); font-weight: 600;
@@ -1838,6 +1842,28 @@ html[data-motyw="dark"], html[data-motyw="dark"] body { background: #121A3A; col
 .vm .druzyna-ja { background: var(--sk); color: var(--ink); font-weight: 700; border-radius: 7px; }
 .vm .druzyna[data-druzyna="0"] { grid-column: 1 / -1; --barwa: var(--sf2); --napis: var(--tx); }
 .vm .druzyna[data-druzyna="0"] ul { display: flex; flex-wrap: wrap; gap: 4px; }
+
+/* Przypięcia do losowania w szczegółach meczu admina. */
+.vm .losowanie { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding-top: 20px; border-top: 1px solid var(--ln); }
+.vm .losowanie > .lk { justify-self: start; min-height: 36px; }
+.vm .losowanie > p, .vm #przypiecia p { margin: 0; font-size: 14px; }
+.vm .losowanie [role="alert"] { border-left: 3px solid var(--wait); padding-left: 10px; }
+.vm .wybor-druzyn {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 8px; margin-top: 12px;
+}
+.vm .wybor-druzyn button {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 46px;
+  padding: 6px 8px 6px 12px; border: 1px solid var(--ln2); border-radius: 10px;
+  text-align: left; font-size: 14px; overflow-wrap: anywhere;
+}
+.vm .wybor-druzyn button:hover { background: var(--sf2); border-color: var(--tx3); }
+.vm .wybor-druzyn button:disabled { cursor: wait; }
+.vm .przypiecie {
+  flex: none; display: inline-flex; gap: 4px; align-items: center; padding: 5px 8px; border-radius: 7px;
+  background: var(--barwa, var(--sk)); color: var(--napis, var(--tx2)); font-size: 13px; font-weight: 600;
+}
+.vm .losowanie-akcje { display: flex; gap: 10px; flex-wrap: wrap; }
 
 @media (prefers-reduced-motion: reduce) {
   .vm *, .vm *::before, .vm *::after { animation: none !important; transition: none !important; }
