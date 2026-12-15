@@ -13,6 +13,7 @@
  * - Szukanie jak w prototypie: każde wpisane słowo musi zaczynać któreś słowo opcji (bez ogonków).
  * - Hala to tekst `location`; „Dodaj halę” skleja nazwę i adres jako „Nazwa, adres”, a lista
  *   rozdziela je z powrotem na pierwszym przecinku (bez tabeli hal w bazie — decyzja Mateusza).
+ * - Nowa osoba nie ma potwierdzonej gotówki. Dopiero kliknięcie dodaje ją do listy wpłat.
  * - Przełącznik płatności jest tylko po rozpoczęciu meczu i tylko w składzie; opłaconych z depozytu
  *   nie da się przełączyć (serwer i tak ich nie zmienia).
  */
@@ -175,11 +176,11 @@ export function PoleLiczby({ wartosc, onZmiana, min, max, etykieta }: { wartosc:
 // ───────── Pola meczu + skład (podgląd albo edycja) ─────────
 
 export function FormularzMeczu({
-  pola, osoby, niezaplacone, edycja, po, zawodnicy, hale, pre, onPola, onOsoby, onPlatnosc,
+  pola, osoby, gotowka, edycja, po, zawodnicy, hale, pre, onPola, onOsoby, onPlatnosc,
 }: {
   pola: PolaMeczu
   osoby: OsobaFormularza[]
-  niezaplacone: string[]
+  gotowka: string[]
   edycja: boolean
   po: boolean // mecz już się zaczął — w składzie widać płatności
   zawodnicy: ZawodnikKreatora[]
@@ -192,7 +193,7 @@ export function FormularzMeczu({
   const capN = parseInt(pola.pojemnosc, 10) || 0
   const sklad = osoby.slice(0, capN), rezerwa = osoby.slice(capN)
   const ids = osoby.map((o) => o.id)
-  const zaplacone = (o: OsobaFormularza) => !!o.zDepozytu || !niezaplacone.includes(o.id)
+  const zaplacone = (o: OsobaFormularza) => !!o.zDepozytu || gotowka.includes(o.id)
   const paidN = sklad.filter(zaplacone).length
   const [hala, adres] = rozbijHale(pola.hala)
   const listaHal = hale.includes(pola.hala) || !pola.hala ? hale : [pola.hala, ...hale]
@@ -208,7 +209,7 @@ export function FormularzMeczu({
         <span className="trn"><b>{o.nazwa}</b></span>
         {po && !res ? (
           edycja && !o.zDepozytu
-            ? <button type="button" className={`chip pay ${zap ? "ok" : "no"}`} aria-pressed={zap} onClick={() => onPlatnosc?.(o.id)}>{zap ? "Zapłacone" : "Niezapłacone"}</button>
+            ? <button type="button" className={`chip pay ${zap ? "ok" : "no"}`} aria-pressed={zap} aria-label={`Wpłata gotówką — ${o.nazwa}`} onClick={() => onPlatnosc?.(o.id)}>{zap ? "Zapłacone" : "Niezapłacone"}</button>
             : <span className={`chip pay ro ${zap ? "ok" : "no"}`} title={o.zDepozytu ? "Opłacone z depozytu" : undefined}>{zap ? "Zapłacone" : "Niezapłacone"}</span>
         ) : null}
         {edycja ? (

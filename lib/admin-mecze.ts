@@ -18,6 +18,8 @@
  *   (created_at + k ms) — w jednej transakcji now() jest stałe i kolejność by się rozsypała.
  * - Blokujemy depozyty dopisywanych i awansujących razem, żeby dwa mecze nie wydały
  *   tych samych środków ani nie blokowały zawodników w odwrotnej kolejności.
+ * - Po rozpoczęciu tylko jawne potwierdzenie gotówki zastępuje pobranie depozytu przy dopisaniu.
+ *   Brak decyzji nie potwierdza składki ani nie cofa wcześniejszych wpłat.
  * - Depozyt jak w lib/mecze.ts: miejsce w składzie z wystarczającym depozytem od razu go zużywa,
  *   wypisanie / odwołanie / usunięcie meczu oddaje to, co za mecz zeszło z depozytu (suma z ledgera,
  *   kwotaZwrotuDepozytu — nie bieżąca składka, bo admin mógł ją zmienić). Zmniejszenie limitu miejsc
@@ -162,7 +164,9 @@ export async function pobierzDaneMeczowAdmina(): Promise<DaneMeczowAdmina> {
 // ───────── Walidacja ─────────
 
 export type PolaMeczuSerwer = { tytul: string; data: string; start: string; koniec: string; hala: string; skladka: number; pojemnosc: number }
-export type ZmianyMeczu = PolaMeczuSerwer & { odciskZapisow: string; osoby: string[]; niezaplacone: string[] }
+export type ZmianyMeczu = PolaMeczuSerwer & {
+  odciskZapisow: string; osoby: string[]; potwierdzonaGotowka: string[]; cofnietaGotowka: string[]
+}
 export type NowyMecz = Omit<PolaMeczuSerwer, "data"> & { daty: string[]; osoby: string[] }
 
 const DATA = /^\d{4}-\d{2}-\d{2}$/
@@ -184,7 +188,11 @@ function sprawdzPola(b: Record<string, unknown>): Omit<PolaMeczuSerwer, "data"> 
 export function sprawdzZmiany(b: Record<string, unknown>): ZmianyMeczu {
   const data = tekst(b.data, 10)
   if (!DATA.test(data)) throw new BladZapisu(400, "Podaj datę meczu.")
-  return { ...sprawdzPola(b), data, odciskZapisow: typeof b.odciskZapisow === "string" ? b.odciskZapisow : "", osoby: listaId(b.osoby), niezaplacone: listaId(b.niezaplacone) }
+  return {
+    ...sprawdzPola(b), data, osoby: listaId(b.osoby),
+    odciskZapisow: typeof b.odciskZapisow === "string" ? b.odciskZapisow : "",
+    potwierdzonaGotowka: listaId(b.potwierdzonaGotowka), cofnietaGotowka: listaId(b.cofnietaGotowka),
+  }
 }
 
 export function sprawdzNowy(b: Record<string, unknown>): NowyMecz {
@@ -218,16 +226,16 @@ async function zapisy(tx: Tx, id: string) {
   return { wiersze: w, ids }
 }
 
-/** Dopisuje zawodnika na koniec listy meczu; w składzie z wystarczającym depozytem zużywa depozyt. */
-async function dopisz(tx: Tx, m: { id: string; data: string; skladka: number }, idGracza: string, wSkladzie: boolean, kolejnosc: number, idAdmina: string) {
+/** Dopisuje zawodnika na koniec listy meczu; w składzie pobiera dostępny depozyt, jeśli nie przyjęto gotówki. */
+async function dopisz(tx: Tx, m: { id: string; data: string; skladka: number }, idGracza: string, wSkladzie: boolean, kolejnosc: number, idAdmina: string, gotowka = false) {
   let zDep = false
-  if (wSkladzie && m.skladka > 0) {
+  if (wSkladzie && !gotowka && m.skladka > 0) {
     const [s] = await tx<{ balance: number }[]>`select coalesce(balance, 0)::float8 as balance from player_balances where id = ${idGracza}`
     zDep = (s?.balance ?? 0) >= m.skladka
   }
   await tx`
     insert into match_registrations (match_id, player_id, is_paid, paid_from_credit, created_at)
-    values (${m.id}, ${idGracza}, ${zDep}, ${zDep},
+    values (${m.id}, ${idGracza}, ${zDep || (wSkladzie && gotowka)}, ${zDep},
       greatest(now(), coalesce((select max(created_at) from match_registrations where match_id = ${m.id}), now())) + ${kolejnosc + 1} * interval '1 millisecond')`
   if (zDep) {
     await tx`
@@ -321,17 +329,22 @@ export async function zapiszZmianyMeczu(id: string, z: ZmianyMeczu, idAdmina: st
       await zwrocDepozyty(tx, m, "Zwrot depozytu — wypisano z meczu", idAdmina, usunieci)
       await tx`delete from match_registrations where match_id = ${id} and player_id = any(${usunieci}::uuid[])`
     }
-    for (let k = 0; k < nowi.length; k++) await dopisz(tx, { id, data: z.data, skladka: z.skladka }, nowi[k], zostaja.length + k < z.pojemnosc, k, idAdmina)
-
-    // Płatności tylko po rozpoczęciu (wtedy formularz pokazuje przełączniki); opłaconych z depozytu nie ruszamy.
-    if (m.rozpoczety) {
-      await tx`
-        update match_registrations set is_paid = not (player_id = any(${z.niezaplacone}::uuid[]))
-        where match_id = ${id} and not coalesce(paid_from_credit, false)`
+    for (let k = 0; k < nowi.length; k++) {
+      const gotowka = m.rozpoczety && z.potwierdzonaGotowka.includes(nowi[k])
+      await dopisz(tx, { id, data: z.data, skladka: z.skladka }, nowi[k], zostaja.length + k < z.pojemnosc, k, idAdmina, gotowka)
     }
 
-    // Mniejszy limit: kto spadł na rezerwę z miejscem opłaconym depozytem, dostaje zwrot (po bloku płatności,
-    // żeby ten nie oznaczył go jako opłaconego gotówką).
+    // Nowi mają już płatność z dopisz. U pozostałych zmieniamy wyłącznie wskazane wpłaty w składzie.
+    if (m.rozpoczety) {
+      const zmienione = zostaja.slice(0, z.pojemnosc).filter((pid) => z.potwierdzonaGotowka.includes(pid) || z.cofnietaGotowka.includes(pid))
+      if (zmienione.length) {
+        await tx`
+          update match_registrations set is_paid = (player_id = any(${z.potwierdzonaGotowka}::uuid[]))
+          where match_id = ${id} and player_id = any(${zmienione}::uuid[]) and not coalesce(paid_from_credit, false)`
+      }
+    }
+
+    // Mniejszy limit: kto spadł na rezerwę z miejscem opłaconym depozytem, dostaje zwrot.
     const po = await zapisy(tx, id)
     const naRezerwie = po.ids.slice(z.pojemnosc).filter((pid) => po.wiersze.some((w) => w.player_id === pid && w.z_depozytu))
     if (naRezerwie.length) {
