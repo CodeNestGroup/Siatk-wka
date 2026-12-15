@@ -5,13 +5,13 @@
  *
  * Co to jest: po lewej lista meczów (filtr statusu, szukanie, „Zaznacz kilka” z odwołaniem /
  * usunięciem), po prawej szczegóły wybranego meczu z edycją pól, składu i płatności oraz
- * rozliczeniem, albo kreator nowego meczu (kreator-meczu.tsx) — 1:1 z prototypu Claude Design
+ * rozliczeniem i losowaniem drużyn, albo kreator nowego meczu (kreator-meczu.tsx) — 1:1 z prototypu Claude Design
  * (Admin.dc.html, zakładka „Mecze”).
  * Eksportuje: MeczeAdminaEkran. Props: `poczatkowe` (DaneMeczowAdmina z lib/admin-mecze.ts),
  * `mecz` (id do otwarcia), `edycja` (od razu w edycji), `filtr` (z adresu strony).
  * Używany przez: app/admin/mecze/page.tsx.
  * Uwagi:
- * - Każda zmiana idzie przez okno potwierdzenia (jak w prototypie): zapis pokazuje listę zmian
+ * - Zmiany w formularzu idą przez okno potwierdzenia (jak w prototypie): zapis pokazuje listę zmian
  *   i kto dostanie powiadomienie; odrzucenie niezapisanych zmian też pyta.
  * - Po zapisie API odsyła świeże dane, a router.refresh() odświeża licznik „Do rozliczenia”
  *   przy zakładce w AppShell.
@@ -19,6 +19,7 @@
  *   zmiany przed odrzuceniem szkicu i ponownym wczytaniem meczu.
  * - Wysyłamy tylko zmienione decyzje o gotówce, bo samo dopisanie osoby nie oznacza wpłaty.
  * - Na telefonie (jedna kolumna) wybór meczu przewija do jego szczegółów.
+ * - Losowanie i przypięcia dotyczą zapisanego składu, więc są dostępne poza edycją.
  * - Pod składem: kto zgłosił nieobecność (MeczAdmina.nieobecni) — tylko do wglądu, zgłasza zawodnik.
  */
 import { useMemo, useRef, useState } from "react"
@@ -27,6 +28,7 @@ import { ChevronRight, Pencil, Plus, Search, Trash2 } from "lucide-react"
 import { PrzyciskGlowny, useToast } from "@/components/vm/ui"
 import { MON, WD, WDS, fmtD, krotkieMiejsce, zl } from "@/components/vm/mecz-format"
 import type { DaneMeczowAdmina, MeczAdmina, StatusMeczu } from "@/lib/admin-mecze"
+import { LosowanieDruzyn } from "./losowanie-druzyn"
 import { KreatorMeczu, nowyKreator, type StanKreatora } from "./kreator-meczu"
 import { FormularzMeczu, OknoPotwierdzenia, mdl, norm, plural, polaPoprawne, type PolaMeczu, type Potwierdzenie } from "./formularz-meczu"
 
@@ -385,6 +387,14 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
                 })}
                 onPlatnosc={(id) => zmienSzkic({ gotowka: cur.gotowka.includes(id) ? cur.gotowka.filter((x) => x !== id) : cur.gotowka.concat([id]) })}
               />
+              {!medit && (
+                <LosowanieDruzyn key={m0.id} mecz={m0} zajety={zajety}
+                  onZapisz={(akcja, sklad, poZapisie) => wyslij(`/api/admin/mecze/${m0.id}/druzyny`, "POST", { akcja, sklad }, () => {
+                    poZapisie()
+                    pokaz("ok", akcja === "losuj" ? "Zapisano drużyny. Podział jest widoczny dla zawodników." : "Wyczyszczono drużyny i przypięcia.")
+                  })}
+                />
+              )}
               {m0.nieobecni.length ? (
                 <div className="absn">
                   <span className="lbl">Zgłoszona nieobecność · {m0.nieobecni.length}</span>

@@ -5,7 +5,7 @@
  *
  * Co to jest: zakładka „Zawodnicy” z prototypu (Main.dc.html, widok „zaw”): duża karta zalogowanego
  * zawodnika (statystyki, ostatnie 10 meczów, koszulka z inicjałami) i siatka pozostałych; klik
- * w kartę otwiera okno ze szczegółami zawodnika.
+ * w zawodnika otwiera jego dwustronną kartę.
  * Eksportuje: ZawodnicyEkran({ dane }).
  * Używany przez: app/zawodnicy/page.tsx.
  * Uwagi:
@@ -14,17 +14,18 @@
  * - „Edytuj profil” prowadzi do /ustawienia.
  */
 import Link from "next/link"
-import { useEffect, useRef, useState } from "react"
-import { ChevronRight, Pencil, Star, X } from "lucide-react"
+import { useState } from "react"
+import { ChevronRight, IdCard, Pencil, Star } from "lucide-react"
 import type { ListaZawodnikow, Zawodnik } from "@/lib/zawodnicy"
-import { Awatar, useBlokadaPrzewijania } from "@/components/vm/ui"
+import { KartaZawodnika, przygotujKarte } from "@/components/vm/karta-zawodnika"
+import { Awatar } from "@/components/vm/ui"
 
 const odm = (n: number, a: string, b: string, c: string) => (n === 1 ? a : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? b : c)
 const inicjaly = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((s) => s[0]).join("").toUpperCase()
 const proc = (z: Zawodnik, rozegrane: number) => (rozegrane ? Math.round((z.mecze / rozegrane) * 100) + "%" : "—")
 const tag = (z: Zawodnik) => (z.pozycja != null ? "#" + z.pozycja : "")
 
-function Szczegoly({ z, rozegrane, ja, idTytulu, tytulJakoH2 }: { z: Zawodnik; rozegrane: number; ja: boolean; idTytulu: string; tytulJakoH2?: boolean }) {
+function Szczegoly({ z, rozegrane, ja, idTytulu }: { z: Zawodnik; rozegrane: number; ja: boolean; idTytulu: string }) {
   const staty = [
     { l: "Mecze", v: String(z.mecze) },
     { l: "Frekwencja", v: proc(z, rozegrane) },
@@ -32,14 +33,13 @@ function Szczegoly({ z, rozegrane, ja, idTytulu, tytulJakoH2 }: { z: Zawodnik; r
     ...(ja && z.oplacone != null ? [{ l: "Opłacone", v: `${z.oplacone}/${z.mecze}` }] : []),
   ]
   const obecnych = z.ostatnie.filter(Boolean).length
-  const Tytul = tytulJakoH2 ? "h2" : "h3"
   return (
     <>
-      <div style={{ display: "flex", alignItems: "center", gap: 16, minWidth: 0, paddingRight: tytulJakoH2 ? 44 : 0 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 16, minWidth: 0 }}>
         <Awatar nazwa={z.nazwa} rozmiar="lg" />
         <div style={{ minWidth: 0 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-            <Tytul id={idTytulu} style={{ margin: 0, font: "500 24px/1.2 'Instrument Sans',system-ui,sans-serif", letterSpacing: "-.01em" }}>{z.nazwa}</Tytul>
+            <h3 id={idTytulu} style={{ margin: 0, font: "500 24px/1.2 'Instrument Sans',system-ui,sans-serif", letterSpacing: "-.01em" }}>{z.nazwa}</h3>
             <span className="tg2">{tag(z)}</span>
           </div>
           <div className="mut3" style={{ fontSize: 14 }}>{z.pozycja != null ? `Stały skład, pozycja #${z.pozycja}` : "Zawodnik spoza stałego składu"}</div>
@@ -87,16 +87,10 @@ export function ZawodnicyEkran({ dane }: { dane: ListaZawodnikow }) {
   const { zawodnicy, rozegrane, ja } = dane
   const duzy = zawodnicy.find((z) => z.id === ja) ?? zawodnicy[0] ?? null
   const reszta = zawodnicy.filter((z) => z !== duzy)
-  const [otwarty, setOtwarty] = useState<Zawodnik | null>(null)
-  const zamknij = useRef<HTMLButtonElement>(null)
-  useBlokadaPrzewijania(!!otwarty)
-
-  useEffect(() => {
-    if (!otwarty) return
-    const poprzedni = document.activeElement as HTMLElement | null
-    const t = setTimeout(() => zamknij.current?.focus({ preventScroll: true }), 40)
-    return () => { clearTimeout(t); poprzedni?.focus?.({ preventScroll: true }) }
-  }, [otwarty])
+  const [karta, setKarta] = useState<ReturnType<typeof przygotujKarte> | null>(null)
+  function otworz(z: Zawodnik) {
+    setKarta(przygotujKarte(z, rozegrane, dane.sezon, dane.sezon != null))
+  }
 
   return (
     <>
@@ -106,9 +100,12 @@ export function ZawodnicyEkran({ dane }: { dane: ListaZawodnikow }) {
         <section className="card" aria-labelledby="zbn" style={{ marginBottom: 16, padding: 28, display: "flex", flexWrap: "wrap", gap: "24px 40px" }}>
           <div style={{ flex: "999 1 420px", minWidth: 0, display: "flex", flexDirection: "column", gap: 20 }}>
             <Szczegoly z={duzy} rozegrane={rozegrane} ja={duzy.id === ja} idTytulu="zbn" />
-            {duzy.id === ja ? (
-              <div><Link href="/ustawienia" className="b2"><Pencil className="i" aria-hidden="true" />Edytuj profil</Link></div>
-            ) : null}
+            <div className="kz-akcje">
+              <button type="button" className="b1 bez" onClick={() => otworz(duzy)}>
+                <IdCard className="i i20" aria-hidden="true" />{duzy.id === ja ? "Moja karta" : "Karta zawodnika"}
+              </button>
+              {duzy.id === ja && <Link href="/ustawienia" className="b2"><Pencil className="i" aria-hidden="true" />Edytuj profil</Link>}
+            </div>
           </div>
           <Koszulka z={duzy} ja={duzy.id === ja} />
         </section>
@@ -118,7 +115,7 @@ export function ZawodnicyEkran({ dane }: { dane: ListaZawodnikow }) {
         <div role="list" className="zgrid">
           {reszta.map((z) => (
             <div key={z.id} role="listitem" className="card zc">
-              <button type="button" className="zcb" onClick={() => setOtwarty(z)} aria-label={`Szczegóły zawodnika: ${z.nazwa}`}>
+              <button type="button" className="zcb" onClick={() => otworz(z)} aria-label={`Karta zawodnika — ${z.nazwa}`}>
                 <Awatar nazwa={z.nazwa} />
                 <span style={{ flex: 1, minWidth: 0 }}>
                   <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
@@ -149,22 +146,7 @@ export function ZawodnicyEkran({ dane }: { dane: ListaZawodnikow }) {
         </div>
       ) : null}
 
-      {otwarty ? (
-        <div className="ov" role="dialog" aria-modal="true" aria-labelledby="zpn" onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setOtwarty(null) } }}>
-          <button type="button" className="ovb" aria-label="Zamknij okno zawodnika" tabIndex={-1} onClick={() => setOtwarty(null)} />
-          <div className="dlg zpd">
-            <button ref={zamknij} type="button" className="xb xbc xbm" onClick={() => setOtwarty(null)} aria-label="Zamknij okno (Esc)" title="Zamknij (Esc)">
-              <X className="i i24" aria-hidden="true" />
-            </button>
-            <div className="zpw">
-              <div style={{ flex: "999 1 340px", minWidth: 0, display: "flex", flexDirection: "column", gap: 20 }}>
-                <Szczegoly z={otwarty} rozegrane={rozegrane} ja={otwarty.id === ja} idTytulu="zpn" tytulJakoH2 />
-              </div>
-              <Koszulka z={otwarty} ja={otwarty.id === ja} />
-            </div>
-          </div>
-        </div>
-      ) : null}
+      {karta && <KartaZawodnika karta={karta} zamknij={() => setKarta(null)} />}
     </>
   )
 }
