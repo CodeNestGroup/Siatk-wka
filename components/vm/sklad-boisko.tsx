@@ -6,7 +6,10 @@
  * Eksportuje: SkladBoisko (bilet w app/pulpit/pulpit-ekran.tsx) i ListaSkladu
  * (również w components/vm/szczegoly-meczu.tsx, tam z płatnościami i MVP).
  * Numery oznaczają kolejność zapisów z lib/mecze.ts. Podział na drużyny nie jest znany.
- * Przy 12 miejscach pokazujemy boisko i rząd rezerwowych, przy innej pojemności zwykłą listę.
+ * Boisko i rząd rezerwowych przy każdej pojemności: miejsca rozkładamy po równo na obie połowy
+ * i ich dwa rzędy (rzedyBoiska), więc przy 12 wychodzi dawne 3+3 | 3+3, a przy 3 miejscach są 3 koszulki.
+ * Wcześniej boisko było tylko przy 12 miejscach, a inne mecze dostawały zwykłą listę (prośba Mateusza: zawsze boisko).
+ * Zwykła lista zostaje dla meczu odwołanego.
  */
 import { memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { CircleCheck, CircleX, Plus, X } from "lucide-react"
@@ -15,7 +18,11 @@ import { Koszulka, WzorKoszulki } from "./koszulka"
 import { zl } from "./mecz-format"
 import { inicjaly } from "./use-sesja"
 
-const POJEMNOSC_BOISKA = 12
+/** Liczba miejsc w 4 rzędach boiska (od góry): połowy po równo, w połowie rząd przy siatce dostaje nadmiar. */
+function rzedyBoiska(pojemnosc: number) {
+  const gora = Math.ceil(pojemnosc / 2), dol = pojemnosc - gora
+  return [Math.floor(gora / 2), Math.ceil(gora / 2), Math.ceil(dol / 2), Math.floor(dol / 2)]
+}
 const odmiana = (n: number, a: string, b: string, c: string) => (n === 1 ? a : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? b : c)
 
 // Pełna nazwa to jedno pole „Imię i nazwisko”. Zachowujemy także nazwiska złożone
@@ -52,7 +59,7 @@ export function SkladBoisko({ mecz, trwa, onZapis }: Props) {
   const podpisy = useMemo(() => podpisyMeczu([...mecz.sklad, ...mecz.rezerwa]), [mecz.sklad, mecz.rezerwa])
   return (
     <figure className="bo-sklad" aria-label="Skład najbliższego meczu">
-      {mecz.pojemnosc === POJEMNOSC_BOISKA && !mecz.odwolany ? (
+      {mecz.pojemnosc > 0 && !mecz.odwolany ? (
         <Boisko key={mecz.id} mecz={mecz} podpisy={podpisy} trwa={trwa} onZapis={onZapis} />
       ) : (
         <>
@@ -64,9 +71,9 @@ export function SkladBoisko({ mecz, trwa, onZapis }: Props) {
   )
 }
 
-function miejsceNaBilecie(sklad: ZawodnikWSkladzie[], rezerwa: ZawodnikWSkladzie[], i: number) {
-  if (i < POJEMNOSC_BOISKA) return { zawodnik: sklad[i], numer: i + 1 }
-  const r = i - POJEMNOSC_BOISKA
+function miejsceNaBilecie(sklad: ZawodnikWSkladzie[], rezerwa: ZawodnikWSkladzie[], pojemnosc: number, i: number) {
+  if (i < pojemnosc) return { zawodnik: sklad[i], numer: i + 1 }
+  const r = i - pojemnosc
   return { zawodnik: rezerwa[r], numer: `R${r + 1}` }
 }
 
@@ -80,7 +87,7 @@ function Boisko({ mecz, podpisy, trwa, onZapis }: Props & { podpisy: Podpisy }) 
   return (
     <>
       <Parkiet
-        sklad={mecz.sklad} rezerwa={mecz.rezerwa} podpisy={podpisy}
+        sklad={mecz.sklad} rezerwa={mecz.rezerwa} pojemnosc={mecz.pojemnosc} podpisy={podpisy}
         wzor={wzor} moznaZapisac={moznaZapisac} onPokaz={setWybrane}
       />
       {wybrane !== null && (
@@ -196,18 +203,18 @@ function useRuchSkladu(sklad: ZawodnikWSkladzie[], rezerwa: ZawodnikWSkladzie[])
 }
 
 // Odliczanie zmienia się co sekundę. Rysujemy scenę tylko przy zmianie składu lub dostępności zapisu.
-type ParkietProps = Pick<MeczPulpitu, "sklad" | "rezerwa"> & {
+type ParkietProps = Pick<MeczPulpitu, "sklad" | "rezerwa" | "pojemnosc"> & {
   podpisy: Podpisy
   wzor: string
   moznaZapisac: boolean
   onPokaz: (i: number) => void
 }
 
-const Parkiet = memo(function Parkiet({ sklad, rezerwa, podpisy, wzor, moznaZapisac, onPokaz }: ParkietProps) {
+const Parkiet = memo(function Parkiet({ sklad, rezerwa, pojemnosc, podpisy, wzor, moznaZapisac, onPokaz }: ParkietProps) {
   const scena = useRuchSkladu(sklad, rezerwa)
 
   function miejsce(i: number) {
-    const { zawodnik: z, numer } = miejsceNaBilecie(sklad, rezerwa, i)
+    const { zawodnik: z, numer } = miejsceNaBilecie(sklad, rezerwa, pojemnosc, i)
     const naLawce = typeof numer === "string"
     const opis = z ? (z.ja ? "Ty, " : "") + z.nazwa : moznaZapisac ? "Wolne. Otwórz zapis na mecz" : "Wolne"
     return (
@@ -236,17 +243,21 @@ const Parkiet = memo(function Parkiet({ sklad, rezerwa, podpisy, wzor, moznaZapi
   return (
     <div className="bo-zespol" ref={scena}>
       <WzorKoszulki id={wzor} />
-      <div className="bo-scena" role="group" aria-label={`Zajęte miejsca: ${sklad.length} z 12. Numery według kolejności zapisów.`}>
-        {[0, 3, 6, 9].map((poczatek) => (
-          <div className="bo-rzad" key={poczatek}>
-            {[poczatek, poczatek + 1, poczatek + 2].map(miejsce)}
-          </div>
-        ))}
+      <div className="bo-scena" role="group" aria-label={`Zajęte miejsca: ${sklad.length} z ${pojemnosc}. Numery według kolejności zapisów.`}>
+        {rzedyBoiska(pojemnosc).map((ile, r, rzedy) => {
+          const poczatek = rzedy.slice(0, r).reduce((a, b) => a + b, 0)
+          // Pusty rząd też renderujemy — pozycje rzędów w CSS idą po :nth-child.
+          return (
+            <div className="bo-rzad" key={r} style={ile !== 3 ? { gridTemplateColumns: `repeat(${Math.max(ile, 1)},minmax(0,1fr))` } : undefined}>
+              {Array.from({ length: ile }, (_, k) => miejsce(poczatek + k))}
+            </div>
+          )
+        })}
         <div className="bo-parkiet" aria-hidden="true" />
       </div>
       {rezerwa.length > 0 && (
         <ol className="bo-lawka" aria-label={`Rezerwowi: ${rezerwa.length}`}>
-          {rezerwa.map((z, i) => <li key={z.id}>{miejsce(POJEMNOSC_BOISKA + i)}</li>)}
+          {rezerwa.map((z, i) => <li key={z.id}>{miejsce(pojemnosc + i)}</li>)}
         </ol>
       )}
     </div>
@@ -263,7 +274,7 @@ type OknoMiejscaProps = {
 
 function OknoMiejsca({ mecz, wzor, wybrane, onZapis, onZamknij }: OknoMiejscaProps) {
   const okno = useRef<HTMLDialogElement>(null)
-  const { zawodnik, numer } = miejsceNaBilecie(mecz.sklad, mecz.rezerwa, wybrane)
+  const { zawodnik, numer } = miejsceNaBilecie(mecz.sklad, mecz.rezerwa, mecz.pojemnosc, wybrane)
   const rezerwa = typeof numer === "string"
 
   useEffect(() => { okno.current?.showModal() }, [])
