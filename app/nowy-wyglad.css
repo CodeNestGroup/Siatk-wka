@@ -1185,7 +1185,9 @@
 .vm .sq:focus-within{outline:2px solid var(--ink);outline-offset:1px}
 .vm .sq input{flex:1;min-width:0;height:100%;border:0;background:none;outline:none;color:var(--tx);font:400 15px Inter,system-ui,sans-serif}
 .vm .sq.sm{height:40px}
-.vm .fv{display:flex;flex-direction:column;justify-content:center;min-height:44px;padding:8px 12px;border-radius:8px;background:var(--sf2);border:1px solid var(--ln);font-size:16px;font-weight:400;line-height:1.35;color:var(--tx);min-width:0}
+/* Podgląd (bez „Edytuj”) to zwykły tekst, nie szare pola — wyglądały jak formularz, admin klikał w nie i nic się nie działo. */
+.vm .fv{display:flex;flex-direction:column;justify-content:center;min-height:0;padding:2px 0;font-size:16px;font-weight:500;line-height:1.35;color:var(--tx);min-width:0}
+.vm .fl:has(>.fv)>span:first-child{font-size:13px;font-weight:400;color:var(--tx3)}
 .vm .fv.mut3{color:var(--tx3)}
 .vm .fvt{display:flex;align-items:center;gap:8px;min-width:0;overflow-wrap:anywhere}
 .vm .fvs{font-size:13px;color:var(--tx3)}
@@ -1376,7 +1378,7 @@
 
 /* ───── Panel admina: Ogłoszenia ───── */
 .vm .bd-pin{background:var(--sk);color:var(--tx2);font-weight:500}
-.vm .fvb{display:block;padding:12px 14px;line-height:1.6}
+.vm .fvb{display:block;padding:2px 0;font-weight:400;line-height:1.6}
 .vm .fvb p{margin:0}
 .vm .fvb p+p{margin-top:10px}
 .vm .in.ta{height:auto;min-height:176px;padding:12px;line-height:1.55;resize:vertical}
@@ -1611,6 +1613,7 @@
 .vm .tdo0 .i{color:var(--ok)}
 @media (min-width:1181px){.vm .wg.w4{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media (max-width:760px){.vm .tdo{padding:16px;margin-bottom:16px}.vm .tdoi{gap:10px}}
+.vm .zhint{grid-column:1/-1;margin:0 0 4px;font-size:13px;line-height:1.45;max-width:72ch}
 @media (prefers-reduced-motion:reduce){
   .vm .glog-scena{animation:none;transform:scale(1.03)}
   .vm .glog-snop{animation:none;opacity:.55}
