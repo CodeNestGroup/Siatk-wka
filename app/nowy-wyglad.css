@@ -1595,6 +1595,22 @@
 .vm .mgh.due{color:var(--bad)}
 .vm .mgo{margin:0 10px 6px;font-size:13px;color:var(--tx3);line-height:1.35}
 .vm .mgm{margin:6px 0 2px;padding:0 10px;font-size:12px;font-weight:500;color:var(--tx3)}
+/* Pulpit admina: kolejka „Do zrobienia” nad najbliższym meczem i 4 widżety w rzędzie. */
+.vm .tdo{padding:18px 24px;margin-bottom:24px}
+.vm .tdoh{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.vm .tdoh .h3{margin:0}
+.vm .tdol{list-style:none;margin:0;padding:0}
+.vm .tdoi{display:flex;align-items:center;gap:16px;padding:12px 0 12px 14px;border-top:1px solid var(--ln);position:relative}
+.vm .tdoi::before{content:"";position:absolute;left:0;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:var(--ink)}
+.vm .tdoi.pil::before{background:var(--bad)}
+.vm .tdot{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;line-height:1.35}
+.vm .tdot b{font-weight:500;font-size:15px}
+.vm .tdot small{font-size:13px;color:var(--tx3)}
+.vm .tdoi .b2{flex:none;text-decoration:none}
+.vm .tdo0{display:flex;align-items:center;gap:8px;margin:0;font-size:15px;color:var(--tx2)}
+.vm .tdo0 .i{color:var(--ok)}
+@media (min-width:1181px){.vm .wg.w4{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (max-width:760px){.vm .tdo{padding:16px;margin-bottom:16px}.vm .tdoi{gap:10px}}
 @media (prefers-reduced-motion:reduce){
   .vm .glog-scena{animation:none;transform:scale(1.03)}
   .vm .glog-snop{animation:none;opacity:.55}

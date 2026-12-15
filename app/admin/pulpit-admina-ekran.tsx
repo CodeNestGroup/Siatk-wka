@@ -1,13 +1,15 @@
 /**
  * PulpitAdminaEkran — treść pulpitu admina (/admin)
  *
- * Co to jest: najbliższy mecz ze składem i rezerwą oraz sześć widżetów (konta do akceptacji,
- * najnowsze ogłoszenie, do rozliczenia, zapisy na kolejne mecze, stan kasy, sezon) — 1:1
- * z prototypu Claude Design (Admin.dc.html, zakładka „Pulpit”).
+ * Co to jest: na górze kolejka „Do zrobienia” (mecze do rozliczenia, konta do akceptacji, zaległe
+ * składki — każda pozycja z przyciskiem), niżej najbliższy mecz ze składem i rezerwą oraz cztery
+ * widżety (najnowsze ogłoszenie, zapisy na kolejne mecze, stan kasy, sezon).
  * Eksportuje: PulpitAdminaEkran. Props: `dane` (PulpitAdmina z lib/admin.ts).
  * Używany przez: app/admin/page.tsx.
  * Uwagi:
  * - Bez stanu i efektów — komponent serwerowy, cała treść liczy się na serwerze.
+ * - Kolejka zastąpiła kafle „Konta do akceptacji” i „Do rozliczenia” (przegląd UX 2026-12-15: admin
+ *   ma od razu widzieć, co zrobić i gdzie kliknąć; puste kafle „Nikt nie czeka” tylko zajmowały miejsce).
  * - Widżet staje się linkiem („Przejdź do…”) dopiero, gdy jego ekran admina istnieje;
  *   do tego czasu jest samą kartą z informacją (decyzja: brakujące sekcje ukryte).
  *   „Do rozliczenia” i „Zapisy…” prowadzą na /admin/mecze (rozliczenie jest na ekranie Meczów),
@@ -15,7 +17,7 @@
  * - Daty z bazy (ISO) pokazujemy w strefie Europe/Warsaw, niezależnie od strefy serwera.
  */
 import Link from "next/link"
-import { ArrowRight } from "lucide-react"
+import { ArrowRight, CircleCheck } from "lucide-react"
 import { Awatar } from "@/components/vm/ui"
 import { MONG, WD, WDS, dzienTyg, fmtD, krotkieMiejsce, zl } from "@/components/vm/mecz-format"
 import type { PulpitAdmina } from "@/lib/admin"
@@ -35,15 +37,29 @@ const kiedy = (iso: string) => {
   return `${p.day}.${p.month}, ${p.hour}:${p.minute}`
 }
 
+type Zadanie = { k: string; t: string; d: string; href: string; przycisk: string; pilne?: boolean }
+const MAX_MECZOW = 3
+
 type Widzet = { k: string; n: number; t: string; linie: { a: string; b: string }[]; href?: string; dalej?: string }
 
 export function PulpitAdminaEkran({ dane }: { dane: PulpitAdmina }) {
-  const { nadchodzace, doRozliczenia, oczekujacy, ogloszenie, kasa, sezon } = dane
+  const { nadchodzace, doRozliczenia, zalegleSkladki, oczekujacy, ogloszenie, kasa, sezon } = dane
   const nx = nadchodzace[0]
   const pend = oczekujacy.length, due = doRozliczenia.length
+  const rok = (iso: string) => (iso.slice(0, 4) !== String(new Date().getFullYear()) ? "." + iso.slice(0, 4) : "")
+
+  const zadania: Zadanie[] = [
+    ...doRozliczenia.slice(0, MAX_MECZOW).map((m) => ({
+      k: "m" + m.id, t: "Rozlicz mecz " + WDS[dzienTyg(m.data)] + " " + fmtD(m.data) + rok(m.data),
+      d: m.zalegle ? "Nie zapłaciło: " + m.zalegle : "Wszyscy zapłacili",
+      href: `/admin/mecze?mecz=${m.id}&filtr=due`, przycisk: "Rozlicz", pilne: true,
+    })),
+    ...(due > MAX_MECZOW ? [{ k: "mx", t: "Kolejne mecze do rozliczenia: " + (due - MAX_MECZOW), d: "Pełna lista w Meczach, w sekcji „Do rozliczenia”.", href: "/admin/mecze?filtr=due", przycisk: "Pokaż" }] : []),
+    ...(pend ? [{ k: "p", t: "Zaakceptuj " + plural(pend, "nowe konto", "nowe konta", "nowych kont") + ": " + pend, d: oczekujacy.slice(0, 3).map((o) => o.nazwa).join(", ") + (pend > 3 ? "…" : ""), href: "/admin/zawodnicy?widok=pend", przycisk: "Sprawdź" }] : []),
+    ...(zalegleSkladki ? [{ k: "z", t: "Zaległe składki: " + zalegleSkladki, d: "Potwierdź wpłaty albo wyślij przypomnienie", href: "/admin/finanse", przycisk: "Finanse" }] : []),
+  ]
 
   const widzety: Widzet[] = [
-    { k: "Konta do akceptacji", n: pend, t: pend ? pend + " " + plural(pend, "osoba czeka", "osoby czekają", "osób czeka") : "Nikt nie czeka", linie: oczekujacy.slice(0, 3).map((o) => ({ a: o.nazwa, b: kiedy(o.od) })), href: pend ? "/admin/zawodnicy?widok=pend" : "/admin/zawodnicy", dalej: pend ? "Przejdź do akceptacji" : "Zobacz zawodników" },
     {
       k: "Najnowsze ogłoszenie", n: 0, t: ogloszenie ? ogloszenie.tytul : "Brak ogłoszeń",
       linie: ogloszenie
@@ -51,7 +67,6 @@ export function PulpitAdminaEkran({ dane }: { dane: PulpitAdmina }) {
         : [],
       href: ogloszenie ? "/admin/ogloszenia?og=" + ogloszenie.id : "/admin/ogloszenia", dalej: ogloszenie ? "Otwórz ogłoszenie" : "Przejdź do ogłoszeń",
     },
-    { k: "Do rozliczenia", n: due, t: due ? due + " " + plural(due, "mecz czeka", "mecze czekają", "meczów czeka") + " na rozliczenie" : "Wszystko rozliczone", linie: doRozliczenia.slice(0, 3).map((m) => ({ a: "Mecz " + fmtD(m.data), b: m.zalegle + " " + plural(m.zalegle, "zaległa składka", "zaległe składki", "zaległych składek") })), href: "/admin/mecze?filtr=due", dalej: "Przejdź do meczów" },
     { k: "Zapisy na kolejne mecze", n: 0, t: nadchodzace.length + " " + plural(nadchodzace.length, "mecz w planie", "mecze w planie", "meczów w planie"), linie: nadchodzace.slice(0, 3).map((m) => ({ a: WDS[dzienTyg(m.data)] + " " + fmtD(m.data) + (m.tytul ? ", " + m.tytul : ""), b: m.sklad.length + "/" + m.pojemnosc + (m.rezerwa.length ? " + " + m.rezerwa.length : "") })), href: "/admin/mecze?filtr=up", dalej: "Przejdź do meczów" },
     { k: "Stan kasy", n: 0, t: kwota(kasa.saldo), linie: [{ a: "Wpływy w " + MIESIAC_MIEJSCOWNIK[kasa.miesiac], b: kwota(kasa.wplywy) }, { a: "Wydatki w " + MIESIAC_MIEJSCOWNIK[kasa.miesiac], b: kwota(-kasa.wydatki) }], href: "/admin/finanse", dalej: "Przejdź do finansów" },
     { k: "Sezon", n: 0, t: sezon ? sezon.nazwa : "Brak aktywnego sezonu", linie: sezon ? [{ a: "Rozegrane mecze", b: String(sezon.rozegrane) }].concat(sezon.od ? [{ a: "Trwa od", b: dfull(sezon.od) }] : []) : [], href: "/admin/sezon", dalej: "Przejdź do sezonu" },
@@ -60,6 +75,19 @@ export function PulpitAdminaEkran({ dane }: { dane: PulpitAdmina }) {
   return (
     <>
       <h1 className="sr">Panel admina: Pulpit</h1>
+      <section className="card tdo" aria-labelledby="tdoh">
+        <div className="tdoh"><h2 id="tdoh" className="h3">Do zrobienia</h2>{zadania.length ? <span className="cnt">{due + (pend ? 1 : 0) + (zalegleSkladki ? 1 : 0)}</span> : null}</div>
+        {zadania.length ? (
+          <ul className="tdol">
+            {zadania.map((z) => (
+              <li key={z.k} className={`tdoi ${z.pilne ? "pil" : ""}`}>
+                <span className="tdot"><b>{z.t}</b><small>{z.d}</small></span>
+                <Link className="b2 sm" href={z.href}>{z.przycisk}<ArrowRight className="i" aria-hidden="true" /></Link>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="tdo0"><CircleCheck className="i" aria-hidden="true" />Wszystko załatwione — nic nie czeka na Twoją decyzję.</p>}
+      </section>
       {nx ? (
         <section className="hc" aria-labelledby="puh">
           <div className="hcl">
@@ -101,7 +129,7 @@ export function PulpitAdminaEkran({ dane }: { dane: PulpitAdmina }) {
         </section>
       )}
 
-      <div className="wg">
+      <div className="wg w4">
         {widzety.map((w) => {
           const tresc = (
             <>
