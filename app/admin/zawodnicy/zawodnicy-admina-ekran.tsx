@@ -197,6 +197,8 @@ export function ZawodnicyAdminaEkran({ poczatkowe, widok: widokStart, zawodnik =
 
         {widok === "on" ? (
           <div className="azg">
+            {/* Bez tego „Stały skład / Rezerwa” wyglądały jak zapisy na mecz (przegląd UX 2026-12-15). */}
+            <p className="mut3 zhint">Stały skład i Rezerwa to szablon nowego meczu: kreator „Nowy mecz” wpisuje te osoby w tej kolejności (najpierw skład, potem rezerwa). To nie są zapisy na konkretny mecz. Kolejkę zmienisz w karcie zawodnika → Edytuj → Kolejka powołań.</p>
             {sekcje.map((g) => (
               <div className={`zsec ${g.cls}`} key={g.cls}>
                 <div className="zsh"><span className={`lbl ${g.lcls}`}>{g.l}</span><span className="mut3 tn">{g.rows.length}</span></div>
