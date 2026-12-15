@@ -28,7 +28,9 @@
  * - Po rozpoczęciu osoba z potwierdzoną gotówką nie wypadnie ze składu, dopóki admin nie cofnie wpłaty.
  *   Dopisanie osoby ze zgłoszoną nieobecnością usuwa to zgłoszenie (formularz o tym uprzedza).
  * - Push wysyłamy przez after() — niedoczekany promise mógł zginąć, gdy Vercel zamrażał funkcję po odpowiedzi.
- * - Rozegranego (nieodwołanego) ani rozliczonego meczu nie da się usunąć. Lista obejmuje rok wstecz
+ * - Rozliczonego meczu nie da się usunąć, rozegranego (nieodwołanego) tylko „bez pieniędzy”: nikt nie zapłacił,
+ *   nic netto nie zeszło z depozytu, nikt nie zgłosił wpłaty i nie ma głosów MVP (meczBezPieniedzy) — np. mecz
+ *   dodany omyłkowo albo testowy (prośba Mateusza). Lista meczów obejmuje rok wstecz
  *   plus starsze mecze z nieopłaconą składką, żeby zaległości nie znikały z Finansów (zakresMeczow).
  * - Awansowani z rezerwy (usunięcia, większy limit) dostają push z lib/mecze.ts powiadomOAwansie — z informacją,
  *   czy awans jest już wiążący (po terminie wypisów liczonym od daty po zapisie formularza).
@@ -52,7 +54,7 @@ import { after } from "next/server"
 import { losujZoltych, zaDuzoPrzypiec, type Druzyna, type WyborDruzyny } from "@/lib/druzyny"
 import { sql } from "@/lib/db"
 import { BladZapisu, czyUuid, kwotaZwrotuDepozytu, pobierzDepozytPrzyAwansie, powiadomOAwansie, terminWypisu, zablokujDepozyty, zablokujMecz, type Awans } from "@/lib/mecze"
-import { czyJestNieobecnosc } from "@/lib/zgloszenia"
+import { czyJestNieobecnosc, czyJestZgloszenie } from "@/lib/zgloszenia"
 import { sendPushToAll } from "@/lib/push-server"
 
 export const DOMYSLNA_HALA = "Hala Sportowa ESCO Jaworze"
@@ -510,16 +512,31 @@ export async function usunMecze(ids: string[], idAdmina: string) {
   await sql.begin(async (tx) => {
     for (const id of [...ids].sort()) {
       const m = await meczZBlokada(tx, id)
-      // Rozegrany albo rozliczony mecz zostaje: usunięcie kasowało zaległości, zostawiało wpływ w kasie
-      // bez meczu i oddawało depozyt osobom, które zagrały. Odwołany po terminie można usunąć —
-      // depozyty oddano przy odwołaniu.
-      if (m.rozliczony || (m.rozpoczety && !m.odwolany)) {
-        throw new BladZapisu(409, `Mecz ${krotkaData(m.data)} już się odbył — rozegranego ani rozliczonego meczu nie można usunąć.`)
+      // Rozliczony mecz zostaje zawsze: wpływ w kasie zostałby bez meczu. Rozegrany — tylko gdy są przy nim
+      // pieniądze lub głosy: usunięcie kasowało zaległości i oddawało depozyt osobom, które zagrały.
+      // Odwołany po terminie można usunąć — depozyty oddano przy odwołaniu.
+      if (m.rozliczony) throw new BladZapisu(409, `Mecz ${krotkaData(m.data)} jest rozliczony — nie można go usunąć.`)
+      if (m.rozpoczety && !m.odwolany && !(await meczBezPieniedzy(tx, id))) {
+        throw new BladZapisu(409, `Mecz ${krotkaData(m.data)} już się odbył i są przy nim wpłaty, depozyt, zgłoszona wpłata albo głosy MVP — nie można go usunąć.`)
       }
       await zwrocDepozyty(tx, m, "Zwrot depozytu — usunięto mecz", idAdmina)
       await tx`delete from matches where id = ${id}`
     }
   })
+}
+
+/** Czy przy meczu nie ma śladu pieniędzy ani głosów — tylko wtedy wolno usunąć rozegrany mecz. */
+async function meczBezPieniedzy(tx: Tx, id: string) {
+  const [w] = await tx<{ wplaty: boolean; depozyt: boolean; glosy: boolean }[]>`
+    select
+      exists(select 1 from match_registrations where match_id = ${id}
+        and (coalesce(is_paid, false) or coalesce(paid_from_credit, false))) as wplaty,
+      exists(select 1 from player_credit_ledger where match_id = ${id} group by player_id having sum(amount) <> 0) as depozyt,
+      to_regclass('public.match_mvp_votes') is not null as glosy`
+  if (w.wplaty || w.depozyt) return false
+  if (w.glosy && (await tx`select 1 from match_mvp_votes where match_id = ${id} limit 1`).count) return false
+  if ((await czyJestZgloszenie()) && (await tx`select 1 from match_registrations where match_id = ${id} and payment_reported_at is not null limit 1`).count) return false
+  return true
 }
 
 /** Zmienia nazwę hali we wszystkich meczach z dokładnie tą nazwą (po trim). Zwraca liczbę zmienionych meczów. */

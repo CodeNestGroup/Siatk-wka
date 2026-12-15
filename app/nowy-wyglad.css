@@ -1230,6 +1230,14 @@
 .vm .mcb{width:18px;height:18px;margin:0 2px 0 12px;accent-color:var(--ink);flex:none}
 .vm .mrw{flex:1;min-width:0;display:flex;align-items:center;gap:14px;padding:10px 12px 10px 10px;border-radius:12px;text-align:left;transition:background-color .15s}
 .vm .mrw:hover{background:var(--sk)}
+.vm .mli{position:relative}
+/* Odwołaj / Usuń po najechaniu na mecz — nakładka na odznakę, żeby wiersz nie skakał. Na dotyku tylko przy wybranym meczu. */
+.vm .mha{position:absolute;right:6px;top:50%;translate:0 -50%;display:flex;gap:2px;padding:2px;border-radius:10px;background:var(--sf);box-shadow:0 1px 4px rgba(0,0,0,.12);opacity:0;pointer-events:none;transition:opacity .15s}
+.vm .mli:hover .mha,.vm .mli:focus-within .mha{opacity:1;pointer-events:auto}
+.vm .mhb{display:grid;place-items:center;width:34px;height:34px;border-radius:8px;color:var(--tx2)}
+.vm .mhb:hover,.vm .mhb:focus-visible{background:var(--sk);color:var(--tx)}
+.vm .mhb.dng:hover,.vm .mhb.dng:focus-visible{color:var(--bad,#D33)}
+@media (hover:none){.vm .mha{display:none}.vm .mli:has(.mrw.on) .mha{display:flex;opacity:1;pointer-events:auto}}
 .vm .mrw.on{background:color-mix(in srgb,var(--ink) 9%,transparent)}
 .vm .mrw.on .mdn .num{color:var(--ink)}
 .vm .mrw.cx .mtt b,.vm .mrw.cx .mdn .num{color:var(--tx3)}
