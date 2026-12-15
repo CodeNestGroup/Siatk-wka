@@ -4,7 +4,7 @@
  * Co to jest: opakowanie tras — sprawdza sesję i uprawnienia admina, czyta JSON, łapie błędy
  * i po udanej akcji odsyła świeże dane ekranu (operacje, zaległości, depozyty).
  * Eksportuje: obsluzAdmina(req, nazwa, akcja).
- * Używany przez: app/api/admin/finanse/route.ts, [id]/route.ts, zaplacone/route.ts.
+ * Używany przez: app/api/admin/finanse/route.ts, [id]/route.ts, zaplacone/route.ts, przypomnij/route.ts.
  * Uwagi: 401 bez sesji, 403 nie-admin, 400 zły JSON, kody BladZapisu, 500 reszta.
  *   Wzorzec jak app/api/admin/zawodnicy/wspolne.ts; DELETE nie ma treści, więc go nie parsujemy.
  */

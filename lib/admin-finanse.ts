@@ -4,7 +4,7 @@
  * Co to jest: zapytania SQL do ekranu Finanse admina: operacje kasowe (tabela `transactions`),
  * mecze do rozliczenia, zaległe składki, depozyty zawodników i lista osób do pola „Kto zbierał/płacił”.
  * Eksportuje: typy KodKategorii/Operacja/DaneFinansowAdmina/PolaOperacji, pobierzDaneFinansowAdmina(),
- * sprawdzOperacje(body), dodajOperacje, zmienOperacje, usunOperacje, oznaczZaplacone.
+ * sprawdzOperacje(body), dodajOperacje, zmienOperacje, usunOperacje, oznaczZaplacone, przypomnijOZaleglych.
  * Używany przez: app/admin/finanse/page.tsx, app/api/admin/finanse/**.
  * Uwagi:
  * - Wywołujący musi wcześniej sprawdzić, że zalogowany jest adminem (guard w page.tsx / wspolne.ts).
@@ -21,11 +21,16 @@
  *   (transactions.collected_by_player_id) i — jako zapas — jego nazwę w collected_by. Wyświetlamy aktualną
  *   nazwę gracza, a gdy id nie ma (stare wpisy, „Przelew na konto”, usunięte konto) — tekst z collected_by.
  *   Nazwę do zapisu bierzemy z bazy po id, nie z body.
+ * - przypomnijOZaleglych: osobny push do każdego dłużnika z jego kwotą i datami (kanał „przypomnienia”).
+ *   Pomija mecze z dziś (mogą jeszcze trwać) i składki, przy których zawodnik zgłosił wpłatę — przypomnienie
+ *   po „Oznacz jako wysłane” tylko by irytowało. Wysyłane po kolei (pooler Supabase, patrz lib/db.ts).
  * - Bez select * z players — kolumna password nie może opuścić bazy. Zapytania po kolei (bez Promise.all).
  */
 import { sql } from "@/lib/db"
 import { BladZapisu, zablokujMecz } from "@/lib/mecze"
 import { pobierzDaneMeczowAdmina } from "@/lib/admin-mecze"
+import { sendPushToAll } from "@/lib/push-server"
+import { czyJestZgloszenie } from "@/lib/zgloszenia"
 
 const KODY = ["mecz", "hala", "sprzet", "sponsor", "depozyt", "inne"] as const
 export type KodKategorii = (typeof KODY)[number]
@@ -153,4 +158,40 @@ export async function oznaczZaplacone(idMeczu: string, idGracza: string, admin: 
     }
     return { nazwa, wplyw }
   })
+}
+
+/** Push z przypomnieniem do każdego zawodnika z zaległą składką. Zwraca, do ilu osób wysłano i do ilu dotarło. */
+export async function przypomnijOZaleglych(): Promise<{ osoby: number; dotarlo: number }> {
+  const { zalegle, dzis } = await pobierzDaneFinansowAdmina()
+  const doPrzypomnienia = zalegle.filter((u) => u.data < dzis)
+  if (!doPrzypomnienia.length) return { osoby: 0, dotarlo: 0 }
+  const zgloszone = new Set<string>()
+  if (await czyJestZgloszenie()) {
+    const wiersze = await sql<{ m: string; p: string }[]>`
+      select match_id::text as m, player_id::text as p from match_registrations
+      where payment_reported_at is not null and match_id = any(${[...new Set(doPrzypomnienia.map((u) => u.idMeczu))]}::uuid[])`
+    for (const w of wiersze) zgloszone.add(w.m + ":" + w.p)
+  }
+  const wgGracza = new Map<string, { kwota: number; daty: string[] }>()
+  for (const u of doPrzypomnienia) {
+    if (zgloszone.has(u.idMeczu + ":" + u.idGracza)) continue
+    const g = wgGracza.get(u.idGracza) ?? { kwota: 0, daty: [] }
+    g.kwota += u.kwota
+    g.daty.push(dataPl(u.data).slice(0, 5))
+    wgGracza.set(u.idGracza, g)
+  }
+  let dotarlo = 0
+  for (const [id, g] of wgGracza) {
+    const zl = g.kwota.toLocaleString("pl-PL", { maximumFractionDigits: 2 }) + " zł"
+    const mecze = g.daty.length === 1 ? `za mecz ${g.daty[0]}` : `za ${g.daty.length} mecze (${g.daty.join(", ")})`
+    const { sent } = await sendPushToAll({
+      title: "Zaległa składka",
+      body: `Masz do zapłaty ${zl} ${mecze}. Szczegóły i dane do wpłaty w Finansach.`,
+      url: "/finanse",
+      onlyPlayerIds: [id],
+      rodzaj: "przypomnienia",
+    })
+    if (sent > 0) dotarlo++
+  }
+  return { osoby: wgGracza.size, dotarlo }
 }

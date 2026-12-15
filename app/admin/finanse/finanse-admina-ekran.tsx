@@ -11,6 +11,7 @@
  * Używany przez: app/admin/finanse/page.tsx.
  * Uwagi:
  * - „Rozlicz” prowadzi do meczu na ekranie Mecze (tam jest rozliczenie), depozyt — do karty zawodnika.
+ * - „Przypomnij” (nagłówek „Do załatwienia”) wysyła dłużnikom push z kwotą — /api/admin/finanse/przypomnij.
  * - „Zapłacone” przy meczu już rozliczonym dopisuje wpływ w kasie (decyzja Mateusza) — mówi o tym okno.
  * - Zamknięcie edytowanej operacji ze zmianami pyta o ich odrzucenie (jak w prototypie; nowej — nie).
  * - Po zapisie API odsyła świeże dane; router.refresh() odświeża liczniki w AppShell.
@@ -38,7 +39,7 @@ const dataPelna = (iso: string) => iso.split("-").reverse().join(".")
 type Typ = "all" | "in" | "out"
 type Formularz = { typ: "in" | "out"; t: string; amt: string; d: string; kat: KodKategorii; kto: string; idKto: string | null }
 type OknoOp = { id: string | null; f: Formularz }
-type Dlg = { k: "opsave" } | { k: "opdel" } | { k: "odiscard" } | { k: "paid"; idMeczu: string; idGracza: string }
+type Dlg = { k: "opsave" } | { k: "opdel" } | { k: "odiscard" } | { k: "paid"; idMeczu: string; idGracza: string } | { k: "remind" }
 
 export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinansowAdmina; ja: { id: string; nazwa: string } }) {
   const router = useRouter()
@@ -69,6 +70,8 @@ export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinanso
     { l: "Do zebrania", v: kw(doZebrania), s: dane.zalegle.length + " " + plural(dane.zalegle.length, "zaległa składka", "zaległe składki", "zaległych składek"), cls: doZebrania ? "bad" : "" },
   ]
   const todoN = dane.doRozliczenia.length + dane.zalegle.length
+  // Do przypomnienia: dłużnicy z meczów sprzed dziś (dzisiejszy mecz może jeszcze trwać).
+  const dluznicy = [...new Set(dane.zalegle.filter((u) => u.data < dane.dzis).map((u) => u.nazwa))]
   const depT = dane.depozyty.reduce((a, d) => a + d.saldo, 0)
 
   // ───── Historia operacji ─────
@@ -155,6 +158,19 @@ export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinanso
         }),
       }
     }
+    if (dlg.k === "remind") {
+      return {
+        kicker: "Do załatwienia", tytul: "Wysłać przypomnienie o składce?",
+        linie: [`Powiadomienie z kwotą do zapłaty dostanie ${dluznicy.length} ${plural(dluznicy.length, "osoba", "osoby", "osób")}: ${dluznicy.join(", ")}.`],
+        uwaga: "Pomijamy dzisiejsze mecze i składki, przy których zawodnik zgłosił już wpłatę. Dotrze do osób z włączonymi powiadomieniami.",
+        nie: "Anuluj", tak: "Wyślij",
+        onTak: () => wyslij("/api/admin/finanse/przypomnij", "POST", {}, (j) => {
+          setDlg(null)
+          const osoby = Number(j.osoby), dotarlo = Number(j.dotarlo)
+          pokaz("ok", !osoby ? "Nikogo nie trzeba przypominać." : !dotarlo ? `Nikt z ${osoby} ${plural(osoby, "osoby", "osób", "osób")} nie ma włączonych powiadomień. Przypomnij osobiście.` : `Przypomnienie dotarło do ${dotarlo} z ${osoby} ${plural(osoby, "osoby", "osób", "osób")}.` + (dotarlo < osoby ? " Pozostali nie mają włączonych powiadomień." : ""))
+        }),
+      }
+    }
     if (dlg.k === "odiscard") {
       return { kicker: "Edycja operacji", tytul: "Odrzucić niezapisane zmiany?", linie: ["Zmiany w operacji nie zostały zapisane."], nie: "Wróć do operacji", tak: "Odrzuć zmiany", niebezpieczne: true, onTak: () => { setDlg(null); setOw(null) } }
     }
@@ -195,7 +211,8 @@ export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinanso
 
         <div className="fnr">
           <section className="card pcd" aria-labelledby="tdh">
-            <div className="lch"><h3 id="tdh" className="h3">Do załatwienia</h3>{todoN ? <span className="cnt">{todoN}</span> : null}</div>
+            <div className="lch"><h3 id="tdh" className="h3">Do załatwienia</h3>{todoN ? <span className="cnt">{todoN}</span> : null}
+              {dluznicy.length ? <button type="button" className="b2 sm" style={{ marginLeft: "auto" }} onClick={() => setDlg({ k: "remind" })} disabled={zajety}>Przypomnij</button> : null}</div>
             <div>
               {dane.doRozliczenia.map((m) => (
                 <div className="tdr" key={m.id}>
