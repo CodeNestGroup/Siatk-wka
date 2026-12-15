@@ -28,6 +28,8 @@
  * - Po rozpoczęciu osoba z potwierdzoną gotówką nie wypadnie ze składu, dopóki admin nie cofnie wpłaty.
  *   Dopisanie osoby ze zgłoszoną nieobecnością usuwa to zgłoszenie (formularz o tym uprzedza).
  * - Push wysyłamy przez after() — niedoczekany promise mógł zginąć, gdy Vercel zamrażał funkcję po odpowiedzi.
+ * - Awansowani z rezerwy (usunięcia, większy limit) dostają push z lib/mecze.ts powiadomOAwansie — z informacją,
+ *   czy awans jest już wiążący (po terminie wypisów liczonym od daty po zapisie formularza).
  * - Hal i szablonów nie ma w bazie (decyzja Mateusza): hale = różne `location` z meczów,
  *   szablony = różne zestawy dzień tygodnia + godziny + hala + składka + limit z ostatnich meczów.
  *   Dlatego poprawienie nazwy hali (zmienNazweHali) zmienia `location` we WSZYSTKICH meczach z tą
@@ -47,7 +49,7 @@ import type postgres from "postgres"
 import { after } from "next/server"
 import { losujZoltych, zaDuzoPrzypiec, type Druzyna, type WyborDruzyny } from "@/lib/druzyny"
 import { sql } from "@/lib/db"
-import { BladZapisu, czyUuid, kwotaZwrotuDepozytu, pobierzDepozytPrzyAwansie, zablokujDepozyty, zablokujMecz } from "@/lib/mecze"
+import { BladZapisu, czyUuid, kwotaZwrotuDepozytu, pobierzDepozytPrzyAwansie, powiadomOAwansie, terminWypisu, zablokujDepozyty, zablokujMecz, type Awans } from "@/lib/mecze"
 import { czyJestNieobecnosc } from "@/lib/zgloszenia"
 import { sendPushToAll } from "@/lib/push-server"
 
@@ -381,10 +383,19 @@ export async function zapiszZmianyMeczu(id: string, z: ZmianyMeczu, idAdmina: st
     }
     // Odwrotnie: kto awansował z rezerwy (usunięcia, większy limit), płaci depozytem, jeśli go ma.
     // Po rozpoczęciu nie — wtedy płatności ustawia admin przełącznikami powyżej.
+    // Po rozpoczęciu awansowanych nie powiadamiamy — admin ustala skład i płatności na miejscu.
+    let awans: Awans = null
     if (!m.rozpoczety) {
-      await pobierzDepozytPrzyAwansie(tx, { id, skladka: z.skladka, dataTxt: dataPl(z.data) }, skladPrzed, po.ids.slice(0, z.pojemnosc), idAdmina)
+      const zDepozytu = await pobierzDepozytPrzyAwansie(tx, { id, skladka: z.skladka, dataTxt: dataPl(z.data) }, skladPrzed, po.ids.slice(0, z.pojemnosc), idAdmina)
+      const osoby = po.ids.slice(0, z.pojemnosc).filter((pid) => !skladPrzed.includes(pid) && !nowi.includes(pid))
+      if (osoby.length) {
+        // Termin liczony po zapisie formularza — admin mógł właśnie zmienić datę lub godzinę meczu.
+        const [t] = await tx<{ zamkniety: boolean }[]>`
+          select (${terminWypisu(tx)}) < statement_timestamp() as zamkniety from matches m where m.id = ${id}`
+        awans = { osoby, zDepozytu, data: krotkaData(z.data), wiazacy: !!t?.zamkniety }
+      }
     }
-    return { istotne, wszyscy: zostaja.concat(nowi), nowi, usunieci, data: z.data }
+    return { istotne, wszyscy: zostaja.concat(nowi), nowi, usunieci, data: z.data, awans }
   })
 
   if (push.istotne) {
@@ -393,6 +404,7 @@ export async function zapiszZmianyMeczu(id: string, z: ZmianyMeczu, idAdmina: st
     wyslij({ title: "Dodano Cię do meczu " + krotkaData(push.data), body: "Admin dopisał Cię do meczu. Sprawdź, czy jesteś w składzie, czy na rezerwie.", url: "/pulpit", onlyPlayerIds: push.nowi })
     wyslij({ title: "Wypisano Cię z meczu " + krotkaData(push.data), body: "Admin zmienił skład meczu.", url: "/pulpit", onlyPlayerIds: push.usunieci })
   }
+  powiadomOAwansie(push.awans)
 }
 
 async function wyczyscDruzyny(tx: Tx, id: string, osoby: string[]) {

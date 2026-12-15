@@ -6,7 +6,8 @@
  * Eksportuje: typy MeczPulpitu/ZawodnikWSkladzie, pobierzMeczePulpitu(idGracza),
  * zapiszNaMecz(idMeczu, idGracza), wypiszZMeczu(idMeczu, idGracza), zglosNieobecnosc(idMeczu, idGracza),
  * cofnijNieobecnosc(idMeczu, idGracza), kwotaZwrotuDepozytu(tx, idMeczu, idGracza, skladka),
- * pobierzDepozytPrzyAwansie(tx, mecz, skladPrzed, skladPo, kto), zablokujDepozyty, zablokujMecz, BladZapisu.
+ * pobierzDepozytPrzyAwansie(tx, mecz, skladPrzed, skladPo, kto), powiadomOAwansie(awans), terminWypisu,
+ * zablokujDepozyty, zablokujMecz, BladZapisu.
  * Używany przez: app/api/pulpit/route.ts, app/api/mecze/[id]/zapis/route.ts,
  * app/api/mecze/nieobecnosc/route.ts, app/pulpit/page.tsx.
  * Uwagi (reguły przeniesione ze starego kodu, starej appki (usunięty components/dashboard/match-detail.tsx)):
@@ -32,8 +33,10 @@
  *   Bez tabeli w bazie `nieobecny` jest zawsze false, a zgłoszenie kończy się błędem 503.
  */
 import type postgres from "postgres"
+import { after } from "next/server"
 import type { Druzyna } from "@/lib/druzyny"
 import { sql } from "@/lib/db"
+import { sendPushToAll } from "@/lib/push-server"
 import { GODZ_WYPISU } from "@/lib/wypisy"
 import { czyJestNieobecnosc, czyJestZgloszenie } from "@/lib/zgloszenia"
 
@@ -100,7 +103,7 @@ type WierszMeczu = {
 
 // Jak przy „rozpoczety” brak godziny oznacza północ, choć kalendarz wyświetla
 // domyślnie 19:00. Odejmujemy godziny od konkretnej chwili także przy zmianie czasu.
-const terminWypisu = (t: typeof sql | Tx) => t`
+export const terminWypisu = (t: typeof sql | Tx) => t`
   ((m.date + coalesce(m.time_start, time '00:00')) at time zone 'Europe/Warsaw')
     - make_interval(hours => ${GODZ_WYPISU}::int)
 `
@@ -241,7 +244,9 @@ export async function zapiszNaMecz(idMeczu: string, idGracza: string) {
 
 /** Wypis z meczu. Gdy miejsce było opłacone depozytem — zwrot składki do depozytu. */
 export async function wypiszZMeczu(idMeczu: string, idGracza: string) {
-  return sql.begin(async (tx) => wypiszWTransakcji(tx, await meczDoZmiany(tx, idMeczu), idMeczu, idGracza))
+  const { awans, ...wynik } = await sql.begin(async (tx) => wypiszWTransakcji(tx, await meczDoZmiany(tx, idMeczu), idMeczu, idGracza))
+  powiadomOAwansie(awans)
+  return wynik
 }
 
 /**
@@ -286,6 +291,33 @@ export async function pobierzDepozytPrzyAwansie(
   return oplaceni
 }
 
+export type Awans = { osoby: string[]; zDepozytu: string[]; data: string; wiazacy: boolean } | null
+
+/**
+ * Push do osób, które awansowały z rezerwy do składu. Wysyłany przez after(), czyli po zatwierdzeniu
+ * transakcji — wcześniej nikt nie dostawał informacji, a awans po terminie wypisów jest wiążący
+ * (gra i składka bez możliwości wypisu), więc zawodnik mógł o nim nie wiedzieć do dnia meczu.
+ * Bez filtra rodzaju powiadomień: to informacja o zobowiązaniu, jak „Dodano Cię do meczu”.
+ */
+export function powiadomOAwansie(a: Awans) {
+  if (!a || a.osoby.length === 0) return
+  const koniec = a.wiazacy
+    ? " Wypisy są już zamknięte, więc awans jest wiążący: grasz i płacisz składkę."
+    : ` Jeśli nie możesz grać, wypisz się najpóźniej ${GODZ_WYPISU} godz. przed meczem.`
+  const grupy = [
+    { osoby: a.osoby.filter((id) => a.zDepozytu.includes(id)), dop: " Składkę pobraliśmy z depozytu." },
+    { osoby: a.osoby.filter((id) => !a.zDepozytu.includes(id)), dop: "" },
+  ]
+  for (const g of grupy) {
+    if (g.osoby.length === 0) continue
+    after(() => sendPushToAll({
+      title: "Jesteś w składzie — mecz " + a.data,
+      body: "Zwolniło się miejsce i z rezerwy wchodzisz do składu." + g.dop + koniec,
+      url: "/pulpit", onlyPlayerIds: g.osoby,
+    }).catch((e) => console.error("[mecze/push-awans]", e instanceof Error ? e.message : e)))
+  }
+}
+
 async function skladMeczu(tx: Tx, idMeczu: string, pojemnosc: number) {
   const w = await tx<{ player_id: string }[]>`
     select player_id from match_registrations where match_id = ${idMeczu} order by created_at nulls last, id`
@@ -301,7 +333,7 @@ async function wypiszWTransakcji(tx: Tx, m: WierszMeczu & { data_pl: string }, i
     delete from match_registrations where match_id = ${idMeczu} and player_id = ${idGracza}
     returning coalesce(paid_from_credit, false) as paid_from_credit
   `
-  if (usuniete.length === 0) return { zwrot: false, usunieto: false }
+  if (usuniete.length === 0) return { zwrot: false, usunieto: false, awans: null as Awans }
   const kwota = usuniete.some((u) => u.paid_from_credit) ? await kwotaZwrotuDepozytu(tx, idMeczu, idGracza, m.skladka) : 0
   const zwrot = kwota > 0
   if (zwrot) {
@@ -311,12 +343,15 @@ async function wypiszWTransakcji(tx: Tx, m: WierszMeczu & { data_pl: string }, i
     `
   }
   // Wypis ze składu robi miejsce pierwszej osobie z rezerwy — ona płaci depozytem, jeśli go ma.
+  let awans: Awans = null
   if (skladPrzed.includes(idGracza)) {
     const skladPo = await skladMeczu(tx, idMeczu, m.pojemnosc)
-    await zablokujDepozyty(tx, skladPo.filter((id) => !skladPrzed.includes(id)))
-    await pobierzDepozytPrzyAwansie(tx, { id: idMeczu, skladka: m.skladka, dataTxt: m.data_pl }, skladPrzed, skladPo, idGracza)
+    const osoby = skladPo.filter((id) => !skladPrzed.includes(id))
+    await zablokujDepozyty(tx, osoby)
+    const zDepozytu = await pobierzDepozytPrzyAwansie(tx, { id: idMeczu, skladka: m.skladka, dataTxt: m.data_pl }, skladPrzed, skladPo, idGracza)
+    awans = { osoby, zDepozytu, data: Number(m.data_pl.slice(0, 2)) + "." + m.data_pl.slice(3, 5), wiazacy: m.wypis_zamkniety }
   }
-  return { zwrot, usunieto: true }
+  return { zwrot, usunieto: true, awans }
 }
 
 /** Zgłoszenie nieobecności na mecz: wypis (jeśli był zapis, ze zwrotem depozytu) + ślad dla admina. */
@@ -324,9 +359,12 @@ export async function zglosNieobecnosc(idMeczu: string, idGracza: string) {
   if (!(await czyJestNieobecnosc())) throw new BladZapisu(503, "Zgłaszanie nieobecności nie jest jeszcze włączone.")
   return sql.begin(async (tx) => {
     const m = await meczDoZmiany(tx, idMeczu)
-    const { zwrot, usunieto } = await wypiszWTransakcji(tx, m, idMeczu, idGracza)
+    const { zwrot, usunieto, awans } = await wypiszWTransakcji(tx, m, idMeczu, idGracza)
     await tx`insert into match_absences (match_id, player_id) values (${idMeczu}, ${idGracza}) on conflict (match_id, player_id) do nothing`
-    return { wypisany: usunieto, zwrot }
+    return { wypisany: usunieto, zwrot, awans }
+  }).then(({ awans, ...wynik }) => {
+    powiadomOAwansie(awans)
+    return wynik
   })
 }
 
