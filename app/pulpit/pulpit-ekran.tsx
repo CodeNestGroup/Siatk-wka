@@ -378,11 +378,8 @@ function KartaNajblizszego({ m, teraz, dzis, trwa, ok, onPrzelacz, onDruzyny, wT
               {m.moj === "rezerwa" ? ` ${INFO_AWANS_PO_TERMINIE}` : null}
             </p>
           ) : null}
-          {m.sklad.some((o) => o.druzyna) && (
-            <button type="button" className="lk tk-info" onClick={onDruzyny} aria-haspopup="dialog">
-              <Users className="i" aria-hidden="true" />Zobacz drużyny
-            </button>
-          )}
+          {/* Bez „Zobacz drużyny” (decyzja Mateusza). Przed meczem drużyny są w szczegółach meczu
+              (klik w Terminarzu), w trakcie — przycisk „Drużyny i skład” niżej. */}
           <div className="tkcd" role="timer" aria-live="off">
             <span>{wToku ? "Do końca" : "Do meczu"}</span>
             {dni > 0 && <span><span className="num">{dni}</span> {dni === 1 ? "dzień" : "dni"}</span>}
