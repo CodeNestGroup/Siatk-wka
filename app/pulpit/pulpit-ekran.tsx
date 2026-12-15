@@ -21,6 +21,9 @@
  *   /api/mecze/nieobecnosc; toast „Cofnij” kasuje zgłoszenie i zapisuje z powrotem na mecze, z których
  *   zgłoszenie wypisało (wtedy na koniec listy — przy pełnym składzie na rezerwę). Bez migracji
  *   (`nieobecnosci` = false, z page.tsx) przyciski są ukryte.
+ * - Mecz w toku (od startu do końca z godzin meczu) zostaje na karcie jako „Trwa mecz” z odliczaniem do końca,
+ *   skrótem do drużyn i bez zapisu — wcześniej znikał w chwili startu, czyli dokładnie wtedy, gdy ludzie
+ *   na hali chcą zobaczyć drużyny. W terminarzu jest w „Kolejnych” z odznaką „Trwa”, do „Rozegranych” trafia po końcu.
  * - „Wymaga Twojej uwagi” (między kartą najbliższego meczu a terminarzem) pokazuje się tylko, gdy jest
  *   coś do zrobienia: głosowanie na MVP meczu, w którego składzie grał zalogowany — od końca meczu przez
  *   OKNO_MVP_DNI dni i tylko do oddania głosu (`glosyMvp` z page.tsx + onGlosMvp ze szczegółów).
@@ -84,6 +87,8 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
   const DZIS = dzisWarszawa(teraz)
   const otwartyMecz = otwarty ? mecze.find((m) => m.id === otwarty) ?? null : null
   const najblizszy = useMemo(() => mecze.find((m) => !m.odwolany && new Date(m.poczatekIso).getTime() > teraz) ?? null, [mecze, teraz])
+  const wToku = useMemo(() => mecze.find((m) => !m.odwolany && new Date(m.poczatekIso).getTime() <= teraz && teraz < koniecMeczuMs(m)) ?? null, [mecze, teraz])
+  const naKarcie = wToku ?? najblizszy
 
   async function przelacz(m: MeczPulpitu, cofanie = false) {
     if (trwa) return
@@ -159,9 +164,10 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
   const wPrzod = (z: Zakres) => (z.d ? addDays(DZIS, z.d) : addM(DZIS, z.m ?? 1))
   const wTyl = (z: Zakres) => (z.d ? addDays(DZIS, -z.d) : addM(DZIS, -(z.m ?? 1)))
   const czyPrzeszly = (m: MeczPulpitu) => new Date(m.poczatekIso).getTime() <= teraz
+  const czyZakonczony = (m: MeczPulpitu) => koniecMeczuMs(m) <= teraz
   const RODZAJE: { id: Rodzaj; l: string; e: string; od: string; do: string; f: (m: MeczPulpitu) => boolean }[] = [
-    { id: "next", l: "Kolejne", e: "Brak meczów w wybranym okresie. Wybierz dłuższy zakres.", od: DZIS, do: wPrzod(zk), f: (m) => !m.odwolany && !czyPrzeszly(m) },
-    { id: "past", l: "Rozegrane", e: "Brak rozegranych meczów w wybranym okresie.", od: wTyl(zk), do: DZIS, f: (m) => !m.odwolany && czyPrzeszly(m) },
+    { id: "next", l: "Kolejne", e: "Brak meczów w wybranym okresie. Wybierz dłuższy zakres.", od: DZIS, do: wPrzod(zk), f: (m) => !m.odwolany && !czyZakonczony(m) },
+    { id: "past", l: "Rozegrane", e: "Brak rozegranych meczów w wybranym okresie.", od: wTyl(zk), do: DZIS, f: (m) => !m.odwolany && czyZakonczony(m) },
     { id: "cancel", l: "Odwołane", e: "Brak odwołanych meczów w wybranym okresie.", od: wTyl(zk), do: wPrzod(zk), f: (m) => m.odwolany },
   ]
   const wZakresie = (x: (typeof RODZAJE)[number], m: MeczPulpitu) => x.f(m) && m.data >= x.od && m.data <= x.do
@@ -191,10 +197,10 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
 
   return (
     <>
-      {najblizszy ? (
+      {naKarcie ? (
         <KartaNajblizszego
-          onDruzyny={() => otworz(najblizszy.id)}
-          m={najblizszy} teraz={teraz} dzis={DZIS} trwa={trwa === najblizszy.id} ok={zapisano?.id === najblizszy.id ? zapisano : null} onPrzelacz={() => void przelacz(najblizszy)}
+          onDruzyny={() => otworz(naKarcie.id)} wToku={naKarcie === wToku}
+          m={naKarcie} teraz={teraz} dzis={DZIS} trwa={trwa === naKarcie.id} ok={zapisano?.id === naKarcie.id ? zapisano : null} onPrzelacz={() => void przelacz(naKarcie)}
         />
       ) : <BrakNajblizszego />}
 
@@ -287,7 +293,7 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
               <span role="columnheader">Zapis</span>
             </div>
             {lista.map((m, i) => (
-              <WierszTerminarza key={m.id} m={m} pierwszy={i === 0} przeszly={czyPrzeszly(m)} trwa={trwa === m.id} ok={zapisano?.id === m.id ? zapisano : null} onPrzelacz={() => void przelacz(m)} onOtworz={() => otworz(m.id)} />
+              <WierszTerminarza key={m.id} m={m} pierwszy={i === 0} przeszly={czyPrzeszly(m)} wToku={czyPrzeszly(m) && !czyZakonczony(m)} trwa={trwa === m.id} ok={zapisano?.id === m.id ? zapisano : null} onPrzelacz={() => void przelacz(m)} onOtworz={() => otworz(m.id)} />
             ))}
             {lista.length === 0 ? <p className="mut3" style={{ margin: 0, padding: "20px 24px" }}>{biezacy.e}</p> : null}
           </div>
@@ -297,8 +303,9 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
       {otwartyMecz ? (
         <SzczegolyMeczu
           mecz={otwartyMecz}
-          najblizszy={otwartyMecz.id === najblizszy?.id}
+          najblizszy={otwartyMecz.id === naKarcie?.id}
           przeszly={czyPrzeszly(otwartyMecz)}
+          wToku={otwartyMecz.id === wToku?.id}
           trwa={trwa === otwartyMecz.id}
           ok={zapisano?.id === otwartyMecz.id ? zapisano : null}
           onPrzelacz={() => void przelacz(otwartyMecz)}
@@ -326,7 +333,7 @@ function koniecMeczuMs(m: MeczPulpitu) {
   return new Date(m.poczatekIso).getTime() + dl * 60_000
 }
 
-function KartaNajblizszego({ m, teraz, dzis, trwa, ok, onPrzelacz, onDruzyny }: { onDruzyny: () => void; m: MeczPulpitu; teraz: number; dzis: string; trwa: boolean; ok: { rezerwa: boolean } | null; onPrzelacz: () => void }) {
+function KartaNajblizszego({ m, teraz, dzis, trwa, ok, onPrzelacz, onDruzyny, wToku }: { onDruzyny: () => void; wToku: boolean; m: MeczPulpitu; teraz: number; dzis: string; trwa: boolean; ok: { rezerwa: boolean } | null; onPrzelacz: () => void }) {
   const licznik = useRef<HTMLElement>(null)
   const poprzedni = useRef(m)
   useLayoutEffect(() => {
@@ -339,7 +346,8 @@ function KartaNajblizszego({ m, teraz, dzis, trwa, ok, onPrzelacz, onDruzyny }: 
   const dataDluga = WD[d.getDay()] + ", " + d.getDate() + " " + MONG[d.getMonth()]
   const przedrostek = m.data === dzis ? "Dziś, " : m.data === addDays(dzis, 1) ? "Jutro, " : ""
   const data = przedrostek ? przedrostek + dataDluga.charAt(0).toLowerCase() + dataDluga.slice(1).replace(",", "") : dataDluga
-  const zostalo = Math.max(0, new Date(m.poczatekIso).getTime() - teraz)
+  // W toku odliczamy do końca meczu (zapis i wypis są już wtedy zamknięte).
+  const zostalo = Math.max(0, (wToku ? koniecMeczuMs(m) : new Date(m.poczatekIso).getTime()) - teraz)
   // Dni osobno — „67 godz.” było nieczytelne przy meczu za kilka dni.
   const dni = Math.floor(zostalo / 86400000)
   const h = Math.floor((zostalo % 86400000) / 3600000)
@@ -353,7 +361,7 @@ function KartaNajblizszego({ m, teraz, dzis, trwa, ok, onPrzelacz, onDruzyny }: 
     <section id="najblizszy" className="hcard bilet" aria-labelledby="nm">
       <div className="tkc">
         <div className="tk">
-          <p className="tkl">Najbliższy mecz</p>
+          <p className="tkl">{wToku ? "Trwa mecz" : "Najbliższy mecz"}</p>
           <h2 id="nm" className="tkh">{tytulMeczu(m)}</h2>
           <p className="tk-termin">
             <time dateTime={m.data}>{data}</time>
@@ -361,7 +369,7 @@ function KartaNajblizszego({ m, teraz, dzis, trwa, ok, onPrzelacz, onDruzyny }: 
           </p>
           {/* Termin wypisu dopiero w dniu meczu (prośba Mateusza) — kilka dni wcześniej to szum.
               Zamknięte wypisy pokazujemy zawsze: przy meczu po północy termin mija dzień wcześniej. */}
-          {m.data === dzis || m.wypisZamkniety ? (
+          {!wToku && (m.data === dzis || m.wypisZamkniety) ? (
             <p className="mut3 tk-info tk-wyp">
               <Info className="i" aria-hidden="true" />
               {!m.wypisZamkniety
@@ -376,7 +384,7 @@ function KartaNajblizszego({ m, teraz, dzis, trwa, ok, onPrzelacz, onDruzyny }: 
             </button>
           )}
           <div className="tkcd" role="timer" aria-live="off">
-            <span>Do meczu</span>
+            <span>{wToku ? "Do końca" : "Do meczu"}</span>
             {dni > 0 && <span><span className="num">{dni}</span> {dni === 1 ? "dzień" : "dni"}</span>}
             {zostalo >= 3600000 && <span><span className="num">{h}</span> godz.</span>}
             {zostalo >= 60000 && <span><span className="num">{pad2(min)}</span> min</span>}
@@ -402,7 +410,13 @@ function KartaNajblizszego({ m, teraz, dzis, trwa, ok, onPrzelacz, onDruzyny }: 
           </div>
         </dl>
         <div className="tkb">
-          <div className="hact">
+          {wToku ? (
+            <div className="hact">
+              <button type="button" className="b2" onClick={onDruzyny} aria-haspopup="dialog">
+                <Users className="i" aria-hidden="true" /><span>{m.sklad.some((o) => o.druzyna) ? "Drużyny i skład" : "Skład meczu"}</span>
+              </button>
+            </div>
+          ) : <div className="hact">
             <button type="button" className={`tgl ${ok ? "tgl-ok" : moj ? "tgl-out" : "tgl-in"}`} onClick={onPrzelacz} disabled={trwa || !!ok || blokada} aria-live="polite">
               {ok ? <TrescZapisano rezerwa={ok.rezerwa} /> : <>
                 {moj ? <UserMinus className="i i18" aria-hidden="true" /> : <UserPlus className="i i18" aria-hidden="true" />}
@@ -412,10 +426,10 @@ function KartaNajblizszego({ m, teraz, dzis, trwa, ok, onPrzelacz, onDruzyny }: 
             <button type="button" className="b2" title="Dodaj do kalendarza" aria-label="Dodaj do kalendarza" onClick={() => doKalendarza(m)}>
               <CalendarPlus className="i" aria-hidden="true" /><span>Do kalendarza</span>
             </button>
-          </div>
+          </div>}
         </div>
       </div>
-      <SkladBoisko mecz={m} trwa={trwa} onZapis={onPrzelacz} />
+      <SkladBoisko mecz={m} trwa={trwa || wToku} onZapis={onPrzelacz} />
     </section>
   )
 }
@@ -432,13 +446,14 @@ function BrakNajblizszego() {
   )
 }
 
-function WierszTerminarza({ m, pierwszy, przeszly, trwa, ok, onPrzelacz, onOtworz }: { m: MeczPulpitu; pierwszy: boolean; przeszly: boolean; trwa: boolean; ok: { rezerwa: boolean } | null; onPrzelacz: () => void; onOtworz: () => void }) {
+function WierszTerminarza({ m, pierwszy, przeszly, wToku, trwa, ok, onPrzelacz, onOtworz }: { m: MeczPulpitu; pierwszy: boolean; przeszly: boolean; wToku: boolean; trwa: boolean; ok: { rezerwa: boolean } | null; onPrzelacz: () => void; onOtworz: () => void }) {
   const w = dzienTyg(m.data)
   const d = new Date(m.data + "T12:00:00")
   const moj = m.moj !== null
   const wSkladzie = m.sklad.find((z) => z.ja)
   let odznaka: [string, string, "ok" | "alert" | null]
   if (m.odwolany) odznaka = ["Odwołany", "bd-off", null]
+  else if (wToku) odznaka = ["Trwa", "bd-in", null]
   else if (przeszly) odznaka = !wSkladzie ? ["Nieobecność", "bd-abs", null] : wSkladzie.zaplacone || m.skladka <= 0 ? ["Opłacone", "bd-paid", "ok"] : wSkladzie.wyslane ? ["Wpłata wysłana", "bd-sent", null] : ["Do zapłaty", "bd-due", "alert"]
   else if (m.moj === "sklad") odznaka = ["Zapisany", "bd-in", "ok"]
   else if (m.moj === "rezerwa") odznaka = ["Rezerwa R" + (m.rezerwa.findIndex((z) => z.ja) + 1), "bd-res", null]
