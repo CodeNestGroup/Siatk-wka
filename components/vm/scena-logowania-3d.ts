@@ -3,6 +3,7 @@
  * Eksportuje: uruchomScene — zwraca funkcję zatrzymaj zwalniającą zasoby GPU.
  * Używany przez: TloLogowania, tylko po sprawdzeniu możliwości urządzenia.
  * Uwagi: połysk i światło na podłodze są malowane raz, bez map cieni i odbić w czasie rzeczywistym.
+ * Kolor ośmiu paneli, szwy i mikrowgłębienia piłki powstają razem przy starcie sceny.
  */
 import * as T from "three"
 
@@ -74,36 +75,56 @@ function parkiet(telefon: boolean) {
 }
 
 function pilka(telefon: boolean) {
-  // Sześć zaokrąglonych ścian po trzy panele. Sąsiednie ściany mają prostopadłe szwy.
-  const n = telefon ? 12 : 24
-  const bryla = new T.BoxGeometry(2, 2, 2, n, n, n)
-  const { position, uv, normal } = bryla.attributes
-  const punkt = new T.Vector3()
-  for (let i = 0; i < position.count; i++) {
-    punkt.fromBufferAttribute(position, i).normalize()
-    position.setXYZ(i, punkt.x, punkt.y, punkt.z)
-    if (normal.getZ(i)) uv.setXY(i, uv.getY(i), 1 - uv.getX(i))
-    normal.setXYZ(i, punkt.x, punkt.y, punkt.z)
+  const w = telefon ? 768 : 1536
+  const h = w / 2
+  const kolor = new ImageData(w, h)
+  const relief = new ImageData(w, h)
+  // Cztery pary skrzydeł. Przesunięcie południków zależy od szerokości
+  // geograficznej, więc wzór zamyka się dokładnie po pełnym obrocie.
+  const para = w / 4
+  const radian = h / Math.PI
+  const rzedy = 84
+  for (let y = 0; y < h; y++) {
+    const v = (y + .5) / h
+    const kat = (v - .5) * Math.PI
+    const obwod = Math.cos(kat)
+    const luk = -.22 * Math.sin(3 * kat) + .45 * kat
+    const nachylenie = (-.66 * Math.cos(3 * kat) + .45) * obwod
+    const skalaSzwu = obwod / Math.sqrt(1 + nachylenie ** 2)
+    const polPasa = radian * (.265 + .06 * nachylenie ** 2)
+    // Mniej punktów w krótszych rzędach przy biegunach, co drugi rząd przesunięty.
+    const rzad = Math.floor(v * rzedy)
+    const punkty = Math.round(1.73 * rzedy * Math.sin(Math.PI * (rzad + .5) / rzedy))
+    const dy = (v * rzedy - rzad - .5) * .866
+    for (let x = 0; x < w; x++) {
+      const u = x + .5 - luk * radian
+      const brzeg = Math.abs(u - para * Math.round(u / para)) - polPasa
+      const odleglosc = brzeg * skalaSzwu
+      const zolty = T.MathUtils.clamp(.5 + odleglosc, 0, 1)
+      const szew = Math.max(0, 1 - Math.abs(odleglosc) / (radian * .018))
+      const kolumna = (x + .5) / w * punkty + .5 * (rzad % 2)
+      const dx = kolumna - Math.round(kolumna)
+      const dolek = Math.max(0, 1 - 19 * (dx * dx + dy * dy))
+      const ton = 1 - .42 * szew ** 2 - .09 * dolek
+      const i = 4 * (y * w + x)
+      kolor.data[i] = (28 + 214 * zolty) * ton
+      kolor.data[i + 1] = (44 + 139 * zolty) * ton
+      kolor.data[i + 2] = (156 - 151 * zolty) * ton
+      kolor.data[i + 3] = 255
+      relief.data[i] = 255 * (1 - .95 * szew ** 2) * (1 - .38 * dolek)
+      relief.data[i + 3] = 255
+    }
   }
-  const mapa = tekstura(512, 512, ctx => {
-    for (const [i, kolor] of ["#F6C400", "#2142B0", "#fffaf0"].entries()) {
-      const x = [0, 188, 324][i]
-      const w = i === 1 ? 136 : 188
-      ctx.fillStyle = kolor
-      ctx.fillRect(x, 0, w, 512)
-      ctx.strokeStyle = "#0a124052"
-      ctx.lineWidth = 5
-      ctx.strokeRect(x, 0, w, 512)
-      ctx.strokeStyle = "#ffffff55"
-      ctx.lineWidth = 2
-      ctx.strokeRect(x + 4, 4, w - 8, 504)
-    }
-    ctx.fillStyle = "#0a12402a"
-    for (let y = 4; y < 512; y += 8) {
-      for (let x = y % 16; x < 512; x += 8) ctx.fillRect(x, y, 2, 2)
-    }
-  })
-  return new T.Mesh(bryla, new T.MeshPhongMaterial({ map: mapa, shininess: 28, specular: 0x555566 }))
+  const map = tekstura(w, h, ctx => ctx.putImageData(kolor, 0, 0))
+  const bumpMap = tekstura(w, h, ctx => ctx.putImageData(relief, 0, 0))
+  bumpMap.colorSpace = T.NoColorSpace
+  map.wrapS = bumpMap.wrapS = T.RepeatWrapping
+  const segmenty = telefon ? 40 : 72
+  const bryla = new T.SphereGeometry(1, segmenty, segmenty / 2)
+  bryla.rotateZ(Math.PI / 2)
+  return new T.Mesh(bryla, new T.MeshPhysicalMaterial({
+    map, bumpMap, bumpScale: .48, roughness: .55, clearcoat: .12, clearcoatRoughness: .38,
+  }))
 }
 
 function hala(scena: T.Scene, telefon: boolean) {
@@ -281,6 +302,7 @@ export function uruchomScene(kontener: HTMLElement, { profil, poGotowosci, poBle
         zasoby.add(obiekt.geometry)
         zasoby.add(obiekt.material)
         if (obiekt.material.map) zasoby.add(obiekt.material.map)
+        if (obiekt.material.bumpMap) zasoby.add(obiekt.material.bumpMap)
       }
     })
     for (const zasob of zasoby) zasob.dispose()
@@ -347,7 +369,7 @@ export function uruchomScene(kontener: HTMLElement, { profil, poGotowosci, poBle
       const { kula, cien, kurz } = obiekty
       const oddech = Math.sin(czas * 1.05)
       kula.position.set(pozycjaX, pozycjaY + promien * .085 * oddech, 6.5)
-      kula.rotation.set(.38 + czas * .046, .6 + czas * .16, -.45)
+      kula.rotation.set(czas * .35, -.32 * Math.cos(czas * .27), -.16, "ZYX")
       cien.position.set(pozycjaX, .01, 6.5)
       cien.material.opacity = .85 - .1 * oddech
       // Różne fazy ruchu zapobiegają przesuwaniu się całej chmury w jednym rytmie.
