@@ -24,17 +24,17 @@ export function podsumujObecnosc(obecnosc: boolean[]) {
 
 export function odznaki({ mecze, mvp, rekord }: WynikiKarty, rozegrane: number) {
   return [
-    { nazwa: "MVP", wynik: mvp ? " ×" + mvp : "", zdobyta: mvp > 0,
+    { znak: "gwiazda", nazwa: "MVP", wynik: mvp ? " ×" + mvp : "", zdobyta: mvp > 0,
       opis: "Najwięcej głosów w meczu, także przy remisie." },
-    { nazwa: "Żelazna obecność", wynik: "", zdobyta: mecze >= 5 && 10 * mecze >= 9 * rozegrane,
+    { znak: "tarcza", nazwa: "Żelazna obecność", wynik: "", zdobyta: mecze >= 5 && 10 * mecze >= 9 * rozegrane,
       opis: "Minimum 5 występów i 90% frekwencji." },
-    { nazwa: "Seria", wynik: rekord >= 3 ? " ×" + rekord : "", zdobyta: rekord >= 3,
+    { znak: "piorun", nazwa: "Seria", wynik: rekord >= 3 ? " ×" + rekord : "", zdobyta: rekord >= 3,
       opis: "Co najmniej 3 mecze z rzędu." },
-    { nazwa: "Dziesiątka", wynik: "", zdobyta: mecze >= 10,
+    { znak: "medal", nazwa: "Dziesiątka", wynik: "", zdobyta: mecze >= 10,
       opis: "Co najmniej 10 rozegranych meczów." },
-    { nazwa: "Na parkiecie", wynik: "", zdobyta: mecze >= 1,
+    { znak: "boisko", nazwa: "Na parkiecie", wynik: "", zdobyta: mecze >= 1,
       opis: "Pierwszy mecz w głównym składzie." },
-  ]
+  ] as const
 }
 
 export function statystykiKarty({ mecze, mvp }: WynikiKarty, rozegrane: number) {

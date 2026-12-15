@@ -1,19 +1,21 @@
 /**
  * Koszulka siatkarska na bilecie zawodnika i w szczegółach meczu.
  *
- * Eksportuje: WzorKoszulki (wspólny krój SVG) i Koszulka (jeden numer).
- * Używany przez: SkladBoisko i ListaSkladu w sklad-boisko.tsx. Motyw i stan miejsca określają kolory w CSS.
+ * Eksportuje: KROJ i LAMOWKI (ścieżki również dla PNG), WzorKoszulki (wspólny krój SVG) i Koszulka (jeden numer).
+ * Używany przez: SkladBoisko, ListaSkladu i kartę zawodnika. Motyw i stan miejsca określają kolory w CSS.
  */
 import { useId } from "react"
+
+export const KROJ = "M37 5Q50 9 63 5L80 12Q84 14 86 18L96 37Q97 39 95 40L80 47Q78 48 77 46L75 42L78 85Q78 88 75 88Q50 91 25 88Q22 88 22 85L25 42L23 46Q22 48 20 47L5 40Q3 39 4 37L14 18Q16 14 20 12Z"
+export const LAMOWKI = "M7 33L24 41M93 33L76 41M36 6Q38 16 50 20Q62 16 64 6"
 
 export function WzorKoszulki({ id }: { id: string }) {
   return (
     <svg width="0" height="0" aria-hidden="true" style={{ position: "absolute" }}>
       <defs>
-        <path id={id} d="M37 5Q50 9 63 5L80 12Q84 14 86 18L96 37Q97 39 95 40L80 47Q78 48 77 46L75 42L78 85Q78 88 75 88Q50 91 25 88Q22 88 22 85L25 42L23 46Q22 48 20 47L5 40Q3 39 4 37L14 18Q16 14 20 12Z" />
+        <path id={id} d={KROJ} />
         <g id={id + "-stroj"}>
-          <path d="M7 33L24 41M93 33L76 41" fill="none" stroke="currentColor" strokeWidth="5" />
-          <path d="M36 6Q38 16 50 20Q62 16 64 6" fill="none" stroke="currentColor" strokeWidth="5" />
+          <path d={LAMOWKI} fill="none" stroke="currentColor" strokeWidth="5" />
         </g>
       </defs>
     </svg>

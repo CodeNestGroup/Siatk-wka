@@ -7,11 +7,11 @@
  * Uwagi: dialog zatrzymuje fokus i obsługuje Esc. Przełącznik jest poza
  * obracaną warstwą, więc po obrocie nie traci fokusu.
  */
-import { useEffect, useId, useRef, useState, type PointerEvent } from "react"
-import { LockKeyhole, Rotate3D, Star, X } from "lucide-react"
-import { Awatar, useBlokadaPrzewijania } from "./ui"
+import { useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent } from "react"
+import { Download, LockKeyhole, Rotate3D, X } from "lucide-react"
+import { Awatar, PrzyciskGlowny, useBlokadaPrzewijania } from "./ui"
 import { Koszulka, WzorKoszulki } from "./koszulka"
-import { rysujAwers, type DaneKarty } from "./awers-karty"
+import { pobierzKarte, rysujAwers, ZNAKI, type DaneKarty } from "./awers-karty"
 
 export { przygotujKarte } from "./awers-karty"
 
@@ -29,7 +29,9 @@ function Awers({ karta }: { karta: DaneKarty }) {
   return (
     <>
       <canvas ref={obraz} aria-hidden="true" />
-      <span className="sr">{karta.nazwa}, {karta.okres}. {karta.wyroznione.join(", ") || "Jeszcze bez odznak"}</span>
+      <span className="sr">{karta.nazwa}, {karta.okres}. {karta.wyroznione.map((o) => o.nazwa + o.wynik).join(", ") || "Jeszcze bez odznak"}.
+        {karta.statystyki.map((s) => s.nazwa + " " + s.wartosc).join(", ")}
+      </span>
       <span aria-hidden="true"><Awatar nazwa={karta.nazwa} /></span>
       {karta.numer != null && (
         <span className="kz-numer" role="img" aria-label={`Stały skład, pozycja ${karta.numer}`}>
@@ -63,9 +65,13 @@ function Rewers({ karta }: { karta: DaneKarty }) {
         </div>
       )}
       <ul aria-label="Odznaki">
-        {karta.odznaki.map(({ nazwa, wynik, zdobyta, opis }) => (
+        {karta.odznaki.map(({ znak, nazwa, wynik, zdobyta, opis }) => (
           <li key={nazwa} className={zdobyta ? "" : "kz-brak"}>
-            {zdobyta ? <Star fill="currentColor" aria-hidden="true" /> : <LockKeyhole aria-hidden="true" />}
+            {zdobyta ? (
+              <svg viewBox="-16 -16 32 32" aria-hidden="true">
+                <path d={ZNAKI[znak]} fill="currentColor" fillRule="evenodd" />
+              </svg>
+            ) : <LockKeyhole aria-hidden="true" />}
             <div>
               <b><span className="sr">{zdobyta ? "Zdobyta" : "Zablokowana"} odznaka </span>{nazwa}{wynik}</b>
               <p>{opis}</p>
@@ -81,13 +87,27 @@ export function KartaZawodnika({ karta, zamknij }: { karta: DaneKarty; zamknij: 
   const okno = useRef<HTMLDialogElement>(null)
   const start = useRef<{ id: number; x: number; y: number } | null>(null)
   const [tyl, setTyl] = useState(false)
+  const [pobieranie, setPobieranie] = useState(false)
+  const [blad, setBlad] = useState(false)
   const id = useId()
   useBlokadaPrzewijania(true)
-  useEffect(() => {
+  useLayoutEffect(() => {
     const dialog = okno.current!
     dialog.showModal()
     return () => dialog.close()
   }, [])
+
+  async function pobierz() {
+    setPobieranie(true)
+    setBlad(false)
+    try {
+      await pobierzKarte(karta, okno.current!)
+    } catch {
+      setBlad(true)
+    } finally {
+      setPobieranie(false)
+    }
+  }
 
   function obroc() {
     setTyl((v) => !v)
@@ -135,6 +155,10 @@ export function KartaZawodnika({ karta, zamknij }: { karta: DaneKarty; zamknij: 
         <button className="b2" type="button" aria-controls={id} aria-pressed={tyl} onClick={obroc}>
           <Rotate3D className="i i20" aria-hidden="true" />{tyl ? "Pokaż przód" : "Pokaż statystyki"}
         </button>
+        <PrzyciskGlowny ikona={Download} disabled={pobieranie} onClick={pobierz}>
+          {pobieranie ? "Tworzę obrazek…" : "Pobierz jako obrazek"}
+        </PrzyciskGlowny>
+        {blad && <p className="bad" role="alert">Nie udało się utworzyć obrazka. Spróbuj ponownie.</p>}
       </div>
     </dialog>
   )
