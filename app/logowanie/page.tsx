@@ -142,7 +142,7 @@ export default function LogowaniePage() {
   return (
     <RamaGoscia bezPaskow>
       <div className={`glog${wchodzi ? " glog-wyjscie" : ""}`} inert={!!wchodzi}>
-      <TloLogowania wychodzi={!!wchodzi} />
+      <TloLogowania />
       <main className="gmain">
         <section className="card gkarta" aria-labelledby="logowanie-tytul">
           <span className="glogo"><EscoLogo /></span>
