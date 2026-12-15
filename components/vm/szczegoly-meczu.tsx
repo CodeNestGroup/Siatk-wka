@@ -7,7 +7,7 @@
  * hala z mapą, składka, miejsca, uwaga o zapisach, zapis/wypis, kalendarz, WhatsApp), po prawej
  * „Skład główny” z podziałem na drużyny, listą miejsc i rezerwą. Przy rozegranym meczu lista pokazuje, kto zapłacił,
  * a nad nią podsumowanie składek, pod nią głosowanie na MVP; przy odwołanym zamiast listy jest informacja.
- * Eksportuje: SzczegolyMeczu({ mecz, najblizszy, przeszly, trwa, ok?, onPrzelacz, onGlosMvp?, onZamknij }).
+ * Eksportuje: SzczegolyMeczu({ mecz, najblizszy, przeszly, wToku?, trwa, ok?, onPrzelacz, onGlosMvp?, onZamknij }).
  * Używany przez: app/pulpit/pulpit-ekran.tsx (kliknięcie wiersza terminarza, ?mecz=<id>).
  * Uwagi:
  * - Zapis/wypis robi rodzic (ten sam przelacz co w karcie i terminarzu) — okno dostaje świeży
@@ -30,6 +30,8 @@ import { GODZ_WYPISU, INFO_AWANS_PO_TERMINIE, koniecWypisu, stanZapisu, MONG, WD
 type Props = {
   mecz: MeczPulpitu
   najblizszy: boolean
+  /** Mecz trwa (od startu do końca z godzin) — nagłówek „Mecz trwa” zamiast „Mecz rozegrany”. */
+  wToku?: boolean
   przeszly: boolean
   trwa: boolean
   /** Świeżo zapisany — przycisk pokazuje ptaszek „Zapisano” (rodzic czyści po chwili). */
@@ -39,7 +41,7 @@ type Props = {
   onZamknij: () => void
 }
 
-export function SzczegolyMeczu({ mecz: m, najblizszy, przeszly, trwa, ok = null, onPrzelacz, onGlosMvp, onZamknij }: Props) {
+export function SzczegolyMeczu({ mecz: m, najblizszy, przeszly, trwa, ok = null, onPrzelacz, onGlosMvp, onZamknij, wToku = false }: Props) {
   const zamknij = useRef<HTMLButtonElement>(null)
   const [info, setInfo] = useState(false)
   const [lider, setLider] = useState<string | null>(null)
@@ -70,11 +72,13 @@ export function SzczegolyMeczu({ mecz: m, najblizszy, przeszly, trwa, ok = null,
 
   const d = new Date(m.data + "T12:00:00")
   const data = WD[d.getDay()] + ", " + d.getDate() + " " + MONG[d.getMonth()]
-  const rodzaj = m.odwolany ? "Mecz odwołany" : przeszly ? "Mecz rozegrany" : najblizszy ? "Najbliższy mecz" : "Kolejny mecz"
+  const rodzaj = m.odwolany ? "Mecz odwołany" : wToku ? "Mecz trwa" : przeszly ? "Mecz rozegrany" : najblizszy ? "Najbliższy mecz" : "Kolejny mecz"
   // Rezerwowy (albo ktoś, kto przy pełnym składzie trafi na rezerwę) musi wiedzieć, że awans po terminie wypisów jest wiążący.
   const dotyczyRezerwy = m.moj === "rezerwa" || (!m.moj && m.sklad.length >= m.pojemnosc)
   const uwaga = m.odwolany
     ? "Mecz został odwołany. Składka nie zostanie naliczona."
+    : wToku
+      ? "Mecz trwa. Zapisy i wypisy są zamknięte, składki rozlicza administrator po meczu."
     : przeszly
       ? "Mecz rozegrany. Składki rozlicza administrator po meczu."
       : (m.wypisZamkniety
