@@ -3,7 +3,8 @@
 /**
  * MeczeAdminaEkran — ekran „Mecze” w panelu admina (/admin/mecze)
  *
- * Co to jest: po lewej lista meczów (filtr statusu, szukanie, „Zaznacz kilka” z odwołaniem /
+ * Co to jest: po lewej lista meczów w sekcjach „Do rozliczenia” → „Nadchodzące” → „Rozegrane i odwołane”
+ * z nagłówkami miesięcy (filtr statusu, szukanie, „Zaznacz kilka” z odwołaniem /
  * usunięciem), po prawej szczegóły wybranego meczu z edycją pól, składu i płatności oraz
  * rozliczeniem i losowaniem drużyn, albo kreator nowego meczu (kreator-meczu.tsx) — 1:1 z prototypu Claude Design
  * (Admin.dc.html, zakładka „Mecze”).
@@ -47,7 +48,8 @@ const MST: Record<Filtr, { l: string; one: string; c: string }> = {
   done: { l: "Rozegrane", one: "Rozliczony", c: "var(--ok)" },
   cancel: { l: "Odwołane", one: "Odwołany", c: "#8F99C6" },
 }
-const ODZNAKA: Partial<Record<StatusMeczu, [string, string]>> = { cancel: ["bd-off", "Odwołany"], due: ["bd-due", "Do rozliczenia"], done: ["bd-paid", "Rozliczony"] }
+// Na liście odznaka tylko przy odwołanym — status „do rozliczenia / rozegrany” mówi już nagłówek sekcji.
+const ODZNAKA: Partial<Record<StatusMeczu, [string, string]>> = { cancel: ["bd-off", "Odwołany"] }
 
 type Szkic = { id: string; odciskZapisow: string; pola: PolaMeczu; osoby: string[]; gotowka: string[] }
 type Okno = { k: "mconflict"; blad: string } | { k: "msettle" | "mcancel" | "mdelete" | "mreview" | "mdiscard" | "bcancel" | "bdelete" | "wdiscard"; ids?: string[]; next?: string | null; exit?: boolean; kreator?: boolean }
@@ -62,15 +64,28 @@ const szkicZ = (m: MeczAdmina): Szkic => ({
   gotowka: m.osoby.filter((o) => o.zaplacone && !o.zDepozytu).map((o) => o.id),
 })
 
-function posortuj(lista: MeczAdmina[], f: Filtr) {
+// Lista w sekcjach: wcześniej dwa sklejone bloki (nadchodzące rosnąco, reszta malejąco) bez roku —
+// po 11.01 od razu było 15.12, a nierozliczony mecz ginął w historii.
+const MIESIACE = ["styczeń", "luty", "marzec", "kwiecień", "maj", "czerwiec", "lipiec", "sierpień", "wrzesień", "październik", "listopad", "grudzień"]
+type Sekcja = { k: "due" | "up" | "past"; mecze: MeczAdmina[] }
+function sekcje(lista: MeczAdmina[]): Sekcja[] {
   const rosnaco = (a: MeczAdmina, b: MeczAdmina) => (a.data + a.start < b.data + b.start ? -1 : 1)
-  const malejaco = (a: MeczAdmina, b: MeczAdmina) => -rosnaco(a, b)
-  const najpierwNadchodzace = (a: MeczAdmina, b: MeczAdmina) => {
-    const ua = a.status === "up", ub = b.status === "up"
-    if (ua !== ub) return ua ? -1 : 1
-    return ua ? rosnaco(a, b) : malejaco(a, b)
+  const s: Sekcja[] = [
+    { k: "due", mecze: lista.filter((m) => m.status === "due").sort(rosnaco) },
+    { k: "up", mecze: lista.filter((m) => m.status === "up").sort(rosnaco) },
+    { k: "past", mecze: lista.filter((m) => m.status === "done" || m.status === "cancel").sort((a, b) => -rosnaco(a, b)) },
+  ]
+  return s.filter((x) => x.mecze.length)
+}
+/** Kolejne mecze sekcji pogrupowane po miesiącu („grudzień 2026”). */
+function poMiesiacach(mecze: MeczAdmina[]) {
+  const g: { mies: string; mecze: MeczAdmina[] }[] = []
+  for (const m of mecze) {
+    const mies = MIESIACE[Number(m.data.slice(5, 7)) - 1] + " " + m.data.slice(0, 4)
+    if (g[g.length - 1]?.mies === mies) g[g.length - 1].mecze.push(m)
+    else g.push({ mies, mecze: [m] })
   }
-  return lista.slice().sort(f === "all" ? najpierwNadchodzace : f === "up" ? rosnaco : malejaco)
+  return g
 }
 
 export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatkowe: DaneMeczowAdmina; mecz: string; edycja: boolean; filtr: string }) {
@@ -85,7 +100,7 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
   const [msel, setMsel] = useState<string | null>(() => {
     if (poczatkowe.mecze.some((m) => m.id === mecz)) return mecz
     const f = FILTRY.includes(filtr as Filtr) ? (filtr as Filtr) : "all"
-    return posortuj(poczatkowe.mecze.filter((m) => f === "all" || m.status === f), f)[0]?.id ?? null
+    return sekcje(poczatkowe.mecze.filter((m) => f === "all" || m.status === f))[0]?.mecze[0]?.id ?? null
   })
   const [medit, setMedit] = useState(edycja && poczatkowe.mecze.some((m) => m.id === mecz))
   const [draft, setDraft] = useState<Szkic | null>(null)
@@ -190,7 +205,23 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
   const q = norm(mq).trim()
   const trafia = (m: MeczAdmina) => !q || q.split(/\s+/).every((w) => norm([mlabel(m), fmtD(m.data), mdl(m.data), m.miejsce, m.tytul, m.powod ?? ""].join(" ")).includes(w))
   const wFiltrze = (m: MeczAdmina, f: Filtr) => f === "all" || m.status === f
-  const lista = posortuj(dane.mecze.filter((m) => wFiltrze(m, mf) && trafia(m)), mf)
+  const grupy = sekcje(dane.mecze.filter((m) => wFiltrze(m, mf) && trafia(m)))
+  const rokTeraz = String(new Date().getFullYear())
+  const tytulSekcji = (k: Sekcja["k"]) => k === "due" ? "Do rozliczenia" : k === "up" ? "Nadchodzące" : mf === "done" ? "Rozegrane" : mf === "cancel" ? "Odwołane" : "Rozegrane i odwołane"
+  const opisWiersza = (m: MeczAdmina) => {
+    // W „Do rozliczenia” nie ma nagłówków miesięcy, więc rok starszego meczu idzie do opisu (w kolumnie daty rozpychał wiersz na telefonie).
+    const t = (m.status === "due" && m.data.slice(0, 4) !== rokTeraz ? m.data.slice(0, 4) + " · " : "") + `${m.start}–${m.koniec}, ${krotkieMiejsce(m.miejsce)}`
+    if (m.status === "cancel") return powodTxt(m) ? "Powód: " + powodTxt(m) : t // „Odwołany” mówi odznaka
+    if (m.status === "up") {
+      const n = m.osoby.length
+      return `${t} · ${Math.min(n, m.pojemnosc)}/${m.pojemnosc}${n > m.pojemnosc ? ` + ${n - m.pojemnosc} rez.` : ""}`
+    }
+    if (m.status === "due" && m.skladka > 0) {
+      const nie = m.osoby.slice(0, m.pojemnosc).filter((o) => !o.zaplacone).length
+      return nie ? `${t} · nie zapłaciło: ${nie}` : `${t} · wszyscy zapłacili`
+    }
+    return t
+  }
   const ile = (f: Filtr) => dane.mecze.filter((m) => wFiltrze(m, f)).length
   const zaznaczone = chk.filter((id) => dane.mecze.some((m) => m.id === id))
   const moznaOdwolacZazn = zaznaczone.every((id) => dane.mecze.find((m) => m.id === id)?.status === "up")
@@ -336,15 +367,23 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
             </label>
             <button type="button" className="lk" aria-pressed={bulk} onClick={() => { setBulk((v) => !v); setChk([]) }}>{bulk ? "Zakończ zaznaczanie" : "Zaznacz kilka"}</button>
           </div>
-          <div role="list" className="mls" aria-label="Lista meczów">
-            {lista.map((m) => {
+          <div className="mls" aria-label="Lista meczów">
+            {grupy.map((g) => (
+              <section key={g.k} className="mgr" aria-labelledby={"mg-" + g.k}>
+                <h3 id={"mg-" + g.k} className={`mgh ${g.k === "due" ? "due" : ""}`}>{tytulSekcji(g.k)}<span className="scn">{g.mecze.length}</span></h3>
+                {g.k === "due" ? <p className="mgo">Te mecze już się odbyły. Sprawdź, kto zapłacił, i kliknij „Rozlicz mecz”.</p> : null}
+                {(g.k === "due" ? [{ mies: "", mecze: g.mecze }] : poMiesiacach(g.mecze)).map((gm) => (
+                  <div key={gm.mies || "due"}>
+                    {gm.mies ? <h4 className="mgm">{gm.mies}</h4> : null}
+                    <div role="list">
+            {gm.mecze.map((m) => {
               const dt = new Date(m.data + "T12:00:00"), b = ODZNAKA[m.status], on = !kreator && m.id === msel
               return (
                 <div role="listitem" className="mli" key={m.id}>
                   {bulk ? <input type="checkbox" className="mcb" checked={chk.includes(m.id)} onChange={(e) => setChk((c) => (e.target.checked ? c.concat([m.id]) : c.filter((x) => x !== m.id)))} aria-label={`Zaznacz mecz ${fmtD(m.data)}`} /> : null}
                   <button type="button" className={`mrw ${on ? "on" : ""} ${m.status === "cancel" ? "cx" : ""}`} aria-current={on ? "true" : undefined} onClick={() => wybierz(m.id)}>
                     <span className="mdn"><span className="num">{dt.getDate()}</span><span className="mdw">{WDS[dt.getDay()]}, {MON[dt.getMonth()]}</span></span>
-                    <span className="mtt"><b>{mlabel(m)}</b><small>{m.status === "cancel" ? "Odwołany" + (powodTxt(m) ? ": " + powodTxt(m) : "") : `${m.start}–${m.koniec}, ${krotkieMiejsce(m.miejsce)}`}</small></span>
+                    <span className="mtt"><b>{mlabel(m)}</b><small>{opisWiersza(m)}</small></span>
                     {b ? <span className={`bd ${b[0]}`}>{b[1]}</span> : null}
                   </button>
                   {!bulk && (m.status === "up" || moznaUsunacMecz(m)) ? (
@@ -356,7 +395,12 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
                 </div>
               )
             })}
-            {lista.length === 0 ? <p className="mut3 emp">{q ? "Żaden mecz nie pasuje do wpisanego tekstu." : "W tym widoku nie ma meczów."}</p> : null}
+                    </div>
+                  </div>
+                ))}
+              </section>
+            ))}
+            {grupy.length === 0 ? <p className="mut3 emp">{q ? "Żaden mecz nie pasuje do wpisanego tekstu." : "W tym widoku nie ma meczów."}</p> : null}
           </div>
           {bulk && zaznaczone.length > 0 ? (
             <div className="blk">
