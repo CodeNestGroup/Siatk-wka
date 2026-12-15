@@ -18,6 +18,7 @@
  *   końca; obecność = miejsce w składzie głównym; MVP = mecze z największą liczbą głosów.
  * - Doładowanie depozytu: +kwota w player_credit_ledger i wpływ w transactions (kategoria
  *   „depozyt”) — gotówka trafia do kasy teraz, a mecz opłacony z depozytu nie liczy się drugi raz.
+ * - Po utracie odpowiedzi ponowienie doładowania w ciągu minuty nie może zdublować wpływu.
  * - Hasło startowe/reset: zapisujemy jawne hasło w players.password, trigger w bazie je hashuje.
  *   Hasło wraca do admina tylko raz, w odpowiedzi API.
  * - Zapytania po kolei (bez Promise.all) — równoległe przez pooler zawieszały serwer.
@@ -30,7 +31,7 @@
 import { randomInt } from "node:crypto"
 import type postgres from "postgres"
 import { sql } from "@/lib/db"
-import { BladZapisu } from "@/lib/mecze"
+import { BladZapisu, zablokujDepozyty } from "@/lib/mecze"
 
 type Tx = postgres.TransactionSql<{}>
 
@@ -205,10 +206,19 @@ export async function doladujDepozyt(id: string, kwotaWej: unknown, admin: { id:
   const kwota = Math.round(Number(kwotaWej) * 100) / 100
   if (!(kwota > 0) || kwota > 10000) throw new BladZapisu(400, "Podaj kwotę od 0,01 do 10 000 zł.")
   return sql.begin(async (tx) => {
+    await zablokujDepozyty(tx, [id])
     const k = await konto(tx, id)
+    // Heurystyka zamiast klucza idempotencji, który wymagałby nowej kolumny w bazie.
+    // Czas zapisu liczymy po uzyskaniu blokady, bo now() wskazuje początek transakcji.
+    const [powtorka] = await tx`
+      select 1 from player_credit_ledger
+      where player_id = ${id} and amount = ${kwota} and created_by = ${admin.id}
+        and reason = 'Doładowanie depozytu' and created_at >= statement_timestamp() - interval '60 seconds'
+      limit 1`
+    if (powtorka) throw new BladZapisu(409, "To doładowanie zostało już zapisane przed chwilą. Odśwież kartę zawodnika.")
     await tx`
-      insert into player_credit_ledger (player_id, amount, reason, created_by)
-      values (${id}, ${kwota}, 'Doładowanie depozytu', ${admin.id})`
+      insert into player_credit_ledger (player_id, amount, reason, created_by, created_at)
+      values (${id}, ${kwota}, 'Doładowanie depozytu', ${admin.id}, statement_timestamp())`
     await tx`
       insert into transactions (date, title, type, amount, collected_by, collected_by_player_id, category)
       values ((now() at time zone 'Europe/Warsaw')::date, ${"Doładowanie depozytu: " + k.nazwa}, 'income', ${kwota}, ${admin.nazwa}, ${admin.id}, 'depozyt')`

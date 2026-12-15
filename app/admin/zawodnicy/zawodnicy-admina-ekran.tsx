@@ -15,6 +15,7 @@
  *   startowe pokazuje się raz w osobnym oknie (OknoHasla).
  * - Bez przeciągania kolejki i „Zaznacz kilka” z prototypu — miejsce w kolejce zmienia się
  *   w edycji karty (Konto → Kolejka powołań). Usuwanie (anonimizacja) jest w karcie zawodnika.
+ * - Stan wysyłania trafia też do karty, żeby zamknięcie potwierdzenia nie odblokowało doładowania.
  * - Po zapisie API odsyła świeże dane, a router.refresh() odświeża licznik przy zakładce.
  */
 import { useEffect, useState } from "react"
@@ -262,7 +263,7 @@ export function ZawodnicyAdminaEkran({ poczatkowe, widok: widokStart, zawodnik =
 
       {zKarty ? (
         <KartaZawodnika
-          key={zKarty.id} z={zKarty} rozegrane={dane.rozegrane} ja={dane.ja} ukryta={!!okno || !!haslo}
+          key={zKarty.id} z={zKarty} rozegrane={dane.rozegrane} ja={dane.ja} zajety={zajety} ukryta={!!okno || !!haslo}
           onZamknij={() => setKarta(null)} potwierdz={setOkno} wyslij={wyslij} pokazHaslo={setHaslo}
         />
       ) : null}
