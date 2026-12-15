@@ -2,7 +2,7 @@
  * Zawodnicy — logika serwerowa nowej wersji appki (zakładka „Zawodnicy”)
  *
  * Co to jest: lista aktywnych zawodników ze statystykami bieżącego sezonu (mecze, frekwencja,
- * tytuły MVP, obecność w ostatnich 10 meczach), liczona w SQL po stronie serwera.
+ * tytuły MVP, rekord serii, obecność w ostatnich 10 meczach), liczona w SQL po stronie serwera.
  * Eksportuje: typy Zawodnik/ListaZawodnikow, pobierzZawodnikow(idGracza).
  * Używany przez: app/zawodnicy/page.tsx.
  * Uwagi:
@@ -19,19 +19,17 @@
  *   nie są publiczne.
  */
 import { sql } from "@/lib/db"
+import { podsumujObecnosc, type WynikiKarty } from "@/lib/odznaki"
 
-export type Zawodnik = {
+export type Zawodnik = WynikiKarty & {
   id: string
   nazwa: string
   pozycja: number | null // core_order dla stałego składu, null = spoza składu
-  mecze: number
-  mvp: number
-  ostatnie: boolean[] // ostatnie (do 10) rozegranych meczów, od najstarszego; true = grał
   mvpOstatniego: boolean
   oplacone: number | null // tylko dla zalogowanego
 }
 
-export type ListaZawodnikow = { rozegrane: number; zawodnicy: Zawodnik[]; ja: string }
+export type ListaZawodnikow = { sezon: string | null; rozegrane: number; zawodnicy: Zawodnik[]; ja: string }
 
 export async function pobierzZawodnikow(idGracza: string): Promise<ListaZawodnikow> {
   const gracze = await sql<{ id: string; nazwa: string; staly: boolean; pozycja: number | null }[]>`
@@ -40,14 +38,16 @@ export async function pobierzZawodnikow(idGracza: string): Promise<ListaZawodnik
       from players
       where player_status_id = 1
       order by coalesce(is_core_roster, false) desc, core_order nulls last, full_name`
+  const [sezon] = await sql<{ id: string; nazwa: string }[]>`
+      select id::text, coalesce(nullif(trim(name), ''), to_char(started_at, 'YYYY')) as nazwa
+      from seasons where closed_at is null order by started_at desc limit 1`
   const mecze = await sql<{ id: string }[]>`
       select m.id::text
       from matches m
       left join matches_status s on s.id = m.status_id
       where not coalesce(s.name ilike '%odwo%', false)
         and (m.date + coalesce(m.time_end, time '21:00')) <= (now() at time zone 'Europe/Warsaw')
-        and (m.season_id = (select id from seasons where closed_at is null order by started_at desc limit 1)
-             or not exists (select 1 from seasons where closed_at is null))
+        ${sezon ? sql`and m.season_id = ${sezon.id}` : sql``}
       order by m.date, m.time_start nulls last, m.id`
   const idMeczow = mecze.map((m) => m.id)
   const sklady = idMeczow.length
@@ -84,7 +84,6 @@ export async function pobierzZawodnikow(idGracza: string): Promise<ListaZawodnik
   }
   // „Gwiazdka” — MVP ostatniego rozegranego meczu, w którym ktoś głosował.
   const ostatniZMvp = [...idMeczow].reverse().find((id) => zwyciezcy.has(id))
-  const ostatnie10 = idMeczow.slice(-10)
 
   const zawodnicy: Zawodnik[] = gracze.map((g) => {
     let liczba = 0, mvp = 0, oplacone = 0
@@ -97,10 +96,10 @@ export async function pobierzZawodnikow(idGracza: string): Promise<ListaZawodnik
     }
     return {
       id: g.id, nazwa: g.nazwa, pozycja: g.staly ? g.pozycja : null, mecze: liczba, mvp,
-      ostatnie: ostatnie10.map((id) => !!sklad.get(id)?.has(g.id)),
+      ...podsumujObecnosc(idMeczow.map((id) => !!sklad.get(id)?.has(g.id))),
       mvpOstatniego: !!ostatniZMvp && !!zwyciezcy.get(ostatniZMvp)?.has(g.id),
       oplacone: g.id === idGracza ? oplacone : null,
     }
   })
-  return { rozegrane: idMeczow.length, zawodnicy, ja: idGracza }
+  return { sezon: sezon?.nazwa.replace(/^sezon\s+/i, "") ?? null, rozegrane: idMeczow.length, zawodnicy, ja: idGracza }
 }

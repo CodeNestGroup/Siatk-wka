@@ -1,7 +1,7 @@
 /**
  * Statystyki — logika serwerowa nowej wersji appki (zakładka „Statystyki”)
  *
- * Co to jest: dane do rankingu frekwencji, „Moich statystyk” i listy sezonów — dla wszystkich
+ * Co to jest: dane do kart zawodników, rankingu frekwencji, „Moich statystyk” i listy sezonów — dla wszystkich
  * sezonów naraz (danych jest mało), żeby przełączanie sezonu na ekranie nie pytało serwera.
  * Eksportuje: typy SezonStat/WierszRankingu/MeczSezonu/Statystyki, pobierzStatystyki(idGracza).
  * Używany przez: app/statystyki/page.tsx.
@@ -16,8 +16,10 @@
  *   (tryb transakcyjny) potrafiły zawiesić połączenia i cały serwer.
  */
 import { sql } from "@/lib/db"
+import { podsumujObecnosc, type WynikiKarty } from "@/lib/odznaki"
 
-export type WierszRankingu = { id: string; nazwa: string; pozycja: number | null; mecze: number; mvp: number; oplacone: number }
+type Wiersz = { id: string; nazwa: string; pozycja: number | null; mecze: number; mvp: number; oplacone: number }
+export type WierszRankingu = Wiersz & WynikiKarty
 export type MeczSezonu = { data: string; stan: "in" | "out" | "cx" | "fut" }
 export type SezonStat = {
   id: string
@@ -89,7 +91,7 @@ export async function pobierzStatystyki(idGracza: string): Promise<Statystyki> {
     const biezacy = z.zamkniety == null
     const wSezonie = mecze.filter((m) => m.sezon === z.id)
     const grane = wSezonie.filter((m) => m.rozegrany && !m.odwolany)
-    const wiersze = new Map<string, WierszRankingu>()
+    const wiersze = new Map<string, Wiersz>()
     const wiersz = (id: string) => {
       let w = wiersze.get(id)
       if (!w) {
@@ -109,7 +111,9 @@ export async function pobierzStatystyki(idGracza: string): Promise<Statystyki> {
       }
       for (const idG of mvpMeczu.get(m.id) ?? []) wiersz(idG).mvp += 1
     }
-    const ranking = [...wiersze.values()].sort((a, b) => b.mecze - a.mecze || b.mvp - a.mvp || a.nazwa.localeCompare(b.nazwa, "pl"))
+    const ranking = [...wiersze.values()]
+      .map((w) => ({ ...w, ...podsumujObecnosc(grane.map((m) => !!sklad.get(m.id)?.has(w.id))) }))
+      .sort((a, b) => b.mecze - a.mecze || b.mvp - a.mvp || a.nazwa.localeCompare(b.nazwa, "pl"))
     const moje: MeczSezonu[] = wSezonie.map((m) => ({
       data: m.data,
       stan: m.odwolany ? "cx" : !m.rozegrany ? "fut" : sklad.get(m.id)?.has(idGracza) ? "in" : "out",
