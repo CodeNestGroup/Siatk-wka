@@ -12,6 +12,8 @@
  * - Wywołujący musi sprawdzić, że zalogowany jest adminem (guard w page.tsx, wspolne.ts w API).
  * - Zmiany jednego meczu biorą tę samą blokadę co zapis/wypis zawodnika (pg_advisory_xact_lock
  *   na id meczu, lib/mecze.ts), więc admin i zawodnik nie nadpiszą sobie składu.
+ * - Odcisk zapisów sprawdzamy pod blokadą przed pierwszą zmianą, żeby starszy formularz
+ *   nie cofnął zapisu, wypisu ani płatności.
  * - Skład = pierwsze `capacity` zapisów wg created_at. Kolejność nowych zapisów ustawiamy jawnie
  *   (created_at + k ms) — w jednej transakcji now() jest stałe i kolejność by się rozsypała.
  * - Blokujemy depozyty dopisywanych i awansujących razem, żeby dwa mecze nie wydały
@@ -36,6 +38,7 @@
  * - `nieobecni` = kto zgłosił nieobecność na mecz (match_absences, supabase/nieobecnosci-migration.sql);
  *   bez tej tabeli lista jest pusta.
  */
+import { createHash } from "node:crypto"
 import type postgres from "postgres"
 import { after } from "next/server"
 import { sql } from "@/lib/db"
@@ -59,6 +62,7 @@ export type MeczAdmina = {
   skladka: number
   status: StatusMeczu
   powod: string | null // tylko odwołane z podanym powodem
+  odciskZapisow: string
   osoby: OsobaMeczu[] // w kolejności zapisów: pierwsze `pojemnosc` to skład, reszta rezerwa
   nieobecni: { id: string; nazwa: string }[] // zgłosili, że nie będą (od najwcześniejszego zgłoszenia)
 }
@@ -72,6 +76,15 @@ type Tx = postgres.TransactionSql<{}>
 const dataPl = (iso: string) => iso.slice(8, 10) + "." + iso.slice(5, 7) + "." + iso.slice(0, 4)
 const krotkaData = (iso: string) => Number(iso.slice(8, 10)) + "." + iso.slice(5, 7)
 const czystyTytul = (t: string | null, data: string) => { const x = (t ?? "").trim(); return x && x !== data ? x : "" }
+
+type WierszZapisu = { id: string; player_id: string; is_paid: boolean; z_depozytu: boolean }
+
+// Oba zapytania mają tę samą kolejność (created_at, id). Zachowujemy też ewentualne duplikaty.
+// Limit decyduje o składzie, a składka o kwocie pobieranej przy zmianie składu.
+function odciskZapisow(m: { pojemnosc: number; skladka: number }, wiersze: WierszZapisu[]) {
+  const stan = wiersze.map((w) => [w.id, w.player_id, w.is_paid, w.z_depozytu])
+  return createHash("sha256").update(JSON.stringify([m.pojemnosc, m.skladka, stan])).digest("hex")
+}
 
 export async function pobierzDaneMeczowAdmina(): Promise<DaneMeczowAdmina> {
   // Po kolei, a nie Promise.all: równoległe zapytania postgres.js przez pooler Supabase (tryb
@@ -88,8 +101,8 @@ export async function pobierzDaneMeczowAdmina(): Promise<DaneMeczowAdmina> {
       from matches m left join matches_status s on s.id = m.status_id
       where m.date >= (now() at time zone 'Europe/Warsaw')::date - 366
       order by m.date, m.time_start nulls last`
-  const zapisy = await sql<{ match_id: string; player_id: string; nazwa: string | null; zaplacone: boolean; z_depozytu: boolean }[]>`
-      select r.match_id, r.player_id, p.full_name as nazwa, coalesce(r.is_paid, false) as zaplacone, coalesce(r.paid_from_credit, false) as z_depozytu
+  const zapisy = await sql<(WierszZapisu & { match_id: string; nazwa: string | null })[]>`
+      select r.id, r.match_id, r.player_id, p.full_name as nazwa, coalesce(r.is_paid, false) as is_paid, coalesce(r.paid_from_credit, false) as z_depozytu
       from match_registrations r join players p on p.id = r.player_id
       join matches m on m.id = r.match_id
       where m.date >= (now() at time zone 'Europe/Warsaw')::date - 366
@@ -121,10 +134,11 @@ export async function pobierzDaneMeczowAdmina(): Promise<DaneMeczowAdmina> {
   const nieobecniWg = new Map<string, { id: string; nazwa: string }[]>()
   for (const n of nieobecnosci) nieobecniWg.set(n.match_id, (nieobecniWg.get(n.match_id) ?? []).concat([{ id: n.player_id, nazwa: n.nazwa?.trim() || "Zawodnik" }]))
 
-  const wgMeczu = new Map<string, OsobaMeczu[]>()
+  const wgMeczu = new Map<string, { osoby: OsobaMeczu[]; wiersze: WierszZapisu[] }>()
   for (const z of zapisy) {
-    const lista = wgMeczu.get(z.match_id) ?? []
-    if (!lista.some((x) => x.id === z.player_id)) lista.push({ id: z.player_id, nazwa: z.nazwa?.trim() || "Zawodnik", zaplacone: z.zaplacone, zDepozytu: z.z_depozytu })
+    const lista = wgMeczu.get(z.match_id) ?? { osoby: [], wiersze: [] }
+    lista.wiersze.push(z)
+    if (!lista.osoby.some((x) => x.id === z.player_id)) lista.osoby.push({ id: z.player_id, nazwa: z.nazwa?.trim() || "Zawodnik", zaplacone: z.is_paid, zDepozytu: z.z_depozytu })
     wgMeczu.set(z.match_id, lista)
   }
   let k = 0
@@ -134,7 +148,8 @@ export async function pobierzDaneMeczowAdmina(): Promise<DaneMeczowAdmina> {
       pojemnosc: m.pojemnosc, skladka: m.skladka,
       status: m.odwolany ? "cancel" : m.rozpoczety ? (m.rozliczony ? "done" : "due") : "up",
       powod: m.odwolany ? m.powod?.match(/Powód: ([\s\S]+)$/)?.[1]?.trim() || null : null,
-      osoby: wgMeczu.get(m.id) ?? [],
+      odciskZapisow: odciskZapisow(m, wgMeczu.get(m.id)?.wiersze ?? []),
+      osoby: wgMeczu.get(m.id)?.osoby ?? [],
       nieobecni: nieobecniWg.get(m.id) ?? [],
     })),
     zawodnicy: zawodnicy.map((z) => ({ id: z.id, nazwa: z.nazwa, kolejka: z.staly ? ++k : null })),
@@ -147,7 +162,7 @@ export async function pobierzDaneMeczowAdmina(): Promise<DaneMeczowAdmina> {
 // ───────── Walidacja ─────────
 
 export type PolaMeczuSerwer = { tytul: string; data: string; start: string; koniec: string; hala: string; skladka: number; pojemnosc: number }
-export type ZmianyMeczu = PolaMeczuSerwer & { osoby: string[]; niezaplacone: string[] }
+export type ZmianyMeczu = PolaMeczuSerwer & { odciskZapisow: string; osoby: string[]; niezaplacone: string[] }
 export type NowyMecz = Omit<PolaMeczuSerwer, "data"> & { daty: string[]; osoby: string[] }
 
 const DATA = /^\d{4}-\d{2}-\d{2}$/
@@ -169,7 +184,7 @@ function sprawdzPola(b: Record<string, unknown>): Omit<PolaMeczuSerwer, "data"> 
 export function sprawdzZmiany(b: Record<string, unknown>): ZmianyMeczu {
   const data = tekst(b.data, 10)
   if (!DATA.test(data)) throw new BladZapisu(400, "Podaj datę meczu.")
-  return { ...sprawdzPola(b), data, osoby: listaId(b.osoby), niezaplacone: listaId(b.niezaplacone) }
+  return { ...sprawdzPola(b), data, odciskZapisow: typeof b.odciskZapisow === "string" ? b.odciskZapisow : "", osoby: listaId(b.osoby), niezaplacone: listaId(b.niezaplacone) }
 }
 
 export function sprawdzNowy(b: Record<string, unknown>): NowyMecz {
@@ -195,8 +210,8 @@ async function meczZBlokada(tx: Tx, id: string) {
 }
 
 async function zapisy(tx: Tx, id: string) {
-  const w = await tx<{ player_id: string; is_paid: boolean; z_depozytu: boolean }[]>`
-    select player_id, coalesce(is_paid, false) as is_paid, coalesce(paid_from_credit, false) as z_depozytu
+  const w = await tx<WierszZapisu[]>`
+    select id, player_id, coalesce(is_paid, false) as is_paid, coalesce(paid_from_credit, false) as z_depozytu
     from match_registrations where match_id = ${id} order by created_at nulls last, id`
   const ids: string[] = []
   for (const z of w) if (!ids.includes(z.player_id)) ids.push(z.player_id)
@@ -279,6 +294,10 @@ export async function zapiszZmianyMeczu(id: string, z: ZmianyMeczu, idAdmina: st
     const m = await meczZBlokada(tx, id)
     if (m.rozliczony) throw new BladZapisu(409, "Mecz jest rozliczony — jego dane są zablokowane.")
     if (m.odwolany) throw new BladZapisu(409, "Mecz jest odwołany.")
+    const { ids, wiersze } = await zapisy(tx, id)
+    if (z.odciskZapisow !== odciskZapisow(m, wiersze)) {
+      throw new BladZapisu(409, "Skład meczu zmienił się w międzyczasie — odśwież i wprowadź zmiany ponownie.")
+    }
     const [przed] = await tx<{ start: string; koniec: string; hala: string }[]>`
       select coalesce(to_char(time_start, 'HH24:MI'), '') as start, coalesce(to_char(time_end, 'HH24:MI'), '') as koniec, coalesce(trim(location), '') as hala
       from matches where id = ${id}`
@@ -289,7 +308,6 @@ export async function zapiszZmianyMeczu(id: string, z: ZmianyMeczu, idAdmina: st
         price_per_player = ${z.skladka}, capacity = ${z.pojemnosc}, max_players = ${z.pojemnosc}
       where id = ${id}`
 
-    const { ids } = await zapisy(tx, id)
     const usunieci = ids.filter((x) => !z.osoby.includes(x))
     const zostaja = ids.filter((x) => z.osoby.includes(x))
     const aktywni = await tx<{ id: string }[]>`select id from players where player_status_id = 1 and id = any(${z.osoby}::uuid[])`

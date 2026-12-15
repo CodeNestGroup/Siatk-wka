@@ -15,6 +15,8 @@
  *   i kto dostanie powiadomienie; odrzucenie niezapisanych zmian też pyta.
  * - Po zapisie API odsyła świeże dane, a router.refresh() odświeża licznik „Do rozliczenia”
  *   przy zakładce w AppShell.
+ * - Szkic zachowuje odcisk z chwili otwarcia. Po konflikcie admin może sprawdzić swoje
+ *   zmiany przed odrzuceniem szkicu i ponownym wczytaniem meczu.
  * - Na telefonie (jedna kolumna) wybór meczu przewija do jego szczegółów.
  * - Pod składem: kto zgłosił nieobecność (MeczAdmina.nieobecni) — tylko do wglądu, zgłasza zawodnik.
  */
@@ -38,14 +40,14 @@ const MST: Record<Filtr, { l: string; one: string; c: string }> = {
 }
 const ODZNAKA: Partial<Record<StatusMeczu, [string, string]>> = { cancel: ["bd-off", "Odwołany"], due: ["bd-due", "Do rozliczenia"], done: ["bd-paid", "Rozliczony"] }
 
-type Szkic = { id: string; pola: PolaMeczu; osoby: string[]; niezaplacone: string[] }
-type Okno = { k: "msettle" | "mcancel" | "mdelete" | "mreview" | "mdiscard" | "bcancel" | "bdelete" | "wdiscard"; next?: string | null; exit?: boolean; kreator?: boolean }
+type Szkic = { id: string; odciskZapisow: string; pola: PolaMeczu; osoby: string[]; niezaplacone: string[] }
+type Okno = { k: "mconflict"; blad: string } | { k: "msettle" | "mcancel" | "mdelete" | "mreview" | "mdiscard" | "bcancel" | "bdelete" | "wdiscard"; next?: string | null; exit?: boolean; kreator?: boolean }
 
 const mlabel = (m: MeczAdmina) => m.tytul || WD[new Date(m.data + "T12:00:00").getDay()] + " " + fmtD(m.data)
 const powodTxt = (m: MeczAdmina) => m.powod ?? ""
 const zlote = (n: number) => zl(n) + " zł"
 const szkicZ = (m: MeczAdmina): Szkic => ({
-  id: m.id,
+  id: m.id, odciskZapisow: m.odciskZapisow,
   pola: { tytul: m.tytul, data: m.data, start: m.start, koniec: m.koniec, hala: m.miejsce, skladka: String(m.skladka), pojemnosc: String(m.pojemnosc) },
   osoby: m.osoby.map((o) => o.id),
   niezaplacone: m.osoby.filter((o) => !o.zaplacone).map((o) => o.id),
@@ -127,6 +129,10 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
     try {
       const r = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
       const j = await r.json().catch(() => ({}))
+      if (method === "PATCH" && r.status === 409) {
+        setDlg({ k: "mconflict", blad: j.blad || "Dane meczu zmieniły się w międzyczasie." })
+        return
+      }
       if (!r.ok) { pokaz("err", j.blad || "Nie udało się zapisać zmian."); return }
       setDane(j.dane)
       ok(j)
@@ -194,11 +200,17 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
     const kicker = mlabel(m0)
     const sklad = m0.osoby.slice(0, m0.pojemnosc)
     switch (dlg.k) {
+      case "mconflict":
+        return {
+          kicker, tytul: "Nie zapisano zmian", linie: [dlg.blad], uwaga: "Odświeżenie zastąpi niezapisane zmiany aktualnymi danymi meczu.",
+          nie: "Wróć do szkicu", tak: "Odśwież mecz",
+          onTak: () => window.location.assign(`/admin/mecze?mecz=${m0.id}&edycja=1&filtr=${mf}`),
+        }
       case "mreview": {
         const df = mDiff(m0, cur)
         return {
           kicker, tytul: "Sprawdź zmiany przed zapisem", diff: df.rows, uwaga: df.note, nie: "Wróć do edycji", tak: "Zapisz zmiany",
-          onTak: () => wyslij(`/api/admin/mecze/${m0.id}`, "PATCH", { ...cur.pola, skladka: Number(cur.pola.skladka), pojemnosc: Number(cur.pola.pojemnosc), osoby: cur.osoby, niezaplacone: cur.niezaplacone }, () => {
+          onTak: () => wyslij(`/api/admin/mecze/${m0.id}`, "PATCH", { ...cur.pola, odciskZapisow: cur.odciskZapisow, skladka: Number(cur.pola.skladka), pojemnosc: Number(cur.pola.pojemnosc), osoby: cur.osoby, niezaplacone: cur.niezaplacone }, () => {
             zamknijEdycje(); pokaz("ok", `Zapisano zmiany w meczu ${fmtD(cur.pola.data)}.`)
           }),
         }
