@@ -51,7 +51,7 @@
 import { createHash } from "node:crypto"
 import type postgres from "postgres"
 import { after } from "next/server"
-import { losujZoltych, zaDuzoPrzypiec, type Druzyna, type WyborDruzyny } from "@/lib/druzyny"
+import { losujZoltych, poprawnyPodzial, zaDuzoPrzypiec, type Druzyna, type WyborDruzyny } from "@/lib/druzyny"
 import { sql } from "@/lib/db"
 import { BladZapisu, czyUuid, kwotaZwrotuDepozytu, pobierzDepozytPrzyAwansie, powiadomOAwansie, terminWypisu, zablokujDepozyty, zablokujMecz, type Awans } from "@/lib/mecze"
 import { czyJestNieobecnosc, czyJestZgloszenie } from "@/lib/zgloszenia"
@@ -424,10 +424,10 @@ async function wyczyscDruzyny(tx: Tx, id: string, osoby: string[]) {
     where match_id = ${id} and player_id = any(${osoby}::uuid[])`
 }
 
-/** Serwer losuje pod blokadą zapisów, więc wynik zawsze dotyczy składu widzianego przez admina. */
+/** Sprawdzamy podgląd pod blokadą zapisów. Starsze klienty nadal mogą losować na serwerze. */
 export async function zapiszDruzyny(id: string, body: Record<string, unknown>) {
   const { akcja, sklad } = body
-  if ((akcja !== "losuj" && akcja !== "wyczysc") || !Array.isArray(sklad) ||
+  if ((akcja !== "opublikuj" && akcja !== "losuj" && akcja !== "wyczysc") || !Array.isArray(sklad) ||
       !sklad.every((o): o is WyborDruzyny => typeof o?.id === "string" &&
         (o.przypiecie === null || o.przypiecie === 1 || o.przypiecie === 2))) {
     throw new BladZapisu(400, "Nieprawidłowe dane drużyn.")
@@ -443,7 +443,8 @@ export async function zapiszDruzyny(id: string, body: Record<string, unknown>) {
     if (akcja === "wyczysc") return wyczyscDruzyny(tx, id, aktualny)
     if (sklad.length < 2) throw new BladZapisu(400, "Do losowania potrzeba co najmniej dwóch osób.")
     if (zaDuzoPrzypiec(sklad)) throw new BladZapisu(400, "Zbyt wiele osób przypięto do jednej drużyny.")
-    const zolci = losujZoltych(sklad)
+    const zolci = akcja === "losuj" ? losujZoltych(sklad) : body.zolci
+    if (!poprawnyPodzial(sklad, zolci)) throw new BladZapisu(400, "Sprawdź podział i przypięcia drużyn.")
     const przypieci = sklad.filter((o) => o.przypiecie !== null).map((o) => o.id)
     await tx`
       update match_registrations
