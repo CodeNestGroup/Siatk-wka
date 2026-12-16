@@ -8,6 +8,8 @@
  * Uwagi:
  * - Mało tekstu, dużo prawdziwej appki (prośba Mateusza): zrzuty z działającej appki
  *   (public/img/oferta) i prawdziwy bilet z pulpitu do klikania (components/vm/oferta/pokaz-zapisu.tsx).
+ * - Otwarcie z 3D: sekcja [data-otwarcie] z przyklejonym ekranem; boisko 3D wypełnia się koszulkami w rytm
+ *   przewijania i ląduje w ekranie telefonu ([data-otwarcie-ekran]). Kontrakt progów: efekty-strony.tsx.
  * - Piłka 3D (components/vm/oferta/pilka-lot.tsx) leci przez przystanki [data-pilka]: start → … → cel,
  *   za treścią, a przed tłem sekcji. W „start” i „cel” są statyczne obrazy piłki (.of-pilka-poster)
  *   na telefon, „ogranicz ruch” i brak WebGL; gdy scena narysuje pierwszą klatkę, CSS je wygasza.
@@ -89,24 +91,43 @@ export default function OAplikacji() {
       </header>
 
       <main id="tresc">
-        <section className="of-hero">
-          <div className="of-hero-tekst">
-            <h1 className="of-h1">Skład na piątek zbiera się sam.</h1>
-            <p className="of-lead">Zapisy, rezerwa i składki dla Twojej grupy siatkarskiej. Bez list na Messengerze.</p>
-            <div className="of-hero-cta">
-              <a href="#kontakt" className="of-btn">Zapytaj o cenę</a>
-              <a href="#sprawdz" className="of-lnk">Zobacz, jak to działa</a>
+        {/* Otwarcie: na komputerze z 3D (html[data-otw3d], ustawia PilkaLot) to wysoka sekcja z przyklejonym
+            ekranem — przewijanie zapełnia boisko 3D koszulkami (scena w components/vm/oferta/), licznik i napisy
+            liczy EfektyStrony z tych samych progów. Bez 3D (telefon, „ogranicz ruch”) to zwykłe hero z telefonem. */}
+        <section className="of-otwarcie" id="start" data-otwarcie>
+          <div className="of-otw-scena">
+            <div className="of-hero-tekst of-otw-a">
+              <h1 className="of-h1">Skład na piątek zbiera się sam.</h1>
+              <p className="of-lead">Zapisy, rezerwa i składki dla Twojej grupy siatkarskiej. Bez list na Messengerze.</p>
+              <div className="of-hero-cta">
+                <a href="#kontakt" className="of-btn">Zapytaj o cenę</a>
+                <a href="#sprawdz" className="of-lnk">Zobacz, jak to działa</a>
+              </div>
+              <p className="of-hero-maly">Przeglądarka, Android i iPhone.</p>
+              <p className="of-otw-wskazowka">Przewiń, a skład zacznie się zbierać.</p>
             </div>
-            <p className="of-hero-maly">Przeglądarka, Android i iPhone.</p>
-          </div>
-          <div className="of-hero-scena">
-            <div className="of-pilka-stacja of-pilka-start" data-pilka="start" data-pilka-obrot="-14,32">
-              <Poster duzy />
+            <div className="of-otw-b" aria-hidden="true">
+              <p className="of-otw-etyk">Zapisani na piątek</p>
+              <p className="of-otw-licznik"><b data-otw-licznik>0</b><span>/12</span></p>
+              <p className="of-otw-podpis" data-otw-podpis>Zawodnicy zapisują się sami.</p>
             </div>
-            <Telefon className="of-hero-tel">
-              {/* eslint-disable-next-line @next/next/no-img-element -- zrzut appki, gotowy WebP */}
-              <img src="/img/oferta/bilet-boisko.webp" alt="Ekran appki: najbliższy mecz z boiskiem i wolnymi miejscami" width={720} height={1464} fetchPriority="high" />
-            </Telefon>
+            <div className="of-otw-c">
+              <h2 className="of-h2">Tak to widzi każdy zawodnik.</h2>
+              <p className="of-pod">Zapis, rezerwa i przypomnienie w jednym telefonie.</p>
+              <a href="#sprawdz" className="of-lnk of-otw-dalej">Sprawdź sam</a>
+            </div>
+            <div className="of-otw-boisko" data-otw-boisko aria-hidden="true" />
+            <div className="of-hero-scena">
+              <div className="of-pilka-stacja of-pilka-start" data-pilka="start" data-pilka-obrot="-14,32">
+                <Poster duzy />
+              </div>
+              <Telefon className="of-hero-tel">
+                <div className="of-otw-ekran" data-otwarcie-ekran>
+                  {/* eslint-disable-next-line @next/next/no-img-element -- zrzut appki, gotowy WebP */}
+                  <img src="/img/oferta/bilet-boisko.webp" alt="Ekran appki: najbliższy mecz z boiskiem i wolnymi miejscami" width={720} height={1464} fetchPriority="high" />
+                </div>
+              </Telefon>
+            </div>
           </div>
         </section>
 

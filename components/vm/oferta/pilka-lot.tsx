@@ -1,13 +1,13 @@
 "use client"
 
 /**
- * Co to jest: przezroczysta warstwa lotu piłki nad stroną dla gości.
+ * Co to jest: wspólna warstwa boiska i piłki na stronie dla gości.
  * Eksportuje: PilkaLot.
  * Używany przez: app/o-aplikacji/page.tsx.
- * Uwagi: dopóki scena nie narysuje pierwszej klatki, widoczne są obrazy
- * w sekcjach startowej i końcowej. Na słabszym sprzęcie pozostają na stałe.
+ * Uwagi: data-otw3d włącza przyklejony układ przed pobraniem modelu.
+ * Dopiero data-pilka3d po pierwszej klatce chowa plakaty piłki.
  */
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
 
 type Sprzet = Navigator & { connection?: EventTarget & { saveData?: boolean } }
 
@@ -15,33 +15,26 @@ export function PilkaLot() {
   const plotno = useRef<HTMLCanvasElement>(null)
   const [aktywna, ustawAktywna] = useState(false)
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const { connection, hardwareConcurrency } = navigator as Sprzet
     if ((hardwareConcurrency ?? Infinity) <= 2 || !window.WebGL2RenderingContext) return
 
-    const ekran = matchMedia("(min-width: 960px) and (prefers-reduced-motion: no-preference)")
-    let anuluj: (() => void) | undefined
+    // Przy dokładnie 960 px oferta.css nadal chowa cztery przystanki lotu.
+    const ekran = matchMedia("(width > 960px) and (prefers-reduced-motion: no-preference)")
+    const html = document.documentElement
     function sprawdz() {
-      anuluj?.()
-      if (!ekran.matches || connection?.saveData) {
-        ustawAktywna(false)
-        return
-      }
-      const wlacz = () => ustawAktywna(true)
-      if (typeof window.requestIdleCallback === "function") {
-        const id = window.requestIdleCallback(wlacz, { timeout: 1800 })
-        anuluj = () => window.cancelIdleCallback(id)
-      } else {
-        const id = window.setTimeout(wlacz, 350)
-        anuluj = () => window.clearTimeout(id)
-      }
+      // Długość strony musi być znana już przy pierwszym pomiarze przez Lenis.
+      const wlacz = ekran.matches && !connection?.saveData
+      if (wlacz) html.dataset.otw3d = "1"
+      else delete html.dataset.otw3d
+      ustawAktywna(wlacz)
     }
 
     sprawdz()
     ekran.addEventListener("change", sprawdz)
     connection?.addEventListener?.("change", sprawdz)
     return () => {
-      anuluj?.()
+      delete html.dataset.otw3d
       ekran.removeEventListener("change", sprawdz)
       connection?.removeEventListener?.("change", sprawdz)
     }
@@ -54,6 +47,7 @@ export function PilkaLot() {
     const { signal } = cykl
     const wrocDoObrazow = () => {
       if (signal.aborted) return
+      delete document.documentElement.dataset.otw3d
       delete document.documentElement.dataset.pilka3d
       cykl.abort()
       ustawAktywna(false)

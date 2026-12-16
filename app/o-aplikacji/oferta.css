@@ -107,7 +107,7 @@ html.lenis, html.lenis body { height: auto; }
 /* Piłka leci za treścią (z-index 3), przed tłem sekcji. Z przodu: przycisk finału, na który spada. */
 .of-pilka-warstwa { position: fixed; inset: 0; z-index: 2; pointer-events: none; }
 .of-pilka-warstwa canvas { display: block; width: 100% !important; height: 100% !important; }
-.of-wnetrze > :not(.of-pilka-stacja), .of-hero-tekst { position: relative; z-index: 3; }
+.of-wnetrze > :not(.of-pilka-stacja), .of-hero-tekst, .of-otw-b, .of-otw-c { position: relative; z-index: 3; }
 .of .of-final-gora { z-index: auto; }
 .of-final-gora > :not(.of-cta-final):not(.of-pilka-stacja) { position: relative; z-index: 3; }
 
@@ -115,7 +115,7 @@ html.lenis, html.lenis body { height: auto; }
 .of-pilka-stacja { position: relative; display: grid; place-items: center; flex: none; }
 .of-pilka-poster { width: 100%; height: auto; display: block; transition: opacity 160ms linear; user-select: none; -webkit-user-drag: none; }
 html[data-pilka3d="1"] .of-pilka-poster { opacity: 0; }
-.of-pilka-mala { width: 120px; aspect-ratio: 1; }
+.of-pilka-mala { width: 150px; aspect-ratio: 1; }
 .of-pilka-gal { position: absolute; right: 72px; top: 46%; }
 .of-pilka-fin { margin-top: 56px; }
 .of-pilka-cel { width: 150px; aspect-ratio: 1; margin: 32px auto 4px; }
@@ -136,11 +136,13 @@ html[data-pilka3d="1"] .of-pilka-poster { opacity: 0; }
 .of-hero-tel img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 
 /* ---------- Otwarcie ---------- */
-.of-hero {
+.of-otwarcie { position: relative; }
+.of-otw-scena {
   display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: center; gap: 48px;
   min-height: min(calc(100svh - 64px), 880px);
   padding: 64px var(--pas) 88px;
 }
+.of-otw-b, .of-otw-c, .of-otw-boisko, .of-otw-wskazowka { display: none; }
 .of-hero-cta { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 28px; margin-top: 40px; }
 .of-hero-maly { margin-top: 28px; font-size: 15px; color: var(--t3); }
 .of-hero-scena { position: relative; display: flex; justify-content: flex-end; padding-right: 24px; }
@@ -270,6 +272,51 @@ html[data-pilka3d="1"] .of-pilka-start:active { cursor: grabbing; }
 .of-stopka-uklad { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; }
 .of-stopka-uklad p { margin-left: auto; }
 
+/* ---------- Otwarcie z 3D (html[data-otw3d="1"], tylko szerokie ekrany) ----------
+ * --otw (0…1) i data-krok (a/b/c) ustawia EfektyStrony. Progi muszą się zgadzać ze sceną 3D:
+ * koszulki 0,20–0,63, rezerwa 0,66–0,69, widok z góry w telefonie 0,80, zrzut appki 0,84–0,90. */
+html[data-otw3d="1"] .of-otwarcie { height: 360vh; }
+html[data-otw3d="1"] .of-otw-scena {
+  position: sticky; top: 64px; height: calc(100vh - 64px); min-height: 0;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding: 0 var(--pas);
+}
+html[data-otw3d="1"] .of-otw-a, html[data-otw3d="1"] .of-otw-b, html[data-otw3d="1"] .of-otw-c { grid-area: 1 / 1; }
+html[data-otw3d="1"] .of-hero-scena, html[data-otw3d="1"] .of-otw-boisko { grid-area: 1 / 2; }
+html[data-otw3d="1"] .of-otw-b, html[data-otw3d="1"] .of-otw-c, html[data-otw3d="1"] .of-otw-wskazowka { display: block; }
+html[data-otw3d="1"] .of-otw-boisko { display: block; align-self: stretch; margin: 7vh -5vw 9vh -6vw; }
+html[data-otw3d="1"] .of-pilka-start { display: none; }
+
+html[data-otw3d="1"] .of-otw-a {
+  opacity: clamp(0, calc((.17 - var(--otw, 0)) * 12), 1);
+  transform: translateY(calc(min(var(--otw, 0), .2) * -160px));
+}
+html[data-otw3d="1"] .of-otw-b {
+  opacity: min(clamp(0, calc((var(--otw, 0) - .17) * 12), 1), clamp(0, calc((.75 - var(--otw, 0)) * 12), 1));
+}
+html[data-otw3d="1"] .of-otw-c {
+  opacity: clamp(0, calc((var(--otw, 0) - .80) * 14), 1);
+  transform: translateY(calc((1 - clamp(0, calc((var(--otw, 0) - .80) * 14), 1)) * 28px));
+}
+html[data-otw3d="1"] .of-otwarcie[data-krok="b"] .of-otw-a,
+html[data-otw3d="1"] .of-otwarcie[data-krok="c"] .of-otw-a,
+html[data-otw3d="1"] .of-otw-c { visibility: hidden; }
+html[data-otw3d="1"] .of-otwarcie[data-krok="c"] .of-otw-c { visibility: visible; }
+html[data-otw3d="1"] .of-hero-tel { opacity: clamp(0, calc((var(--otw, 0) - .74) * 16), 1); }
+/* Ramka jako obramowanie, nie tło: przezroczysty ekran pokazuje wtedy jasne tło strony pod boiskiem 3D
+   (z tłem .of-tel ekran wyglądał jak w trybie ciemnym i „mrugał” przy przejściu w jasny zrzut). */
+html[data-otw3d="1"] .of-hero-tel { background: transparent; padding: 0; border: 9px solid #151925; box-shadow: 0 50px 90px -40px rgba(14, 20, 51, .55), 0 18px 36px -24px rgba(14, 20, 51, .4); }
+html[data-otw3d="1"] .of-hero-tel .of-tel-ekran { background: transparent; }
+html[data-otw3d="1"] .of-otw-ekran img { opacity: clamp(0, calc((var(--otw, 0) - .84) * 16), 1); }
+.of-otw-ekran { position: absolute; inset: 0; }
+
+.of-otw-wskazowka { margin-top: 10px; font-size: 15px; color: var(--t3); }
+.of-otw-etyk { font-size: 17px; font-weight: 600; color: var(--t2); }
+.of-otw-licznik { margin-top: 4px; font: 700 clamp(120px, 14vw, 210px)/.9 var(--font-vm-display), sans-serif; letter-spacing: -.05em; font-variant-numeric: tabular-nums; }
+.of-otw-licznik span { color: #B9C0D6; }
+.of-otw-podpis { margin-top: 20px; max-width: 18em; font: 600 clamp(22px, 2vw, 28px)/1.25 var(--font-vm-display), sans-serif; letter-spacing: -.02em; }
+.of-otw-c .of-pod { max-width: 22em; }
+.of-otw-dalej { display: inline-block; margin-top: 28px; font-size: 18px; }
+
 /* ---------- Mniejsze ekrany ---------- */
 @media (max-width: 1200px) {
   .of-pilka-start { width: 210px; right: calc(24px + 300px - 80px); }
@@ -287,7 +334,7 @@ html[data-pilka3d="1"] .of-pilka-start:active { cursor: grabbing; }
   .of-pasek { padding: 0 20px; height: 60px; gap: 16px; }
   .of-nav { display: none; }
   .of-pasek-akcje { margin-left: auto; gap: 14px; }
-  .of-hero { grid-template-columns: minmax(0, 1fr); min-height: 0; padding: 40px 20px 72px; gap: 48px; }
+  .of-otw-scena { grid-template-columns: minmax(0, 1fr); min-height: 0; padding: 40px 20px 72px; gap: 48px; }
   .of-hero-scena { justify-content: center; padding: 0; }
   .of-tel { width: 260px; border-radius: 44px; padding: 8px; }
   .of-tel-ekran { border-radius: 36px; }

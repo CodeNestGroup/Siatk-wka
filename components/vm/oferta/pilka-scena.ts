@@ -1,11 +1,12 @@
 /**
- * Co to jest: scena piłki ESCO i lot między elementami [data-pilka] na /o-aplikacji.
+ * Co to jest: otwarcie z boiskiem, wystawa i odbicia piłki ESCO na /o-aplikacji.
  * Eksportuje: uruchomScene — podpina ruch i zwalnia zasoby po przerwaniu przez AbortSignal.
  * Używany przez: PilkaLot po sprawdzeniu urządzenia i utworzeniu kontekstu WebGL2.
  * Uwagi: kamera ortograficzna operuje w pikselach CSS. Pozycje czytamy z ekranu,
  * żeby piłka trzymała się sekcji również podczas płynnego przewijania.
  */
 import * as T from "three"
+import { utworzBoisko } from "./boisko-scena"
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js"
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js"
 
@@ -70,12 +71,11 @@ const powierzchnia = /* glsl */ `
 
 const { clamp, degToRad, lerp, smoothstep } = T.MathUtils
 const pelnyObrot = 2 * Math.PI
-const obrotStartowy = "-14,32"
+const obrotStartowy = new T.Quaternion().setFromEuler(new T.Euler(degToRad(-14), degToRad(32), 0))
 
 function przystanek(element: HTMLElement) {
   const nazwa = element.dataset.pilka
-  const domyslny = nazwa === "start" ? obrotStartowy : "0,0"
-  const [x, y] = (element.dataset.pilkaObrot || domyslny).split(",").map(Number)
+  const [x, y] = (element.dataset.pilkaObrot || "0,0").split(",").map(Number)
   const obrot = new T.Quaternion().setFromEuler(new T.Euler(
     Number.isFinite(x) ? degToRad(x) : 0,
     Number.isFinite(y) ? degToRad(y) : 0,
@@ -85,54 +85,104 @@ function przystanek(element: HTMLElement) {
 }
 
 type Stacja = ReturnType<typeof przystanek>
+type Punkt = { x: number; y: number; d: number }
+type Cel = Punkt & { etap: number; luk: number; obrot: T.Quaternion }
 
-// Część całkowita to numer przystanku, ułamek to postęp lotu do następnego.
-// Po obu stronach środka ekranu zostawiamy czas na obejrzenie piłki w miejscu.
-function odcinek(stacje: Stacja[], h: number) {
-  const srodek = h * .5
+// Położenia na obu końcach łuku są podane w układzie ekranu. Dzięki temu
+// nawet długa sekcja FAQ nie podnosi wierzchołka poza kadr.
+function lot(stacje: Stacja[], w: number, h: number, obrot: T.Quaternion): Cel {
   for (let i = 0; i < stacje.length - 1; i++) {
-    const a = stacje[i]
-    const b = stacje[i + 1]
-    if (b.y < srodek) continue
+    const a = stacje[i], b = stacje[i + 1]
+    if (b.y < h / 2) continue
     const odstep = b.y - a.y
-    if (odstep <= 0) return i
     const postoj = Math.min(odstep * .145, h * .16)
-    // Na bardzo wysokim ekranie otwarcie może od razu leżeć powyżej środka.
-    const wyjazd = a.nazwa === "start"
-      ? Math.min(h * .36, a.y - document.body.getBoundingClientRect().top - 60)
-      : srodek - postoj
-    const przyjazd = srodek + (b.nazwa === "cel" ? Math.min(h * .18, odstep * .3) : postoj)
-    return i + clamp((wyjazd - a.y) / Math.max(1, odstep + wyjazd - przyjazd), 0, 1)
-  }
-  return stacje.length - 1
-}
+    const wyjazd = h / 2 - postoj
+    const przyjazd = h / 2 + (b.nazwa === "cel" ? Math.min(h * .18, odstep * .3) : postoj)
+    if (a.y >= wyjazd) return { ...a, etap: i, luk: 0 }
+    if (b.y <= przyjazd) return { ...b, etap: i + 1, luk: 0 }
 
-function sprezyna() {
-  let stan = NaN
-  let predkosc = 0
-  return (cel: number, dt: number) => {
-    // Rozwiązanie krytycznie tłumionej sprężyny, niezależne od Hz monitora.
-    // Przy skoku kotwicą pomijamy sekcje, których już nie ma w kadrze.
-    const roznica = stan - cel
-    if (!Number.isFinite(stan) || Math.abs(roznica) > 1.1 || !dt) {
-      stan = cel
-      predkosc = 0
-    } else {
-      const omega = 46
-      const zanik = Math.exp(-omega * dt)
-      const korekta = (predkosc + omega * roznica) * dt
-      stan = cel + (roznica + korekta) * zanik
-      predkosc = (predkosc - omega * korekta) * zanik
-      if (Math.abs(stan - cel) < .00004 && Math.abs(predkosc) < .002) {
-        stan = cel
-        predkosc = 0
-      }
+    const t = smoothstep((wyjazd - a.y) / (odstep + wyjazd - przyjazd), 0, 1)
+    const luk = 4 * t * (1 - t)
+    const d = lerp(a.d, b.d, t)
+    const naBok = (1 - smoothstep(Math.abs(b.x - a.x), 0, w * .48)) * Math.min(144, w * .12)
+    let x = lerp(a.x, b.x, t) + luk * naBok * (a.x < w / 2 ? 1 : -1)
+    if (b.nazwa === "cel" && odstep > h) {
+      // Między sekcjami ostatniego lotu omijamy pytania po prawej stronie.
+      const bok = smoothstep(t, 0, .3) * (1 - smoothstep(t, .7, 1))
+      x = lerp(x, w - d * .65 - 16, bok)
     }
-    return stan
+    const wysokosc = Math.min(h * .30, h / 2 - d / 2 - 84)
+    const y = lerp(wyjazd, przyjazd, t) - Math.max(0, wysokosc) * luk
+    obrot.slerpQuaternions(a.obrot, b.obrot, t)
+    return { x, y, d, etap: i + t, luk, obrot }
+  }
+  return { ...stacje[stacje.length - 1], etap: stacje.length - 1, luk: 0 }
+}
+
+// Przy p = 1 pierwsza sekcja dopiero wjeżdża od dołu. Kończymy ten sam
+// łuk, kiedy jej przystanek dochodzi do środkowej strefy okna.
+function wystawa(punkt: Punkt, p: number, zaSekcja: number, pierwsza: Stacja, h: number, obrot: T.Quaternion): Cel {
+  const przyjazd = .66 * h
+  const dalej = zaSekcja / Math.max(1, zaSekcja + pierwsza.y - przyjazd)
+  const t = smoothstep(.62 * clamp((p - .84) / .16, 0, 1) + .38 * clamp(dalej, 0, 1), 0, 1)
+  const luk = 4 * t * (1 - t)
+  const x = lerp(punkt.x, pierwsza.x, t) - Math.min(185, h * .23) * luk
+  const y = lerp(punkt.y + zaSekcja, przyjazd, t) - h * .31 * luk
+  const d = lerp(punkt.d, pierwsza.d, t)
+  obrot.slerpQuaternions(obrotStartowy, pierwsza.obrot, t)
+  return { x, y, d, etap: t - 1, luk, obrot }
+}
+
+function podazaj(stan: Cel, cel: Cel, k: number) {
+  stan.x = lerp(stan.x, cel.x, k)
+  stan.y = lerp(stan.y, cel.y, k)
+  stan.d = lerp(stan.d, cel.d, k)
+  stan.etap = lerp(stan.etap, cel.etap, k)
+  stan.luk = lerp(stan.luk, cel.luk, k)
+  stan.obrot.slerp(cel.obrot, k)
+}
+
+function ladowanie() {
+  let ostatni = -1
+  let czas = Infinity
+  let dolot = 0
+  const fazy = [[1, .31, .18], [.46, .2, .06], [.18, 0, 0]]
+  return (stan: Cel, cel: Cel, postoj: boolean, dt: number) => {
+    const etap = cel.etap
+    // Po odbiciu trzeba odlecieć od przystanku, zanim znów można na nim wylądować.
+    if (Math.abs(etap - ostatni) > .035) {
+      ostatni = -1
+      czas = Infinity
+    }
+    if (postoj && ostatni !== etap) {
+      ostatni = etap
+      const odleglosc = Math.hypot(stan.x - cel.x, stan.y - cel.y)
+      dolot = .16 * smoothstep(odleglosc, .1 * cel.d, 1.6 * cel.d)
+      czas = -dolot
+    }
+    if (czas < 0) {
+      // Na krótkim odcinku bezwładność może pozostawić piłkę daleko od celu.
+      // Przed kontaktem wygaszamy resztę opóźnienia niezależnie od liczby klatek.
+      const przed = smoothstep(-czas, 0, dolot)
+      czas = Math.min(0, czas + dt)
+      podazaj(stan, cel, 1 - smoothstep(-czas, 0, dolot) / przed)
+      return { ugiecie: 0, wznios: 0 }
+    }
+    if (czas >= .705) return null
+    let t = czas
+    czas += dt
+    for (const [sila, lot, wysokosc] of fazy) {
+      const kontakt = .065
+      if (t < kontakt) return { ugiecie: sila * Math.sin(Math.PI * t / kontakt), wznios: 0 }
+      t -= kontakt
+      if (t < lot) return { ugiecie: 0, wznios: wysokosc * 4 * t * (lot - t) / (lot * lot) }
+      t -= lot
+    }
+    return null
   }
 }
 
-function obslugaObrotu(obudz: () => void) {
+function obslugaObrotu(obudz: () => void, pilka: T.Group) {
   let start: HTMLElement | undefined
   let palec: number | null = null
   let x = 0, y = 0, czas = 0
@@ -148,7 +198,11 @@ function obslugaObrotu(obudz: () => void) {
 
   function zlap(e: PointerEvent) {
     if (!start || !e.isPrimary || e.button !== 0 || palec !== null) return
-    // Blokujemy natywne przeciąganie obrazka. Dotyk w pionie obsługuje touch-action: pan-y.
+    if (e.pointerType !== "mouse" || !(e.target instanceof Element)) return
+    if (e.target.closest("a, button, input, textarea, select, p, h1, h2, [contenteditable]")) return
+    // Promienie kamery ortograficznej są równoległe do osi Z. Trafienie
+    // w kulę sprawdzamy bez przeszukiwania trójkątów wszystkich paneli.
+    if (Math.hypot(e.clientX - pilka.position.x, e.clientY + pilka.position.y) > pilka.scale.x / 2) return
     e.preventDefault()
     start.setPointerCapture(e.pointerId)
     palec = e.pointerId
@@ -161,7 +215,7 @@ function obslugaObrotu(obudz: () => void) {
 
   function przesun(e: PointerEvent) {
     if (!start || palec !== e.pointerId) return
-    const skala = 2.4 / Math.max(1, start.clientWidth)
+    const skala = 2.4 / Math.max(1, pilka.scale.x)
     const dx = (e.clientX - x) * skala
     const dy = (e.clientY - y) * skala
     const dt = Math.max(.006, (e.timeStamp - czas) / 1000)
@@ -226,11 +280,14 @@ function final() {
     if (czas < 0 && dotarla && stacja.y <= h * .68 && stacja.y > stacja.d / 2) czas = 0
     if (czas < 0) {
       const podejscie = 1 - smoothstep(stacja.y, h * .68, h * 1.12)
-      return { wznios: wysokosc * podejscie, ugiecie: 0, ruch: false }
+      return { wznios: wysokosc * podejscie, ugiecie: 0, ruch: false, chwyt: 0 }
     }
     czas += dt
     let t = czas - spadek
-    if (t < 0) return { wznios: wysokosc * (1 - (czas / spadek) ** 2), ugiecie: 0, ruch: true }
+    if (t < 0) return {
+      wznios: wysokosc * (1 - (czas / spadek) ** 2), ugiecie: 0, ruch: true,
+      chwyt: smoothstep(czas, 0, spadek),
+    }
 
     for (let i = 0; i < sily.length; i++) {
       const sila = sily[i]
@@ -239,14 +296,14 @@ function final() {
         window.dispatchEvent(new CustomEvent("pilka:odbicie", { detail: { sila } }))
       }
       if (t < kontakt) {
-        return { wznios: 0, ugiecie: sila * Math.sin(Math.PI * t / kontakt), ruch: true }
+        return { wznios: 0, ugiecie: sila * Math.sin(Math.PI * t / kontakt), ruch: true, chwyt: 1 }
       }
       t -= kontakt
       const lot = 2 * spadek * (sily[i + 1] ?? 0)
-      if (t < lot) return { wznios: wysokosc * t * (lot - t) / spadek ** 2, ugiecie: 0, ruch: true }
+      if (t < lot) return { wznios: wysokosc * t * (lot - t) / spadek ** 2, ugiecie: 0, ruch: true, chwyt: 1 }
       t -= lot
     }
-    return { wznios: 0, ugiecie: 0, ruch: false }
+    return { wznios: 0, ugiecie: 0, ruch: false, chwyt: 1 }
   }
 }
 
@@ -344,23 +401,38 @@ export async function uruchomScene(
   const cien = cienKontaktowy()
   scena.add(pilka, cien)
 
+  renderer.autoClear = false
+  renderer.toneMapping = T.ACESFilmicToneMapping
+  renderer.outputColorSpace = T.SRGBColorSpace
+  const boisko = utworzBoisko()
+  signal.addEventListener("abort", boisko.zwolnij, { once: true })
+
   let szer = 0, wys = 0
   let stacje: Stacja[] = []
   const widoczne: Stacja[] = []
-  let klatka = 0, poprzedniCzas = 0, kolysanie = 0
-  const obroty = obslugaObrotu(obudz)
-  const odbicie = final()
-  const podazaj = sprezyna()
-  const os = new T.Vector3()
+  const otwarcie = document.querySelector<HTMLElement>("[data-otwarcie]")
+  const pole = otwarcie?.querySelector<HTMLElement>("[data-otw-boisko]")
+  const ekran = otwarcie?.querySelector<HTMLElement>("[data-otwarcie-ekran]")
+  let klatka = 0, budzik = 0, poprzedniCzas = 0, czas = 0
+  const obroty = obslugaObrotu(obudz, pilka)
+  const odbicie = ladowanie()
+  const odbicieFinalowe = final()
+  const stan: Cel = { x: 0, y: 0, d: 0, etap: -1, luk: 0, obrot: new T.Quaternion() }
+  const kierunek = new T.Quaternion()
   const obrot = new T.Quaternion()
   const bezObrotu = new T.Quaternion()
-  const przechyl = new T.Euler()
+  const osLotu = new T.Vector3(.55, 1, -.14).normalize()
+  const osY = new T.Vector3(0, 1, 0)
+  const kursor = new T.Vector2()
+  let kat = 0
 
   function obudz() {
+    clearTimeout(budzik)
     if (!klatka && !document.hidden && !signal.aborted) klatka = requestAnimationFrame(rysuj)
   }
 
   function zatrzymaj() {
+    clearTimeout(budzik)
     cancelAnimationFrame(klatka)
     poprzedniCzas = klatka = 0
   }
@@ -368,11 +440,15 @@ export async function uruchomScene(
   function rysuj(teraz: number) {
     klatka = 0
     if (document.hidden || signal.aborted) return
-    const dt = poprzedniCzas ? Math.min((teraz - poprzedniCzas) / 1000, .05) : 1 / 60
+    const dt = poprzedniCzas ? Math.min((teraz - poprzedniCzas) / 1000, .08) : 1 / 60
     poprzedniCzas = teraz
+    czas += dt
     try {
       if (gl.isContextLost()) return poBledzie()
-      if (ustawKadr(dt)) obudz()
+      const ruch = ustawKadr(dt)
+      if (ruch === "lot") obudz()
+      // W spoczynku wystarczy wolniejszy rytm. Scroll i mysz budzą od razu.
+      else if (ruch === "oddech") budzik = window.setTimeout(obudz, 30)
     } catch {
       poBledzie()
     }
@@ -388,110 +464,101 @@ export async function uruchomScene(
       s.y = r.top + r.height / 2
       widoczne.push(s)
     }
+    renderer.clear()
     if (!widoczne.length || !szer || !wys) {
       obroty.podlacz()
-      renderer.clear()
       delete document.documentElement.dataset.pilka3d
-      return false
+      return
     }
 
-    const cel = odcinek(widoczne, wys)
+    const pierwsza = widoczne[0]
     const koniec = widoczne.length - 1
-    const postep = clamp(podazaj(cel, dt), 0, koniec)
-    const i = Math.floor(postep)
-    const a = widoczne[i]
-    const b = widoczne[Math.min(i + 1, koniec)]
-    const t = postep - i
-    const p = smoothstep(t, 0, 1)
-    const luk = 4 * p * (1 - p)
-    const dx = b.x - a.x, dy = b.y - a.y
-    const d = lerp(a.d, b.d, p)
-    const wysokosc = Math.min(.17 * wys, .19 * dy, 70 + Math.abs(dx) * .14)
-    // Długie odstępy (np. FAQ) nie mogą wyrzucać piłki poza kadr.
-    // Przy małej odległości w poziomie dodatkowo wyginamy tor w bok.
-    const lagodzenie = Math.min(1, .72 * wys / Math.max(1, dy))
-    const naBok = (1 - smoothstep(Math.abs(dx), 0, szer * .48)) * Math.min(130, szer * .1)
-    let x = lerp(a.x, b.x, p) + luk * naBok * (a.x < szer / 2 ? 1 : -1)
-    // Przy szybkim przewijaniu kotwice uciekają w pionie, zanim sprężyna
-    // nadąży za zmianą. Ograniczamy tę różnicę do 3% wysokości okna.
-    const opoznienie = (clamp(cel - i, 0, 1) - t) * dy
-    const limit = .03 * wys
-    const korekta = opoznienie - limit * Math.tanh(opoznienie / limit)
-    let y = lerp(a.y, b.y, lerp(t, p, lagodzenie)) - wysokosc * luk + korekta
-    if (a.nazwa === "start" && t > 0) {
-      // Na niskim ekranie duża piłka potrzebuje zapasu nad górną krawędzią.
-      y = Math.max(y, d / 2 + 8)
-    }
-    if (b.nazwa === "cel" && dy > wys) {
-      // Wysuń piłkę na margines, żeby między sekcjami nie zasłaniać pytań.
-      const bok = smoothstep(t, 0, .3) * (1 - smoothstep(t, .7, 1))
-      x = lerp(x, szer - d * .65 - 16, bok)
-    }
-
-    // Pełne obroty wracają do zadanej orientacji na końcu każdego łuku.
-    // Kąt zależy od drogi, więc przewijanie wstecz odtwarza lot w odwrotną stronę.
-    pilka.quaternion.slerpQuaternions(a.obrot, b.obrot, p)
-    if (t > 0) {
-      const droga = Math.hypot(dx, dy * .55, wysokosc * 2)
-      const obwod = Math.PI * (a.d + b.d) / 2
-      const obrotyLotu = clamp(Math.floor(droga / obwod + .15), 1, 3)
-      os.set(dy * .55, dx, -dx * .15).normalize()
-      pilka.quaternion.premultiply(obrot.setFromAxisAngle(os, pelnyObrot * obrotyLotu * p))
-    }
-
-    let ruch = postep !== cel
-    const start = a.nazwa === "start" && t === 0 && cel === 0 && y + d / 2 > 0 && y - d / 2 < wys
-    // Pierwsza klatka może wypaść jeszcze w trakcie animacji wejścia plakatu.
-    const krycie = start && kolysanie < 1.5 ? getComputedStyle(a.element).opacity : "1"
-    if (canvas.style.opacity !== krycie) canvas.style.opacity = krycie
-    obroty.podlacz(start ? a.element : undefined)
-    if (start && obroty.krok(dt)) ruch = true
-    if (a.nazwa === "start") {
-      pilka.quaternion.premultiply(obrot.copy(obroty.obrot).slerp(bezObrotu, p))
-      // Dwa spokojne wahnięcia po wejściu. Po nich również otwarcie oddaje GPU.
-      if (start && !obroty.trzymana() && kolysanie < 8) {
-        kolysanie = Math.min(8, kolysanie + dt)
-        ruch = true
-      }
-      const faza = kolysanie * Math.PI / 2
-      const oddech = (1 - p) * (1 - Math.cos(faza)) / 2
-      y -= oddech * 5
-      pilka.quaternion.premultiply(obrot.setFromEuler(przechyl.set(.022 * oddech, .058 * oddech, 0)))
-    } else {
-      kolysanie = 0
-      obroty.obrot.identity()
-    }
-
     const ostatnia = widoczne[koniec]
-    let wznios = 0, ugiecie = 0
-    if (ostatnia.nazwa === "cel") {
-      const skok = odbicie(ostatnia, wys, dt, postep > koniec - .07 && cel === koniec)
-      const udzial = a === ostatnia ? 1 : b === ostatnia ? p : 0
-      wznios = skok.wznios * udzial
-      ugiecie = skok.ugiecie * udzial
-      if (skok.ruch) ruch = true
+    const sekcja = document.documentElement.dataset.otw3d === "1" && otwarcie?.getBoundingClientRect()
+    let p = 1, zaSekcja = 0
+    let cel: Cel
+    if (sekcja && pole && ekran && (sekcja.bottom >= innerHeight || pierwsza.y > wys * .66)) {
+      p = clamp(-sekcja.top / Math.max(1, sekcja.height - innerHeight), 0, 1)
+      zaSekcja = Math.max(0, innerHeight - sekcja.bottom)
+      const punkt = boisko.rysuj(renderer, p, czas, pole.getBoundingClientRect(), ekran.getBoundingClientRect(), szer, wys)
+      cel = wystawa(punkt, p, zaSekcja, pierwsza, wys, kierunek)
+      renderer.clearDepth()
+    } else {
+      cel = lot(widoczne, szer, wys, kierunek)
     }
 
-    // Spłaszczenie względem dolnego punktu piłki, z lekkim ugięciem razem z CTA.
-    const skalaY = 1 - .115 * ugiecie
-    const skalaX = 1 / Math.sqrt(skalaY)
+    const start = p < .2
+    obroty.podlacz(start ? otwarcie ?? undefined : undefined)
+    const gest = start && obroty.krok(dt)
+    // Otwarcie nie dziedziczy opóźnienia lotu. Powrót do tej samej wartości p
+    // musi odtworzyć ujęcie dokładnie w rytmie napisów i licznika zapisanych.
+    const wSekcjach = cel.etap >= 0 || zaSekcja > 0
+    const k = !wSekcjach || !stan.d ? 1 : 1 - Math.exp(-dt * 3.2)
+    const naMiejscu = Number.isInteger(cel.etap) && cel.etap >= 0
+    const naCelu = cel.etap === koniec && ostatnia.nazwa === "cel"
+    const postoj = naMiejscu && !naCelu
+    if (postoj) {
+      cel.x += kursor.x * 6 + Math.sin(czas * .95) * 2
+      cel.y += kursor.y * 5 + Math.sin(czas * 1.65) * 4
+    }
+    podazaj(stan, cel, k)
+    const skok = odbicie(stan, cel, postoj, dt)
+    const d = stan.d
+    const odleglosc = Math.hypot(stan.x - cel.x, stan.y - cel.y, d - cel.d)
+    const wLocie = odleglosc > (postoj ? 3 : .12) || Math.abs(cel.etap - stan.etap) > .0005
+
+    // Jeden pełny obrót na łuk. Prędkość obrotu wynika z przebytej drogi,
+    // a po lądowaniu wraca orientacja podana w data-pilka-obrot.
+    pilka.quaternion.copy(stan.obrot)
+    pilka.quaternion.premultiply(obrot.setFromAxisAngle(osLotu, pelnyObrot * stan.etap))
+    if (start) {
+      if (!obroty.trzymana() && p < .14) kat += dt * .34
+      obrot.setFromAxisAngle(osY, kat).premultiply(obroty.obrot)
+      pilka.quaternion.premultiply(obrot.slerp(bezObrotu, smoothstep(p, .14, .2)))
+    }
+
+    let ugiecie = skok?.ugiecie ?? 0
+    let wznios = d * (skok?.wznios ?? 0)
+    let finalTrwa = false
+    if (ostatnia.nazwa === "cel") {
+      const final = odbicieFinalowe(ostatnia, wys, dt, naCelu && stan.etap > koniec - .07)
+      // Na czas trzech kontaktów blokujemy piłkę względem przycisku.
+      // Inaczej bezwładność przy przewijaniu przesuwałaby ją pod przycisk.
+      if (naCelu) {
+        stan.x = lerp(stan.x, ostatnia.x, final.chwyt)
+        stan.y = lerp(stan.y, ostatnia.y, final.chwyt)
+      }
+      const udzial = clamp(stan.etap - koniec + 1, 0, 1)
+      wznios += final.wznios * udzial
+      ugiecie += final.ugiecie * udzial
+      finalTrwa = final.ruch
+    }
+
+    // Przy zgniataniu dół piłki pozostaje w punkcie kontaktu.
+    const { x, y } = stan
+    const skalaY = 1 - (naCelu ? .115 : .18) * ugiecie
+    const skalaX = naCelu ? 1 / Math.sqrt(skalaY) : 1 + .12 * ugiecie
+    const nacisk = naCelu ? 6 * ugiecie : 0
     pilka.scale.set(d * skalaX, d * skalaY, d)
-    pilka.position.set(x, -y + wznios - d * (1 - skalaY) / 2 - 6 * ugiecie, 0)
-    const dystans = clamp(luk + wznios / d, 0, 1)
-    cien.position.set(x, -y - d * .51 - 5 * ugiecie, -d)
+    pilka.position.set(x, -y + wznios - d * (1 - skalaY) / 2 - nacisk, 0)
+    const dystans = clamp(stan.luk + wznios / d, 0, 1)
+    cien.visible = p > .84
+    cien.position.set(x, -y - d * .51 - nacisk, -d)
     cien.scale.set(d * (1.3 + .6 * dystans), d * (.21 + .15 * dystans), 1)
-    cien.material.uniforms.krycie.value = .2 * (1 - .89 * dystans)
+    cien.material.uniforms.krycie.value = .2 * (1 - .89 * dystans) * smoothstep(p, .84, .9)
 
     renderer.render(scena, kamera)
     if (document.documentElement.dataset.pilka3d !== "1") document.documentElement.dataset.pilka3d = "1"
-    return ruch
+    if (gest || wLocie || skok || finalTrwa) return "lot"
+    if ((start || postoj) && y + d / 2 > 0 && y - d / 2 < wys) return "oddech"
   }
 
   const rozmiary = new ResizeObserver(obudz)
   function znajdzStacje() {
     rozmiary.disconnect()
     rozmiary.observe(document.body)
-    stacje = Array.from(document.querySelectorAll<HTMLElement>("[data-pilka]"), przystanek)
+    for (const element of [otwarcie, pole, ekran]) if (element) rozmiary.observe(element)
+    stacje = Array.from(document.querySelectorAll<HTMLElement>('[data-pilka]:not([data-pilka="start"])'), przystanek)
     stacje.forEach(s => rozmiary.observe(s.element))
     obudz()
   }
@@ -531,6 +598,10 @@ export async function uruchomScene(
   zmiany.observe(document.body, {
     subtree: true, childList: true, attributes: true, attributeFilter: ["data-pilka", "data-pilka-obrot"],
   })
+  window.addEventListener("pointermove", e => {
+    if (e.pointerType !== "mouse") return
+    kursor.set(2 * e.clientX / szer - 1, 2 * e.clientY / wys - 1)
+  }, { signal, passive: true })
   window.addEventListener("resize", dopasuj, { signal })
   window.addEventListener("scroll", obudz, { signal, passive: true })
   document.addEventListener("visibilitychange", () => document.hidden ? zatrzymaj() : obudz(), { signal })
