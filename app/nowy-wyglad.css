@@ -1617,6 +1617,9 @@
 @media (min-width:1181px){.vm .wg.w4{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media (max-width:760px){.vm .tdo{padding:16px;margin-bottom:16px}.vm .tdoi{gap:10px}}
 .vm .zhint{grid-column:1/-1;margin:0 0 4px;font-size:13px;line-height:1.45;max-width:72ch}
+/* Ogłoszenia zawodnika: podpis „Spotkanie odwołane: pn 14.12” — ma rzucać się w oczy na liście i w szczegółach. */
+.vm .oodw{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;height:26px;padding:0 10px;border-radius:999px;background:color-mix(in srgb,var(--bad) 12%,var(--sf));color:var(--bad);font-size:13px;font-weight:600}
+.vm .oodw .i{width:15px;height:15px}
 @media (prefers-reduced-motion:reduce){
   .vm .glog-scena{animation:none;transform:scale(1.03)}
   .vm .glog-snop{animation:none;opacity:.55}
@@ -1937,10 +1940,9 @@ html[data-motyw="dark"], html[data-motyw="dark"] body { background: #121A3A; col
 .vm .kz-rewers .kz-brak, .vm .kz-brak p { color: #adb5cd; }
 .vm .kz-podium { cursor: pointer; }
 .vm .kz-gracz { min-height: 40px; display: flex; align-items: center; gap: 10px; max-width: 100%; text-align: left; }
-.vm .kz-gracz .ell, .vm .podl button .pdn {
-  text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--ln2);
-}
-.vm .kz-gracz:hover .ell, .vm .podl button:hover .pdn { text-decoration-color: currentColor; }
+/* Bez podkreślenia nazwisk (prośba Mateusza: źle wyglądało) — klikalność zdradza kursor i kolor po najechaniu. */
+.vm .kz-gracz .ell, .vm .podl button .pdn { transition: color .15s; }
+.vm .kz-gracz:hover .ell, .vm .podl button:hover .pdn { color: var(--ink); }
 .vm .podl button { display: flex; flex-direction: column; align-items: center; gap: 2px; overflow-wrap: anywhere; }
 .vm .kz-akcje { display: flex; flex-wrap: wrap; gap: 10px; }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
