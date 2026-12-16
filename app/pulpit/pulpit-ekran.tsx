@@ -6,7 +6,8 @@
  * Co to jest: zakładka „Mecze” z prototypu: karta „Najbliższy mecz” (tytuł, data, odliczanie, hala
  * z linkiem do map, składka, liczba miejsc i kalendarz) z zapisem z boiska i skrótem do drużyn
  * oraz „Terminarz” z zakładkami Kolejne / Rozegrane / Odwołane i wyborem okresu.
- * Eksportuje: PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty?, nieobecnosci?, glosyMvp? }).
+ * Eksportuje: PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty?, nieobecnosci?, glosyMvp? }),
+ *   KartaNajblizszego (bilet najbliższego meczu — też w pokazie na stronie promocyjnej, components/vm/oferta/pokaz-zapisu.tsx).
  * Używany przez: app/pulpit/page.tsx (dane pierwszego widoku liczy serwer).
  * Uwagi:
  * - Zapis/wypis idzie do /api/mecze/[id]/zapis, który zwraca świeżą listę meczów — ekran nie
@@ -333,7 +334,7 @@ function koniecMeczuMs(m: MeczPulpitu) {
   return new Date(m.poczatekIso).getTime() + dl * 60_000
 }
 
-function KartaNajblizszego({ m, teraz, dzis, trwa, ok, onPrzelacz, onDruzyny, wToku }: { onDruzyny: () => void; wToku: boolean; m: MeczPulpitu; teraz: number; dzis: string; trwa: boolean; ok: { rezerwa: boolean } | null; onPrzelacz: () => void }) {
+export function KartaNajblizszego({ m, teraz, dzis, trwa, ok, onPrzelacz, onDruzyny, wToku }: { onDruzyny: () => void; wToku: boolean; m: MeczPulpitu; teraz: number; dzis: string; trwa: boolean; ok: { rezerwa: boolean } | null; onPrzelacz: () => void }) {
   const licznik = useRef<HTMLElement>(null)
   const poprzedni = useRef(m)
   useLayoutEffect(() => {

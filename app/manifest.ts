@@ -21,7 +21,11 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "ESCO VolleyManager",
     short_name: "VolleyManager",
     description: "Menadżer lokalnej siatkówki",
-    start_url: "/",
+    // id zostaje "/" (dawny start_url) — bez niego Chrome uznałby appkę z nowym start_url za inną aplikację.
+    // Start z /pulpit, nie z "/": "/" odsyła gości na stronę promocyjną (app/page.tsx), a zawodnik
+    // po wygaśnięciu sesji ma zobaczyć logowanie (/pulpit bez sesji przekierowuje na /logowanie).
+    id: "/",
+    start_url: "/pulpit",
     display: "standalone",
     background_color: "#F5F6FA",
     theme_color: "#0B1120",
