@@ -2,13 +2,11 @@
  * Co to jest: otwarcie z boiskiem, wystawa i odbicia piłki ESCO na /o-aplikacji.
  * Eksportuje: uruchomScene — podpina ruch i zwalnia zasoby po przerwaniu przez AbortSignal.
  * Używany przez: PilkaLot po sprawdzeniu urządzenia i utworzeniu kontekstu WebGL2.
- * Uwagi: kamera ortograficzna operuje w pikselach CSS. Pozycje czytamy z ekranu,
- * żeby piłka trzymała się sekcji również podczas płynnego przewijania.
+ * Uwagi: boisko może pokazać się przed modelem. Kamera ortograficzna operuje
+ * w pikselach CSS, a podczas wejścia bierze pozycję z rzutu boiska.
  */
 import * as T from "three"
 import { utworzBoisko } from "./boisko-scena"
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js"
-import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js"
 
 // Kolor panelu i cień w szwie są zapisane w wierzchołkach. Osobne UV dla
 // nadruku pozwalają zachować ostry znak bez powielania faktury na 18 panelach.
@@ -264,6 +262,53 @@ function obslugaObrotu(obudz: () => void, pilka: T.Group) {
   return { obrot, podlacz, krok, trzymana: () => palec !== null }
 }
 
+// Spadek i dwa coraz krótsze łuki mają to samo przyspieszenie. Trzeci
+// kontakt tylko wygasza odkształcenie. Wysokość podajemy w metrach boiska.
+function pierwszeOdbicia(czas: number) {
+  const spadek = .365, wysokosc = 8.6, kontakt = .065
+  let t = czas - spadek
+  if (t < 0) return { wysokosc: wysokosc * (1 - (czas / spadek) ** 2), ugiecie: 0 }
+  for (const [sila, lot] of [[1, .30], [.41, .16], [.21, 0]]) {
+    if (t < kontakt) return { wysokosc: 0, ugiecie: sila * Math.sin(Math.PI * t / kontakt) }
+    t -= kontakt
+    if (t < lot) return { wysokosc: wysokosc * t * (lot - t) / spadek ** 2, ugiecie: 0 }
+    t -= lot
+  }
+  return null
+}
+
+function wejscie(aktywne: boolean) {
+  let czas = -1, wygaszanie = 0
+  let pierwszyKadr = true
+  let przerwane = false
+  return {
+    przerwij() { przerwane = true },
+    krok(p: number, dt: number, gotowa: boolean) {
+      if (pierwszyKadr) {
+        aktywne = aktywne && p <= .005 && !przerwane
+        pierwszyKadr = false
+      }
+      if (!aktywne) return null
+      // Nie doliczamy czasu pobierania GLB do pierwszego spadku.
+      if (gotowa && !przerwane) czas = czas < 0 ? 0 : czas + dt
+      // Po przewinięciu od razu liczymy kadr dla bieżącego p. Wygaszamy
+      // tylko ostatnie przesunięcie, bez odtwarzania pozostałych odbić.
+      const waga = (1 - smoothstep(wygaszanie, 0, .19)) * (1 - smoothstep(p, .02, .18))
+      if (przerwane) wygaszanie += dt
+      const skok = czas < 0 ? { wysokosc: 0, ugiecie: 0 } : pierwszeOdbicia(czas)
+      if (!skok || !waga) {
+        aktywne = false
+        return null
+      }
+      const oddalenie = 1 - smoothstep(czas, 0, 1.02)
+      return {
+        oddalenie: waga * oddalenie, wysokosc: waga * skok.wysokosc,
+        ugiecie: waga * skok.ugiecie, przerwane,
+      }
+    },
+  }
+}
+
 function final() {
   let czas = -1
   let uderzenia = 0
@@ -369,13 +414,12 @@ function przygotujModel(model: T.Group) {
   }
 }
 
-export async function uruchomScene(
-  canvas: HTMLCanvasElement,
-  gl: WebGL2RenderingContext,
-  signal: AbortSignal,
-  poBledzie: () => void,
-) {
-  const odpowiedz = await fetch("/modele/pilka-esco.glb", { signal })
+async function wczytajPilke(signal: AbortSignal) {
+  const [odpowiedz, { GLTFLoader }, { MeshoptDecoder }] = await Promise.all([
+    fetch("/modele/pilka-esco.glb", { signal }),
+    import("three/examples/jsm/loaders/GLTFLoader.js"),
+    import("three/examples/jsm/libs/meshopt_decoder.module.js"),
+  ])
   if (!odpowiedz.ok) throw new Error("Nie udało się pobrać piłki")
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   // Tekstury w GLB idą przez adresy blob:. Domyślny ImageBitmapLoader pobiera je fetch(),
@@ -390,14 +434,32 @@ export async function uruchomScene(
   // Dekodowanie mogło skończyć się już po wyjściu ze strony.
   if (signal.aborted) return zwolnijModel()
   signal.addEventListener("abort", zwolnijModel, { once: true })
+  return model
+}
 
+export function uruchomScene(
+  canvas: HTMLCanvasElement,
+  gl: WebGL2RenderingContext,
+  signal: AbortSignal,
+  poBledzie: () => void,
+  pierwszeWejscie: boolean,
+) {
   const renderer = new T.WebGLRenderer({ canvas, context: gl, alpha: true, antialias: true })
   signal.addEventListener("abort", () => renderer.dispose(), { once: true })
   const scena = new T.Scene()
   const kamera = new T.OrthographicCamera(0, 1, 0, -1, 1, 4000)
   kamera.position.z = 1800
   const pilka = new T.Group()
-  pilka.add(model)
+  // Skala rodzica zgniata piłkę pionowo niezależnie od obrotu paneli.
+  const panele = new T.Group()
+  pilka.add(panele)
+  let gotowa = false
+  wczytajPilke(signal).then(model => {
+    if (!model || signal.aborted) return
+    panele.add(model)
+    gotowa = true
+    obudz()
+  }).catch(poBledzie)
   const cien = cienKontaktowy()
   scena.add(pilka, cien)
 
@@ -415,6 +477,7 @@ export async function uruchomScene(
   const ekran = otwarcie?.querySelector<HTMLElement>("[data-otwarcie-ekran]")
   let klatka = 0, budzik = 0, poprzedniCzas = 0, czas = 0
   const obroty = obslugaObrotu(obudz, pilka)
+  const poczatek = wejscie(pierwszeWejscie)
   const odbicie = ladowanie()
   const odbicieFinalowe = final()
   const stan: Cel = { x: 0, y: 0, d: 0, etap: -1, luk: 0, obrot: new T.Quaternion() }
@@ -477,14 +540,28 @@ export async function uruchomScene(
     const sekcja = document.documentElement.dataset.otw3d === "1" && otwarcie?.getBoundingClientRect()
     let p = 1, zaSekcja = 0
     let cel: Cel
+    let intro = null
     if (sekcja && pole && ekran && (sekcja.bottom >= innerHeight || pierwsza.y > wys * .66)) {
       p = clamp(-sekcja.top / Math.max(1, sekcja.height - innerHeight), 0, 1)
       zaSekcja = Math.max(0, innerHeight - sekcja.bottom)
-      const punkt = boisko.rysuj(renderer, p, czas, pole.getBoundingClientRect(), ekran.getBoundingClientRect(), szer, wys)
+      intro = poczatek.krok(p, dt, gotowa)
+      const punkt = boisko.rysuj(
+        renderer, p, czas, pole.getBoundingClientRect(), ekran.getBoundingClientRect(), szer, wys,
+        intro, gotowa,
+      )
       cel = wystawa(punkt, p, zaSekcja, pierwsza, wys, kierunek)
       renderer.clearDepth()
     } else {
+      poczatek.przerwij()
       cel = lot(widoczne, szer, wys, kierunek)
+    }
+
+    if (!gotowa) {
+      // Przy przywróceniu przewinięcia poza boiskiem plakaty pozostają
+      // widoczne aż do pierwszej klatki z modelem.
+      if (p < .9) document.documentElement.dataset.pilka3d = "1"
+      else delete document.documentElement.dataset.pilka3d
+      return intro?.przerwane ? "lot" : undefined
     }
 
     const start = p < .2
@@ -509,15 +586,15 @@ export async function uruchomScene(
 
     // Jeden pełny obrót na łuk. Prędkość obrotu wynika z przebytej drogi,
     // a po lądowaniu wraca orientacja podana w data-pilka-obrot.
-    pilka.quaternion.copy(stan.obrot)
-    pilka.quaternion.premultiply(obrot.setFromAxisAngle(osLotu, pelnyObrot * stan.etap))
+    panele.quaternion.copy(stan.obrot)
+    panele.quaternion.premultiply(obrot.setFromAxisAngle(osLotu, pelnyObrot * stan.etap))
     if (start) {
       if (!obroty.trzymana() && p < .14) kat += dt * .34
-      obrot.setFromAxisAngle(osY, kat).premultiply(obroty.obrot)
-      pilka.quaternion.premultiply(obrot.slerp(bezObrotu, smoothstep(p, .14, .2)))
+      obrot.setFromAxisAngle(osY, kat - .95 * (intro?.oddalenie ?? 0)).premultiply(obroty.obrot)
+      panele.quaternion.premultiply(obrot.slerp(bezObrotu, smoothstep(p, .14, .2)))
     }
 
-    let ugiecie = skok?.ugiecie ?? 0
+    let ugiecie = intro?.ugiecie ?? skok?.ugiecie ?? 0
     let wznios = d * (skok?.wznios ?? 0)
     let finalTrwa = false
     if (ostatnia.nazwa === "cel") {
@@ -549,7 +626,7 @@ export async function uruchomScene(
 
     renderer.render(scena, kamera)
     if (document.documentElement.dataset.pilka3d !== "1") document.documentElement.dataset.pilka3d = "1"
-    if (gest || wLocie || skok || finalTrwa) return "lot"
+    if (intro || gest || wLocie || skok || finalTrwa) return "lot"
     if ((start || postoj) && y + d / 2 > 0 && y - d / 2 < wys) return "oddech"
   }
 
@@ -603,7 +680,10 @@ export async function uruchomScene(
     kursor.set(2 * e.clientX / szer - 1, 2 * e.clientY / wys - 1)
   }, { signal, passive: true })
   window.addEventListener("resize", dopasuj, { signal })
-  window.addEventListener("scroll", obudz, { signal, passive: true })
+  window.addEventListener("scroll", () => {
+    poczatek.przerwij()
+    obudz()
+  }, { signal, passive: true })
   document.addEventListener("visibilitychange", () => document.hidden ? zatrzymaj() : obudz(), { signal })
   dopasuj()
 }

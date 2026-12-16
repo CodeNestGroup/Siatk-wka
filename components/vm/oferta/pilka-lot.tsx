@@ -5,7 +5,7 @@
  * Eksportuje: PilkaLot.
  * Używany przez: app/o-aplikacji/page.tsx.
  * Uwagi: data-otw3d włącza przyklejony układ przed pobraniem modelu.
- * Dopiero data-pilka3d po pierwszej klatce chowa plakaty piłki.
+ * data-pilka3d pojawia się po pierwszej klatce boiska lub gotowej piłki.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 
@@ -13,6 +13,7 @@ type Sprzet = Navigator & { connection?: EventTarget & { saveData?: boolean } }
 
 export function PilkaLot() {
   const plotno = useRef<HTMLCanvasElement>(null)
+  const pierwszeWejscie = useRef(true)
   const [aktywna, ustawAktywna] = useState(false)
 
   useLayoutEffect(() => {
@@ -65,8 +66,13 @@ export function PilkaLot() {
       return
     }
     canvas.addEventListener("webglcontextlost", wrocDoObrazow, { signal })
+    const poczatek = window.scrollY
     import("./pilka-scena").then(({ uruchomScene }) => {
-      if (!signal.aborted) return uruchomScene(canvas, gl, signal, wrocDoObrazow)
+      if (signal.aborted) return
+      // Powiększenie okna albo zmiana preferencji ruchu nie powtarza wejścia.
+      const wejscie = pierwszeWejscie.current && window.scrollY === poczatek
+      pierwszeWejscie.current = false
+      uruchomScene(canvas, gl, signal, wrocDoObrazow, wejscie)
     }).catch(wrocDoObrazow)
 
     return () => {

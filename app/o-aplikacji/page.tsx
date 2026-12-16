@@ -25,6 +25,7 @@ import { EscoLogo } from "@/components/vm/esco-logo"
 import { Telefon } from "@/components/vm/oferta/telefon"
 import { PokazZapisu } from "@/components/vm/oferta/pokaz-zapisu"
 import { GaleriaAplikacji } from "@/components/vm/oferta/galeria-aplikacji"
+import { PanelOrganizatora } from "@/components/vm/oferta/panel-organizatora"
 import { PokazFinansow } from "@/components/vm/oferta/pokaz-finansow"
 import { EfektyStrony } from "@/components/vm/oferta/efekty-strony"
 import { PilkaLot } from "@/components/vm/oferta/pilka-lot"
@@ -52,13 +53,6 @@ function Poster({ duzy }: { duzy?: boolean }) {
   )
 }
 
-const DLA_ORGANIZATORA = [
-  { t: "Mecze na cały miesiąc", o: "Szablon i powtarzanie. Kilka piątków dodajesz naraz." },
-  { t: "Rezerwa bez pilnowania", o: "Zwolnione miejsce zajmuje pierwsza osoba z kolejki." },
-  { t: "Tylko Wasi ludzie", o: "Nowe konto czeka na Twoją akceptację." },
-  { t: "Sezon w liczbach", o: "Frekwencja, ranking i głosowanie na MVP." },
-]
-
 const PYTANIA = [
   { p: "Czy każdy musi instalować aplikację?", o: "Nie. Działa w przeglądarce. Można ją też zainstalować na Androidzie albo dodać do ekranu iPhone’a." },
   { p: "Do kiedy można się wypisać?", o: "Ze składu do 3 godzin przed meczem, z rezerwy do jego rozpoczęcia." },
@@ -82,6 +76,7 @@ export default function OAplikacji() {
           <a href="#sprawdz">Jak to działa</a>
           <a href="#aplikacja">Aplikacja</a>
           <a href="#finanse">Składki</a>
+          <a href="#organizator">Dla organizatora</a>
           <a href="#pytania">Pytania</a>
         </nav>
         <div className="of-pasek-akcje">
@@ -149,11 +144,10 @@ export default function OAplikacji() {
             <div className="of-naglowek">
               <div>
                 <h2 className="of-h2">Wszystko w telefonie zawodnika.</h2>
-                <p className="of-pod">Prawdziwe ekrany aplikacji. Kliknij, żeby przełączyć.</p>
+                <p className="of-pod">Prawdziwe ekrany aplikacji.</p>
               </div>
             </div>
             <GaleriaAplikacji />
-            <div className="of-pilka-stacja of-pilka-mala of-pilka-gal" data-pilka="aplikacja" data-pilka-obrot="-8,220" aria-hidden="true" />
           </div>
         </section>
 
@@ -172,16 +166,12 @@ export default function OAplikacji() {
           <div className="of-wnetrze">
             <div className="of-naglowek">
               <div>
-                <h2 className="of-h2">Dla każdego, kto gra regularnie.</h2>
-                <p className="of-pod">Grupy znajomych, drużyny amatorskie, sekcje szkolne i uczelniane.</p>
+                <h2 className="of-h2">Panel organizatora.</h2>
+                <p className="of-pod">Dla grup znajomych, drużyn amatorskich i sekcji szkolnych.</p>
               </div>
               <div className="of-pilka-stacja of-pilka-mala" data-pilka="organizator" data-pilka-obrot="-20,400" aria-hidden="true" />
             </div>
-            <ul className="of-cechy">
-              {DLA_ORGANIZATORA.map((c) => (
-                <li key={c.t}><b>{c.t}</b><span>{c.o}</span></li>
-              ))}
-            </ul>
+            <PanelOrganizatora />
           </div>
         </section>
 

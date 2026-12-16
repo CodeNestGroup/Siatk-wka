@@ -2,10 +2,11 @@
  * Co to jest: perspektywiczne boisko i skład w otwarciu strony /o-aplikacji.
  * Eksportuje: utworzBoisko — rysuje kadr i zwraca położenie piłki w pikselach CSS.
  * Używany przez: pilka-scena.ts, na tym samym płótnie i kontekście WebGL co piłka.
- * Uwagi: jednostką jest metr, oś Z biegnie wzdłuż boiska. Tylko oddech kamery
- * zależy od czasu. Koszulki i najazd na telefon można przewijać w obie strony.
+ * Uwagi: jednostką jest metr, oś Z biegnie wzdłuż boiska. Po krótkim wejściu
+ * koszulki i najazd na telefon można przewijać w obie strony.
  */
 import * as T from "three"
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js"
 import { KROJ, LAMOWKI } from "../koszulka"
 
 const { clamp, degToRad, lerp, smoothstep } = T.MathUtils
@@ -13,7 +14,7 @@ const nazwiska = [
   "Wrona", "Malinowski", "Pawlak", "Mazur", "Kowalczyk", "Nowicki",
   "Zielińska", "Lis", "Wójcik", "Dudek", "Sikora", "Kur", "Pawłowska",
 ]
-const rzedy = [-6.85, -1.98, 2.52, 6.8]
+const rzedy = [-7.16, -1.98, 2.85, 7.1]
 const szer = 9.8, dl = 18.8 // Pole 9 × 18 i po 40 cm obrzeża.
 const slupek = 4.82
 
@@ -41,9 +42,9 @@ function parkiet() {
     c.fillStyle = rant
     c.fillRect(-490, -940, 980, 1880)
     const pole = c.createLinearGradient(-450, -900, 380, 900)
-    pole.addColorStop(0, "#c8dcff")
-    pole.addColorStop(.48, "#abc6fc")
-    pole.addColorStop(1, "#87a7f3")
+    pole.addColorStop(0, "#bdd5ff")
+    pole.addColorStop(.45, "#9cbafa")
+    pole.addColorStop(1, "#819fea")
     c.fillStyle = pole
     c.fillRect(-450, -900, 900, 1800)
     c.fillStyle = "#4269d61a"
@@ -52,19 +53,39 @@ function parkiet() {
     c.beginPath()
     c.rect(-450, -900, 900, 1800)
     c.clip()
+    // Ten sam rysunek słojów po każdym wejściu. Po wysłaniu mapy do GPU
+    // nie odświeżamy już ani faktury, ani miękkiego odbicia lampy.
+    let ziarno = 17
+    const los = () => (ziarno = ziarno * 16807 % 2147483647) / 2147483647
     for (let i = 0; i < 80; i++) {
       for (let j = 0; j < 6; j++) {
-        c.fillStyle = (i * 13 + j * 7) % 5 < 2 ? "#ffffff0c" : "#3556a309"
-        c.fillRect(-450 - (i * 73 % 201) + j * 201, i * 23 - 900, 200, 22)
+        const x = -450 - (i * 73 % 201) + j * 201, y = i * 23 - 900
+        c.fillStyle = los() < .5 ? "#ffffff12" : "#3556a30c"
+        c.fillRect(x, y, 200, 22)
+        for (let k = 0; k < 10; k++) {
+          c.fillStyle = los() < .5 ? "#ffffff13" : "#3556a30c"
+          c.fillRect(x + los() * 110, y + los() * 20, 12 + los() * 78, .6 + los() * 1.6)
+        }
       }
     }
+    const odbicie = c.createLinearGradient(-450, 0, 450, 360)
+    odbicie.addColorStop(0, "#273f922e")
+    odbicie.addColorStop(.3, "#ffffff36")
+    odbicie.addColorStop(.55, "#ffffff05")
+    odbicie.addColorStop(.83, "#ffffff1e")
+    odbicie.addColorStop(1, "#192d751f")
+    c.fillStyle = odbicie
+    c.fillRect(-450, -900, 900, 1800)
     c.restore()
+    c.strokeStyle = "#4868bb40"
+    c.lineWidth = 10
+    c.strokeRect(-450, -900, 900, 1800)
     c.strokeStyle = "#fff"
-    c.lineWidth = 7
+    c.lineWidth = 8
     c.strokeRect(-450, -900, 900, 1800)
     for (const z of [-300, 0, 300]) {
       c.fillStyle = "#fff"
-      c.fillRect(-450, z - 3, 900, 6)
+      c.fillRect(-450, z - 3.5, 900, 7)
     }
     c.strokeStyle = "#ffffffa0"
     c.lineWidth = 3
@@ -72,56 +93,99 @@ function parkiet() {
   })
 }
 
-function koszulka(i: number) {
-  return tekstura(256, 208, c => {
-    c.save()
-    c.translate(47, 2)
-    c.scale(1.62, 1.62)
-    const kroj = new Path2D(KROJ)
-    const tkanina = c.createLinearGradient(0, 0, 100, 0)
-    tkanina.addColorStop(0, "#dce8ff")
-    tkanina.addColorStop(.2, "#fff")
-    tkanina.addColorStop(.28, "#e5eeff")
-    tkanina.addColorStop(.48, "#fff")
-    tkanina.addColorStop(.76, "#edf3ff")
-    tkanina.addColorStop(.84, "#fff")
-    tkanina.addColorStop(1, "#cfddfc")
-    c.shadowColor = "#192d755c"
-    c.shadowBlur = 7
-    c.shadowOffsetY = 5
-    c.fillStyle = tkanina
-    c.fill(kroj)
-    c.shadowColor = "transparent"
-    c.strokeStyle = "#5874cd"
-    c.lineWidth = 1.6
-    c.stroke(kroj)
-    c.lineWidth = 5
-    c.strokeStyle = "#345bd0"
-    c.stroke(new Path2D(LAMOWKI))
-    c.textAlign = "center"
-    c.font = "bold 41px Arial, sans-serif"
-    c.fillStyle = "#213578"
-    c.fillText(i === 12 ? "R1" : String(i + 1), 50, 67, 50)
-    c.restore()
-    c.textAlign = "center"
-    c.font = "bold 40px Arial, sans-serif"
-    // Podczas wznoszenia kamery za podpisem może być widoczny splot siatki.
-    c.shadowColor = "#fff"
-    c.shadowBlur = 5
-    c.fillStyle = "#0e1433"
-    c.fillText(nazwiska[i], 128, 191, 244)
+// 4 × 4 pola po 512 px. Pierwsza klatka pustego boiska potrzebuje
+// tylko małej mapy cieni i znaczników, bez rasteryzacji nazwisk.
+function atlasSkladu() {
+  return tekstura(2048, 2048, c => {
+    const kroj = new Path2D(KROJ), lamowki = new Path2D(LAMOWKI)
+    c.scale(2, 2)
+    nazwiska.forEach((nazwisko, i) => {
+      c.save()
+      c.translate(i % 4 * 256, Math.floor(i / 4) * 256)
+      koszulka(c, kroj, lamowki, nazwisko, i)
+      c.restore()
+    })
   })
 }
 
+const cien = 0, znacznik = 1
+function atlasPodlogi() {
+  return tekstura(512, 256, c => {
+    const plamka = c.createRadialGradient(128, 128, 0, 128, 128, 124)
+    plamka.addColorStop(0, "#0e1e55df")
+    plamka.addColorStop(.24, "#12276594")
+    plamka.addColorStop(.52, "#192d753d")
+    plamka.addColorStop(.8, "#192d750d")
+    plamka.addColorStop(1, "#192d7500")
+    c.fillStyle = plamka
+    c.fillRect(0, 0, 256, 256)
+    c.beginPath()
+    c.arc(384, 128, 115, 0, Math.PI * 2)
+    c.fillStyle = "#ffffff38"
+    c.fill()
+    c.strokeStyle = "#ffffffc2"
+    c.lineWidth = 8
+    c.stroke()
+  })
+}
+
+function koszulka(c: CanvasRenderingContext2D, kroj: Path2D, lamowki: Path2D, nazwisko: string, i: number) {
+  const rezerwa = i === 12
+  c.save()
+  c.translate(43, 9)
+  c.scale(1.7, 1.7)
+  const tkanina = c.createLinearGradient(0, 0, 100, 0)
+  tkanina.addColorStop(0, "#dce8ff")
+  tkanina.addColorStop(.2, "#fff")
+  tkanina.addColorStop(.28, "#e5eeff")
+  tkanina.addColorStop(.48, rezerwa ? "#f3eeff" : "#fff")
+  tkanina.addColorStop(.76, "#edf3ff")
+  tkanina.addColorStop(.84, "#fff")
+  tkanina.addColorStop(1, "#cfddfc")
+  c.shadowColor = "#192d755c"
+  c.shadowBlur = 16
+  c.shadowOffsetY = 10
+  c.fillStyle = tkanina
+  c.fill(kroj)
+  c.shadowColor = "transparent"
+  c.strokeStyle = rezerwa ? "#8b5cf6" : "#5874cd"
+  c.lineWidth = 1.6
+  c.stroke(kroj)
+  c.lineWidth = 5
+  c.strokeStyle = rezerwa ? "#6d28d9" : "#345bd0"
+  c.stroke(lamowki)
+  c.textAlign = "center"
+  c.font = "bold 47px Arial, sans-serif"
+  c.fillStyle = rezerwa ? "#5b21b6" : "#213578"
+  c.fillText(rezerwa ? "R1" : String(i + 1), 50, 70, 50)
+  c.restore()
+  // Długie nazwiska zachowują proporcje liter. Węższe dostają więcej
+  // miejsca między plakietkami sąsiadów, zwłaszcza w pierwszym rzędzie.
+  c.font = "bold 49px Arial, sans-serif"
+  const rozmiar = 49 * Math.min(1, 214 / c.measureText(nazwisko).width)
+  c.font = `bold ${rozmiar}px Arial, sans-serif`
+  const szerokosc = c.measureText(nazwisko).width + 26
+  c.shadowColor = "#192d7570"
+  c.shadowBlur = 12
+  c.shadowOffsetY = 6
+  c.fillStyle = "#fff"
+  c.beginPath()
+  c.roundRect(128 - szerokosc / 2, 171, szerokosc, 64, 32)
+  c.fill()
+  c.shadowColor = "transparent"
+  c.textAlign = "center"
+  c.fillStyle = "#0e1433"
+  c.fillText(nazwisko, 128, 203 + rozmiar * .34)
+}
+
 function oczka() {
-  return tekstura(1024, 112, c => {
-    c.fillStyle = "#192d75b0"
-    for (let x = 0; x < 1024; x += 16) c.fillRect(x, 0, 3, 112)
-    for (let y = 0; y < 112; y += 16) c.fillRect(0, y, 1024, 3)
-    c.fillStyle = "#fff"
-    c.fillRect(0, 0, 1024, 10)
-    c.fillRect(0, 106, 1024, 6)
-    for (const x of [30, 986]) c.fillRect(x, 0, 8, 112)
+  return tekstura(1728, 180, c => {
+    c.fillStyle = "#112459db"
+    for (let x = 0; x < 1728; x += 24) c.fillRect(x, 0, 4, 180)
+    for (let y = 6; y < 180; y += 24) c.fillRect(0, y, 1728, 4)
+    c.fillStyle = "#f4f8ff"
+    c.fillRect(0, 172, 1728, 8)
+    for (const x of [52, 1664]) c.fillRect(x, 0, 12, 180)
   })
 }
 
@@ -138,36 +202,83 @@ function podloze() {
   })
 }
 
-function plamka() {
-  return tekstura(128, 128, c => {
-    const cien = c.createRadialGradient(64, 64, 0, 64, 64, 64)
-    cien.addColorStop(0, "#112668bd")
-    cien.addColorStop(.37, "#192d7555")
-    cien.addColorStop(1, "#192d7500")
-    c.fillStyle = cien
-    c.fillRect(0, 0, 128, 128)
+// Jedno wywołanie dla całej warstwy, także gdy jeden zawodnik dopiero
+// się pojawia. Kolor wierzchołka przenosi indywidualne krycie do materiału.
+function warstwa(limit: number, kolumny: number, wiersze: number, kolejnosc: number) {
+  const geo = new T.BufferGeometry()
+  const pozycje = new T.BufferAttribute(new Float32Array(limit * 12), 3).setUsage(T.DynamicDrawUsage)
+  const uv = new T.BufferAttribute(new Float32Array(limit * 8), 2).setUsage(T.DynamicDrawUsage)
+  const kolory = new T.BufferAttribute(new Float32Array(limit * 16).fill(1), 4).setUsage(T.DynamicDrawUsage)
+  const indeksy = []
+  for (let i = 0; i < limit * 4; i += 4) indeksy.push(i, i + 2, i + 1, i + 1, i + 2, i + 3)
+  geo.setIndex(indeksy)
+  geo.setAttribute("position", pozycje)
+  geo.setAttribute("uv", uv)
+  geo.setAttribute("color", kolory)
+  const material = new T.MeshBasicMaterial({
+    transparent: true, vertexColors: true, toneMapped: false, depthWrite: false, depthTest: false,
   })
+  const obiekt = new T.Mesh(geo, material)
+  obiekt.renderOrder = kolejnosc
+  obiekt.frustumCulled = false
+  let liczba = 0
+  const rog = new T.Vector3()
+
+  function dodaj(nr: number, x: number, y: number, z: number, w: number, h: number, alfa: number, obrot?: T.Quaternion) {
+    if (alfa <= 0) return
+    for (let i = 0; i < 4; i++) {
+      const u = i % 2, v = i >> 1
+      if (obrot) rog.set((u - .5) * w, (.5 - v) * h, 0).applyQuaternion(obrot)
+      else rog.set((u - .5) * w, 0, (v - .5) * h)
+      pozycje.setXYZ(liczba, x + rog.x, y + rog.y, z + rog.z)
+      uv.setXY(liczba, (nr % kolumny + u) / kolumny, 1 - (Math.floor(nr / kolumny) + v) / wiersze)
+      kolory.setW(liczba++, alfa)
+    }
+  }
+
+  function zamknij(krycie: number) {
+    material.opacity = krycie
+    obiekt.visible = liczba > 0
+    geo.setDrawRange(0, liczba / 4 * 6)
+    pozycje.needsUpdate = uv.needsUpdate = kolory.needsUpdate = true
+    liczba = 0
+  }
+  return { obiekt, dodaj, zamknij }
 }
 
-function wolnePole() {
-  return tekstura(128, 128, c => {
-    c.beginPath()
-    c.arc(64, 64, 60, 0, Math.PI * 2)
-    c.fillStyle = "#ffffff38"
-    c.fill()
-    c.strokeStyle = "#ffffffad"
-    c.lineWidth = 4
-    c.stroke()
-  })
+// Słupki, ich osłony i dwukolorowe antenki są nieruchome. Łączymy je
+// raz, żeby liczba pasków antenek nie wpływała na liczbę wywołań GPU.
+function slupki() {
+  const czesci: T.BufferGeometry[] = []
+  function walec(x: number, r: number, od: number, doY: number, kolor: string) {
+    const geo = new T.CylinderGeometry(r, r, doY - od, r < .05 ? 8 : 24)
+    geo.translate(x, (od + doY) / 2, 0)
+    const barwa = new T.Color(kolor)
+    const kolory = new T.BufferAttribute(new Float32Array(geo.attributes.position.count * 3), 3)
+    for (let i = 0; i < kolory.count; i++) kolory.setXYZ(i, barwa.r, barwa.g, barwa.b)
+    geo.setAttribute("color", kolory)
+    czesci.push(geo)
+  }
+  for (const strona of [-1, 1]) {
+    const x = strona * slupek
+    walec(x, .23, 0, .085, "#213578")
+    walec(x, .145, .085, 1.67, "#345bd0")
+    walec(x, .148, 1.47, 1.54, "#deebff")
+    walec(x, .077, 1.67, 2.43, "#edf3ff")
+    for (let i = 0; i < 7; i++) {
+      walec(strona * 4.5, .033, 2.43 + i * .12, 2.55 + i * .12, i % 2 ? "#ffffff" : "#2442d6")
+    }
+  }
+  return mergeGeometries(czesci)
 }
 
 // Do dopasowania kadru wystarczy obwiednia rzutów narożników. Przy najazdzie
 // ekran telefonu zastępuje prostokąt startowy, a ławka trafia pod ostatni rząd.
 function kadrowanie(kamera: T.PerspectiveCamera) {
   const punkt = new T.Vector3()
-  return (p: number, czas: number, pole: DOMRect, ekran: DOMRect, w: number, h: number) => {
+  return (p: number, czas: number, oddalenie: number, pole: DOMRect, ekran: DOMRect, w: number, h: number) => {
     // Odsłaniamy drugi rząd, zanim pojawi się czwarta koszulka.
-    const wznos = smoothstep(clamp((p - .2) / .5, 0, 1) ** .76, 0, 1)
+    const wznos = smoothstep(clamp((p - .2) / .5, 0, 1) ** .56, 0, 1)
     const telefon = smoothstep(p, .7, .8)
     const oddech = 1 - smoothstep(p, .14, .2)
     const kat = degToRad(18 + 37 * wznos + 35 * telefon + .55 * oddech * Math.sin(czas * .74))
@@ -193,7 +304,7 @@ function kadrowanie(kamera: T.PerspectiveCamera) {
     uwzglednij(-szer / 2 - 3.15 * smoothstep(p, .51, .65), 6.5)
     // Ujemne marginesy pola mogą wykraczać poza okno na małym laptopie.
     const prawa = Math.min(w - 12, pole.right)
-    const duza = .96 * Math.min((prawa - pole.left) / (prawo - lewo), pole.height / (gora - dol))
+    const duza = .96 * (1 - .034 * oddalenie) * Math.min((prawa - pole.left) / (prawo - lewo), pole.height / (gora - dol))
     // Zapas nad boiskiem na wyspę telefonu i pod nim na rezerwę.
     // (Claude: większy zapas — przy 23,6 podpis koszulki rezerwowej chował się pod ramką telefonu.)
     const mala = Math.min(ekran.width / 10.6, ekran.height / 26)
@@ -210,12 +321,17 @@ export function utworzBoisko() {
   const scena = new T.Scene()
   const kamera = new T.PerspectiveCamera(35, 1, .1, 200)
   const ustawKamere = kadrowanie(kamera)
-  const lampa = new T.DirectionalLight(0xfffaf4, 2.2)
+  const lampa = new T.DirectionalLight(0xfffaf4, 2.55)
   lampa.position.set(-5, 8, 4)
-  scena.add(lampa, new T.HemisphereLight(0xf1f6ff, 0xa6bcff, 2))
+  const kontra = new T.DirectionalLight(0xc5d9ff, 1.65)
+  kontra.position.set(6, 3, -6)
+  scena.add(lampa, kontra, new T.HemisphereLight(0xf1f6ff, 0x829deb, 1.65))
   const plaszczyzna = new T.PlaneGeometry()
-  const mapaCienia = plamka()
-  const znacznik = wolnePole()
+  // Na podłodze poza miejscami zawodników mieszczą się cienie dwóch słupków, siatki i piłki.
+  const podloga = warstwa(nazwiska.length + 4, 2, 1, 1)
+  podloga.obiekt.material.map = atlasPodlogi()
+  const stroje = warstwa(nazwiska.length, 4, 4, 3)
+  scena.add(podloga.obiekt, stroje.obiekt)
   const materialy = new Set<T.MeshBasicMaterial | T.MeshStandardMaterial>()
   const geometrie = new Set<T.BufferGeometry>()
 
@@ -250,20 +366,11 @@ export function utworzBoisko() {
   const siatka = dodaj(plaszczyzna, oczka(), 2)
   siatka.scale.set(2 * slupek, 1, 1)
   siatka.position.y = 1.93
-  const tasma = dodaj(new T.BoxGeometry(2 * slupek, .09, .065), "#ffffff", 2)
+  const tasma = dodaj(new T.BoxGeometry(2 * slupek, .095, .065), "#ffffff", 2)
   tasma.position.y = 2.385
-  const cienSiatki = poziomo(mapaCienia, .06, .01, .28, 12, .95, 1)
-  for (const x of [-slupek, slupek]) {
-    poziomo(mapaCienia, x, .01, 0, 1, 1, 1)
-    function walec(promien: number, od: number, doY: number, kolor: string) {
-      const bryla = dodaj(new T.CylinderGeometry(promien, promien, doY - od, 24), kolor, 2)
-      bryla.position.set(x, (od + doY) / 2, 0)
-    }
-    walec(.23, 0, .085, "#213578")
-    walec(.145, .085, 1.67, "#345bd0")
-    walec(.148, 1.47, 1.54, "#deebff")
-    walec(.077, 1.67, 2.43, "#edf3ff")
-  }
+  tasma.material.toneMapped = false
+  const maszty = dodaj(slupki(), "#ffffff", 2)
+  maszty.material.vertexColors = true
 
   const lawka = poziomo(tekstura(256, 224, c => {
     c.beginPath()
@@ -275,40 +382,42 @@ export function utworzBoisko() {
     c.setLineDash([12, 8])
     c.stroke()
   }), 0, .01, 0, 3, 2.6, 0)
-  const gracze = nazwiska.map((_, i) => {
-    const stroj = dodaj(plaszczyzna, koszulka(i), 3)
-    // Taśma siatki nie może przeciąć numeru ani podpisu zawodnika z dalszej połowy.
-    stroj.material.depthTest = false
-    return {
-      stroj,
-      cien: poziomo(mapaCienia, 0, .025, 0, 1, 1, 1),
-      start: i === 12 ? .66 : .2 + i * .036,
-    }
-  })
-  const cienPilki = poziomo(mapaCienia, 0, .03, 0, 1, 1, 1)
   const punkt = new T.Vector3()
   const pion = new T.Vector3()
 
-  function rysuj(renderer: T.WebGLRenderer, p: number, czas: number, pole: DOMRect, ekran: DOMRect, w: number, h: number) {
-    const { kat, telefon, wznos } = ustawKamere(p, czas, pole, ekran, w, h)
+  function rysuj(
+    renderer: T.WebGLRenderer, p: number, czas: number, pole: DOMRect, ekran: DOMRect, w: number, h: number,
+    wejscie: { oddalenie: number; wysokosc: number } | null, widacPilke: boolean,
+  ) {
+    const { kat, telefon, wznos } = ustawKamere(p, czas, wejscie?.oddalenie ?? 0, pole, ekran, w, h)
+    const wysokoscPilki = wejscie?.wysokosc ?? 0
     const krycie = 1 - smoothstep(p, .84, .9)
     const promien = lerp(1.16, .56, smoothstep(p, .2, .52))
-    const xPilki = lerp(1.34, 1.3, wznos)
-    const zPilki = lerp(1.52, .56, wznos)
-    punkt.set(xPilki, promien, zPilki).applyMatrix4(kamera.matrixWorldInverse)
+    const xPilki = lerp(1.34, 1.37, wznos)
+    const zPilki = lerp(1.52, .32, wznos) + .24 * telefon
+    punkt.set(xPilki, promien + wysokoscPilki, zPilki).applyMatrix4(kamera.matrixWorldInverse)
     const d = promien * h * kamera.projectionMatrix.elements[5] / -punkt.z
     punkt.applyMatrix4(kamera.projectionMatrix)
     const x = (punkt.x + 1) * w / 2, y = (1 - punkt.y) * h / 2
     if (!krycie) return { x, y, d }
 
+    // Po odbiciach lub na początku przewijania zdążymy wysłać atlas
+    // do GPU przed pierwszą koszulką. Obejmuje też wejście w środek strony.
+    if (!stroje.obiekt.material.map && (p > 0 || (widacPilke && !wejscie))) {
+      stroje.obiekt.material.map = atlasSkladu()
+      renderer.initTexture(stroje.obiekt.material.map)
+    }
+
     materialy.forEach(m => { m.opacity = krycie })
     grunt.material.opacity *= 1 - telefon
     podest.visible = telefon < 1
-    cienSiatki.material.opacity *= .38
-    cienPilki.position.z = zPilki
-    cienPilki.position.x = xPilki
-    cienPilki.scale.set(3.2 * promien, 2.7 * promien, 1)
-    cienPilki.material.opacity *= 1 - smoothstep(p, .84, .865)
+    podloga.dodaj(cien, .06, .01, .28, 12, 1.12, .32)
+    for (const x of [-slupek, slupek]) podloga.dodaj(cien, x + .05, .01, .04, 1.35, 1.14, .95)
+    if (widacPilke) {
+      const rozmycie = 1 + wysokoscPilki * .24
+      const nacisk = (1 - smoothstep(p, .84, .865)) / rozmycie ** 2
+      podloga.dodaj(cien, xPilki, .03, zPilki, 3.2 * promien * rozmycie, 2.7 * promien * rozmycie, nacisk)
+    }
     // W telefonie rezerwa mieści się pod boiskiem, tak jak w SkladBoisko.
     lawka.visible = p > .63
     lawka.material.opacity *= smoothstep(p, .63, .66)
@@ -316,36 +425,32 @@ export function utworzBoisko() {
     lawka.position.z = lerp(5.2, 10.85, smoothstep(telefon, 0, .55))
 
     pion.set(0, 1, 0).applyQuaternion(kamera.quaternion)
-    gracze.forEach(({ stroj, cien, start }, i) => {
+    // Najpierw rysujemy spadającą koszulkę, aby po drodze nie przykryła
+    // nazwisk z poprzedniego rzędu. Przy wyższej kamerze odsłaniamy taśmę.
+    const odSiatki = smoothstep(p, .33, .54)
+    for (let i = nazwiska.length - 1; i >= 0; i--) {
+      const rezerwa = i === 12
+      const start = rezerwa ? .66 : .2 + i * .036
       const t = clamp((p - start) / .03, 0, 1)
-      stroj.visible = t > 0
-      cien.visible = i !== 12 || t > 0
-      const x = i === 12 ? lawka.position.x : (i % 3 - 1) * 3
-      const z = i === 12 ? lawka.position.z : rzedy[Math.floor(i / 3)]
-      cien.position.set(x, .025, z)
-      // Na tym samym fragmencie podłogi znacznik miejsca ustępuje cieniowi.
-      if (t < .25) {
-        cien.material.map = znacznik
-        cien.material.opacity *= 1 - smoothstep(t, 0, .25)
-        cien.scale.set(1.15, 1.15, 1)
-      }
-      if (!t) return
+      const x = rezerwa ? lawka.position.x : (i % 3 - 1) * 3
+      const rzad = Math.floor(i / 3)
+      const z = rezerwa ? lawka.position.z : rzedy[rzad] - (rzad === 1 ? odSiatki : 0)
+      if (!rezerwa && t < .25) podloga.dodaj(znacznik, x, .025, z, 1.2, 1.2, 1 - smoothstep(t, 0, .25))
+      if (!t) continue
       const lot = clamp((t - .72) / .28, 0, 1)
       const upadek = 1 - Math.min(1, t / .72) ** 2
       const wznios = 5.3 * upadek + .32 * 4 * lot * (1 - lot)
-      const rozmiar = lerp(2.32, 3, smoothstep(p, .26, .61)) * (i === 12 ? .9 : 1)
+      const rozmiar = rezerwa ? 2.58 : lerp(2.85, 3, smoothstep(p, .26, .61))
       // Przy niskiej kamerze dolna krawędź stoi na polu, z góry widać środek koszulki.
-      stroj.position.set(x, .05, z).addScaledVector(pion, wznios + .4 * rozmiar * Math.cos(kat))
-      stroj.quaternion.copy(kamera.quaternion)
-      stroj.scale.set(rozmiar, rozmiar * 208 / 256, 1)
-      stroj.material.opacity *= smoothstep(t, 0, .2)
-      if (t >= .25) {
-        const nacisk = 1 / (1 + wznios * 1.6)
-        cien.material.map = mapaCienia
-        cien.scale.set(2.45 * nacisk, .88 * nacisk, 1)
-        cien.material.opacity *= .66 * nacisk
-      }
-    })
+      const podniesienie = (rezerwa ? .08 : .42) * rozmiar * Math.cos(kat)
+      punkt.set(x, .05, z).addScaledVector(pion, wznios + podniesienie)
+      stroje.dodaj(i, punkt.x, punkt.y, punkt.z, rozmiar, rozmiar, smoothstep(t, 0, .2), kamera.quaternion)
+      const nacisk = 1 / (1 + wznios * 1.6)
+      const podPodpisem = .34 * rozmiar * Math.sin(kat) ** 2
+      podloga.dodaj(cien, x, .025, z + podPodpisem, 2.95, 1.14, .73 * nacisk * smoothstep(t, .25, .6))
+    }
+    podloga.zamknij(krycie)
+    stroje.zamknij(krycie)
     renderer.render(scena, kamera)
     return { x, y, d }
   }
@@ -353,11 +458,14 @@ export function utworzBoisko() {
   function zwolnij() {
     geometrie.forEach(g => g.dispose())
     materialy.forEach(m => {
-      if (m.map !== mapaCienia && m.map !== znacznik) m.map?.dispose()
+      m.map?.dispose()
       m.dispose()
     })
-    mapaCienia.dispose()
-    znacznik.dispose()
+    for (const { obiekt } of [podloga, stroje]) {
+      obiekt.geometry.dispose()
+      obiekt.material.map?.dispose()
+      obiekt.material.dispose()
+    }
   }
   return { rysuj, zwolnij }
 }
