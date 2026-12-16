@@ -34,10 +34,10 @@ export function PokazFinansow() {
     <div className="of-fin">
       <div className="of-okno of-fin-panel">
         <div className="of-okno-gora">
-          <span>Rozliczenie · piątek 19:00</span>
+          <span>Piątek, 19:00</span>
           <span className="of-fin-suma" aria-live="polite"><b>{ile * SKLADKA} zł</b> / {razem * SKLADKA} zł</span>
         </div>
-        <div className="of-fin-pasek" aria-hidden="true"><i style={{ width: `${procent}%` }} /></div>
+        <div className="of-fin-pasek" aria-hidden="true"><i style={{ transform: `scaleX(${procent / 100})` }} /></div>
         <ul className="of-fin-lista">
           {OSOBY.map((o, i) => (
             <li key={o.kto} className={zaplacone[i] ? "of-fin-ok" : ""}>
@@ -61,15 +61,15 @@ export function PokazFinansow() {
             <span className="of-fin-tag">Z depozytu</span>
           </li>
         </ul>
-        <p className="of-fin-pod">{ile === razem ? "Wszyscy rozliczeni. Hala opłacona bez liczenia w notesie." : `Do zebrania jeszcze ${(razem - ile) * SKLADKA} zł. Kliknij „Gotówka”, gdy ktoś odda pieniądze.`}</p>
+        <p className="of-fin-pod">{ile === razem ? "Wszyscy rozliczeni." : `Brakuje ${(razem - ile) * SKLADKA} zł. Kliknij „Gotówka”, gdy ktoś zapłaci.`}</p>
       </div>
 
       <div className="of-okno of-fin-gracz">
         <span className="of-fin-etyk">Widok zawodnika</span>
         <p className="of-fin-dep-kw">50 zł</p>
-        <p className="of-fin-dep-op">Mój depozyt · wystarczy na 2 mecze</p>
+        <p className="of-fin-dep-op">Mój depozyt, starczy na 2 mecze</p>
         <div className="of-fin-wiersz"><span>Do zapłaty</span><b>0 zł</b></div>
-        <div className="of-fin-wiersz"><span>Zapłacone w sezonie</span><b>300 zł</b></div>
+        <div className="of-fin-wiersz"><span>W sezonie</span><b>300 zł</b></div>
       </div>
     </div>
   )
