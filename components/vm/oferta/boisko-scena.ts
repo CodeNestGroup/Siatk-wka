@@ -1,9 +1,9 @@
 /**
- * Co to jest: perspektywiczne boisko i skład w otwarciu strony /o-aplikacji.
+ * Co to jest: przelot kamery, boisko i skład w sekcji zapisów na /o-aplikacji.
  * Eksportuje: utworzBoisko — rysuje kadr i zwraca położenie piłki w pikselach CSS.
  * Używany przez: pilka-scena.ts, na tym samym płótnie i kontekście WebGL co piłka.
- * Uwagi: jednostką jest metr, oś Z biegnie wzdłuż boiska. Po krótkim wejściu
- * koszulki i najazd na telefon można przewijać w obie strony.
+ * Uwagi: jednostką jest metr, oś Z biegnie wzdłuż boiska. Przelot q kończy
+ * się dokładnie w kadrze p = 0, zanim ruszy licznik i najazd na telefon.
  */
 import * as T from "three"
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js"
@@ -276,14 +276,15 @@ function slupki() {
 // ekran telefonu zastępuje prostokąt startowy, a ławka trafia pod ostatni rząd.
 function kadrowanie(kamera: T.PerspectiveCamera) {
   const punkt = new T.Vector3()
-  return (p: number, czas: number, oddalenie: number, pole: DOMRect, ekran: DOMRect, w: number, h: number) => {
+  return (p: number, q: number, czas: number, oddalenie: number, pole: DOMRect, ekran: DOMRect, w: number, h: number) => {
     // Odsłaniamy drugi rząd, zanim pojawi się czwarta koszulka.
     const wznos = smoothstep(clamp((p - .2) / .5, 0, 1) ** .56, 0, 1)
     const telefon = smoothstep(p, .7, .8)
     const oddech = 1 - smoothstep(p, .14, .2)
-    const kat = degToRad(18 + 37 * wznos + 35 * telefon + .55 * oddech * Math.sin(czas * .74))
-    const azymut = degToRad(27 - 21 * wznos - 6 * telefon + 1.4 * oddech * Math.sin(czas * .51))
-    const dystans = 25 + 16 * wznos + 120 * telefon
+    const daleko = 1 - smoothstep(q, 0, 1)
+    const kat = degToRad(18 + 32 * daleko + 37 * wznos + 35 * telefon + .55 * oddech * Math.sin(czas * .74))
+    const azymut = degToRad(27 + 25 * daleko - 21 * wznos - 6 * telefon + 1.4 * oddech * Math.sin(czas * .51))
+    const dystans = 25 + 50 * daleko + 16 * wznos + 120 * telefon
     // Jawna orientacja utrzymuje pion boiska również dokładnie nad siatką.
     kamera.rotation.set(-kat, azymut, 0, "YXZ")
     kamera.position.set(0, 0, dystans).applyQuaternion(kamera.quaternion)
@@ -304,7 +305,10 @@ function kadrowanie(kamera: T.PerspectiveCamera) {
     uwzglednij(-szer / 2 - 3.15 * smoothstep(p, .51, .65), 6.5)
     // Ujemne marginesy pola mogą wykraczać poza okno na małym laptopie.
     const prawa = Math.min(w - 12, pole.right)
-    const duza = .96 * (1 - .034 * oddalenie) * Math.min((prawa - pole.left) / (prawo - lewo), pole.height / (gora - dol))
+    // Samo odsunięcie kamery zniósłby dobór FOV do narożników. W trakcie
+    // przelotu zachowujemy więc także zmianę skali wynikającą z odległości.
+    const duza = .96 * (1 - .034 * oddalenie) / (1 + 2 * daleko)
+      * Math.min((prawa - pole.left) / (prawo - lewo), pole.height / (gora - dol))
     // Zapas nad boiskiem na wyspę telefonu i pod nim na rezerwę.
     // (Claude: większy zapas — przy 23,6 podpis koszulki rezerwowej chował się pod ramką telefonu.)
     const mala = Math.min(ekran.width / 10.6, ekran.height / 26)
@@ -312,7 +316,8 @@ function kadrowanie(kamera: T.PerspectiveCamera) {
     const x = lerp((pole.left + prawa - (prawo + lewo) * duza) / 2, ekran.left + ekran.width / 2, telefon)
     const y = lerp(pole.top + (pole.height + (gora + dol) * duza) / 2, ekran.top + ekran.height / 2 - 1.4 * mala, telefon)
     kamera.fov = T.MathUtils.radToDeg(2 * Math.atan(h / (2 * dystans * skala)))
-    kamera.setViewOffset(w, h, w / 2 - x, h / 2 - y, w, h)
+    // Na początku środek pola DOM jest jeszcze pod dolną krawędzią okna.
+    kamera.setViewOffset(w, h, w / 2 - x, h / 2 - lerp(y, h * .84, daleko), w, h)
     return { kat, telefon, wznos }
   }
 }
@@ -386,12 +391,12 @@ export function utworzBoisko() {
   const pion = new T.Vector3()
 
   function rysuj(
-    renderer: T.WebGLRenderer, p: number, czas: number, pole: DOMRect, ekran: DOMRect, w: number, h: number,
+    renderer: T.WebGLRenderer, p: number, q: number, czas: number, pole: DOMRect, ekran: DOMRect, w: number, h: number,
     wejscie: { oddalenie: number; wysokosc: number } | null, widacPilke: boolean,
   ) {
-    const { kat, telefon, wznos } = ustawKamere(p, czas, wejscie?.oddalenie ?? 0, pole, ekran, w, h)
+    const { kat, telefon, wznos } = ustawKamere(p, q, czas, wejscie?.oddalenie ?? 0, pole, ekran, w, h)
     const wysokoscPilki = wejscie?.wysokosc ?? 0
-    const krycie = 1 - smoothstep(p, .84, .9)
+    const krycie = smoothstep(q, 0, .5) * (1 - smoothstep(p, .84, .9))
     const promien = lerp(1.16, .56, smoothstep(p, .2, .52))
     const xPilki = lerp(1.34, 1.37, wznos)
     const zPilki = lerp(1.52, .32, wznos) + .24 * telefon
@@ -415,7 +420,7 @@ export function utworzBoisko() {
     for (const x of [-slupek, slupek]) podloga.dodaj(cien, x + .05, .01, .04, 1.35, 1.14, .95)
     if (widacPilke) {
       const rozmycie = 1 + wysokoscPilki * .24
-      const nacisk = (1 - smoothstep(p, .84, .865)) / rozmycie ** 2
+      const nacisk = smoothstep(q, .69, .8) * (1 - smoothstep(p, .84, .865)) / rozmycie ** 2
       podloga.dodaj(cien, xPilki, .03, zPilki, 3.2 * promien * rozmycie, 2.7 * promien * rozmycie, nacisk)
     }
     // W telefonie rezerwa mieści się pod boiskiem, tak jak w SkladBoisko.

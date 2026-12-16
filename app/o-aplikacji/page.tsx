@@ -6,13 +6,13 @@
  * Robi: bez sesji, ciasteczek i bazy — Next generuje ją statycznie. Gość trafia tu z „/” (app/page.tsx).
  * Używany przez: app/page.tsx (przekierowanie gości).
  * Uwagi:
- * - Mało tekstu, dużo prawdziwej appki (prośba Mateusza): zrzuty z działającej appki
- *   (public/img/oferta) i prawdziwy bilet z pulpitu do klikania (components/vm/oferta/pokaz-zapisu.tsx).
- * - Otwarcie z 3D: sekcja [data-otwarcie] z przyklejonym ekranem; boisko 3D wypełnia się koszulkami w rytm
- *   przewijania i ląduje w ekranie telefonu ([data-otwarcie-ekran]). Kontrakt progów: efekty-strony.tsx.
- * - Piłka 3D (components/vm/oferta/pilka-lot.tsx) leci przez przystanki [data-pilka]: start → … → cel,
- *   za treścią, a przed tłem sekcji. W „start” i „cel” są statyczne obrazy piłki (.of-pilka-poster)
- *   na telefon, „ogranicz ruch” i brak WebGL; gdy scena narysuje pierwszą klatkę, CSS je wygasza.
+ * - Sprzedaje panel organizatora (decyzja Mateusza 2026-12-16): hero z piłką-menu, potem przypięte sceny
+ *   sterowane przewijaniem — kreator meczu w laptopie (rozdzial-kreator.tsx), boisko 3D z zapisami
+ *   ([data-otwarcie], progi w efekty-strony.tsx), widok meczu z rezerwą i składkami (rozdzial-mecz.tsx).
+ *   Aplikacja zawodnika to tylko krótka wstawka (galeria-aplikacji.tsx).
+ * - Piłka 3D (components/vm/oferta/pilka-lot.tsx) leci przez przystanki [data-pilka]: start → tworzenie →
+ *   boisko → mecz → aplikacja → cel, za treścią, a przed tłem sekcji. W „start” i „cel” są statyczne obrazy
+ *   piłki (.of-pilka-poster) na telefon, „ogranicz ruch” i brak WebGL; po pierwszej klatce sceny CSS je wygasza.
  * - Formularz jest wyłączony: zaplecze i dokumenty prawne (administrator danych, polityka prywatności)
  *   dopiero powstaną. Na razie strona służy do podglądu.
  * - Obietnice sprawdzone w kodzie: wypis ze składu do 3 h przed meczem (lib/wypisy.ts), push przy
@@ -23,10 +23,10 @@ import type { Metadata } from "next"
 import Link from "next/link"
 import { EscoLogo } from "@/components/vm/esco-logo"
 import { Telefon } from "@/components/vm/oferta/telefon"
-import { PokazZapisu } from "@/components/vm/oferta/pokaz-zapisu"
 import { GaleriaAplikacji } from "@/components/vm/oferta/galeria-aplikacji"
-import { PanelOrganizatora } from "@/components/vm/oferta/panel-organizatora"
-import { PokazFinansow } from "@/components/vm/oferta/pokaz-finansow"
+import { RozdzialKreator } from "@/components/vm/oferta/rozdzial-kreator"
+import { HalaWejscie } from "@/components/vm/oferta/hala-wejscie"
+import { RozdzialMecz } from "@/components/vm/oferta/rozdzial-mecz"
 import { EfektyStrony } from "@/components/vm/oferta/efekty-strony"
 import { PilkaLot } from "@/components/vm/oferta/pilka-lot"
 import "./oferta.css"
@@ -53,6 +53,15 @@ function Poster({ duzy }: { duzy?: boolean }) {
   )
 }
 
+// Etykiety piłki-menu w hero; x/y to ich miejsca, gdy nie ma sceny 3D (obraz piłki w środku).
+const CELE = [
+  { id: "tworzenie", t: "Nowy mecz", x: "50%", y: "5%" },
+  { id: "zapisy", t: "Zapisy", x: "93%", y: "36%" },
+  { id: "mecz", t: "Rezerwa i składki", x: "80%", y: "90%" },
+  { id: "aplikacja", t: "Aplikacja zawodnika", x: "20%", y: "90%" },
+  { id: "kontakt", t: "Zapytaj o cenę", x: "7%", y: "36%" },
+]
+
 const PYTANIA = [
   { p: "Czy każdy musi instalować aplikację?", o: "Nie. Działa w przeglądarce. Można ją też zainstalować na Androidzie albo dodać do ekranu iPhone’a." },
   { p: "Do kiedy można się wypisać?", o: "Ze składu do 3 godzin przed meczem, z rezerwy do jego rozpoczęcia." },
@@ -73,10 +82,10 @@ export default function OAplikacji() {
           <span className="of-marka-vm">Volley<b>Manager</b></span>
         </Link>
         <nav className="of-nav" aria-label="Sekcje strony">
-          <a href="#sprawdz">Jak to działa</a>
+          <a href="#tworzenie">Nowy mecz</a>
+          <a href="#zapisy">Zapisy</a>
+          <a href="#mecz">Rezerwa i składki</a>
           <a href="#aplikacja">Aplikacja</a>
-          <a href="#finanse">Składki</a>
-          <a href="#organizator">Dla organizatora</a>
           <a href="#pytania">Pytania</a>
         </nav>
         <div className="of-pasek-akcje">
@@ -86,20 +95,42 @@ export default function OAplikacji() {
       </header>
 
       <main id="tresc">
-        {/* Otwarcie: na komputerze z 3D (html[data-otw3d], ustawia PilkaLot) to wysoka sekcja z przyklejonym
-            ekranem — przewijanie zapełnia boisko 3D koszulkami (scena w components/vm/oferta/), licznik i napisy
-            liczy EfektyStrony z tych samych progów. Bez 3D (telefon, „ogranicz ruch”) to zwykłe hero z telefonem. */}
-        <section className="of-otwarcie" id="start" data-otwarcie>
+        {/* Hero: przypięte na komputerze — przewijanie rozciąga okno z halą na cały ekran i wprowadza do środka
+            (hala-wejscie.tsx, film z Gemini). Piłka w [data-hero-pilka] jest menu — scena (components/vm/oferta/pilka-scena.ts)
+            przypina do niej etykiety [data-pilka-cel] (transform, --widac, data-tyl). Bez 3D: obraz piłki i etykiety wokół. */}
+        <section className="of-hero" id="start" data-hero>
+          <div className="of-hero2">
+          <HalaWejscie />
+          <div className="of-hero-tekst">
+            <h1 className="of-h1">Skład na piątek zbiera się sam.</h1>
+            <p className="of-lead">Panel dla organizatora i aplikacja dla zawodników. Zapisy, rezerwa i składki bez list na Messengerze.</p>
+            <div className="of-hero-cta">
+              <a href="#kontakt" className="of-btn">Zapytaj o cenę</a>
+              <a href="#tworzenie" className="of-lnk">Zobacz, jak to działa</a>
+            </div>
+          </div>
+          <nav className="of-hero-pilka" data-hero-pilka data-pilka="start" data-pilka-obrot="-14,32" aria-label="Wybierz, co chcesz zobaczyć">
+            <Poster duzy />
+            {CELE.map((c) => (
+              <a key={c.id} className="of-hcel" data-pilka-cel={c.id} href={`#${c.id}`} style={{ ["--fx" as string]: c.x, ["--fy" as string]: c.y }}>
+                <span>{c.t}</span>
+              </a>
+            ))}
+          </nav>
+          <p className="of-hala-podpis" aria-hidden="true">Piątek, 19:00.<br />Hala czeka na skład.</p>
+          </div>
+        </section>
+
+        <RozdzialKreator />
+
+        {/* Zapisy: na komputerze z 3D (html[data-otw3d], ustawia PilkaLot) wysoka sekcja z przyklejonym ekranem —
+            przewijanie zapełnia boisko 3D koszulkami, licznik i napisy liczy EfektyStrony z tych samych progów.
+            Bez 3D (telefon, „ogranicz ruch”) to zwykła sekcja z telefonem. */}
+        <section className="of-otwarcie" id="zapisy" data-otwarcie>
           <div className="of-otw-scena">
             <div className="of-hero-tekst of-otw-a">
-              <h1 className="of-h1">Skład na piątek zbiera się sam.</h1>
-              <p className="of-lead">Zapisy, rezerwa i składki dla Twojej grupy siatkarskiej. Bez list na Messengerze.</p>
-              <div className="of-hero-cta">
-                <a href="#kontakt" className="of-btn">Zapytaj o cenę</a>
-                <a href="#sprawdz" className="of-lnk">Zobacz, jak to działa</a>
-              </div>
-              <p className="of-hero-maly">Przeglądarka, Android i iPhone.</p>
-              <p className="of-otw-wskazowka">Przewiń, a skład zacznie się zbierać.</p>
+              <h2 className="of-h2">Zawodnicy zapisują się sami.</h2>
+              <p className="of-pod">Kto pierwszy, ten gra. Reszta trafia na rezerwę.</p>
             </div>
             <div className="of-otw-b" aria-hidden="true">
               <p className="of-otw-etyk">Zapisani na piątek</p>
@@ -109,69 +140,30 @@ export default function OAplikacji() {
             <div className="of-otw-c">
               <h2 className="of-h2">Tak to widzi każdy zawodnik.</h2>
               <p className="of-pod">Zapis, rezerwa i przypomnienie w jednym telefonie.</p>
-              <a href="#sprawdz" className="of-lnk of-otw-dalej">Sprawdź sam</a>
             </div>
             <div className="of-otw-boisko" data-otw-boisko aria-hidden="true" />
             <div className="of-hero-scena">
-              <div className="of-pilka-stacja of-pilka-start" data-pilka="start" data-pilka-obrot="-14,32">
-                <Poster duzy />
-              </div>
               <Telefon className="of-hero-tel">
                 <div className="of-otw-ekran" data-otwarcie-ekran>
                   {/* eslint-disable-next-line @next/next/no-img-element -- zrzut appki, gotowy WebP */}
-                  <img src="/img/oferta/bilet-boisko.webp" alt="Ekran appki: najbliższy mecz z boiskiem i wolnymi miejscami" width={720} height={1464} fetchPriority="high" />
+                  <img src="/img/oferta/bilet-boisko.webp" alt="Ekran appki: najbliższy mecz z boiskiem i wolnymi miejscami" width={720} height={1464} loading="lazy" />
                 </div>
               </Telefon>
             </div>
           </div>
         </section>
 
-        <section className="of-sekcja of-ciemna" id="sprawdz">
-          <div className="of-wnetrze">
-            <div className="of-naglowek">
-              <div>
-                <h2 className="of-h2">Sprawdź sam.</h2>
-                <p className="of-pod">To prawdziwy bilet z aplikacji. Zapisz się na piątek.</p>
-              </div>
-              <div className="of-pilka-stacja of-pilka-mala" data-pilka="sprawdz" data-pilka-obrot="20,120" aria-hidden="true" />
-            </div>
-            <PokazZapisu />
-          </div>
-        </section>
+        <RozdzialMecz />
 
         <section className="of-sekcja" id="aplikacja">
           <div className="of-wnetrze">
             <div className="of-naglowek">
               <div>
-                <h2 className="of-h2">Wszystko w telefonie zawodnika.</h2>
-                <p className="of-pod">Prawdziwe ekrany aplikacji.</p>
+                <h2 className="of-h2">A zawodnicy mają aplikację.</h2>
+                <p className="of-pod">Zapis jednym kliknięciem i przypomnienie przed meczem. Przeglądarka, Android i iPhone.</p>
               </div>
             </div>
             <GaleriaAplikacji />
-          </div>
-        </section>
-
-        <section className="of-sekcja of-biala" id="finanse">
-          <div className="of-wnetrze of-fin-uklad">
-            <div>
-              <h2 className="of-h2">Wiesz, kto zapłacił.</h2>
-              <p className="of-pod">Gotówkę oznaczasz jednym kliknięciem. Każdy widzi swoje wpłaty i depozyt.</p>
-              <div className="of-pilka-stacja of-pilka-mala of-pilka-fin" data-pilka="finanse" data-pilka-obrot="30,300" aria-hidden="true" />
-            </div>
-            <PokazFinansow />
-          </div>
-        </section>
-
-        <section className="of-sekcja" id="organizator">
-          <div className="of-wnetrze">
-            <div className="of-naglowek">
-              <div>
-                <h2 className="of-h2">Panel organizatora.</h2>
-                <p className="of-pod">Dla grup znajomych, drużyn amatorskich i sekcji szkolnych.</p>
-              </div>
-              <div className="of-pilka-stacja of-pilka-mala" data-pilka="organizator" data-pilka-obrot="-20,400" aria-hidden="true" />
-            </div>
-            <PanelOrganizatora />
           </div>
         </section>
 

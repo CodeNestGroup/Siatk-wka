@@ -1,9 +1,9 @@
 /**
- * Co to jest: otwarcie z boiskiem, wystawa i odbicia piłki ESCO na /o-aplikacji.
+ * Co to jest: obrotowe menu i lot piłki ESCO przez sekcje /o-aplikacji.
  * Eksportuje: uruchomScene — podpina ruch i zwalnia zasoby po przerwaniu przez AbortSignal.
  * Używany przez: PilkaLot po sprawdzeniu urządzenia i utworzeniu kontekstu WebGL2.
- * Uwagi: boisko może pokazać się przed modelem. Kamera ortograficzna operuje
- * w pikselach CSS, a podczas wejścia bierze pozycję z rzutu boiska.
+ * Uwagi: kamera ortograficzna operuje w pikselach CSS. Przy siatce tor
+ * piłki łączy się z rzutem perspektywicznym boiska.
  */
 import * as T from "three"
 import { utworzBoisko } from "./boisko-scena"
@@ -79,23 +79,66 @@ function przystanek(element: HTMLElement) {
     Number.isFinite(y) ? degToRad(y) : 0,
     0,
   ))
-  return { element, nazwa, obrot, x: 0, y: 0, d: 0 }
+  const rozdzial = nazwa === "tworzenie" || nazwa === "mecz" ? element.closest("section") : null
+  const hala = nazwa === "start" ? element.closest<HTMLElement>("[data-hero]") : null
+  return { element, nazwa, obrot, rozdzial, hala, x: 0, y: 0, d: 0, yStart: 0, doPrzypiecia: 0 }
 }
 
 type Stacja = ReturnType<typeof przystanek>
 type Punkt = { x: number; y: number; d: number }
 type Cel = Punkt & { etap: number; luk: number; obrot: T.Quaternion }
 
+// Laptop zatrzymuje się z piłką poniżej środka okna. Dolot kończymy
+// przy wejściu rozdziału pod pasek, również po kliknięciu kotwicy Lenis.
+function zHero(a: Stacja, b: Stacja, h: number, obrot: T.Quaternion): Cel {
+  if (a.hala) return zHali(a, a.hala, b, h, obrot)
+  const droga = Math.max(1, window.scrollY + b.doPrzypiecia)
+  const t = smoothstep(window.scrollY / droga, 0, 1)
+  const luk = 4 * t * (1 - t)
+  const d = lerp(a.d, b.d, t)
+  const x = lerp(a.x, b.x, t) - Math.min(115, h * .14) * luk
+  const y = lerp(a.yStart, b.y - b.doPrzypiecia, t)
+  const wznios = Math.max(0, Math.min(h * .29, y - d / 2 - 76))
+  obrot.slerpQuaternions(a.obrot, b.obrot, t)
+  return { x, y: y - wznios * luk, d, etap: t, luk, obrot }
+}
+
+// Wariant z filmem (hala-wejscie.tsx): przy wejściu do hali piłka wlatuje w głąb kadru nad siatkę
+// i maleje (u), a po odpięciu hero jedzie w górę razem z filmem i ląduje przy laptopie kreatora (v).
+function zHali(a: Stacja, hala: HTMLElement, b: Stacja, h: number, obrot: T.Quaternion): Cel {
+  const r = hala.getBoundingClientRect()
+  const q = clamp(-r.top / Math.max(1, r.height - innerHeight), 0, 1)
+  const odjazd = Math.max(0, innerHeight - r.bottom)
+  const px = innerWidth * .5
+  const py = 64 + (innerHeight - 64) * .4 - odjazd
+  const pd = Math.max(60, h * .075)
+  const v = smoothstep(1 - b.doPrzypiecia / Math.max(1, innerHeight - 80), 0, 1)
+  if (v <= 0) {
+    const u = smoothstep(q, .03, .55)
+    const luk = 4 * u * (1 - u)
+    obrot.slerpQuaternions(a.obrot, b.obrot, u * .5)
+    return { x: lerp(a.x, px, u), y: lerp(a.yStart, py, u) - h * .1 * luk, d: lerp(a.d, pd, u), etap: u * .5, luk, obrot }
+  }
+  const luk = 4 * v * (1 - v)
+  obrot.slerpQuaternions(a.obrot, b.obrot, .5 + v * .5)
+  return { x: lerp(px, b.x, v), y: lerp(py, b.y - b.doPrzypiecia, v) - h * .08 * luk, d: lerp(pd, b.d, v), etap: .5 + v * .5, luk, obrot }
+}
+
 // Położenia na obu końcach łuku są podane w układzie ekranu. Dzięki temu
 // nawet długa sekcja FAQ nie podnosi wierzchołka poza kadr.
 function lot(stacje: Stacja[], w: number, h: number, obrot: T.Quaternion): Cel {
   for (let i = 0; i < stacje.length - 1; i++) {
     const a = stacje[i], b = stacje[i + 1]
+    if (a.nazwa === "start") {
+      if (b.doPrzypiecia > 0) return zHero(a, b, h, obrot)
+      continue
+    }
     if (b.y < h / 2) continue
     const odstep = b.y - a.y
     const postoj = Math.min(odstep * .145, h * .16)
     const wyjazd = h / 2 - postoj
-    const przyjazd = h / 2 + (b.nazwa === "cel" ? Math.min(h * .18, odstep * .3) : postoj)
+    const przyjazd = b.rozdzial ? b.y - b.doPrzypiecia
+      : h / 2 + (b.nazwa === "cel" ? Math.min(h * .18, odstep * .3) : postoj)
     if (a.y >= wyjazd) return { ...a, etap: i, luk: 0 }
     if (b.y <= przyjazd) return { ...b, etap: i + 1, luk: 0 }
 
@@ -117,11 +160,29 @@ function lot(stacje: Stacja[], w: number, h: number, obrot: T.Quaternion): Cel {
   return { ...stacje[stacje.length - 1], etap: stacje.length - 1, luk: 0 }
 }
 
-// Przy p = 1 pierwsza sekcja dopiero wjeżdża od dołu. Kończymy ten sam
-// łuk, kiedy jej przystanek dochodzi do środkowej strefy okna.
+// Kontakt i małe odbicie zależą od przewinięcia, więc cofają się razem z kamerą.
+function przySiatce(q: number) {
+  const t = clamp((q - .835) / .165, 0, 1)
+  const kontakt = clamp((q - .8) / .035, 0, 1)
+  return { wysokosc: .85 * 4 * t * (1 - t), ugiecie: .65 * Math.sin(Math.PI * kontakt), oddalenie: 0 }
+}
+
+function naBoisko(a: Stacja, punkt: Punkt, q: number, h: number, obrot: T.Quaternion): Cel {
+  const czas = clamp(q / .8, 0, 1)
+  const t = smoothstep(czas, 0, 1)
+  // Piłka musi opaść szybciej, niż podnosi się kadr z siatką.
+  const luk = 4 * czas * (1 - czas)
+  // Po odpięciu laptopa jego przystanek jedzie w górę razem ze stroną.
+  const y = lerp(a.y + q * h, punkt.y, t) - h * .43 * luk
+  const x = lerp(a.x, punkt.x, t) + Math.min(128, h * .16) * 4 * t * (1 - t)
+  obrot.slerpQuaternions(a.obrot, obrotStartowy, t)
+  return { x, y, d: lerp(a.d, punkt.d, t), etap: t - 1, luk, obrot }
+}
+
+// Przy p = 1 następna sekcja dopiero wjeżdża od dołu.
 function wystawa(punkt: Punkt, p: number, zaSekcja: number, pierwsza: Stacja, h: number, obrot: T.Quaternion): Cel {
-  const przyjazd = .66 * h
-  const dalej = zaSekcja / Math.max(1, zaSekcja + pierwsza.y - przyjazd)
+  const przyjazd = pierwsza.y - pierwsza.doPrzypiecia
+  const dalej = zaSekcja / Math.max(1, zaSekcja + pierwsza.doPrzypiecia)
   const t = smoothstep(.62 * clamp((p - .84) / .16, 0, 1) + .38 * clamp(dalej, 0, 1), 0, 1)
   const luk = 4 * t * (1 - t)
   const x = lerp(punkt.x, pierwsza.x, t) - Math.min(185, h * .23) * luk
@@ -259,13 +320,104 @@ function obslugaObrotu(obudz: () => void, pilka: T.Group) {
     vy *= zanik
     return true
   }
-  return { obrot, podlacz, krok, trzymana: () => palec !== null }
+  return { obrot, podlacz, krok, trzymana: () => palec !== null, wyhamuj() { vx = vy = 0 } }
 }
 
-// Spadek i dwa coraz krótsze łuki mają to samo przyspieszenie. Trzeci
-// kontakt tylko wygasza odkształcenie. Wysokość podajemy w metrach boiska.
-function pierwszeOdbicia(czas: number) {
-  const spadek = .365, wysokosc = 8.6, kontakt = .065
+// Długość i szerokość geograficzna w początkowym ujęciu. Różne wysokości
+// rozdzielają dłuższe napisy, także gdy dwie etykiety mijają się na brzegu.
+const kotwice = new Map([
+  ["tworzenie", [0, 36]], ["zapisy", [66, -22]], ["mecz", [139, 24]],
+  ["aplikacja", [216, -31]], ["kontakt", [296, -24]],
+])
+
+function menuPilki(start: Stacja, pilka: T.Group, panele: T.Group, gesty: ReturnType<typeof obslugaObrotu>, obudz: () => void) {
+  const cykl = new AbortController()
+  const { signal } = cykl
+  const przod = new T.Vector3(0, 0, 1)
+  const normalna = new T.Vector3()
+  const od = new T.Quaternion(), doCelu = new T.Quaternion()
+  const odwrotny = start.obrot.clone().invert()
+  let wybrany: HTMLElement | null = null
+  let czas = Infinity
+  let aktywne = false
+  let ukryte = false
+
+  const linki = Array.from(start.element.querySelectorAll<HTMLElement>("a[data-pilka-cel]"), link => {
+    const [lon, lat] = kotwice.get(link.dataset.pilkaCel ?? "") ?? [0, 0]
+    const punkt = new T.Vector3().setFromSphericalCoords(1, degToRad(90 - lat), degToRad(lon)).applyQuaternion(odwrotny)
+
+    function wybierz() {
+      if (!aktywne || gesty.trzymana() || wybrany === link) return
+      gesty.wyhamuj()
+      wybrany = link
+      czas = 0
+      od.copy(gesty.obrot)
+      normalna.copy(punkt).applyQuaternion(panele.quaternion)
+      doCelu.setFromUnitVectors(normalna, przod).multiply(od)
+      obudz()
+    }
+    function opusc() {
+      if (wybrany !== link) return
+      wybrany = null
+      // Przelot kursora nie uruchamia obrotu. Jeśli sam napis odjechał
+      // spod myszy, dokończ rozpoczęte ustawianie przodem do kamery.
+      if (czas < .14) czas = Infinity
+      obudz()
+    }
+    link.addEventListener("pointerenter", wybierz, { signal })
+    link.addEventListener("pointerleave", opusc, { signal })
+    link.addEventListener("focus", () => { if (link.matches(":focus-visible")) wybierz() }, { signal })
+    link.addEventListener("blur", opusc, { signal })
+    return { link, punkt }
+  })
+
+  function krok(dt: number, wlacz: boolean) {
+    aktywne = wlacz
+    if (!wlacz || gesty.trzymana()) {
+      wybrany = null
+      czas = Infinity
+    }
+    if (czas < .8) {
+      czas += dt
+      gesty.obrot.slerpQuaternions(od, doCelu, smoothstep(czas, .14, .8))
+      return "obrot"
+    }
+    if (wybrany) return "pauza"
+  }
+
+  function rzutuj(lewo: number, gora: number, krycie: number, wHero: boolean) {
+    if (ukryte && !wHero) return
+    ukryte = !wHero
+    for (const { link, punkt } of linki) {
+      // W rzucie ortograficznym składowa Z normalnej to cosinus kąta
+      // do kamery. Oś Y w CSS ma przeciwny zwrot do osi w Three.js.
+      normalna.copy(punkt).applyQuaternion(panele.quaternion)
+      const x = pilka.position.x - lewo + normalna.x * pilka.scale.x / 2
+      const y = -pilka.position.y - gora - normalna.y * pilka.scale.y / 2
+      const widac = krycie * smoothstep(normalna.z, 0, .54)
+      // Poza hero linki zostają przy początku nawigacji także dla klawisza Tab.
+      link.style.transform = wHero ? `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0)` : ""
+      link.style.setProperty("--widac", widac.toFixed(3))
+      if (widac < .01) {
+        if (link.dataset.tyl !== "1") link.dataset.tyl = "1"
+      } else if (link.dataset.tyl) delete link.dataset.tyl
+    }
+  }
+
+  function zwolnij() {
+    cykl.abort()
+    for (const { link } of linki) {
+      link.style.removeProperty("transform")
+      link.style.removeProperty("--widac")
+      delete link.dataset.tyl
+    }
+  }
+  return { krok, rzutuj, zwolnij }
+}
+
+// Spadek i dwa coraz krótsze łuki mają to samo przyspieszenie.
+function pierwszeOdbicia(czas: number, wysokosc: number) {
+  const spadek = .365, kontakt = .065
   let t = czas - spadek
   if (t < 0) return { wysokosc: wysokosc * (1 - (czas / spadek) ** 2), ugiecie: 0 }
   for (const [sila, lot] of [[1, .30], [.41, .16], [.21, 0]]) {
@@ -278,12 +430,12 @@ function pierwszeOdbicia(czas: number) {
 }
 
 function wejscie(aktywne: boolean) {
-  let czas = -1, wygaszanie = 0
+  let czas = -1, wygaszanie = 0, etykiety = 0
   let pierwszyKadr = true
   let przerwane = false
   return {
     przerwij() { przerwane = true },
-    krok(p: number, dt: number, gotowa: boolean) {
+    krok(p: number, dt: number, gotowa: boolean, spadek?: number) {
       if (pierwszyKadr) {
         aktywne = aktywne && p <= .005 && !przerwane
         pierwszyKadr = false
@@ -295,15 +447,21 @@ function wejscie(aktywne: boolean) {
       // tylko ostatnie przesunięcie, bez odtwarzania pozostałych odbić.
       const waga = (1 - smoothstep(wygaszanie, 0, .19)) * (1 - smoothstep(p, .02, .18))
       if (przerwane) wygaszanie += dt
-      const skok = czas < 0 ? { wysokosc: 0, ugiecie: 0 } : pierwszeOdbicia(czas)
+      // Ten sam przebieg trwa w hero 0,9 s, a w starszym układzie 1,02 s.
+      const czasRuchu = spadek === undefined ? czas : czas * (1.02 / .9)
+      const skok = czas < 0 ? { wysokosc: 0, ugiecie: 0 } : pierwszeOdbicia(czasRuchu, spadek ?? 8.6)
       if (!skok || !waga) {
+        if (spadek !== undefined && etykiety < .3 && p < .25 && gotowa) {
+          etykiety += dt
+          return { oddalenie: 0, wysokosc: 0, ugiecie: 0, przerwane, etykiety: smoothstep(etykiety, 0, .3) }
+        }
         aktywne = false
         return null
       }
-      const oddalenie = 1 - smoothstep(czas, 0, 1.02)
+      const oddalenie = 1 - smoothstep(czasRuchu, 0, 1.02)
       return {
         oddalenie: waga * oddalenie, wysokosc: waga * skok.wysokosc,
-        ugiecie: waga * skok.ugiecie, przerwane,
+        ugiecie: waga * skok.ugiecie, przerwane, etykiety: 0,
       }
     },
   }
@@ -443,6 +601,7 @@ export function uruchomScene(
   signal: AbortSignal,
   poBledzie: () => void,
   pierwszeWejscie: boolean,
+  osadz: (hero?: HTMLElement) => void,
 ) {
   const renderer = new T.WebGLRenderer({ canvas, context: gl, alpha: true, antialias: true })
   signal.addEventListener("abort", () => renderer.dispose(), { once: true })
@@ -471,10 +630,9 @@ export function uruchomScene(
 
   let szer = 0, wys = 0
   let stacje: Stacja[] = []
-  const widoczne: Stacja[] = []
-  const otwarcie = document.querySelector<HTMLElement>("[data-otwarcie]")
-  const pole = otwarcie?.querySelector<HTMLElement>("[data-otw-boisko]")
-  const ekran = otwarcie?.querySelector<HTMLElement>("[data-otwarcie-ekran]")
+  const przed: Stacja[] = [], po: Stacja[] = []
+  let otwarcie: HTMLElement | null, pole: HTMLElement | null, ekran: HTMLElement | null
+  let menu: ReturnType<typeof menuPilki> | undefined
   let klatka = 0, budzik = 0, poprzedniCzas = 0, czas = 0
   const obroty = obslugaObrotu(obudz, pilka)
   const poczatek = wejscie(pierwszeWejscie)
@@ -486,8 +644,7 @@ export function uruchomScene(
   const bezObrotu = new T.Quaternion()
   const osLotu = new T.Vector3(.55, 1, -.14).normalize()
   const osY = new T.Vector3(0, 1, 0)
-  const kursor = new T.Vector2()
-  let kat = 0
+  let katBoiska = 0
 
   function obudz() {
     clearTimeout(budzik)
@@ -518,66 +675,95 @@ export function uruchomScene(
   }
 
   function ustawKadr(dt: number) {
-    widoczne.length = 0
+    przed.length = po.length = 0
+    const sekcja = document.documentElement.dataset.otw3d === "1" && pole && ekran && otwarcie?.getBoundingClientRect()
+    let lewo = 0, gora = 0
     for (const s of stacje) {
       const r = s.element.getBoundingClientRect()
       s.d = Math.min(r.width, r.height)
       if (!s.d) continue
       s.x = r.left + r.width / 2
       s.y = r.top + r.height / 2
-      widoczne.push(s)
+      if (s.nazwa === "start") {
+        lewo = r.left
+        gora = r.top
+        // W wariancie z filmem środek hero zaczyna się przesuwać dopiero
+        // po odpięciu hali. Kompensujemy tylko ten odcinek przewijania.
+        s.yStart = s.y + (s.hala ? Math.max(0, innerHeight - s.hala.getBoundingClientRect().bottom) : window.scrollY)
+      }
+      s.doPrzypiecia = s.rozdzial ? s.rozdzial.getBoundingClientRect().top - 80 : s.y - wys * .66
+      if (sekcja && otwarcie && (s.element.compareDocumentPosition(otwarcie) & Node.DOCUMENT_POSITION_FOLLOWING)) przed.push(s)
+      else po.push(s)
     }
     renderer.clear()
-    if (!widoczne.length || !szer || !wys) {
+    if ((!przed.length && !po.length && !sekcja) || !szer || !wys) {
       obroty.podlacz()
       delete document.documentElement.dataset.pilka3d
       return
     }
 
-    const pierwsza = widoczne[0]
-    const koniec = widoczne.length - 1
-    const ostatnia = widoczne[koniec]
-    const sekcja = document.documentElement.dataset.otw3d === "1" && otwarcie?.getBoundingClientRect()
-    let p = 1, zaSekcja = 0
+    // Boisko ma własny numer etapu pomiędzy dwiema listami przystanków.
+    // Przy braku pola lub ekranu telefonu zostaje jeden ciągły lot po DOM.
+    const numerBoiska = sekcja ? przed.length : -1
+    const koniec = numerBoiska + po.length
+    const ostatnia = po[po.length - 1]
+    const pierwsza = przed[0] ?? po[0]
+    const hero = pierwsza?.nazwa === "start" ? pierwsza : undefined
+    const stareOtwarcie = !!sekcja && !przed.length && sekcja.top + window.scrollY < innerHeight
+    const q = sekcja ? (stareOtwarcie ? 1 : clamp((innerHeight - sekcja.top) / innerHeight, 0, 1)) : 0
+    let p = 1
     let cel: Cel
-    let intro = null
-    if (sekcja && pole && ekran && (sekcja.bottom >= innerHeight || pierwsza.y > wys * .66)) {
+    let intro = hero ? poczatek.krok(window.scrollY / wys, dt, gotowa, hero.yStart + hero.d / 2) : null
+    let kontakt = null
+    if (sekcja && !q) {
+      if (!przed.length) return
+      cel = lot(przed, szer, wys, kierunek)
+    } else if (sekcja && pole && ekran && (sekcja.bottom >= innerHeight || po[0]?.doPrzypiecia > 0)) {
       p = clamp(-sekcja.top / Math.max(1, sekcja.height - innerHeight), 0, 1)
-      zaSekcja = Math.max(0, innerHeight - sekcja.bottom)
-      intro = poczatek.krok(p, dt, gotowa)
+      const zaSekcja = Math.max(0, innerHeight - sekcja.bottom)
+      if (stareOtwarcie) intro = poczatek.krok(p, dt, gotowa)
+      kontakt = q < 1 ? przySiatce(q) : null
       const punkt = boisko.rysuj(
-        renderer, p, czas, pole.getBoundingClientRect(), ekran.getBoundingClientRect(), szer, wys,
-        intro, gotowa,
+        renderer, p, q, czas, pole.getBoundingClientRect(), ekran.getBoundingClientRect(), szer, wys,
+        stareOtwarcie ? intro : kontakt, gotowa,
       )
-      cel = wystawa(punkt, p, zaSekcja, pierwsza, wys, kierunek)
+      if (q < 1 && przed.length) {
+        cel = naBoisko(przed[przed.length - 1], punkt, q, wys, kierunek)
+        cel.etap += numerBoiska
+      } else if (po.length) {
+        cel = wystawa(punkt, p, zaSekcja, po[0], wys, kierunek)
+        cel.etap += numerBoiska + 1
+      } else {
+        cel = { ...punkt, etap: numerBoiska, luk: 0, obrot: obrotStartowy }
+      }
       renderer.clearDepth()
+    } else if (po.length) {
+      cel = lot(po, szer, wys, kierunek)
+      cel.etap += numerBoiska + 1
     } else {
-      poczatek.przerwij()
-      cel = lot(widoczne, szer, wys, kierunek)
+      return
     }
 
     if (!gotowa) {
       // Przy przywróceniu przewinięcia poza boiskiem plakaty pozostają
       // widoczne aż do pierwszej klatki z modelem.
+      if (intro && hero) menu?.rzutuj(lewo, gora, 0, false)
       if (p < .9) document.documentElement.dataset.pilka3d = "1"
       else delete document.documentElement.dataset.pilka3d
       return intro?.przerwane ? "lot" : undefined
     }
 
-    const start = p < .2
-    obroty.podlacz(start ? otwarcie ?? undefined : undefined)
-    const gest = start && obroty.krok(dt)
-    // Otwarcie nie dziedziczy opóźnienia lotu. Powrót do tej samej wartości p
-    // musi odtworzyć ujęcie dokładnie w rytmie napisów i licznika zapisanych.
-    const wSekcjach = cel.etap >= 0 || zaSekcja > 0
-    const k = !wSekcjach || !stan.d ? 1 : 1 - Math.exp(-dt * 3.2)
-    const naMiejscu = Number.isInteger(cel.etap) && cel.etap >= 0
-    const naCelu = cel.etap === koniec && ostatnia.nazwa === "cel"
-    const postoj = naMiejscu && !naCelu
-    if (postoj) {
-      cel.x += kursor.x * 6 + Math.sin(czas * .95) * 2
-      cel.y += kursor.y * 5 + Math.sin(czas * 1.65) * 4
-    }
+    const wHero = !!hero && cel.etap < .14 && hero.hala?.dataset.hr !== "1"
+    osadz(wHero && hero.hala ? hero.element.parentElement ?? undefined : undefined)
+    const startBoiska = q === 1 && p < .2
+    obroty.podlacz(wHero ? hero.element : stareOtwarcie && startBoiska ? otwarcie ?? undefined : undefined)
+    const wybor = menu?.krok(dt, wHero)
+    const gest = obroty.krok(dt)
+    // W przypiętych sekcjach wracamy do tego samego kadru bez opóźnienia.
+    const poMeczu = cel.etap > numerBoiska + 1 && !wHero
+    const k = !poMeczu || !stan.d ? 1 : 1 - Math.exp(-dt * 3.2)
+    const naCelu = cel.etap === koniec && ostatnia?.nazwa === "cel"
+    const postoj = Number.isInteger(cel.etap) && cel.etap !== numerBoiska && !wHero && !naCelu
     podazaj(stan, cel, k)
     const skok = odbicie(stan, cel, postoj, dt)
     const d = stan.d
@@ -588,16 +774,23 @@ export function uruchomScene(
     // a po lądowaniu wraca orientacja podana w data-pilka-obrot.
     panele.quaternion.copy(stan.obrot)
     panele.quaternion.premultiply(obrot.setFromAxisAngle(osLotu, pelnyObrot * stan.etap))
-    if (start) {
-      if (!obroty.trzymana() && p < .14) kat += dt * .34
-      obrot.setFromAxisAngle(osY, kat - .95 * (intro?.oddalenie ?? 0)).premultiply(obroty.obrot)
-      panele.quaternion.premultiply(obrot.slerp(bezObrotu, smoothstep(p, .14, .2)))
+    if (hero && stan.etap < 1) {
+      if (wHero && !intro && !wybor && !gest && !obroty.trzymana()) {
+        obroty.obrot.premultiply(obrot.setFromAxisAngle(osY, -dt * .23)).normalize()
+      }
+      obrot.setFromAxisAngle(osY, -.95 * (intro?.oddalenie ?? 0)).premultiply(obroty.obrot)
+      panele.quaternion.premultiply(obrot.slerp(bezObrotu, smoothstep(stan.etap, .14, 1)))
+    } else if (q > .8 && p < .2) {
+      if (startBoiska && !obroty.trzymana() && p < .14) katBoiska += dt * .34
+      obrot.setFromAxisAngle(osY, katBoiska - .95 * (intro?.oddalenie ?? 0))
+      if (stareOtwarcie) obrot.premultiply(obroty.obrot)
+      panele.quaternion.premultiply(obrot.slerp(bezObrotu, 1 - smoothstep(q, .8, 1) + smoothstep(p, .14, .2)))
     }
 
-    let ugiecie = intro?.ugiecie ?? skok?.ugiecie ?? 0
-    let wznios = d * (skok?.wznios ?? 0)
+    let ugiecie = intro?.ugiecie ?? kontakt?.ugiecie ?? skok?.ugiecie ?? 0
+    let wznios = d * (skok?.wznios ?? 0) + (hero ? intro?.wysokosc ?? 0 : 0)
     let finalTrwa = false
-    if (ostatnia.nazwa === "cel") {
+    if (ostatnia?.nazwa === "cel") {
       const final = odbicieFinalowe(ostatnia, wys, dt, naCelu && stan.etap > koniec - .07)
       // Na czas trzech kontaktów blokujemy piłkę względem przycisku.
       // Inaczej bezwładność przy przewijaniu przesuwałaby ją pod przycisk.
@@ -618,24 +811,34 @@ export function uruchomScene(
     const nacisk = naCelu ? 6 * ugiecie : 0
     pilka.scale.set(d * skalaX, d * skalaY, d)
     pilka.position.set(x, -y + wznios - d * (1 - skalaY) / 2 - nacisk, 0)
+    const krycie = hero ? (intro?.etykiety ?? 1) * (1 - smoothstep(stan.etap, 0, .14)) : 0
+    menu?.rzutuj(lewo, gora, krycie, wHero)
     const dystans = clamp(stan.luk + wznios / d, 0, 1)
-    cien.visible = p > .84
+    // Podczas dolotu do siatki cień w pikselach ustępuje cieniowi na parkiecie.
+    const krycieCienia = q < 1 && sekcja ? 1 - smoothstep(q, 0, .35) : smoothstep(p, .84, .9)
+    cien.visible = krycieCienia > 0
     cien.position.set(x, -y - d * .51 - nacisk, -d)
     cien.scale.set(d * (1.3 + .6 * dystans), d * (.21 + .15 * dystans), 1)
-    cien.material.uniforms.krycie.value = .2 * (1 - .89 * dystans) * smoothstep(p, .84, .9)
+    cien.material.uniforms.krycie.value = .2 * (1 - .89 * dystans) * krycieCienia
 
     renderer.render(scena, kamera)
     if (document.documentElement.dataset.pilka3d !== "1") document.documentElement.dataset.pilka3d = "1"
-    if (intro || gest || wLocie || skok || finalTrwa) return "lot"
-    if ((start || postoj) && y + d / 2 > 0 && y - d / 2 < wys) return "oddech"
+    if (intro || gest || wLocie || skok || finalTrwa || wybor === "obrot") return "lot"
+    if ((wHero || startBoiska) && !wybor && !obroty.trzymana() && y + d / 2 > 0 && y - d / 2 < wys) return "oddech"
   }
 
   const rozmiary = new ResizeObserver(obudz)
+  const selektor = "[data-pilka], [data-hero-pilka], [data-pilka-cel], [data-otwarcie], [data-otw-boisko], [data-otwarcie-ekran]"
   function znajdzStacje() {
     rozmiary.disconnect()
     rozmiary.observe(document.body)
+    otwarcie = document.querySelector<HTMLElement>("[data-otwarcie]")
+    pole = otwarcie?.querySelector<HTMLElement>("[data-otw-boisko]") ?? null
+    ekran = otwarcie?.querySelector<HTMLElement>("[data-otwarcie-ekran]") ?? null
     for (const element of [otwarcie, pole, ekran]) if (element) rozmiary.observe(element)
-    stacje = Array.from(document.querySelectorAll<HTMLElement>('[data-pilka]:not([data-pilka="start"])'), przystanek)
+    stacje = Array.from(document.querySelectorAll<HTMLElement>('[data-pilka]:not([data-pilka="start"]), [data-hero-pilka][data-pilka="start"]'), przystanek)
+    menu?.zwolnij()
+    menu = stacje[0]?.nazwa === "start" ? menuPilki(stacje[0], pilka, panele, obroty, obudz) : undefined
     stacje.forEach(s => rozmiary.observe(s.element))
     obudz()
   }
@@ -649,7 +852,7 @@ export function uruchomScene(
     kamera.right = szer
     kamera.bottom = -wys
     kamera.updateProjectionMatrix()
-    znajdzStacje()
+    obudz()
   }
 
   const zmiany = new MutationObserver(wpisy => {
@@ -657,7 +860,7 @@ export function uruchomScene(
     for (const wpis of wpisy) {
       if (wpis.type === "attributes") return znajdzStacje()
       for (const wezel of [...wpis.addedNodes, ...wpis.removedNodes]) {
-        if (wezel instanceof Element && (wezel.matches("[data-pilka]") || wezel.querySelector("[data-pilka]"))) {
+        if (wezel instanceof Element && (wezel.matches(selektor) || wezel.querySelector(selektor))) {
           return znajdzStacje()
         }
       }
@@ -666,6 +869,7 @@ export function uruchomScene(
   signal.addEventListener("abort", () => {
     zatrzymaj()
     obroty.podlacz()
+    menu?.zwolnij()
     zmiany.disconnect()
     rozmiary.disconnect()
     cien.geometry.dispose()
@@ -673,17 +877,15 @@ export function uruchomScene(
     delete document.documentElement.dataset.pilka3d
   }, { once: true })
   zmiany.observe(document.body, {
-    subtree: true, childList: true, attributes: true, attributeFilter: ["data-pilka", "data-pilka-obrot"],
+    subtree: true, childList: true, attributes: true,
+    attributeFilter: ["data-pilka", "data-pilka-obrot", "data-hero-pilka", "data-pilka-cel", "data-otwarcie", "data-otw-boisko", "data-otwarcie-ekran"],
   })
-  window.addEventListener("pointermove", e => {
-    if (e.pointerType !== "mouse") return
-    kursor.set(2 * e.clientX / szer - 1, 2 * e.clientY / wys - 1)
-  }, { signal, passive: true })
   window.addEventListener("resize", dopasuj, { signal })
   window.addEventListener("scroll", () => {
     poczatek.przerwij()
     obudz()
   }, { signal, passive: true })
   document.addEventListener("visibilitychange", () => document.hidden ? zatrzymaj() : obudz(), { signal })
+  znajdzStacje()
   dopasuj()
 }
