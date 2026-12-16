@@ -105,7 +105,7 @@ export default function OAplikacji() {
             </div>
             <Telefon className="of-hero-tel">
               {/* eslint-disable-next-line @next/next/no-img-element -- zrzut appki, gotowy WebP */}
-              <img src="/img/oferta/bilet-boisko.webp" alt="Ekran appki: najbliższy mecz z boiskiem i wolnymi miejscami" width={720} height={1463} fetchPriority="high" />
+              <img src="/img/oferta/bilet-boisko.webp" alt="Ekran appki: najbliższy mecz z boiskiem i wolnymi miejscami" width={720} height={1464} fetchPriority="high" />
             </Telefon>
           </div>
         </section>

@@ -131,7 +131,7 @@ html[data-pilka3d="1"] .of-pilka-poster { opacity: 0; }
   background: #151925;
   box-shadow: inset 0 0 0 1.5px #343A4D, 0 50px 90px -40px rgba(14, 20, 51, .55), 0 18px 36px -24px rgba(14, 20, 51, .4);
 }
-.of-tel-ekran { position: relative; aspect-ratio: 720 / 1463; border-radius: 41px; overflow: hidden; background: #fff; isolation: isolate; }
+.of-tel-ekran { position: relative; aspect-ratio: 720 / 1464; border-radius: 41px; overflow: hidden; background: #fff; isolation: isolate; }
 .of-tel-wyspa { position: absolute; top: 9px; left: 50%; z-index: 5; width: 86px; height: 25px; margin-left: -43px; border-radius: 20px; background: #151925; }
 .of-hero-tel img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 
