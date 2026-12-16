@@ -20,11 +20,15 @@ type Props = {
   activeKey: string;
   onChange: (key: string) => void;
   c: Palette;
+  role?: 'button' | 'tab';
 };
 
-export default function SegmentButtons({ options, activeKey, onChange, c }: Props) {
+export default function SegmentButtons({ options, activeKey, onChange, c, role = 'button' }: Props) {
   return (
-    <View style={[styles.row, { backgroundColor: c.sunken }]}>
+    <View
+      style={[styles.row, { backgroundColor: c.sunken }]}
+      accessibilityRole={role === 'tab' ? 'tablist' : undefined}
+    >
       {options.map((opt) => (
         <SegmentButton
           key={opt.key}
@@ -33,6 +37,7 @@ export default function SegmentButtons({ options, activeKey, onChange, c }: Prop
           active={opt.key === activeKey}
           onPress={() => onChange(opt.key)}
           c={c}
+          role={role}
         />
       ))}
     </View>
@@ -45,12 +50,14 @@ function SegmentButton({
   active,
   onPress,
   c,
+  role,
 }: {
   label: string;
   icon?: keyof typeof Ionicons.glyphMap;
   active: boolean;
   onPress: () => void;
   c: Palette;
+  role: 'button' | 'tab';
 }) {
   const progress = useSharedValue(active ? 1 : 0);
 
@@ -73,7 +80,8 @@ function SegmentButton({
   return (
     <Pressable
       style={styles.flex}
-      accessibilityRole="button"
+      accessibilityRole={role}
+      accessibilityLabel={label}
       accessibilityState={{ selected: active }}
       onPress={() => {
         tapHaptic();

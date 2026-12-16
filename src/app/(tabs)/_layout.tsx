@@ -1,5 +1,5 @@
-import React, { useEffect } from 'react';
-import { View, StyleSheet, Pressable } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { View, StyleSheet, Pressable, LayoutChangeEvent, Text, ScrollView } from 'react-native';
 import { createMaterialTopTabNavigator } from 'expo-router/js-top-tabs';
 import { withLayoutContext } from 'expo-router';
 import { ParamListBase, TabNavigationState, RouteProp } from 'expo-router/react-navigation';
@@ -16,13 +16,14 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
+import { LinearGradient } from 'expo-linear-gradient';
 import { getCurrentPlayer } from '@/lib/player';
 import { supabase } from '@/lib/supabase';
 import { syncMatchNotifications } from '@/services/notificationService';
 import { tapHaptic } from '@/lib/haptics';
 import { useAppTheme } from '@/hooks/use-theme';
 import { useBadgeCounts } from '@/hooks/use-badges';
-import { brand, motion, radius, touch, type Palette } from '@/constants/app-theme';
+import { brand, motion, radius, touch, type Palette, fonts } from '@/constants/app-theme';
 
 const { Navigator } = createMaterialTopTabNavigator();
 
@@ -43,7 +44,9 @@ const TAB_META: Record<
   terminarz: { active: 'calendar', inactive: 'calendar-outline', label: 'Terminarz' },
   index: { active: 'home', inactive: 'home-outline', label: 'Start' },
   'moje-zapisy': { active: 'checkbox', inactive: 'checkbox-outline', label: 'Moje zapisy' },
-  profil: { active: 'person', inactive: 'person-outline', label: 'Profil' },
+  profil: { active: 'person', inactive: 'person-outline', label: 'Ustawienia' },
+  statystyki: { active: 'stats-chart', inactive: 'stats-chart-outline', label: 'Statystyki' },
+  finanse: { active: 'wallet', inactive: 'wallet-outline', label: 'Finanse' },
 };
 
 type TopTabBarProps = {
@@ -57,12 +60,14 @@ function TabButton({
   onPress,
   c,
   showDot,
+  onLayout,
 }: {
   routeName: string;
   isFocused: boolean;
   onPress: () => void;
   c: Palette;
   showDot: boolean;
+  onLayout?: (e: LayoutChangeEvent) => void;
 }) {
   const meta = TAB_META[routeName] ?? { active: 'ellipse', inactive: 'ellipse-outline', label: routeName };
   const progress = useSharedValue(isFocused ? 1 : 0);
@@ -83,9 +88,10 @@ function TabButton({
         tapHaptic();
         onPress();
       }}
-      accessibilityRole="button"
+      accessibilityRole="tab"
       accessibilityLabel={meta.label}
       accessibilityState={{ selected: isFocused }}
+      onLayout={onLayout}
     >
       <Animated.View
         style={[
@@ -96,7 +102,18 @@ function TabButton({
         <Ionicons name={isFocused ? meta.active : meta.inactive} size={24} color={isFocused ? c.onAccent : c.ink2} />
         {showDot && <View style={[styles.dot, { borderColor: c.card, backgroundColor: c.accent }]} />}
       </Animated.View>
-
+      <Text
+        numberOfLines={1}
+        style={{
+          fontSize: 11,
+          fontFamily: fonts.sansMedium,
+          color: isFocused ? c.ink : c.ink2,
+          marginTop: 2,
+        }}
+        allowFontScaling={false}
+      >
+        {meta.label}
+      </Text>
     </Pressable>
   );
 }
@@ -106,6 +123,21 @@ function BottomTabBar({ state, navigation }: TopTabBarProps) {
   const insets = useSafeAreaInsets();
   const { c } = useAppTheme();
   const { announcementsCount, matchesCount } = useBadgeCounts();
+
+  const scrollRef = useRef<ScrollView>(null);
+  const layouts = useRef<Record<string, { x: number; width: number }>>({});
+  const scrollWidth = useRef(0);
+  const contentW = useRef(0);
+  const scrollX = useRef(0);
+  const [edges, setEdges] = useState({ left: false, right: false });
+  const activeKey = state.routes[state.index]?.key;
+  const pinned = state.routes.find((r) => r.name === 'profil');
+  const scrollRoutes = state.routes.filter((r) => r.name !== 'profil');
+  useEffect(() => { const l = activeKey ? layouts.current[activeKey] : undefined; if (l) scrollRef.current?.scrollTo({ x: Math.max(0, l.x - (scrollWidth.current - l.width) / 2), animated: true }); }, [activeKey]);
+  const dotFor = (name: string) => (name === 'ogloszenia' && announcementsCount > 0) || (name === 'terminarz' && matchesCount > 0);
+
+  const updateEdges = (x: number) => { const max = contentW.current - scrollWidth.current; const next = { left: x > 4, right: max - x > 4 }; setEdges((p) => (p.left === next.left && p.right === next.right ? p : next)); };
+  const scrollBy = (dir: 1 | -1) => { scrollRef.current?.scrollTo({ x: Math.max(0, scrollX.current + dir * scrollWidth.current * 0.7), animated: true }); };
 
   const handleTabPress = (route: RouteProp<ParamListBase>, isFocused: boolean) => {
     const event = navigation.emit({
@@ -121,23 +153,14 @@ function BottomTabBar({ state, navigation }: TopTabBarProps) {
   return (
     <View style={[styles.container, { backgroundColor: c.card, borderTopColor: c.line }]}>
       <View style={styles.tabBar}>
-        {state.routes.map((route, index: number) => {
-          const isFocused = state.index === index;
-          const showDot =
-            (route.name === 'ogloszenia' && announcementsCount > 0) ||
-            (route.name === 'terminarz' && matchesCount > 0);
-
-          return (
-            <TabButton
-              key={route.key}
-              routeName={route.name}
-              isFocused={isFocused}
-              onPress={() => handleTabPress(route, isFocused)}
-              c={c}
-              showDot={showDot}
-            />
-          );
-        })}
+        <View style={{ flex: 1, height: '100%' }}>
+          <ScrollView ref={scrollRef} horizontal showsHorizontalScrollIndicator={false} scrollEventThrottle={32} onScroll={(e) => { scrollX.current = e.nativeEvent.contentOffset.x; updateEdges(scrollX.current); }} onContentSizeChange={(w) => { contentW.current = w; updateEdges(scrollX.current); }} onLayout={(e) => { scrollWidth.current = e.nativeEvent.layout.width; updateEdges(scrollX.current); }} contentContainerStyle={styles.scrollContent}>
+            {scrollRoutes.map((route) => { const isFocused = route.key === activeKey; return (<TabButton key={route.key} routeName={route.name} isFocused={isFocused} onPress={() => handleTabPress(route, isFocused)} c={c} showDot={dotFor(route.name)} onLayout={(e) => { layouts.current[route.key] = { x: e.nativeEvent.layout.x, width: e.nativeEvent.layout.width }; }} />); })}
+          </ScrollView>
+          {edges.left && (<Pressable onPress={() => scrollBy(-1)} style={styles.edgeLeft} accessibilityRole="button" accessibilityLabel="Pokaż poprzednie karty" hitSlop={8}><LinearGradient pointerEvents="none" colors={[c.card, c.card, c.card + '00']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} /><Ionicons name="chevron-back" size={20} color={c.ink} /></Pressable>)}
+          {edges.right && (<Pressable onPress={() => scrollBy(1)} style={styles.edgeRight} accessibilityRole="button" accessibilityLabel="Pokaż więcej kart" hitSlop={8}><LinearGradient pointerEvents="none" colors={[c.card + '00', c.card, c.card]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} /><Ionicons name="chevron-forward" size={20} color={c.ink} /></Pressable>)}
+        </View>
+        {pinned && (<View style={[styles.pinned, { borderLeftColor: c.line }]}><TabButton routeName={pinned.name} isFocused={pinned.key === activeKey} onPress={() => handleTabPress(pinned, pinned.key === activeKey)} c={c} showDot={false} /></View>)}
       </View>
       <View style={[styles.systemButtonsSpacer, { height: Math.max(insets.bottom, 26), backgroundColor: c.card }]} />
     </View>
@@ -202,6 +225,8 @@ export default function TabsLayout() {
       <MaterialTopTabs.Screen name="terminarz" options={{ title: 'Terminarz' }} />
       <MaterialTopTabs.Screen name="index" options={{ title: 'Start' }} />
       <MaterialTopTabs.Screen name="moje-zapisy" options={{ title: 'Moje zapisy' }} />
+      <MaterialTopTabs.Screen name="statystyki" options={{ title: 'Statystyki' }} />
+      <MaterialTopTabs.Screen name="finanse" options={{ title: 'Finanse' }} />
       <MaterialTopTabs.Screen name="profil" options={{ title: 'Profil' }} />
     </MaterialTopTabs>
   );
@@ -218,16 +243,20 @@ const styles = StyleSheet.create({
   tabBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-around',
+    justifyContent: 'flex-start',
     width: '100%',
     height: 64,
-    paddingHorizontal: 4,
   },
+  scrollContent: { alignItems: 'center', paddingHorizontal: 4, paddingRight: 34, paddingLeft: 4 },
+  edgeRight: { position: 'absolute', top: 0, bottom: 0, right: 0, width: 34, alignItems: 'flex-end', justifyContent: 'center', paddingRight: 2 },
+  edgeLeft: { position: 'absolute', top: 0, bottom: 0, left: 0, width: 34, alignItems: 'flex-start', justifyContent: 'center', paddingLeft: 2 },
+  pinned: { height: '100%', justifyContent: 'center', borderLeftWidth: StyleSheet.hairlineWidth, paddingHorizontal: 2 },
   tabItemWrapper: {
-    flex: 1,
+    width: 76,
     alignItems: 'center',
     justifyContent: 'center',
     minHeight: touch.min,
+    paddingVertical: 4,
   },
   pill: {
     width: 56,

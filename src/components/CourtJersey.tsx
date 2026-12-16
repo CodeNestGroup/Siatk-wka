@@ -9,6 +9,8 @@ export type CourtSeat = {
   kind: 'free' | 'pl' | 'me' | 'res';
   me?: boolean;
   label: string;
+  // Podpis „Nazwisko I.” pod koszulką (CourtRoster).
+  caption?: string;
 };
 
 export default function CourtJersey(props: {
@@ -20,12 +22,15 @@ export default function CourtJersey(props: {
   courtW: number;
   courtH: number;
   fontPx: number;
+  /** stały rozmiar koszulki w px; domyślnie liczony z courtW/courtH */
+  jerseyW?: number;
+  jerseyH?: number;
   /** 'drop' = koszulka spada z góry (zapis), 'pop' = zwalnia się miejsce (wypis). */
   fx?: 'drop' | 'pop';
 }) {
-  const { c, seat, x, y, z, courtW, courtH, fontPx, fx } = props;
-  const w = courtW * 0.082;
-  const h = courtH * 0.1315;
+  const { c, seat, x, y, z, courtW, courtH, fontPx, fx, jerseyW, jerseyH } = props;
+  const w = jerseyW ?? courtW * 0.082;
+  const h = jerseyH ?? courtH * 0.1315;
   const left = (x / 100) * courtW - w / 2;
   const top = (y / 100) * courtH - h * 0.9;
 

@@ -15,13 +15,17 @@ import { unwrapRelation } from '@/lib/relations';
 import { openInGoogleMaps } from '@/lib/maps';
 import { showToast } from '@/lib/toast';
 import { canCancelMatch } from '@/lib/match-rules';
-import { radius, space, touch, fontSize, type Palette, fonts } from '@/constants/app-theme';
+import { radius, space, touch, fontSize, type Palette, fonts, brand } from '@/constants/app-theme';
 import CustomAlert from '@/components/CustomAlert';
 import PressableScale from './ui/PressableScale';
+import SegmentButtons from './ui/SegmentButtons';
 import Pill, { type PillVariant } from './ui/Pill';
 import PrimaryButton from './ui/PrimaryButton';
 import DangerButton from './ui/DangerButton';
-import CourtView, { type CourtSeat } from './CourtView';
+import CourtRoster, { type CourtSeat } from './CourtRoster';
+import CourtReserveList, { type ReserveItem } from './CourtReserveList';
+import { courtCaption, courtA11yLabel } from '@/lib/courtCaption';
+import MvpVoting from './MvpVoting';
 import MatchCountdown from './MatchCountdown';
 import ToastHost from './ui/Toast';
 
@@ -107,9 +111,12 @@ export default function MatchView({
   const [currentPlayer, setCurrentPlayer] = useState<Player | null>(null);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
+  const [signUpOk, setSignUpOk] = useState<null | 'main' | 'reserve'>(null);
+  const signUpOkTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (signUpOkTimer.current) clearTimeout(signUpOkTimer.current); }, []);
 
-  const [page, setPage] = useState(0);
-  const [pageH, setPageH] = useState<number[]>([0, 0, 0]);
+  const [page, setPage] = useState(0); // start: Boisko (z listą rezerwy pod spodem)
+  const [pageH, setPageH] = useState<number[]>([0, 0]);
   const [courtFx, setCourtFx] = useState<{ type: 'in' | 'out'; at: number } | null>(null);
   const fxTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const triggerCourtFx = (type: 'in' | 'out') => {
@@ -119,6 +126,7 @@ export default function MatchView({
   };
   useEffect(() => () => { if (fxTimer.current) clearTimeout(fxTimer.current); }, []);
   const horizontalScrollRef = useRef<ScrollView>(null);
+  const pagerPositioned = useRef(false);
   const cancelledMatch = match?.status_id === 2;
   useEffect(() => {
     if (!loading && cancelledMatch) {
@@ -313,19 +321,19 @@ export default function MatchView({
     }, [loadData])
   );
 
-  const PAGE_LABELS = ['Boisko', 'Tabela', 'Ogłoszenia'];
-  // Odwołany mecz nie ma boiska — zaczyna od tabeli (jak w makiecie).
-  const minPage = match?.status_id === 2 ? 1 : 0;
+  const PAGE_LABELS = ['Boisko', 'Ogłoszenia'];
+  // Tabela połączona z boiskiem: boisko jest zawsze, także dla meczu odwołanego.
+  const minPage = 0;
 
   const goPage = (next: number) => {
-    const target = Math.max(minPage, Math.min(2, next));
+    const target = Math.max(minPage, Math.min(PAGE_LABELS.length - 1, next));
     setPage(target);
     horizontalScrollRef.current?.scrollTo({ x: target * SCREEN_WIDTH, animated: true });
   };
 
   const handleScrollEnd = (e: any) => {
     const idx = Math.round(e.nativeEvent.contentOffset.x / SCREEN_WIDTH);
-    setPage(Math.max(minPage, Math.min(2, idx)));
+    setPage(Math.max(minPage, Math.min(PAGE_LABELS.length - 1, idx)));
   };
 
   const onPageLayout = (k: number) => (e: any) => {
@@ -390,16 +398,15 @@ export default function MatchView({
   const courtSeats: CourtSeat[] = Array.from({ length: 12 }, (_, k) => {
     const reg = mainList[k];
     const n = String(k + 1);
-    if (!reg) return { n, kind: 'free', label: `Miejsce ${n}: wolne` };
+    if (!reg) return { n, kind: 'free', label: courtA11yLabel(null, n) };
     const me = isMeReg(reg);
-    return { n, kind: me ? 'me' : 'pl', me, label: `${n}. ${me ? 'Ty, ' : ''}${getPlayerInfo(reg.players).name}` };
+    const name = getPlayerInfo(reg.players).name;
+    return { n, kind: me ? 'me' : 'pl', me, caption: courtCaption(name) || name, label: (me ? 'Ty. ' : '') + courtA11yLabel(name, n) };
   });
-  const benchSeats: CourtSeat[] = waitlist.slice(0, 4).map((reg, j) => ({
-    n: `R${j + 1}`,
-    kind: 'res',
-    me: isMeReg(reg),
-    label: `Rezerwa ${j + 1}: ${getPlayerInfo(reg.players).name}`,
-  }));
+  const reserveItems: ReserveItem[] = waitlist.map((reg) => {
+    const name = getPlayerInfo(reg.players).name;
+    return { id: String(reg.id), caption: courtCaption(name) || name, fullName: name, isPaid: !!reg.is_paid, isMe: isMeReg(reg) };
+  });
   const myMainIdx = mainList.findIndex(isMeReg);
   const myReserveIdx = waitlist.findIndex(isMeReg);
   const courtLabel =
@@ -407,7 +414,7 @@ export default function MatchView({
     (myMainIdx >= 0 ? `, Twoje miejsce: ${myMainIdx + 1}` : '') +
     `. Rezerwa: ${waitlist.length > 0 ? waitlist.length : 'brak'}` +
     (myReserveIdx >= 0 ? `, Twoja pozycja: R${myReserveIdx + 1}` : '') +
-    '. Pokaż tabelę zawodników.';
+    '.';
 
   const getStatusInfo = (fullLabel: boolean): { label: string; variant: PillVariant } => {
     if (isCancelled) return { label: 'ODWOŁANY', variant: 'red' };
@@ -450,6 +457,10 @@ export default function MatchView({
       showAlert('Błąd', 'Nie udało się zapisać na mecz. Spróbuj ponownie.');
       return;
     }
+
+    setSignUpOk(isFull ? 'reserve' : 'main');
+    if (signUpOkTimer.current) clearTimeout(signUpOkTimer.current);
+    signUpOkTimer.current = setTimeout(() => setSignUpOk(null), 3000);
 
     await afterSignUp(match, currentPlayer, { isFull });
     triggerCourtFx('in');
@@ -695,34 +706,14 @@ export default function MatchView({
         </View>
 
         <View style={styles.navRow}>
-          <View style={styles.navSide}>
-            {page > minPage && (
-              <PressableScale
-                onPress={() => goPage(page - 1)}
-                style={styles.navBtn}
-                accessibilityRole="button"
-                accessibilityLabel={PAGE_LABELS[page - 1]}
-              >
-                <Ionicons name="chevron-back" size={16} color={c.ink} />
-              </PressableScale>
-            )}
-          </View>
-          <View style={styles.dotsRow} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            {[0, 1, 2].map((k) =>
-              k < minPage ? null : <View key={k} style={[styles.dot, page === k && styles.dotOn]} />
-            )}
-          </View>
-          <View style={[styles.navSide, styles.navSideEnd]}>
-            {page < 2 && (
-              <PressableScale
-                onPress={() => goPage(page + 1)}
-                style={styles.navBtn}
-                accessibilityRole="button"
-                accessibilityLabel={PAGE_LABELS[page + 1]}
-              >
-                <Ionicons name="chevron-forward" size={16} color={c.ink} />
-              </PressableScale>
-            )}
+          <View style={styles.segmentFlex}>
+            <SegmentButtons
+              c={c}
+              role="tab"
+              options={PAGE_LABELS.map((label, k) => ({ key: String(k), label })).filter((_, k) => k >= minPage)}
+              activeKey={String(page)}
+              onChange={(key) => goPage(Number(key))}
+            />
           </View>
         </View>
 
@@ -730,74 +721,52 @@ export default function MatchView({
           ref={horizontalScrollRef}
           horizontal
           pagingEnabled
+          scrollEnabled={false}
           nestedScrollEnabled
           showsHorizontalScrollIndicator={false}
           onMomentumScrollEnd={handleScrollEnd}
-          contentOffset={{ x: minPage * SCREEN_WIDTH, y: 0 }}
+          contentOffset={{ x: page * SCREEN_WIDTH, y: 0 }}
+          onLayout={() => {
+            // Tylko pierwszy layout: Android potrafi zignorować contentOffset.
+            if (pagerPositioned.current) return;
+            pagerPositioned.current = true;
+            horizontalScrollRef.current?.scrollTo({ x: page * SCREEN_WIDTH, animated: false });
+          }}
           style={[styles.pagerScroll, pageH[page] > 0 ? { height: pageH[page] } : null]}
           contentContainerStyle={styles.pagerContent}
         >
           <View style={styles.page}>
             <View onLayout={onPageLayout(0)} style={styles.courtPage}>
-              <CourtView
+              <CourtRoster
                 c={c}
                 width={SCREEN_WIDTH - space.screen * 2 - 8}
                 seats={courtSeats}
-                bench={benchSeats}
-                onPress={() => goPage(1)}
+                onPress={() => setRosterModalVisible(true)}
                 accessibilityLabel={courtLabel}
                 fx={courtFx}
+              />
+              <CourtReserveList
+                c={c}
+                reserve={reserveItems}
+                mainCount={mainList.length}
+                capacity={capacity}
+                onShowFullList={() => setRosterModalVisible(true)}
+              />
+              <MvpVoting
+                c={c}
+                isDark={isDark}
+                matchId={String(match.id)}
+                date={match.date}
+                timeEnd={match.time_end ?? null}
+                cancelled={isCancelled}
+                squad={mainList.map((r) => ({ id: String(r.player_id), name: getPlayerInfo(r.players).name }))}
+                meId={currentPlayer?.id != null ? String(currentPlayer.id) : null}
               />
             </View>
           </View>
 
           <View style={styles.page}>
             <View onLayout={onPageLayout(1)} style={styles.pageContent}>
-              <View style={styles.tableHeader}>
-                <View style={styles.tableHeaderText}>
-                  <Text style={styles.tableTitle}>Lista zawodników</Text>
-                  <Text style={styles.tableCount}>
-                    {mainList.length}
-                    <Text style={styles.tableCountMuted}>/{capacity}</Text>
-                  </Text>
-                  <Text style={styles.tableReserve}>
-                    {waitlist.length > 0 ? `Rezerwa: ${waitlist.length}` : 'Bez rezerwy'}
-                  </Text>
-                </View>
-                <PressableScale
-                  onPress={() => setRosterModalVisible(true)}
-                  style={styles.expandBtn}
-                  accessibilityRole="button"
-                  accessibilityLabel="Pokaż listę zawodników na pełnym ekranie"
-                >
-                  <Ionicons name="expand-outline" size={18} color={c.ink} />
-                </PressableScale>
-              </View>
-              {hasCoreRosterMembers && (
-                <View style={styles.legendRow}>
-                  <View style={styles.coreRosterDotLegend} />
-                  <Text style={styles.legendText}>stały skład</Text>
-                </View>
-              )}
-              {mainList.length === 0 ? (
-                <Text style={styles.emptySubText}>Brak zapisanych graczy.</Text>
-              ) : (
-                mainList.map((item, index) => renderParticipant(item, index))
-              )}
-
-              <Text style={[styles.sectionHeading, styles.sectionHeadingSpaced]}>
-                Rezerwa ({waitlist.length})
-              </Text>
-              {waitlist.length === 0 ? (
-                <Text style={styles.emptySubText}>Brak osób na rezerwie.</Text>
-              ) : (
-                waitlist.map((item, index) => renderParticipant(item, index))
-              )}
-            </View>
-          </View>
-
-          <View style={styles.page}>
-            <View onLayout={onPageLayout(2)} style={styles.pageContent}>
               <Text style={styles.sectionHeading}>Ogłoszenia o meczu</Text>
               {announcements.length === 0 ? (
                 <Text style={styles.emptySubText}>Brak ogłoszeń powiązanych z tym meczem.</Text>
@@ -822,7 +791,12 @@ export default function MatchView({
                 <Ionicons name={inCalendar ? 'calendar' : 'calendar-outline'} size={20} color={inCalendar ? c.accent : c.ink2} />
               </PressableScale>
               <View style={styles.footerMain}>
-                {myRegistration ? (
+                {signUpOk ? (
+                  <View style={styles.signUpOkBtn} accessible accessibilityRole="text" accessibilityLiveRegion="polite" accessibilityLabel={signUpOk === 'reserve' ? 'Zapisano na listę rezerwową' : 'Zapisano na mecz'}>
+                    <Ionicons name="checkmark-circle" size={20} color="#0E1433" />
+                    <Text style={styles.signUpOkText}>{signUpOk === 'reserve' ? 'Zapisano na rezerwę!' : 'Zapisano na mecz!'}</Text>
+                  </View>
+                ) : myRegistration ? (
                   isCancellable ? (
                     <DangerButton
                       label="Wypisz się z meczu"
@@ -1080,6 +1054,8 @@ const getStyles = (c: Palette, _isDark: boolean) =>
 
     footerRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
     footerMain: { flex: 4 },
+    signUpOkBtn: { minHeight: 46, borderRadius: radius.pill, backgroundColor: brand.you, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: space.xl - 2 },
+    signUpOkText: { fontFamily: fonts.sansSemiBold, fontSize: fontSize.button, color: '#0E1433' },
     calendarBtn: {
       flex: 1,
       minWidth: 48,

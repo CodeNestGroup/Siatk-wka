@@ -1,0 +1,247 @@
+import React, { useCallback, useRef, useState } from 'react';
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator, RefreshControl } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useFocusEffect } from 'expo-router';
+import { useAppTheme } from '@/hooks/use-theme';
+import { getCurrentPlayer } from '@/lib/player';
+import { fetchMyFinance, type MyFinance } from '@/services/financeService';
+import { fetchSeasons, type StatSeason } from '@/services/statsService';
+import { formatPln, methodLabel, type FeeItem, type FeeStatus } from '@/lib/finance';
+import Chip from '@/components/ui/Chip';
+import Card from '@/components/ui/Card';
+import { fonts, radius, space } from '@/constants/app-theme';
+
+export default function FinanseScreen() {
+  const { c, isDark } = useAppTheme();
+  const [data, setData] = useState<MyFinance | null>(null);
+  const [seasons, setSeasons] = useState<StatSeason[]>([]);
+  const [seasonFilter, setSeasonFilter] = useState<string>('all');
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const loadedOnce = useRef(false);
+
+  const load = useCallback(async () => {
+    try {
+      const gracz = await getCurrentPlayer();
+      if (!gracz?.id) {
+        setErrorMsg('Nie zidentyfikowano zalogowanego gracza.');
+        setLoading(false);
+        return;
+      }
+      const financeData = await fetchMyFinance(String(gracz.id));
+      setData(financeData);
+      try {
+        const lista = await fetchSeasons();
+        setSeasons(lista);
+      } catch {
+        setSeasons([]);
+      }
+      setErrorMsg(null);
+    } catch (e: any) {
+      setErrorMsg(e.message || 'Nie udało się wczytać finansów.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!loadedOnce.current) {
+        loadedOnce.current = true;
+        load();
+      }
+    }, [load])
+  );
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    await load();
+    setRefreshing(false);
+  }, [load]);
+
+  if (loading && !data) {
+    return (
+      <SafeAreaView style={[styles.container, { backgroundColor: c.bg }]}>
+        <ActivityIndicator size="large" color={c.accent} style={styles.loader} />
+      </SafeAreaView>
+    );
+  }
+
+  if (errorMsg) {
+    return (
+      <SafeAreaView style={[styles.container, { backgroundColor: c.bg }]}>
+        <View style={styles.errorBox}>
+          <Text style={[styles.errorText, { color: c.redInk }]}>{errorMsg}</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  if (!data) return null;
+
+  const filteredItems = data.summary.items.filter(
+    (item) => seasonFilter === 'all' || item.seasonId === seasonFilter
+  );
+
+  const availableSeasons = data.summary.items
+    .map((item) => item.seasonId)
+    .filter((id, index, self): id is string => !!id && self.indexOf(id) === index);
+
+  return (
+    <SafeAreaView edges={['top', 'left', 'right']} style={[styles.container, { backgroundColor: c.bg }]}>
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        refreshControl={<RefreshControl tintColor={c.accent} refreshing={refreshing} onRefresh={onRefresh} />}
+      >
+        <Text style={[styles.header, { color: c.ink }]}>Finanse</Text>
+
+        <Card c={c} isDark={isDark}>
+          <Text style={[styles.label, { color: c.ink3 }]}>Mój depozyt</Text>
+          <Text
+            accessible
+            accessibilityLabel={`Depozyt: ${formatPln(data.balance)}`}
+            style={[
+              styles.balance,
+              { color: data.balance < 0 ? c.redInk : c.ink },
+            ]}
+          >
+            {formatPln(data.balance)}
+          </Text>
+          <Text style={[styles.desc, { color: c.ink3 }]}>
+            Wpłaty z góry, z których pokrywane są składki.
+          </Text>
+        </Card>
+
+        <View style={styles.row}>
+          <Card c={c} isDark={isDark} style={styles.tile}>
+            <Text style={[styles.label, { color: c.ink3 }]}>Do zapłaty</Text>
+            <Text
+              style={[
+                styles.tileAmount,
+                { color: data.summary.dueAmount > 0 ? c.redInk : c.ink },
+              ]}
+            >
+              {formatPln(data.summary.dueAmount)}
+            </Text>
+            <Text style={[styles.tileSub, { color: c.ink3 }]}>
+              {data.summary.dueCount} mecz.
+            </Text>
+          </Card>
+          <Card c={c} isDark={isDark} style={styles.tile}>
+            <Text style={[styles.label, { color: c.ink3 }]}>Opłacone</Text>
+            <Text style={[styles.tileAmount, { color: c.ink }]}>
+              {formatPln(data.summary.paidAmount)}
+            </Text>
+          </Card>
+          <Card c={c} isDark={isDark} style={styles.tile}>
+            <Text style={[styles.label, { color: c.ink3 }]}>Z depozytu</Text>
+            <Text style={[styles.tileAmount, { color: c.ink }]}>
+              {formatPln(data.summary.creditAmount)}
+            </Text>
+          </Card>
+        </View>
+
+        {seasons.length > 0 && (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+            <Chip
+              key="all"
+              label="Wszystkie"
+              active={seasonFilter === 'all'}
+              onPress={() => setSeasonFilter('all')}
+              c={c}
+            />
+            {availableSeasons.map((seasonId) => {
+              const season = seasons.find((s) => s.id === seasonId);
+              if (!season) return null;
+              const activeSeasonId = seasonId ?? 'all';
+              return (
+                <Chip
+                  key={seasonId}
+                  label={season.current ? `${season.name} · bieżący` : season.name}
+                  active={seasonFilter === activeSeasonId}
+                  onPress={() => setSeasonFilter(seasonId)}
+                  c={c}
+                />
+              );
+            })}
+          </ScrollView>
+        )}
+
+        {filteredItems.length === 0 ? (
+          <Text style={[styles.emptyText, { color: c.ink3 }]}>Brak składek do wyświetlenia.</Text>
+        ) : (
+          filteredItems.map((item) => {
+            const dateStr = item.date.split('-').reverse().join('.');
+            const statusMeta = (s: FeeStatus, method: string | null) => {
+              if (s === 'paid') return { text: 'Opłacone', bg: c.greenInk, fg: c.bg };
+              if (s === 'credit') return { text: 'Z depozytu', bg: c.accent, fg: c.onAccent };
+              if (s === 'reported') {
+                const m = methodLabel(method);
+                return { text: `Zgłoszone${m ? ' · ' + m : ''}`, bg: c.priInk, fg: '#0E1433' };
+              }
+              return { text: 'Do zapłaty', bg: 'transparent', fg: c.redInk, border: c.redInk };
+            };
+            const meta = statusMeta(item.status, item.method);
+
+            return (
+              <View
+                key={item.matchId}
+                accessible
+                accessibilityLabel={`${dateStr}, ${item.title}, ${formatPln(item.amount)}, ${meta.text}`}
+                style={[styles.itemRow, { borderBottomColor: c.line }]}
+              >
+                <View style={styles.itemCol1}>
+                  <Text style={[styles.itemDate, { color: c.ink }]}>{dateStr}</Text>
+                  <Text numberOfLines={1} style={[styles.itemTitle, { color: c.ink3 }]}>
+                    {item.title}
+                    {item.settled ? ' · rozliczony' : ''}
+                  </Text>
+                </View>
+                <View style={styles.itemCol2}>
+                  <Text style={[styles.itemAmount, { color: c.ink }]}>{formatPln(item.amount)}</Text>
+                  <View style={[styles.statusBadge, { backgroundColor: meta.bg }, meta.border ? { borderWidth: 1, borderColor: meta.border } : null]}>
+                    <Text style={[styles.statusText, { color: meta.fg }]}>
+                      {meta.text}
+                    </Text>
+                  </View>
+                </View>
+              </View>
+            );
+          })
+        )}
+
+        <Text style={[styles.infoText, { color: c.ink3 }]}>
+          Wpłaty zgłasza i rozlicza się na stronie WWW klubu. Aplikacja pokazuje tylko Twoje dane.
+        </Text>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1 },
+  scrollContent: { paddingHorizontal: space.screen, paddingTop: 8, paddingBottom: 32 },
+  header: { fontFamily: fonts.display, fontSize: 32, lineHeight: 35, letterSpacing: -0.64, paddingHorizontal: 4, paddingBottom: 16 },
+  label: { fontFamily: fonts.sans, fontSize: 13, color: 'inherit' },
+  balance: { fontFamily: fonts.sansBold, fontSize: 28, marginVertical: 4 },
+  desc: { fontFamily: fonts.sans, fontSize: 12 },
+  row: { flexDirection: 'row', gap: 8, marginTop: 12 },
+  tile: { flex: 1, paddingVertical: space.md, paddingHorizontal: space.sm },
+  tileAmount: { fontFamily: fonts.sansBold, fontSize: 17, marginVertical: 2 },
+  tileSub: { fontFamily: fonts.sans, fontSize: 12 },
+  chipRow: { gap: 8, marginVertical: 12 },
+  itemRow: { flexDirection: 'row', alignItems: 'center', minHeight: 56, gap: 10, borderBottomWidth: 1 },
+  itemCol1: { flex: 1 },
+  itemCol2: { alignItems: 'flex-end' },
+  itemDate: { fontFamily: fonts.sansMedium, fontSize: 14 },
+  itemTitle: { fontFamily: fonts.sans, fontSize: 12 },
+  itemAmount: { fontFamily: fonts.sansBold, fontSize: 15 },
+  statusBadge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: radius.pill },
+  statusText: { fontFamily: fonts.sansBold, fontSize: 11 },
+  emptyText: { fontSize: 14, textAlign: 'center', padding: 24 },
+  infoText: { fontSize: 12, marginTop: 16, textAlign: 'center' },
+  errorBox: { padding: 24, alignItems: 'center' },
+  errorText: { fontSize: 14 },
+  loader: { marginTop: 32 },
+});
