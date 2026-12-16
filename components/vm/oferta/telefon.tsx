@@ -4,7 +4,7 @@
  * Co to jest: obudowa smartfona w prawdziwych proporcjach (ok. 9 : 19,5, jak 6-calowy telefon)
  *   z wyspą u góry. W środku dowolna treść: zrzut appki albo ekran blokady.
  * Eksportuje: Telefon({ children, className? }).
- * Używany przez: app/o-aplikacji/page.tsx, components/vm/oferta/pokaz-zapisu.tsx, galeria-aplikacji.tsx.
+ * Używany przez: components/vm/oferta/hero-urzadzenia.tsx, pokaz-zapisu.tsx, pokaz-ekranow.tsx.
  * Uwagi: szerokość nadaje CSS (.of-tel), wysokość wynika z proporcji — telefon nie „kurczy się”
  *   w spłaszczony prostokąt jak w pierwszej wersji strony.
  */
