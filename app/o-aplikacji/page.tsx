@@ -19,7 +19,7 @@ import { godziny, zl } from "@/components/vm/mecz-format"
 import type { MeczPulpitu } from "@/lib/mecze"
 import { pobierzNajblizszyMeczPubliczny } from "@/lib/oferta-mecz"
 import { PokazZapisu } from "@/components/vm/oferta/pokaz-zapisu"
-import { APLIKACJA, KROKI_PANEL, PYTANIA } from "@/components/vm/oferta/ekrany-oferty"
+import { APLIKACJA, PYTANIA } from "@/components/vm/oferta/ekrany-oferty"
 import { PokazPrzewijany } from "@/components/vm/oferta/pokaz-przewijany"
 import { Telefon3D } from "@/components/vm/oferta/telefon-3d"
 import { KreatorPokaz } from "@/components/vm/oferta/kreator-pokaz"
@@ -175,9 +175,8 @@ export default async function OAplikacji() {
 
         <PokazPrzewijany
           id="organizator"
-          tytul="Ty ustawiasz mecze. Resztę robi aplikacja."
-          lead="Prawdziwy panel organizatora: mecze, zawodnicy, ogłoszenia, kasa i sezon w jednym miejscu."
-          kroki={KROKI_PANEL}
+          tytul="Cała grupa pod kontrolą."
+          lead="W jednym panelu ustalasz skład, wysyłasz ogłoszenia i sprawdzasz wpłaty."
           podpis="Panel organizatora"
         />
 

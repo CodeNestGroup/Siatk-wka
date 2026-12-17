@@ -1,61 +1,50 @@
 /**
  * Co to jest: dane strony /o-aplikacji.
- * Eksportuje: NAW_PANEL, PANEL, KROKI_PANEL, APLIKACJA i PYTANIA.
- * Robi: przypisuje strefom kliknięcia numer ekranu lub odnośnik do kreatora.
- * Używany przez: app/o-aplikacji/page.tsx.
+ * Eksportuje: NAW_PANEL, PANEL, APLIKACJA i PYTANIA.
+ * Robi: przypisuje strefom kliknięcia nazwę ekranu lub odnośnik do kreatora.
+ * Używany przez: app/o-aplikacji/page.tsx i pokaz-przewijany.tsx.
  * Uwagi: strefy to procenty zrzutu (public/img/oferta/*.webp) — po nowych zrzutach sprawdzić je od nowa.
  */
 import type { EkranPokazu, Strefa } from "@/components/vm/oferta/pokaz-ekranow"
-import type { Krok } from "@/components/vm/oferta/pokaz-przewijany"
 
 // Górny pasek nawigacji panelu.
 export const NAW_PANEL: Strefa[] = [
-  { do: "panel-pulpit", l: 31, t: 3, w: 4.6, h: 4.6, etykieta: "Pulpit" },
-  { do: "panel-mecze", l: 36, t: 3, w: 5.2, h: 4.6, etykieta: "Mecze" },
-  { do: "panel-zawodnicy", l: 41.6, t: 3, w: 7.8, h: 4.6, etykieta: "Zawodnicy" },
-  { do: "panel-ogloszenia", l: 49.7, t: 3, w: 7.8, h: 4.6, etykieta: "Ogłoszenia" },
-  { do: "panel-finanse", l: 57.8, t: 3, w: 5.8, h: 4.6, etykieta: "Finanse" },
-  { do: "panel-sezon", l: 63.9, t: 3, w: 5.2, h: 4.6, etykieta: "Sezon" },
+  { do: "panel-pulpit", l: 30.4, t: 1.6, w: 5.4, h: 7.4, etykieta: "Pulpit" },
+  { do: "panel-mecze", l: 35.8, t: 1.6, w: 5.6, h: 7.4, etykieta: "Mecze" },
+  { do: "panel-zawodnicy", l: 41.4, t: 1.6, w: 8.15, h: 7.4, etykieta: "Zawodnicy" },
+  { do: "panel-ogloszenia", l: 49.55, t: 1.6, w: 8.2, h: 7.4, etykieta: "Ogłoszenia" },
+  { do: "panel-finanse", l: 57.75, t: 1.6, w: 6, h: 7.4, etykieta: "Finanse" },
+  { do: "panel-sezon", l: 63.75, t: 1.6, w: 5.95, h: 7.4, etykieta: "Sezon" },
 ]
 
+// Tylko ekrany z opisem mają przycisk na liście funkcji.
 export const PANEL: EkranPokazu[] = [
   {
-    plik: "panel-pulpit", tytul: "Pulpit", opis: "Najbliższy mecz, skład, kasa i sezon na jednym ekranie.",
+    plik: "panel-mecze", tytul: "Skład i rezerwa", opis: "Wiesz, **kto zagra**, zanim zapytasz.",
+    strefy: [{ do: "#kreator", l: 84.5, t: 13.3, w: 13, h: 7.1, etykieta: "Nowy mecz" }],
+  },
+  {
+    plik: "panel-zawodnicy", tytul: "Zawodnicy", opis: "Ty decydujesz, **kto dołącza**.",
+  },
+  {
+    plik: "panel-ogloszenia", tytul: "Ogłoszenia", opis: "Jedna wiadomość **do wszystkich**.",
+  },
+  {
+    plik: "panel-finanse", tytul: "Finanse", opis: "Widzisz, **kto już zapłacił**.",
+  },
+  {
+    plik: "panel-pulpit", tytul: "Pulpit", opis: "",
     strefy: [
-      { do: "panel-mecze", l: 6, t: 65.9, w: 12.1, h: 5.4, etykieta: "Edytuj mecz" },
+      { do: "panel-mecze", l: 5.4, t: 65.1, w: 13.3, h: 7, etykieta: "Edytuj mecz" },
       { do: "panel-ogloszenia", l: 3.2, t: 82.5, w: 21.9, h: 17.5, etykieta: "Najnowsze ogłoszenie" },
       { do: "panel-finanse", l: 51, t: 82.5, w: 21.9, h: 17.5, etykieta: "Stan kasy" },
       { do: "panel-sezon", l: 74.9, t: 82.5, w: 21.9, h: 17.5, etykieta: "Karta sezonu" },
     ],
   },
   {
-    plik: "panel-mecze", tytul: "Mecze, skład i rezerwa", opis: "Kto gra, kto czeka na rezerwie i ile zostało miejsc.",
-    strefy: [{ do: "panel-kreator", l: 85.1, t: 14.1, w: 11.8, h: 5.5, etykieta: "Nowy mecz" }],
-  },
-  {
-    plik: "panel-zawodnicy", tytul: "Zawodnicy", opis: "Stały skład, kolejka rezerwy i akceptacja nowych kont.",
-  },
-  {
-    plik: "panel-ogloszenia", tytul: "Ogłoszenia", opis: "Jedna wiadomość do całej grupy, z powiadomieniem na telefon.",
-  },
-  {
-    plik: "panel-finanse", tytul: "Finanse", opis: "Wpłaty, depozyty i stan kasy. Bez arkusza w Excelu.",
-  },
-  {
-    plik: "panel-sezon", tytul: "Sezon", opis: "Mecze, frekwencja i MVP w całym sezonie.",
+    plik: "panel-sezon", tytul: "Sezon", opis: "",
   },
 ]
-
-// „Nowy mecz” prowadzi do osobnej sekcji #kreator.
-export const KROKI_PANEL: Krok[] = PANEL.map((e) => ({
-  plik: e.plik,
-  tytul: e.tytul,
-  opis: e.opis,
-  strefy: [...NAW_PANEL, ...(e.strefy ?? [])].map((s) => {
-    const k = PANEL.findIndex((x) => x.plik === s.do)
-    return { r: [s.l, s.t, s.w, s.h], etykieta: s.etykieta, do: k >= 0 ? k : s.do === "panel-kreator" ? "kreator" : 0 }
-  }),
-}))
 
 export const APLIKACJA: EkranPokazu[] = [
   { plik: "tel-mecze", tytul: "Mecze", opis: "**Zapis na mecz** jednym kliknięciem." },
