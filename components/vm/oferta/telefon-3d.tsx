@@ -22,6 +22,7 @@ export function Telefon3D({ ekrany }: { ekrany: Ekran[] }) {
   const [gotowy, pokaz] = useState(false)
 
   useEffect(() => {
+    if (typeof IntersectionObserver !== "function" || typeof ResizeObserver !== "function") return
     const canvas = ref.current!
     const spokoj = matchMedia("(prefers-reduced-motion: reduce)")
     let scena: ReturnType<typeof utworzScene> | undefined
@@ -160,7 +161,8 @@ export function Telefon3D({ ekrany }: { ekrany: Ekran[] }) {
       <div className="os-model" role="img" aria-label={`Aplikacja zawodnika: ${ekrany[akt].tytul}`}>
         <canvas ref={ref} aria-hidden="true" style={{ opacity: gotowy ? 1 : 0 }} />
         {!gotowy && <Telefon>
-          <img src={`/img/oferta/${ekrany[akt].plik}.webp`} alt="" loading="lazy" className="os-model-zrzut" />
+          <img src={`/img/oferta/${ekrany[akt].plik}.webp`} alt="" width={720} height={1464}
+            loading="lazy" decoding="async" className="os-model-zrzut" />
         </Telefon>}
       </div>
       <div className="os-model-info">

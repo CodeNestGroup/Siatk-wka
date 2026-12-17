@@ -12,7 +12,7 @@ export function AktywnaSekcja() {
   useEffect(() => {
     const naglowek = document.querySelector<HTMLElement>(".os-head")
     const hero = document.querySelector(".os-hero")
-    if (!naglowek || !hero) return
+    if (!naglowek || !hero || typeof IntersectionObserver !== "function") return
 
     const html = document.documentElement
     const motyw = html.dataset.motyw
@@ -22,7 +22,7 @@ export function AktywnaSekcja() {
 
     // Przy kotwicy #zawodnik hero dokładnie dotyka nagłówka. Sam styk ma już dać szkło.
     const tlo = new IntersectionObserver(
-      ([wpis]) => naglowek.toggleAttribute("data-po-hero", wpis.intersectionRatio === 0),
+      ([wpis]) => naglowek.setAttribute("data-po-hero", String(wpis.intersectionRatio === 0)),
       { rootMargin: `-${naglowek.offsetHeight}px 0px 0px`, threshold: Number.EPSILON },
     )
     tlo.observe(hero)
@@ -71,20 +71,17 @@ export function AktywnaSekcja() {
     obserwujLinie()
     window.addEventListener("resize", obserwujLinie)
 
+    // Obserwator wyłącznie uruchamia animację. Bez jego sygnału tekst pozostaje widoczny.
     const wejscia = new IntersectionObserver((wpisy) => {
       for (const wpis of wpisy) {
         if (!wpis.isIntersecting) continue
-        wpis.target.removeAttribute("data-czeka")
         wpis.target.setAttribute("data-widac", "")
         wejscia.unobserve(wpis.target)
       }
-    }, { rootMargin: "0px 0px -30% 0px" })
+    })
     if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      html.dataset.osRuch = "1"
       for (const sekcja of sekcje) {
-        if (sekcja.hasAttribute("data-widac")) continue
-        sekcja.setAttribute("data-czeka", "")
-        wejscia.observe(sekcja)
+        if (sekcja !== hero && !sekcja.hasAttribute("data-widac")) wejscia.observe(sekcja)
       }
     }
 
@@ -95,8 +92,7 @@ export function AktywnaSekcja() {
       aktywna.disconnect()
       tlo.disconnect()
       wejscia.disconnect()
-      for (const sekcja of sekcje) sekcja.removeAttribute("data-czeka")
-      delete html.dataset.osRuch
+      naglowek.removeAttribute("data-po-hero")
       if (motyw === undefined) delete html.dataset.motyw
       else html.dataset.motyw = motyw
     }
