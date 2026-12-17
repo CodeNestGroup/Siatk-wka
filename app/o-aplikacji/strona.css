@@ -227,10 +227,6 @@ html:has(.os) { background: #F2F4FB; scroll-behavior: smooth; }
 }
 @keyframes osNakladkaGasnie { to { opacity: 0; } }
 
-/* Przenikanie zrzutów w pokazach */
-.os-zrzut { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; opacity: 0; transform: scale(1.04); transition: opacity .6s ease, transform 1.3s var(--wjazd); }
-.os-zrzut.jest { opacity: 1; transform: none; }
-
 /* ---------- Zawodnik: najbliższy mecz ESCO ---------- */
 .os-sekcja.os-zawodnik { min-height: 0; gap: 24px; padding-block: 28px; }
 .os-esco {
@@ -530,35 +526,55 @@ html:has(.os) { background: #F2F4FB; scroll-behavior: smooth; }
   .os-film-dol [aria-current]::after { background: var(--zolty); }
 }
 
-/* Aplikacja zawodnika — telefon i podpis zajmują stałe miejsce podczas obrotu. */
-.os-apka {
-  display: grid; grid-template-columns: repeat(2, minmax(0, 540px)); grid-template-rows: 1fr 1fr;
-  gap: 42px 2vw; background: var(--zolty); overflow: clip; padding-block: var(--head) 0;
+/* Aplikacja zawodnika — model zajmuje ok. 89,5% wysokości płótna przy proporcji 0,63. */
+.os-sekcja.os-apka {
+  --model-h: min(81svh, 70vw);
+  display: grid; grid-template-columns: minmax(0, clamp(450px, 58svh, 660px)) calc(.63 * var(--model-h));
+  align-content: center; gap: clamp(20px, 3svh, 44px) min(5svh, 5vw);
+  min-height: calc(100svh - var(--head)); padding: 16px 40px;
+  background: var(--zolty); overflow: clip;
 }
-.os-apka .os-sekcja-gora { align-self: end; gap: 22px; }
-.os-apka h2 { font-size: clamp(46px, 5vw, 76px); }
-.os-apka .os-lead { max-width: 39ch; color: rgba(14,20,51,.76); font-size: 20px; }
+.os-apka .os-sekcja-gora { align-self: end; gap: clamp(12px, 1.6svh, 22px); }
+.os-apka h2 { font-size: clamp(42px, 5.8svh, 76px); }
+.os-apka .os-lead { max-width: 39ch; color: var(--tuszh); font-size: clamp(17px, 2svh, 21px); }
 .os-model {
   grid-area: 1 / 2 / 3 / 3; align-self: center; position: relative; display: grid; place-items: center;
-  height: min(810px, calc(100svh - var(--head))); isolation: isolate;
+  height: var(--model-h); isolation: isolate;
 }
-.os-model::before {
-  content: ""; position: absolute; bottom: 1%; width: 85%; height: 7%; z-index: -1;
-  background: radial-gradient(ellipse, rgba(77,42,0,.32), transparent 68%); filter: blur(7px);
+/* Dolna krawędź leży ok. 5% nad końcem płótna, niżej po prawej stronie. */
+.os-model::before, .os-model::after {
+  content: ""; position: absolute; z-index: -1; pointer-events: none;
+  background: radial-gradient(ellipse, #48280252, transparent 70%);
+}
+.os-model::before { width: 100%; height: 10%; bottom: 0; }
+.os-model::after {
+  width: 72%; height: 4%; bottom: 4%; transform: translateX(-4%) rotate(5deg);
+  background: radial-gradient(ellipse, #391e0099, transparent 70%);
 }
 .os-model canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-.os-model .of-tel { width: min(64%, 340px, 40svh); pointer-events: none; }
+.os-model .of-tel {
+  width: 72%; padding: 2.6%; border-radius: 16% / 8%; pointer-events: none;
+  transform: rotate(2.7deg); box-shadow: inset 0 0 0 2px #343a4d;
+}
+.os-model .of-tel-ekran { border-radius: 13.5% / 6.65%; }
 .os-model .of-tel-wyspa { width: 25%; margin-left: -12.5%; height: 3.3%; top: 1.3%; }
-.os-model-info { align-self: start; border-top: 1px solid #0e143343; padding-top: 30px; }
-.os-model-opis { display: grid; font-size: 19px; color: var(--tusz); }
-.os-model-opis p { grid-area: 1 / 1; transition: opacity .24s; }
-.os-model-opis [aria-hidden=true] { opacity: 0; }
-.os-model-opis span { display: block; font: 650 32px/1.2 var(--font-vm-display), sans-serif; letter-spacing: -.025em; margin-bottom: 8px; }
-.os-model-nav { display: flex; margin: 14px 0 0 -12px; }
-.os-model-nav button { display: grid; place-items: center; width: 44px; height: 44px; cursor: pointer; }
-.os-model-nav button::before { content: ""; width: 10px; height: 10px; border-radius: 12px; background: var(--tusz); opacity: .32; transition: width .3s, opacity .2s; }
-.os-model-nav button:hover::before { opacity: .75; }
-.os-model-nav [aria-current=true]::before { width: 30px; opacity: 1; }
+.os-model-zrzut { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.os-model-info { align-self: start; }
+.os-model-nav { display: grid; justify-items: start; }
+.os-model-nav button {
+  display: flex; align-items: center; gap: .55em; min-height: clamp(44px, 5.4svh, 70px);
+  font: 500 clamp(23px, 3svh, 38px)/1.15 var(--font-vm-display), sans-serif;
+  letter-spacing: -.025em; color: var(--tuszh); cursor: pointer;
+}
+.os-model-nav button::before { content: ""; width: 1em; border-top: .13em solid transparent; }
+.os-model-nav button[aria-pressed=true] { color: var(--tusz); font-weight: 750; }
+.os-model-nav button[aria-pressed=true]::before { border-color: currentColor; }
+.os-model-nav button:hover { text-decoration: underline; text-underline-offset: .15em; }
+.os-model-nav button:focus-visible { outline: 3px solid var(--tusz); outline-offset: 3px; }
+.os-model-opis {
+  margin-top: clamp(14px, 2svh, 28px); padding-top: .75em; border-top: 1px solid #0e143345;
+  font-size: clamp(17px, 2svh, 22px); color: var(--tusz); min-height: 4em;
+}
 @media (max-width: 960px) {
   .os .os-apka { display: flex; align-items: center; text-align: center; gap: 16px; padding-inline: 20px; }
   .os-apka .os-sekcja-gora, .os-model-info { align-self: center; justify-items: center; }

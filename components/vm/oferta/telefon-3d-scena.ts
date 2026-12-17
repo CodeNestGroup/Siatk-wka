@@ -1,6 +1,7 @@
 /**
  * Co to jest: model telefonu z aluminiową ramą i wymiennym ekranem.
  * Eksportuje: utworzScene.
+ * Robi: rysuje na żądanie pojedynczą klatkę z zadanym nachyleniem i przenikaniem ekranów.
  * Używany przez: Telefon3D w components/vm/oferta/telefon-3d.tsx.
  * Uwagi: moduł ładowany dopiero po wejściu w sekcję. Wymiary w jednostkach sceny.
  */
@@ -36,6 +37,11 @@ export function utworzScene(canvas: HTMLCanvasElement, obrazy: HTMLImageElement[
   })
   const ekran = new T.MeshBasicMaterial({ map: tekstury[0] })
 
+  // Ta sama geometria i test głębokości zachowują obrys ekranu oraz wyspę nad zrzutem.
+  const nakladka = new T.MeshBasicMaterial({
+    map: tekstury[0], transparent: true, depthWrite: false,
+  })
+
   function dodaj(g: T.BufferGeometry, m: T.Material, x: number, y: number, z: number) {
     const element = new T.Mesh(g, m)
     element.position.set(x, y, z)
@@ -70,6 +76,9 @@ export function utworzScene(canvas: HTMLCanvasElement, obrazy: HTMLImageElement[
     uv.setXY(i, position.getX(i)/2+.5, position.getY(i)/h+.5)
   }
   dodaj(panel, ekran, 0, 0, .144)
+  const kolejny = new T.Mesh(panel, nakladka)
+  kolejny.position.z = .144
+  telefon.add(kolejny)
   plyta(.51, .133, .066, .004, .001, czern, .147, 0, h/2-.117)
   const soczewka = metal(0x172550, .1, .6)
   dodaj(new T.CircleGeometry(.033, 32), soczewka, .18, h/2-.117, .15)
@@ -78,13 +87,6 @@ export function utworzScene(canvas: HTMLCanvasElement, obrazy: HTMLImageElement[
     dodaj(new RoundedBoxGeometry(.05,l,.103,3,.023), chrom, x,y,0)
   }
   plyta(2.1,h+.1,.315,.026,.01,metal(0x293552,.46,.38),-.122)
-  plyta(1.09,1.12,.256,.1,.03,metal(0x404963),-.178,.44,1.4)
-  for (const [x,y] of [[.675,1.65],[.675,1.15],[.21,1.4]]) {
-    for (const [r,z,m] of [[.227,-.25,chrom],[.209,-.27,czern],[.148,-.28,szklo],[.087,-.29,soczewka]] as const) {
-      dodaj(new T.CylinderGeometry(r,r,.05,64).rotateX(Math.PI/2),m,x,y,z)
-    }
-  }
-  dodaj(new T.SphereGeometry(.077,32,16),new T.MeshBasicMaterial({color:0xfff3d9}),.21,1.78,-.206)
 
   return {
     rozmiar() {
@@ -97,19 +99,24 @@ export function utworzScene(canvas: HTMLCanvasElement, obrazy: HTMLImageElement[
       kamera.updateProjectionMatrix()
     },
     // Telefon stoi w lekkim skosie; rusza się tylko za kursorem (x, y), bez kołysania i obrotów.
-    rysuj(i: number, x: number, y: number) {
-      ekran.map = tekstury[i]
+    rysuj(od: number, doEkranu: number, postep: number, x: number, y: number) {
+      ekran.map = tekstury[od]
+      kolejny.visible = od !== doEkranu
+      nakladka.map = tekstury[doEkranu]
+      nakladka.opacity = postep
       telefon.rotation.set(.055+y, -.24+x, -.047, "ZXY")
       renderer.render(scena,kamera)
     },
     zwolnij() {
+      const geometrie = new Set<T.BufferGeometry>()
       const materialy = new Set<T.Material>()
       telefon.traverse(o => {
         if (o instanceof T.Mesh) {
-          o.geometry.dispose()
+          geometrie.add(o.geometry)
           materialy.add(o.material)
         }
       })
+      geometrie.forEach(g => g.dispose())
       materialy.forEach(m => m.dispose())
       tekstury.forEach(t => t.dispose())
       otoczenie.dispose()
