@@ -5,6 +5,7 @@
  * Używany przez: app/o-aplikacji/page.tsx i pokaz-przewijany.tsx.
  * Uwagi: strefy to procenty zrzutu (public/img/oferta/*.webp) — po nowych zrzutach sprawdzić je od nowa.
  */
+import { GODZ_WYPISU } from "@/lib/wypisy"
 import type { EkranPokazu, Strefa } from "@/components/vm/oferta/pokaz-ekranow"
 
 // Górny pasek nawigacji panelu.
@@ -60,9 +61,12 @@ export const CENA_OD: number | null = null
 export const CZAS_ODPOWIEDZI = "Odpowiadamy w ciągu 24 godzin"
 
 export const PYTANIA = [
-  ["Ile kosztuje dostęp dla grupy?", `Każdą grupę wyceniamy indywidualnie. Napisz, ile osób gra i jak często się spotykacie. ${CZAS_ODPOWIEDZI}.`],
-  ["Czy każdy musi instalować aplikację?", "Nie. Wystarczy przeglądarka. Na Androidzie można zainstalować aplikację, a na iPhonie dodać ją do ekranu początkowego. Powiadomienia działają po włączeniu ich na telefonie."],
-  ["Jak zapewnić miejsce stałym graczom?", "Dodaj ich do stałego składu. Przy tworzeniu kolejnych meczów wstawisz całą listę jednym kliknięciem. O pozostałych miejscach decyduje kolejność zapisów."],
-  ["Co jeśli ktoś zrezygnuje?", "Ze składu można się wypisać do 3 godzin przed meczem. Miejsce zajmuje wtedy pierwsza osoba z rezerwy i dostaje powiadomienie."],
-  ["Czy aplikacja pobiera pieniądze z karty?", "Nie. Sposób płatności ustalacie w grupie, a organizator odnotowuje wpłaty w panelu. Można też korzystać z depozytu, czyli pieniędzy wpłaconych z góry na kolejne mecze."],
+  ["Ile kosztuje dostęp dla grupy?", `${CZAS_ODPOWIEDZI}, a wycenę przygotowujemy indywidualnie dla każdej grupy.`],
+  ["Czy trzeba instalować aplikację?", "Wystarczy przeglądarka, ale na Androidzie możesz zainstalować aplikację z pliku APK, a na iPhonie dodać ją jako PWA do ekranu początkowego przez Safari."],
+  ["Kto widzi dane zawodników?", "Zalogowani widzą nazwiska i statystyki, administratorzy także dane kontaktowe, a publicznie pokazujemy tylko inicjały."],
+  ["Czy można płacić kartą?", "Nie. Składki rozliczacie gotówką, a jeśli zawodnik ma wystarczający depozyt, składka schodzi z niego automatycznie."],
+  ["Do kiedy mogę zrezygnować z gry?", `Ze składu możesz się wypisać najpóźniej ${GODZ_WYPISU} h przed meczem, a pierwsza osoba z rezerwy zajmie Twoje miejsce i dostanie wiadomość o awansie, jeśli ma włączone powiadomienia.`],
+  ["Kiedy możemy zacząć?", "Termin uruchomienia aplikacji ustalimy z Wami indywidualnie."],
+  ["Czy grupa może mieć kilku administratorów?", "Tak, kilku administratorów może wspólnie zarządzać meczami, zawodnikami i rozliczeniami."],
+  ["Czy przy rezygnacji z aplikacji możemy pobrać dane?", "Przed odejściem administrator może wyeksportować listę zawodników i operacje finansowe do plików CSV."],
 ]

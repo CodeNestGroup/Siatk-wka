@@ -217,18 +217,19 @@ export default async function OAplikacji() {
         </section>
 
         <section id="pytania" className="os-sekcja os-pytania" data-sekcja aria-labelledby="h-pytania">
-          <div className="os-sekcja-gora">
-            <h2 id="h-pytania">
-              <Slowa tekst="Pytania" />
-            </h2>
-          </div>
-          <div className="os-faq os-wejdz" style={d(1)}>
-            {PYTANIA.map(([p, o]) => (
-              <details key={p}>
-                <summary>{p}</summary>
-                <p>{o}</p>
-              </details>
-            ))}
+          <div className="os-pytania-uklad">
+            <div className="os-sekcja-gora">
+              <h2 id="h-pytania">Pytania</h2>
+              <p className="os-lead">To, o co organizatorzy pytają najczęściej, zanim zaczną.</p>
+            </div>
+            <div className="os-faq">
+              {PYTANIA.map(([p, o]) => (
+                <details key={p}>
+                  <summary>{p}</summary>
+                  <p>{o}</p>
+                </details>
+              ))}
+            </div>
           </div>
           <footer className="os-stopka">
             <span>© ESCO VolleyManager</span>
