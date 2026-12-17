@@ -422,58 +422,113 @@ html:has(.os) { background: #F2F4FB; scroll-behavior: smooth; }
 .os-stopka { position: absolute; left: var(--pas); right: var(--pas); bottom: 20px; display: flex; align-items: center; gap: 20px; font-size: 14px; color: var(--t3); }
 .os-stopka span { margin-right: auto; }
 
-/* Kreator jako film na cały ekran (kreator-pokaz.tsx): kadr pod nagłówkiem, warstwa ze zrzutem, którą
-   „kamera” przybliża (transform z JS), kursor w tej samej warstwie, karta z napisami i paskiem postępu. */
-.os-film { position: relative; display: block; height: 100svh; min-height: 0; padding: 0; overflow: clip; background: var(--tusz); }
-.os-film-kadr { position: absolute; inset: var(--head) 0 0; overflow: hidden; }
-/* Cały ekran appki w kadrze (16:10), nad paskiem z napisami — nic go nie przycina ani nie zasłania. */
-.os-film-ekran {
-  position: absolute; left: 50%; top: 24px; width: min(calc(100% - 2 * var(--pas)), calc((100svh - var(--head) - 174px) * 1.6)); aspect-ratio: 16 / 10;
-  translate: -50% 0; overflow: hidden; border-radius: 12px; background: #F0F2FA; box-shadow: 0 0 0 1px rgba(255, 255, 255, .12), 0 40px 90px -30px rgba(0, 0, 0, .7);
+/* Kreator — wysokość poza kadrem: dwa marginesy, trzy odstępy, nagłówek,
+   lead (24), podpis (26) i przyciski (44). Kotwica uwzględnia już pasek strony. */
+.os-sekcja.os-film {
+  --odstep: clamp(10px, 1.5svh, 22px);
+  --tytul: clamp(36px, 5svh, 56px);
+  --poza: calc(5 * var(--odstep) + var(--tytul) + 94px);
+  min-height: 0; align-items: center; gap: var(--odstep); padding: var(--odstep) 40px;
+  background: var(--tusz); color: #fff; text-align: center;
+}
+.os .os-film h2 { font-size: calc(var(--tytul) - 4px); line-height: var(--tytul); color: #fff; }
+.os-film-wstep p { font-size: clamp(16px, 1.8svh, 19px); line-height: 24px; color: #c9d3f1; }
+.os-film-pokaz {
+  --czas: 4.8s;
+  width: min(100%, calc((100svh - var(--head) - var(--poza)) * 1.6));
+  display: grid; gap: var(--odstep); grid-template-columns: minmax(0, 1fr);
+}
+.os-film-kadr {
+  position: relative; width: 100%; aspect-ratio: 16 / 10; overflow: hidden; container-type: inline-size;
+  background: #f2f4fb; border-radius: 14px; box-shadow: 0 0 0 1px #ffffff30, 0 20px 56px -24px #0009;
+}
+
+/* Wspólna skala i jej odwrotność utrzymują rozmiar kursora w każdej klatce. */
+@property --os-film-skala {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1.06;
 }
 .os-film-warstwa {
-  --kamera: cubic-bezier(.45, 0, .2, 1);
-  position: absolute; inset: 0; transition: transform 1.5s var(--kamera); will-change: transform;
+  position: absolute; inset: 0; --os-film-skala: 1.06;
+  transform: scale(var(--os-film-skala));
+  animation: osFilmKamera var(--czas) ease-in-out both;
 }
+@keyframes osFilmKamera {
+  0%, 50%, 100% { --os-film-skala: 1.06; transform: translate(0%, 0%) scale(1.06); }
+  81%, 89% { --os-film-skala: 1.15; transform: translate(-7.5%, -7.5%) scale(1.15); }
+}
+.os-film-warstwa img { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
+.os-film-warstwa .aktualny { opacity: 1; }
+.os-film-warstwa .poprzedni { z-index: 1; animation: osFilmZnikanie .38s ease both; }
+@keyframes osFilmZnikanie { from { opacity: 1; } to { opacity: 0; } }
 .os-film-kursor {
-  position: absolute; z-index: 6; width: 30px; height: 30px; margin: -4px 0 0 -6px; pointer-events: none;
-  transform-origin: 6px 4px; transform: scale(var(--odwrot, 1));
-  transition: left 1.1s var(--kamera), top 1.1s var(--kamera), transform 1.5s var(--kamera);
+  position: absolute; z-index: 2; width: 30px; height: 30px; margin: -3.75px 0 0 -6.25px;
+  transform-origin: 6.25px 3.75px; transform: scale(calc(1 / var(--os-film-skala)));
+  animation: osFilmKursor var(--czas) ease-in-out both;
 }
-.os-film-kursor svg { width: 100%; height: 100%; fill: var(--tusz); stroke: #fff; stroke-width: 1.6; stroke-linejoin: round; filter: drop-shadow(0 3px 6px rgba(14, 20, 51, .35)); }
-.os-film-kursor:has(.os-film-klik) svg { animation: osFilmWcisk .3s ease-out; }
-.os-film-klik { position: absolute; left: 6px; top: 4px; width: 46px; height: 46px; margin: -23px 0 0 -23px; border: 3px solid var(--zolty); border-radius: 50%; animation: osFilmKlik .6s ease-out both; }
-@keyframes osFilmKlik { from { opacity: 1; transform: scale(.2); } to { opacity: 0; transform: scale(1.3); } }
-@keyframes osFilmWcisk { 50% { transform: scale(.85); } }
-.os-film-dodano {
-  position: absolute; z-index: 7; top: 18px; right: 18px; display: flex; align-items: flex-start; gap: 14px; max-width: 380px;
-  padding: 16px 20px 16px 16px; border-radius: 14px; background: #fff; box-shadow: 0 24px 60px -20px rgba(14, 20, 51, .45), 0 0 0 1px var(--ln);
-  font-size: 14.5px; line-height: 1.45; color: var(--t2); opacity: 0; transform: translateY(-12px) scale(.97); pointer-events: none;
-  transition: opacity .35s, transform .45s var(--wjazd);
+@keyframes osFilmKursor {
+  0%, 8% { left: 55%; top: 56%; opacity: 0; }
+  17%, 42% { left: 55%; top: 56%; opacity: 1; }
+  73%, 92% { left: var(--x); top: var(--y); opacity: 1; }
+  100% { left: var(--x); top: var(--y); opacity: 0; }
 }
-.os-film-dodano.jest { opacity: 1; transform: none; }
-.os-film-dodano b { display: block; font-size: 16px; color: var(--tusz); }
-.os-film-dodano-ik { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #1E9E5A; color: #fff; }
-.os-film-dodano-ik svg { width: 18px; height: 18px; }
-.os-film-karta { position: absolute; z-index: 8; left: 50%; bottom: 26px; translate: -50% 0; width: min(calc(100% - 2 * var(--pas)), calc((100svh - var(--head) - 174px) * 1.6)); display: grid; grid-template-columns: auto minmax(0, 1fr) 300px; align-items: center; column-gap: 32px; color: #fff; }
-.os .os-film-karta h2 { font-size: 24px; color: #fff; white-space: nowrap; }
-.os-film-krok { display: grid; gap: 2px; font-size: 19px; line-height: 1.35; color: rgba(255, 255, 255, .72); }
-.os-film-krok-nazwa { font-size: 13px; font-weight: 600; color: var(--zolty); }
-.os-film-krok strong { font-weight: 650; color: #fff; }
-.os-film-dol { display: flex; align-items: center; gap: 14px; }
-.os-film-postep { flex: 1; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
-.os-film-postep button { position: relative; display: block; width: 100%; height: 22px; padding: 0; border: 0; background: none; cursor: pointer; }
-.os-film-postep button::before, .os-film-postep i { content: ""; position: absolute; left: 0; right: 0; top: 9px; height: 4px; border-radius: 2px; }
-.os-film-postep button::before { background: rgba(255, 255, 255, .2); transition: background-color .2s; }
-.os-film-postep button:hover::before, .os-film-postep [aria-current]::before { background: rgba(255, 255, 255, .45); }
-.os-film-postep .byl button::before { background: #fff; }
-/* Wypełnianie aktywnego odcinka trwa tyle co scena (T_DALEJ w kreator-pokaz.tsx). */
-.os-film-postep i { background: var(--zolty); transform-origin: left; transform: scaleX(0); animation: osFilmPasek 4.8s linear forwards paused; }
-.os-film[data-gra] .os-film-postep i { animation-play-state: running; }
-@keyframes osFilmPasek { to { transform: scaleX(1); } }
-.os-film-pauza { flex: none; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .12); color: #fff; cursor: pointer; transition: background-color .15s; }
-.os-film-pauza:hover { background: rgba(255, 255, 255, .22); }
-.os-film-pauza svg { width: 16px; height: 16px; }
+.os-film-kursor svg { width: 100%; height: 100%; fill: var(--tusz); stroke: #fff; stroke-width: 1.6; stroke-linejoin: round; filter: drop-shadow(0 3px 6px #0e143359); }
+.os-film-kursor i {
+  position: absolute; left: 6.25px; top: 3.75px; width: 46px; height: 46px; translate: -50% -50%;
+  border: 3px solid var(--zolty); border-radius: 50%; animation: osFilmKlik var(--czas) ease-out both;
+}
+@keyframes osFilmKlik {
+  0%, 82% { opacity: 0; transform: scale(.2); }
+  83% { opacity: 1; transform: scale(.2); }
+  95%, 100% { opacity: 0; transform: scale(1.3); }
+}
+
+/* Podpis i sterowanie zajmują osobne wiersze nawet po zawinięciu tekstu. */
+.os-film-krok { font-size: clamp(18px, 2svh, 22px); line-height: 26px; color: #c9d3f1; }
+.os-film-krok strong { color: #fff; font-weight: 650; }
+.os-film-dol, .os-film-dol ol { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; }
+.os-film-dol button {
+  position: relative; display: grid; place-items: center; height: 44px; padding: 0 12px;
+  border-radius: 8px; color: #c9d3f1; font-size: 15px; font-weight: 600; cursor: pointer;
+}
+.os-film-dol > button { width: 44px; border-radius: 50%; background: #ffffff17; color: white; }
+.os-film-dol svg { width: 20px; height: 20px; }
+.os-film-dol button:hover:enabled { background: #ffffff24; color: white; }
+.os-film-dol button:disabled { opacity: .4; cursor: default; }
+.os-film-dol button:focus-visible { outline: 3px solid var(--zolty); outline-offset: 2px; }
+.os-film-dol button[aria-current] { color: var(--zolty); }
+.os-film-dol [aria-current]::after, .os-film-dol i {
+  content: ""; position: absolute; inset: auto 8px 0; height: 3px; border-radius: 4px; background: #ffffff40;
+}
+.os-film-dol i { background: var(--zolty); transform-origin: left; animation: osFilmPasek var(--czas) linear both; }
+@keyframes osFilmPasek { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+/* Jasna paleta VolleyManagera. Pierwszy stycznia 2027 wypada w piątek. */
+.os-film-miesiac {
+  position: absolute; inset: 0; display: grid; grid-template-rows: auto 1fr; gap: 2cqw; padding: 3cqw 4cqw;
+  background: #f2f4fb; color: var(--tusz); animation: osFilmZnikanie .32s ease reverse both;
+}
+.os-film-data { display: flex; align-items: center; justify-content: space-between; color: var(--t2); font-size: 1.8cqw; }
+.os-film-data h3 { font: 650 3.5cqw/1.2 var(--font-vm-display), sans-serif; color: var(--tusz); letter-spacing: -.03em; }
+.os-film-siatka {
+  display: grid; grid-template-columns: repeat(7, 1fr); grid-template-rows: 3cqw repeat(5, 1fr);
+  gap: .55cqw; font-size: 2cqw; font-weight: 600; font-variant-numeric: tabular-nums;
+}
+.os-film-siatka > span { font-size: 1.65cqw; color: var(--t2); }
+.os-film-siatka > div { position: relative; border-radius: 1cqw; background: white; border: 1px solid #e2e6f3; padding-top: .75cqw; isolation: isolate; }
+.os-film-siatka > div:first-of-type { grid-column: 5; }
+.os-film-siatka strong {
+  position: absolute; inset: 0; z-index: -1; display: grid; align-items: end; padding-bottom: 1cqw;
+  background: #ffd12a; border-radius: inherit; font-size: 1.55cqw; animation: osFilmTermin .3s var(--wjazd) both;
+}
+@keyframes osFilmTermin { from { opacity: 0; transform: scale(.84); } to { opacity: 1; transform: scale(1); } }
+.os-film-pokaz:not([data-gra]) * { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) {
+  .os-film-warstwa { transform: none; }
+  .os-film-kursor { display: none; }
+  .os-film-dol [aria-current]::after { background: var(--zolty); }
+}
 
 /* Aplikacja zawodnika — telefon i podpis zajmują stałe miejsce podczas obrotu. */
 .os-apka {

@@ -180,7 +180,13 @@ export default async function OAplikacji() {
           podpis="Panel organizatora"
         />
 
-        <KreatorPokaz />
+        <section id="kreator" className="os-sekcja os-film" data-sekcja aria-labelledby="h-kreator">
+          <div className="os-film-wstep">
+            <h2 id="h-kreator">Cały miesiąc za jednym razem.</h2>
+            <p>Wybierz szablon i zaplanuj cztery piątkowe mecze w jednym kreatorze.</p>
+          </div>
+          <KreatorPokaz />
+        </section>
 
         <section id="aplikacja" className="os-sekcja os-apka" data-sekcja aria-labelledby="h-aplikacja">
           <div className="os-sekcja-gora">
