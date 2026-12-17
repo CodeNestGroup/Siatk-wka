@@ -16,6 +16,7 @@ import type { CSSProperties } from "react"
 import { EscoLogo } from "@/components/vm/esco-logo"
 import { AktywnaSekcja } from "@/components/vm/oferta/aktywna-sekcja"
 import { godziny, zl } from "@/components/vm/mecz-format"
+import { ADRES_APK } from "@/lib/adres-apk"
 import type { MeczPulpitu } from "@/lib/mecze"
 import { pobierzNajblizszyMeczPubliczny } from "@/lib/oferta-mecz"
 import { PokazZapisu } from "@/components/vm/oferta/pokaz-zapisu"
@@ -99,7 +100,9 @@ function BiletEsco({ mecz }: { mecz: MeczPulpitu | null }) {
 
 export default async function OAplikacji() {
   const najblizszy = await pobierzNajblizszyMeczPubliczny()
-  const przyklad = przykladowyMecz(new Date())
+  const teraz = new Date()
+  const przyklad = przykladowyMecz(teraz)
+  const rok = teraz.toLocaleDateString("pl-PL", { timeZone: "Europe/Warsaw", year: "numeric" })
   return (
     <div className="of os">
       <AktywnaSekcja />
@@ -198,6 +201,23 @@ export default async function OAplikacji() {
           <Telefon3D ekrany={APLIKACJA} />
         </section>
 
+        <section id="pytania" className="os-sekcja os-pytania" data-sekcja aria-labelledby="h-pytania">
+          <div className="os-pytania-uklad">
+            <div className="os-sekcja-gora">
+              <h2 id="h-pytania">Pytania</h2>
+              <p className="os-lead">To, o co organizatorzy pytają najczęściej, zanim zaczną.</p>
+            </div>
+            <div className="os-faq">
+              {PYTANIA.map(([p, o]) => (
+                <details key={p}>
+                  <summary>{p}</summary>
+                  <p>{o}</p>
+                </details>
+              ))}
+            </div>
+          </div>
+        </section>
+
         <section id="cena" className="os-sekcja os-cena" data-sekcja aria-labelledby="h-cena">
           <div className="os-cena-tekst">
             <h2 id="h-cena">
@@ -215,29 +235,19 @@ export default async function OAplikacji() {
           </div>
           <Zapytanie />
         </section>
-
-        <section id="pytania" className="os-sekcja os-pytania" data-sekcja aria-labelledby="h-pytania">
-          <div className="os-pytania-uklad">
-            <div className="os-sekcja-gora">
-              <h2 id="h-pytania">Pytania</h2>
-              <p className="os-lead">To, o co organizatorzy pytają najczęściej, zanim zaczną.</p>
-            </div>
-            <div className="os-faq">
-              {PYTANIA.map(([p, o]) => (
-                <details key={p}>
-                  <summary>{p}</summary>
-                  <p>{o}</p>
-                </details>
-              ))}
-            </div>
-          </div>
-          <footer className="os-stopka">
-            <span>© ESCO VolleyManager</span>
-            <Link className="os-lnk" href="/logowanie">Zaloguj się</Link>
-            <a className="os-lnk" href="#start">Na górę</a>
-          </footer>
-        </section>
       </main>
+
+      <footer className="os-stopka">
+        <span>© {rok} ESCO · VolleyManager</span>
+        <nav aria-label="Stopka">
+          <Link href="/logowanie">Zaloguj się</Link>
+          <a href={ADRES_APK}>Android APK</a>
+          <Link href="/polityka-prywatnosci">Polityka prywatności</Link>
+          <Link href="/rodo">RODO</Link>
+          <Link href="/regulamin">Regulamin</Link>
+          <a href="#start">Na górę</a>
+        </nav>
+      </footer>
     </div>
   )
 }

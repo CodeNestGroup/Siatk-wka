@@ -388,7 +388,7 @@ html:has(.os) { background: #F2F4FB; scroll-behavior: smooth; }
 
 /* ---------- Pytania ---------- */
 .os-sekcja.os-pytania {
-  min-height: 0; align-items: center; padding-block: clamp(48px, 7svh, 88px) 100px;
+  min-height: 0; align-items: center; padding-block: clamp(48px, 7svh, 88px);
   background: var(--bg);
 }
 .os-pytania-uklad {
@@ -425,9 +425,6 @@ html:has(.os) { background: #F2F4FB; scroll-behavior: smooth; }
 @media (max-width: 960px) {
   .os-pytania-uklad { grid-template-columns: minmax(0, 1fr); gap: 24px; }
 }
-
-.os-stopka { position: absolute; left: var(--pas); right: var(--pas); bottom: 20px; display: flex; align-items: center; gap: 20px; font-size: 14px; color: var(--t3); }
-.os-stopka span { margin-right: auto; }
 
 /* Kreator — wysokość poza kadrem: dwa marginesy, trzy odstępy, nagłówek,
    lead (24), podpis (26) i przyciski (44). Kotwica uwzględnia już pasek strony. */
@@ -613,7 +610,6 @@ html[data-os-ruch] .os-sekcja[data-czeka] .os-slowo:not(.os-slowo-start) { opaci
   .os-panel { grid-template-columns: 1fr; }
   .os-cena { display: flex; flex-direction: column; align-items: stretch; }
   .os-hero { min-height: 100svh; }
-  .os-stopka { position: static; margin-top: 24px; }
 }
 
 /* Oferta na /o-aplikacji. Szerokość tła i kolumn kontrolujemy osobno. */
@@ -660,6 +656,20 @@ html[data-os-ruch] .os-sekcja[data-czeka] .os-slowo:not(.os-slowo-start) { opaci
 .os-zap [role="status"]:empty { display: none; }
 .os-zap p a { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
 .os .os-zap :focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
+
+/* Stopka pozostaje w przepływie strony także po zawinięciu linków. */
+.os-stopka {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 32px;
+  padding: 18px var(--pas); border-top: 1px solid #ffffff38;
+  background: var(--tusz); color: #a1abca; font-size: 14px;
+}
+.os-stopka nav { display: flex; flex-wrap: wrap; column-gap: 24px; }
+.os-stopka a {
+  display: inline-flex; align-items: center; min-height: 44px;
+  color: #fff; font-weight: 600; text-decoration: none;
+}
+.os-stopka a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.os-stopka a:focus-visible { outline: 3px solid var(--zolty); outline-offset: 2px; }
 
 @media (prefers-reduced-motion: reduce) {
   html:has(.os) { scroll-behavior: auto; }

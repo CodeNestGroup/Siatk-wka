@@ -27,6 +27,29 @@ export function AktywnaSekcja() {
     )
     tlo.observe(hero)
 
+    const stopka = document.querySelector(".os-stopka")
+    const pytania = document.getElementById("pytania")
+    let naDole = false
+    let idNaLinii: string | undefined
+    function oznaczLink() {
+      // Na wysokim ekranie przy końcu strony linia może nadal przecinać FAQ.
+      // Obie kotwice mogą też prowadzić do tej samej pozycji przewijania.
+      const przyFaq = location.hash === "#pytania" && pytania &&
+        pytania.getBoundingClientRect().top >= (naglowek?.offsetHeight ?? 0) - 1
+      const id = naDole ? (przyFaq ? "pytania" : "cena") : idNaLinii
+      const cel = id === "kreator" ? "organizator" : id
+      for (const link of linki) {
+        if (link.hash === `#${cel}`) link.setAttribute("aria-current", "true")
+        else link.removeAttribute("aria-current")
+      }
+    }
+    const koniec = new IntersectionObserver(([wpis]) => {
+      naDole = wpis.intersectionRatio === 1
+      oznaczLink()
+    }, { threshold: 1, rootMargin: "0px 0px 1px" })
+    if (stopka) koniec.observe(stopka)
+    window.addEventListener("hashchange", oznaczLink)
+
     let aktywna: IntersectionObserver
     function obserwujLinie() {
       aktywna?.disconnect()
@@ -40,12 +63,8 @@ export function AktywnaSekcja() {
           else naLinii.delete(wpis.target)
         }
         // Na wspólnej granicy obu sekcji wybieramy tę, która się zaczyna.
-        const id = sekcje.filter(s => naLinii.has(s)).pop()?.id
-        const cel = id === "kreator" ? "organizator" : id
-        for (const link of linki) {
-          if (link.hash === `#${cel}`) link.setAttribute("aria-current", "true")
-          else link.removeAttribute("aria-current")
-        }
+        idNaLinii = sekcje.filter(s => naLinii.has(s)).pop()?.id
+        oznaczLink()
       }, { rootMargin: `-${linia}px 0px ${linia - wysokosc}px 0px` })
       for (const sekcja of sekcje) aktywna.observe(sekcja)
     }
@@ -71,6 +90,8 @@ export function AktywnaSekcja() {
 
     return () => {
       window.removeEventListener("resize", obserwujLinie)
+      window.removeEventListener("hashchange", oznaczLink)
+      koniec.disconnect()
       aktywna.disconnect()
       tlo.disconnect()
       wejscia.disconnect()
