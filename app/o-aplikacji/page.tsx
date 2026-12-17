@@ -7,11 +7,8 @@
  *   jako inicjały); strona odświeża się co minutę (revalidate), bez meczu pokazuje przykład.
  *   Wszystkie ekrany to prawdziwa appka: zrzuty z działającej wersji
  *   (public/img/oferta/*.webp) i prawdziwy komponent biletu z pulpitu (PokazZapisu), na zmyślonych danych.
- * - Sekcje [data-sekcja] na cały ekran — RuchStrony przewija je jedna po drugiej i nie mogą być wyższe
- *   od ekranu (patrz ruch-strony.tsx). Wyjątek: Kreator meczu (KreatorPokaz) ma ekran na każdy krok,
- *   każdy ze swoim punktem przyciągania [data-krok].
+ * - AktywnaSekcja obserwuje sekcje [data-sekcja] i steruje wyglądem nagłówka.
  * - Otwarcie (#start) pokazuje stałe hasło i statyczny fragment przykładowego biletu.
- *   Kolory nagłówka zależą od aktywnej sekcji na szynie (strona.css).
  * - Style: ./strona.css (klasy os-*; .of-* to klocki pokazu zapisu i ramka telefonu).
  */
 import type { Metadata } from "next"
@@ -19,7 +16,7 @@ import Link from "next/link"
 import { ArrowDown, ArrowUpRight, MapPin, Users, Wallet } from "lucide-react"
 import type { CSSProperties } from "react"
 import { EscoLogo } from "@/components/vm/esco-logo"
-import { RuchStrony } from "@/components/vm/oferta/ruch-strony"
+import { AktywnaSekcja } from "@/components/vm/oferta/aktywna-sekcja"
 import { pobierzNajblizszyMeczPubliczny } from "@/lib/oferta-mecz"
 import { PokazZapisu } from "@/components/vm/oferta/pokaz-zapisu"
 import { APLIKACJA, KROKI_PANEL, PYTANIA } from "@/components/vm/oferta/ekrany-oferty"
@@ -35,16 +32,6 @@ export const metadata: Metadata = {
   description:
     "Aplikacja dla organizatorów amatorskiej siatkówki: zawodnicy sami zapisują się na mecze, rezerwa wchodzi na zwolnione miejsca, a składki i ogłoszenia są w jednym miejscu.",
 }
-
-const SEKCJE = [
-  ["start", "Start"],
-  ["zawodnik", "Zawodnik"],
-  ["organizator", "Organizator"],
-  ["kreator", "Kreator meczu"],
-  ["aplikacja", "Aplikacja"],
-  ["cena", "Cena"],
-  ["pytania", "Pytania"],
-]
 
 const d = (n: number) => ({ "--d": n }) as CSSProperties
 
@@ -75,7 +62,7 @@ export default async function OAplikacji() {
   const piatek = najblizszyPiatek(new Date())
   return (
     <div className="of os">
-      <RuchStrony />
+      <AktywnaSekcja />
       <a className="os-skip" href="#zawodnik">Przejdź do treści</a>
 
       <header className="os-head">
@@ -96,14 +83,6 @@ export default async function OAplikacji() {
           </a>
         </div>
       </header>
-
-      <nav className="os-szyna" aria-label="Sekcje strony" data-szyna>
-        {SEKCJE.map(([id, nazwa]) => (
-          <a key={id} href={`#${id}`}>
-            <span>{nazwa}</span>
-          </a>
-        ))}
-      </nav>
 
       <main>
         <section id="start" className="os-sekcja os-hero" data-sekcja aria-labelledby="h-start">

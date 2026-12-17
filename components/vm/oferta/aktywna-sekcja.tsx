@@ -1,0 +1,85 @@
+"use client"
+
+/**
+ * Co to jest: obserwacja sekcji strony /o-aplikacji przy natywnym przewijaniu.
+ * Eksportuje: AktywnaSekcja. Używany przez: app/o-aplikacji/page.tsx.
+ * Robi: oznacza aktywny link, przełącza tło nagłówka i uruchamia wejścia sekcji.
+ * Uwagi: na czas pokazu wymusza jasny motyw, bo bilet korzysta ze stylów aplikacji.
+ */
+import { useEffect } from "react"
+
+export function AktywnaSekcja() {
+  useEffect(() => {
+    const naglowek = document.querySelector<HTMLElement>(".os-head")
+    const hero = document.querySelector(".os-hero")
+    if (!naglowek || !hero) return
+
+    const html = document.documentElement
+    const motyw = html.dataset.motyw
+    html.dataset.motyw = "light"
+    const sekcje = [...document.querySelectorAll<HTMLElement>(".os [data-sekcja]")]
+    const linki = naglowek.querySelectorAll<HTMLAnchorElement>("nav a")
+
+    // Przy kotwicy #zawodnik hero dokładnie dotyka nagłówka. Sam styk ma już dać szkło.
+    const tlo = new IntersectionObserver(
+      ([wpis]) => naglowek.toggleAttribute("data-po-hero", wpis.intersectionRatio === 0),
+      { rootMargin: `-${naglowek.offsetHeight}px 0px 0px`, threshold: Number.EPSILON },
+    )
+    tlo.observe(hero)
+
+    let aktywna: IntersectionObserver
+    function obserwujLinie() {
+      aktywna?.disconnect()
+      // Marginesy w pikselach utrzymują linię na 38% wysokości także w szerokim oknie.
+      const wysokosc = document.documentElement.clientHeight
+      const linia = Math.round(wysokosc * 0.38)
+      const naLinii = new Set<Element>()
+      aktywna = new IntersectionObserver((wpisy) => {
+        for (const wpis of wpisy) {
+          if (wpis.isIntersecting) naLinii.add(wpis.target)
+          else naLinii.delete(wpis.target)
+        }
+        // Na wspólnej granicy obu sekcji wybieramy tę, która się zaczyna.
+        const id = sekcje.filter(s => naLinii.has(s)).pop()?.id
+        const cel = id === "kreator" ? "organizator" : id
+        for (const link of linki) {
+          if (link.hash === `#${cel}`) link.setAttribute("aria-current", "true")
+          else link.removeAttribute("aria-current")
+        }
+      }, { rootMargin: `-${linia}px 0px ${linia - wysokosc}px 0px` })
+      for (const sekcja of sekcje) aktywna.observe(sekcja)
+    }
+    obserwujLinie()
+    window.addEventListener("resize", obserwujLinie)
+
+    const wejscia = new IntersectionObserver((wpisy) => {
+      for (const wpis of wpisy) {
+        if (!wpis.isIntersecting) continue
+        wpis.target.removeAttribute("data-czeka")
+        wpis.target.setAttribute("data-widac", "")
+        wejscia.unobserve(wpis.target)
+      }
+    }, { rootMargin: "0px 0px -30% 0px" })
+    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      html.dataset.osRuch = "1"
+      for (const sekcja of sekcje) {
+        if (sekcja.hasAttribute("data-widac")) continue
+        sekcja.setAttribute("data-czeka", "")
+        wejscia.observe(sekcja)
+      }
+    }
+
+    return () => {
+      window.removeEventListener("resize", obserwujLinie)
+      aktywna.disconnect()
+      tlo.disconnect()
+      wejscia.disconnect()
+      for (const sekcja of sekcje) sekcja.removeAttribute("data-czeka")
+      delete html.dataset.osRuch
+      if (motyw === undefined) delete html.dataset.motyw
+      else html.dataset.motyw = motyw
+    }
+  }, [])
+
+  return null
+}
