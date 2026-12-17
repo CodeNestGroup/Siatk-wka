@@ -30,7 +30,7 @@ export function PokazPrzewijany({
       <div className="os-panel">
         <div>
           <div className="os-sekcja-gora">
-            <h2 id={`h-${id}`}><Slowa tekst={tytul} /></h2>
+            <Slowa id={`h-${id}`} tekst={tytul} />
             <p className="os-lead">{lead}</p>
           </div>
           <ul className="os-panel-funkcje">
@@ -53,8 +53,8 @@ export function PokazPrzewijany({
               src={`/img/oferta/${e.plik}.webp?v=2`}
               alt={aktywny === e ? `${podpis}: ${e.tytul}` : ""}
               aria-hidden={aktywny !== e}
-              width={1600}
-              height={1000}
+              width={3200}
+              height={2000}
               loading="lazy"
               decoding="async"
               className="os-panel-zrzut"

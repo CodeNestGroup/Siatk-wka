@@ -41,7 +41,7 @@ function Powiadomienie({ tytul, tresc }: { tytul: string; tresc: string }) {
   return (
     <li className="of-push">
       {/* eslint-disable-next-line @next/next/no-img-element -- ikona appki z manifestu */}
-      <img src="/icons/icon-192.png" alt="" width={38} height={38} />
+      <img src="/icons/icon-192.png" alt="" width={38} height={38} loading="lazy" decoding="async" />
       <div>
         <p className="of-push-gora"><b>VolleyManager</b></p>
         <p className="of-push-tyt">{tytul}</p>
@@ -79,10 +79,12 @@ export function PokazZapisu({ przyklad }: { przyklad: Przyklad }) {
       </div>
       {/* Koszulki są ilustracją. Wyłączamy dialogi miejsc i dodatkowe przystanki tabulatora. */}
       <div className="os-demo-boisko vm" inert>
-        <SkladBoisko mecz={mecz} trwa onZapis={() => {}} />
+        <SkladBoisko mecz={mecz} podglad />
       </div>
       <Telefon>
         <div className="of-blok">
+          <img className="of-tapeta" src="/img/oferta/hala-rozmyta.webp" alt=""
+            width={960} height={540} loading="lazy" decoding="async" />
           <p className="of-blok-godz">16:30</p>
           <p className="of-blok-data">{przyklad.opis}</p>
           <ul className="of-blok-lista" aria-label="Przykładowe powiadomienia">

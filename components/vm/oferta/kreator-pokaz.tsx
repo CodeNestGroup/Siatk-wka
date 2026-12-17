@@ -12,23 +12,23 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 
 const SCENY = [
   {
-    plik: "szablon", tytul: "Szablon", x: 78.5, y: 87,
+    plik: "szablon", margines: 7.3, tytul: "Szablon", x: 78.5, y: 87,
     opis: <><strong>Szablon</strong> uzupełnia godziny, halę i składkę.</>,
   },
   {
-    plik: "termin", tytul: "Termin", x: 78.5, y: 74.9,
+    plik: "termin", margines: 19.4, tytul: "Termin", x: 78.5, y: 74.9,
     opis: <>Ustawiasz <strong>cztery piątki</strong> o 19.00.</>,
   },
   {
-    plik: "sklad", tytul: "Składka i skład", x: 78.5, y: 87.9,
+    plik: "sklad", margines: 6.55, tytul: "Składka i skład", x: 78.5, y: 87.9,
     opis: <><strong>Stały skład</strong> trafia na listę każdego meczu.</>,
   },
   {
-    plik: "miejsce", tytul: "Miejsce", x: 78.5, y: 76.9,
+    plik: "miejsce", margines: 17.4, tytul: "Miejsce", x: 78.5, y: 76.9,
     opis: <>Wybierasz <strong>halę z listy</strong>.</>,
   },
   {
-    plik: "podsumowanie", tytul: "Podsumowanie", x: 74.9, y: 92.2,
+    plik: "podsumowanie", margines: 2.15, tytul: "Podsumowanie", x: 74.9, y: 92.2,
     opis: <>Sprawdzasz szczegóły i <strong>zatwierdzasz całą serię</strong>.</>,
   },
 ];
@@ -71,6 +71,8 @@ function Kalendarz({ zakoncz }: { zakoncz: () => void }) {
 
 export function KreatorPokaz() {
   const kadr = useRef<HTMLDivElement>(null);
+  const pauzaRef = useRef<HTMLButtonElement>(null);
+  const powtorkaRef = useRef<HTMLButtonElement>(null);
   const [widac, ustawWidac] = useState(false);
   const [spokoj, ustawSpokoj] = useState(false);
   const [pauza, ustawPauze] = useState(false);
@@ -78,6 +80,11 @@ export function KreatorPokaz() {
   const [{ scena, poprzednia, wersja }, ustawWidok] = useState({ scena: 0, poprzednia: -1, wersja: 0 });
 
   useEffect(() => {
+    // Bez obserwatora wszystkie kroki, w tym kalendarz, są dostępne ręcznie.
+    if (typeof IntersectionObserver !== "function") {
+      ustawSpokoj(true);
+      return;
+    }
     const ruch = window.matchMedia("(prefers-reduced-motion: reduce)");
     const odczytaj = () => ustawSpokoj(ruch.matches);
     odczytaj();
@@ -92,9 +99,17 @@ export function KreatorPokaz() {
     };
   }, []);
 
+  useEffect(() => {
+    if (spokoj && scena === FINAL) ustawKoniec(true);
+  }, [spokoj, scena]);
+
   // Nowy klucz restartuje animacje także po wybraniu bieżącego kroku.
   // Pauza zatrzymuje animacje CSS razem z paskiem, którego koniec wyznacza zmianę sceny.
   function skocz(n: number) {
+    // Nie gubimy fokusu, gdy pokaz dobiega końca podczas obsługi klawiaturą.
+    if (n === FINAL && document.activeElement === pauzaRef.current) {
+      powtorkaRef.current?.focus({ preventScroll: true });
+    }
     ustawWidok({ scena: n, poprzednia: scena, wersja: wersja + 1 });
     ustawPauze(false);
     ustawKoniec(spokoj && n === FINAL);
@@ -105,18 +120,22 @@ export function KreatorPokaz() {
   const dodano = scena === FINAL && (koniec || spokoj);
 
   return (
-    <div className="os-film-pokaz" data-gra={gra ? "" : undefined}>
+    <div className="os-film-pokaz" data-spokoj={spokoj || koniec ? "" : undefined} data-gra={gra ? "" : undefined}>
       <div className="os-film-kadr" ref={kadr}>
         <div className="os-film-warstwa" key={wersja}>
           {SCENY.map((k, n) => (
             // Wszystkie zrzuty ładują się przy zbliżeniu do kadru, przed kolejnymi scenami.
-            <img
+            <div
               key={k.plik}
-              src={`/img/oferta/kreator-${k.plik}.webp?v=2`}
-              alt={n === scena ? `Kreator meczu — ${k.tytul}` : ""}
-              width={3200} height={2000} loading="lazy" decoding="async"
               className={n === scena ? "aktualny" : n === poprzednia ? "poprzedni" : undefined}
-            />
+              style={{ "--margines": `${k.margines}%` } as CSSProperties}
+            >
+              <img
+                src={`/img/oferta/kreator-${k.plik}.webp?v=2`}
+                alt={n === scena ? `Kreator meczu — ${k.tytul}` : ""}
+                width={3200} height={2000} loading="lazy" decoding="async"
+              />
+            </div>
           ))}
           {s && !spokoj && (
             <span className="os-film-kursor" aria-hidden="true"
@@ -133,8 +152,9 @@ export function KreatorPokaz() {
         {s ? s.opis : dodano ? <strong>Dodano 4 mecze.</strong> : <>Mecze pojawiają się <strong>w kalendarzu</strong>.</>}
       </p>
       <div className="os-film-dol">
-        {!spokoj && (
-          <button type="button" aria-label={pauza ? "Wznów" : "Pauza"} disabled={koniec}
+        {!spokoj && scena === FINAL && <span aria-hidden="true" />}
+        {!spokoj && scena !== FINAL && (
+          <button ref={pauzaRef} type="button" aria-label={pauza ? "Wznów" : "Pauza"}
             onClick={() => ustawPauze(p => !p)}>
             {pauza ? <Play aria-hidden="true" /> : <Pause aria-hidden="true" />}
           </button>
@@ -145,14 +165,14 @@ export function KreatorPokaz() {
               <button type="button" aria-current={n === scena ? "step" : undefined}
                 onClick={() => skocz(n)}>
                 {tytul}
-                {n === scena && !spokoj && (
+                {n === scena && n !== FINAL && !spokoj && (
                   <i key={wersja} onAnimationEnd={() => skocz(n + 1)} />
                 )}
               </button>
             </li>
           ))}
         </ol>
-        <button type="button" aria-label="Powtórz od szablonu" onClick={() => skocz(0)}>
+        <button ref={powtorkaRef} type="button" aria-label="Powtórz od szablonu" onClick={() => skocz(0)}>
           <RotateCcw aria-hidden="true" />
         </button>
       </div>

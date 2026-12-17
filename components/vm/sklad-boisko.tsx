@@ -5,6 +5,7 @@
  *
  * Eksportuje: SkladBoisko (bilet w app/pulpit/pulpit-ekran.tsx) i ListaSkladu
  * (również w components/vm/szczegoly-meczu.tsx, tam z płatnościami i MVP).
+ * Wariant podglad na /o-aplikacji rysuje miejsca bez przycisków i dialogów.
  * Numery oznaczają kolejność zapisów z lib/mecze.ts. Podział na drużyny nie jest znany.
  * Boisko i rząd rezerwowych przy każdej pojemności: miejsca rozkładamy po równo na obie połowy
  * i ich dwa rzędy (rzedyBoiska), więc przy 12 wychodzi dawne 3+3 | 3+3, a przy 3 miejscach są 3 koszulki.
@@ -53,14 +54,18 @@ function Podpis({ tekst }: { tekst: string }) {
   )
 }
 
-type Props = { mecz: MeczPulpitu; trwa: boolean; onZapis: () => void }
+type Props = { mecz: MeczPulpitu } & (
+  | { podglad: true; trwa?: never; onZapis?: never }
+  | { podglad?: false; trwa: boolean; onZapis: () => void }
+)
 
-export function SkladBoisko({ mecz, trwa, onZapis }: Props) {
+export function SkladBoisko(props: Props) {
+  const { mecz } = props
   const podpisy = useMemo(() => podpisyMeczu([...mecz.sklad, ...mecz.rezerwa]), [mecz.sklad, mecz.rezerwa])
   return (
     <figure className="bo-sklad" aria-label="Skład najbliższego meczu">
       {mecz.pojemnosc > 0 && !mecz.odwolany ? (
-        <Boisko key={mecz.id} mecz={mecz} podpisy={podpisy} trwa={trwa} onZapis={onZapis} />
+        <Boisko key={mecz.id} {...props} podpisy={podpisy} />
       ) : (
         <>
           <h3 className="h3">Lista zawodników</h3>
@@ -79,16 +84,16 @@ function miejsceNaBilecie(sklad: ZawodnikWSkladzie[], rezerwa: ZawodnikWSkladzie
 
 type Podpisy = ReadonlyMap<string, string>
 
-function Boisko({ mecz, podpisy, trwa, onZapis }: Props & { podpisy: Podpisy }) {
+function Boisko({ mecz, podpisy, trwa, onZapis, podglad }: Props & { podpisy: Podpisy }) {
   const wzor = useId()
   const [wybrane, setWybrane] = useState<number | null>(null)
-  const moznaZapisac = !trwa && !mecz.moj && !mecz.rozliczony && mecz.sklad.length < mecz.pojemnosc
+  const moznaZapisac = !podglad && !trwa && !mecz.moj && !mecz.rozliczony && mecz.sklad.length < mecz.pojemnosc
 
   return (
     <>
       <Parkiet
         sklad={mecz.sklad} rezerwa={mecz.rezerwa} pojemnosc={mecz.pojemnosc} podpisy={podpisy}
-        wzor={wzor} moznaZapisac={moznaZapisac} onPokaz={setWybrane}
+        wzor={wzor} moznaZapisac={moznaZapisac} onPokaz={podglad ? undefined : setWybrane}
       />
       {wybrane !== null && (
         <OknoMiejsca
@@ -122,8 +127,8 @@ function useRuchSkladu(sklad: ZawodnikWSkladzie[], rezerwa: ZawodnikWSkladzie[])
     const poprzednia = lawka.current
     const stare = poprzedni.current
     const gracze = [...sklad, ...rezerwa]
-    const miejsca = new Map<string, HTMLButtonElement>()
-    el.querySelectorAll<HTMLButtonElement>(".bo-miejsce[data-id]").forEach((przycisk) => {
+    const miejsca = new Map<string, HTMLElement>()
+    el.querySelectorAll<HTMLElement>(".bo-miejsce[data-id]").forEach((przycisk) => {
       miejsca.set(przycisk.dataset.id!, przycisk)
     })
     const pozycja = (miejsce: Element, tlo: DOMRect) => {
@@ -207,7 +212,7 @@ type ParkietProps = Pick<MeczPulpitu, "sklad" | "rezerwa" | "pojemnosc"> & {
   podpisy: Podpisy
   wzor: string
   moznaZapisac: boolean
-  onPokaz: (i: number) => void
+  onPokaz?: (i: number) => void
 }
 
 const Parkiet = memo(function Parkiet({ sklad, rezerwa, pojemnosc, podpisy, wzor, moznaZapisac, onPokaz }: ParkietProps) {
@@ -217,16 +222,10 @@ const Parkiet = memo(function Parkiet({ sklad, rezerwa, pojemnosc, podpisy, wzor
     const { zawodnik: z, numer } = miejsceNaBilecie(sklad, rezerwa, pojemnosc, i)
     const naLawce = typeof numer === "string"
     const opis = z ? (z.ja ? "Ty, " : "") + z.nazwa : moznaZapisac ? "Wolne. Otwórz zapis na mecz" : "Wolne"
-    return (
-      <button
-        key={naLawce ? z.id : numer} type="button"
-        data-id={z?.id}
-        className={`bo-miejsce ${!z ? "bo-wolne" : z.ja ? "bo-ja" : ""}`}
-        disabled={!z && !moznaZapisac}
-        aria-haspopup={z || moznaZapisac ? "dialog" : undefined}
-        aria-label={`${naLawce ? "Rezerwa" : "Miejsce"} ${numer}. ${opis}`}
-        onClick={() => onPokaz(i)}
-      >
+    const klucz = naLawce ? z.id : numer
+    const klasa = `bo-miejsce ${!z ? "bo-wolne" : z.ja ? "bo-ja" : ""}`
+    const zawartosc = (
+      <>
         <Koszulka wzor={wzor} numer={numer} wolna={!z} />
         {z?.ja && <span className="bo-ty">Ty</span>}
         <span className="bo-podpis">
@@ -236,6 +235,18 @@ const Parkiet = memo(function Parkiet({ sklad, rezerwa, pojemnosc, podpisy, wzor
             <>{moznaZapisac && <Plus size={13} />}Wolne</>
           )}
         </span>
+      </>
+    )
+    if (!onPokaz) return <span key={klucz} data-id={z?.id} className={klasa}>{zawartosc}</span>
+    return (
+      <button
+        key={klucz} type="button" data-id={z?.id} className={klasa}
+        disabled={!z && !moznaZapisac}
+        aria-haspopup={z || moznaZapisac ? "dialog" : undefined}
+        aria-label={`${naLawce ? "Rezerwa" : "Miejsce"} ${numer}. ${opis}`}
+        onClick={() => onPokaz(i)}
+      >
+        {zawartosc}
       </button>
     )
   }
