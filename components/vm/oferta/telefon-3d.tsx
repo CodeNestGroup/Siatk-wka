@@ -161,7 +161,7 @@ export function Telefon3D({ ekrany }: { ekrany: Ekran[] }) {
       <div className="os-model" role="img" aria-label={`Aplikacja zawodnika: ${ekrany[akt].tytul}`}>
         <canvas ref={ref} aria-hidden="true" style={{ opacity: gotowy ? 1 : 0 }} />
         {!gotowy && <Telefon>
-          <img src={`/img/oferta/${ekrany[akt].plik}.webp`} alt="" width={720} height={1464}
+          <img src={`/img/oferta/${ekrany[akt].plik}.webp`} alt="" width={1080} height={2196}
             loading="lazy" decoding="async" className="os-model-zrzut" />
         </Telefon>}
       </div>

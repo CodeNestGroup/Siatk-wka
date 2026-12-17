@@ -53,8 +53,8 @@ export function PokazPrzewijany({
               src={`/img/oferta/${e.plik}.webp?v=2`}
               alt={aktywny === e ? `${podpis}: ${e.tytul}` : ""}
               aria-hidden={aktywny !== e}
-              width={e.plik === "panel-mecze" ? 3200 : 1600}
-              height={e.plik === "panel-mecze" ? 2000 : 1000}
+              width={3200}
+              height={2000}
               loading="lazy"
               decoding="async"
               className="os-panel-zrzut"
