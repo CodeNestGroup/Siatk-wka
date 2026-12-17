@@ -2,8 +2,8 @@
  * Co to jest: pokaz ekranów aplikacji zawodnika na telefonie 3D.
  * Eksportuje: Telefon3D.
  * Używany przez: app/o-aplikacji/page.tsx.
- * Robi: zmienia ekran co 4,5 s. Telefon stoi w miejscu i porusza się tylko za kursorem.
- * Uwagi: do pierwszej klatki WebGL i w razie awarii pokazujemy telefon CSS.
+ * Robi: pokazuje wybraną funkcję, wygładza nachylenie i przenika między ekranami na żądanie.
+ * Uwagi: przy ograniczonym ruchu, przed pierwszą klatką i bez WebGL działa statyczny telefon CSS.
  */
 "use client"
 
@@ -12,7 +12,8 @@ import { Telefon } from "@/components/vm/oferta/telefon"
 import type { utworzScene } from "@/components/vm/oferta/telefon-3d-scena"
 
 type Ekran = { plik: string; tytul: string; opis: string }
-const OKRES = 4500
+const PRZENIKANIE = 200
+const PROG = .0002
 
 export function Telefon3D({ ekrany }: { ekrany: Ekran[] }) {
   const ref = useRef<HTMLCanvasElement>(null)
@@ -25,54 +26,60 @@ export function Telefon3D({ ekrany }: { ekrany: Ekran[] }) {
     const spokoj = matchMedia("(prefers-reduced-motion: reduce)")
     let scena: ReturnType<typeof utworzScene> | undefined
     let widac = false, koniec = false, rozpoczeto = false
+    let klatka = 0, ostatnia = 0, licznik = 0
     let pierwszaKlatka = true
-    let klatka = 0, ostatnia = 0, odZmiany = 0
-    let indeks = 0, cel = 0
+    let od = 0, doEkranu = 0, cel = 0, start = 0
     let x = 0, y = 0, doX = 0, doY = 0
 
-    function zmien(i: number) {
-      indeks = i
-      ustaw(i)
+    function wznow() {
+      if (!scena || klatka || !widac || document.hidden || spokoj.matches || koniec) return
+      klatka = requestAnimationFrame(rysuj)
     }
 
     function rysuj(teraz: number) {
       klatka = 0
+      if (!scena) return
       const dt = ostatnia ? Math.min(80, teraz - ostatnia) : 0
-      ostatnia = teraz
-      if (!spokoj.matches) {
-        odZmiany += dt
-        if (odZmiany >= OKRES) wybierz.current((indeks + 1) % ekrany.length)
-        const k = 1 - Math.exp(-dt / 145)
-        x += (doX - x) * k
-        y += (doY - y) * k
-        klatka = requestAnimationFrame(rysuj)
+      const k = 1 - Math.exp(-dt / 145)
+      x += (doX - x) * k
+      y += (doY - y) * k
+      if (Math.abs(doX - x) < PROG) x = doX
+      if (Math.abs(doY - y) < PROG) y = doY
+
+      // Przy szybkich kliknięciach kończymy bieżące przejście i bierzemy ostatni wybór.
+      if (od !== doEkranu && teraz - start >= PRZENIKANIE) od = doEkranu
+      if (od === doEkranu && od !== cel) {
+        doEkranu = cel
+        start = teraz
       }
-      if (scena) {
-        scena.rysuj(indeks, x, y)
-        if (pierwszaKlatka) {
-          pierwszaKlatka = false
-          pokaz(true)
-        }
+      scena.rysuj(od, doEkranu, od === doEkranu ? 0 : (teraz - start) / PRZENIKANIE, x, y)
+      if (process.env.NODE_ENV !== "production") canvas.dataset.klatki = String(++licznik)
+      if (pierwszaKlatka) {
+        pierwszaKlatka = false
+        pokaz(true)
       }
+      const ruch = x !== doX || y !== doY || od !== doEkranu
+      ostatnia = ruch ? teraz : 0
+      if (ruch) wznow()
     }
 
-    function wznow() {
-      if (widac && !document.hidden && !koniec && !klatka) {
-        ostatnia = 0
-        klatka = requestAnimationFrame(rysuj)
-      }
-    }
     wybierz.current = i => {
+      if (cel === i) return
       cel = i
-      odZmiany = 0
-      // Mateusz: telefon ma stać i pokazywać ekran — bez obrotu przy zmianie, ekran podmieniamy od razu.
-      zmien(i)
-      wznow()
+      ustaw(i)
+      if (!scena || spokoj.matches) od = doEkranu = cel
+      else wznow()
+    }
+    function zatrzymaj() {
+      cancelAnimationFrame(klatka)
+      klatka = ostatnia = 0
+      od = doEkranu = cel
+      x = y = doX = doY = 0
     }
     function awaria() {
+      zatrzymaj()
       scena?.zwolnij()
       scena = undefined
-      zmien(cel)
       pokaz(false)
     }
     async function przygotuj() {
@@ -102,22 +109,26 @@ export function Telefon3D({ ekrany }: { ekrany: Ekran[] }) {
       wznow()
     }
     function aktywnosc() {
-      cancelAnimationFrame(klatka)
-      klatka = 0
-      if (!widac || document.hidden) return
-      if (!rozpoczeto) void przygotuj()
+      zatrzymaj()
       if (spokoj.matches) {
-        x = y = 0
-        zmien(cel)
+        pierwszaKlatka = true
+        pokaz(false)
       }
+      if (!widac || document.hidden || spokoj.matches) return
+      if (!rozpoczeto) void przygotuj()
       wznow()
     }
     function nachyl(e: MouseEvent) {
+      if (!scena || spokoj.matches) return
       const r = canvas.getBoundingClientRect()
-      doX = ((e.clientX - r.left) / r.width - .5) * .44
-      doY = ((e.clientY - r.top) / r.height - .5) * .24
+      doX = ((e.clientX - r.left) / r.width - .5) * .36
+      doY = ((e.clientY - r.top) / r.height - .5) * .20
+      if (x !== doX || y !== doY) wznow()
     }
-    function wyprostuj() { doX = doY = 0 }
+    function wyprostuj() {
+      doX = doY = 0
+      if (x || y) wznow()
+    }
     const io = new IntersectionObserver(([w]) => {
       widac = w.isIntersecting
       aktywnosc()
@@ -149,24 +160,20 @@ export function Telefon3D({ ekrany }: { ekrany: Ekran[] }) {
       <div className="os-model" role="img" aria-label={`Aplikacja zawodnika: ${ekrany[akt].tytul}`}>
         <canvas ref={ref} aria-hidden="true" style={{ opacity: gotowy ? 1 : 0 }} />
         {!gotowy && <Telefon>
-          <img src={`/img/oferta/${ekrany[akt].plik}.webp`} alt="" loading="lazy" className="os-zrzut jest" />
+          <img src={`/img/oferta/${ekrany[akt].plik}.webp`} alt="" loading="lazy" className="os-model-zrzut" />
         </Telefon>}
       </div>
       <div className="os-model-info">
-        <div className="os-model-opis">
+        <div className="os-model-nav" role="group" aria-label="Funkcje aplikacji zawodnika">
           {ekrany.map((e, i) => (
-            <p key={e.plik} aria-hidden={i !== akt}>
-              <span>{e.tytul}</span>
-              {e.opis.split("**").map((s, j) => j % 2 ? <strong key={j}>{s}</strong> : s)}
-            </p>
+            <button type="button" key={e.plik} aria-pressed={i === akt} onClick={() => wybierz.current(i)}>
+              {e.tytul}
+            </button>
           ))}
         </div>
-        <div className="os-model-nav">
-          {ekrany.map((e, i) => (
-            <button type="button" key={e.plik} aria-label={`Pokaż ekran: ${e.tytul}`}
-              aria-current={i === akt} onClick={() => wybierz.current(i)} />
-          ))}
-        </div>
+        <p className="os-model-opis" aria-live="polite" aria-atomic="true">
+          {ekrany[akt].opis.split("**").map((s, j) => j % 2 ? <strong key={j}>{s}</strong> : s)}
+        </p>
       </div>
     </>
   )
