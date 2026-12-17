@@ -87,7 +87,8 @@ function BiletEsco({ mecz }: { mecz: MeczPulpitu | null }) {
             )}
           </div>
           <p className="os-esco-wolne">
-            {wolne ? <><b>{wolne}</b> {miejsca}</> : <><b>Komplet</b> · rezerwa: {mecz.rezerwa.length}</>}
+            <b>{wolne || "Komplet"}</b>{" "}
+            <small>{wolne ? miejsca : `Rezerwa: ${mecz.rezerwa.length}`}</small>
           </p>
         </>
       ) : <p>Najbliższy mecz pojawi się tutaj, gdy organizator go doda.</p>}
@@ -131,8 +132,8 @@ export default async function OAplikacji() {
             <path stroke="var(--zolty)" d="M134 260H1066 M134 251V269 M1066 251V269" />
           </svg>
           <div className="os-hero-napis">
-            <h1 id="h-start">Skład na piątek<br /> <strong className="os-hero-sam">zbiera się sam.</strong></h1>
-            <p>Zapisy, rezerwa i składki Twojej grupy siatkarskiej w jednej aplikacji.</p>
+            <h1 id="h-start">Skład na piątek<br /> <strong className="os-hero-sam">zbiera się sam.</strong></h1>
+            <p>Zapisy, rezerwa i składki Twojej grupy siatkarskiej w jednej aplikacji.</p>
             <div className="os-hero-akcje">
               <a className="os-btn os-btn-duzy" href="#cena">
                 Zapytaj o cenę <span className="os-btn-ikona"><ArrowUpRight aria-hidden="true" /></span>
@@ -176,22 +177,22 @@ export default async function OAplikacji() {
         <PokazPrzewijany
           id="organizator"
           tytul="Cała grupa pod kontrolą."
-          lead="W jednym panelu ustalasz skład, wysyłasz ogłoszenia i sprawdzasz wpłaty."
+          lead="W jednym panelu ustalasz skład, wysyłasz ogłoszenia i sprawdzasz wpłaty."
           podpis="Panel organizatora"
         />
 
         <section id="kreator" className="os-sekcja os-film" data-sekcja aria-labelledby="h-kreator">
           <div className="os-film-wstep">
-            <h2 className="os-wejdz" id="h-kreator">Cały miesiąc za jednym razem.</h2>
-            <p>Wybierz szablon i zaplanuj cztery piątkowe mecze w jednym kreatorze.</p>
+            <h2 className="os-wejdz" id="h-kreator">Cały miesiąc za jednym razem.</h2>
+            <p>Wybierz szablon i zaplanuj cztery piątkowe mecze w jednym kreatorze.</p>
           </div>
           <KreatorPokaz />
         </section>
 
         <section id="aplikacja" className="os-sekcja os-apka" data-sekcja aria-labelledby="h-aplikacja">
           <div className="os-sekcja-gora">
-            <Slowa id="h-aplikacja" tekst="W telefonie każdego zawodnika." />
-            <p className="os-lead os-wejdz">Przypomina o meczu, pokazuje skład i to, ile kto ma do zapłaty.</p>
+            <Slowa id="h-aplikacja" tekst="W telefonie każdego zawodnika." />
+            <p className="os-lead os-wejdz">Przypomina o meczu, pokazuje skład i to, ile kto ma do zapłaty.</p>
           </div>
           <Telefon3D ekrany={APLIKACJA} />
         </section>
@@ -200,7 +201,7 @@ export default async function OAplikacji() {
           <div className="os-pytania-uklad">
             <div className="os-sekcja-gora">
               <h2 className="os-wejdz" id="h-pytania">Pytania</h2>
-              <p className="os-lead">To, o co organizatorzy pytają najczęściej, zanim zaczną.</p>
+              <p className="os-lead">To, o co organizatorzy pytają najczęściej, zanim zaczną.</p>
             </div>
             <div className="os-faq">
               {PYTANIA.map(([p, o]) => (
@@ -215,12 +216,12 @@ export default async function OAplikacji() {
 
         <section id="cena" className="os-sekcja os-cena" data-sekcja aria-labelledby="h-cena">
           <div className="os-cena-tekst">
-            <Slowa id="h-cena" tekst="Policzymy to dla Twojej grupy." />
+            <Slowa id="h-cena" tekst="Policzymy to dla Twojej grupy." />
             <p>Przygotujemy <strong>indywidualną wycenę</strong>. Co obejmuje oferta?</p>
             <ul className="os-cena-lista">
-              <li><strong>Konfiguracja grupy</strong> i panelu organizatora</li>
-              <li><strong>Pomoc na start</strong> przy pierwszych zapisach</li>
-              <li><strong>Aplikacja</strong> dla wszystkich zawodników</li>
+              <li><strong>Konfiguracja grupy</strong> i panelu organizatora</li>
+              <li><strong>Pomoc na start</strong> przy pierwszych zapisach</li>
+              <li><strong>Aplikacja</strong> dla wszystkich zawodników</li>
               <li><strong>Wsparcie</strong> przy kolejnych meczach</li>
             </ul>
             {CENA_OD !== null && <p><strong>od {CENA_OD} zł / miesiąc za grupę</strong></p>}

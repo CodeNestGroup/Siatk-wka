@@ -108,6 +108,14 @@ html:has(.os) { background: #F2F4FB; scroll-behavior: smooth; }
   border-bottom: 1px solid rgba(220, 225, 239, .8);
   transition: background-color .18s, border-color .18s;
 }
+@media (min-width: 961px) {
+  .os-head[data-po-hero="true"] {
+    background: rgb(242 244 251 / .95);
+    border-color: var(--ln);
+    backdrop-filter: blur(18px) saturate(1.1);
+    -webkit-backdrop-filter: blur(18px) saturate(1.1);
+  }
+}
 .os-logo { display: inline-flex; align-items: center; gap: 12px; min-height: 44px; color: var(--tusz); text-decoration: none; font: 600 17px/1 var(--font-vm-display), sans-serif; letter-spacing: -.01em; }
 .os-logo-znak { display: block; width: 84px; }
 .os-logo-znak + span { padding-left: 12px; border-left: 1px solid var(--ln); }
@@ -247,6 +255,9 @@ html:has(.os) { background: #F2F4FB; scroll-behavior: smooth; }
   font: 600 26px/1.1 var(--font-vm-display), sans-serif; letter-spacing: -.03em;
 }
 .os-esco-wolne b { display: block; font-size: 52px; letter-spacing: -.05em; }
+@media (min-width: 961px) {
+  .os-esco-wolne small { font: 500 16px/1.25 var(--font-vm-sans), sans-serif; letter-spacing: normal; }
+}
 
 /* ---------- Zawodnik: lokalny pokaz zapisu ---------- */
 .os-demo {
@@ -270,6 +281,9 @@ html:has(.os) { background: #F2F4FB; scroll-behavior: smooth; }
 .os-demo-boisko.vm { min-height: 0; border-radius: 24px; background: #f2f4fb; }
 .os-demo-boisko .bo-sklad { padding: 20px 12px; }
 .os-demo-boisko .bo-zespol { min-height: 438px; }
+@media (min-width: 961px) {
+  .os-demo-boisko .bo-zespol { display: grid; align-content: center; }
+}
 .os-demo-boisko .bo-scena { height: 350px; }
 .os-demo-boisko .bo-ja .bo-koszulka { color: #674700; --bo-tkanina: var(--zolty); --bo-numer: var(--tusz); }
 .os-demo-boisko .bo-lawka::before {
@@ -323,6 +337,16 @@ html:has(.os) { background: #F2F4FB; scroll-behavior: smooth; }
 
 /* Na komputerze skalujemy detale obudowy razem z ekranem. */
 @media (min-width: 961px) {
+  .os-sekcja.os-organizator { padding-left: var(--pas); }
+  .os-panel {
+    --opis: 320px;
+    --przerwa: 32px;
+    margin-inline: 0;
+    grid-template-columns: var(--opis) minmax(0, 1fr);
+    gap: var(--przerwa);
+    max-width: calc(var(--opis) + var(--przerwa) + 1140px * var(--skala));
+  }
+  .os-panel h2 { font-size: var(--h2-baza); }
   .os-laptop { isolation: isolate; }
   .os-laptop::after {
     inset: auto -10% -5%;
@@ -390,7 +414,10 @@ html:has(.os) { background: #F2F4FB; scroll-behavior: smooth; }
 }
 .os-pytania-uklad {
   display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.5fr);
-  align-items: start; gap: clamp(40px, 6vw, 80px); width: min(100%, 1200px);
+  align-items: start; gap: clamp(40px, 6vw, 80px); width: 100%; /* lewa krawędź jak logo i inne sekcje */
+}
+@media (min-width: 961px) {
+  .os-pytania-uklad .os-sekcja-gora { position: sticky; top: calc(var(--head) + var(--odstep-sekcji)); }
 }
 .os-faq details { border-bottom: 1px solid var(--ln); }
 .os-faq summary {
@@ -427,11 +454,20 @@ html:has(.os) { background: #F2F4FB; scroll-behavior: smooth; }
    lead (24), podpis (26) i przyciski (44). Kotwica uwzględnia już pasek strony. */
 .os-sekcja.os-film {
   --tytul: calc(var(--h2) * var(--interlinia));
-  --poza: calc(5 * var(--rytm) + var(--tytul) + 94px);
+  --gora: var(--rytm);
+  --podtytul: 0px;
+  --poza: calc(var(--gora) + 4 * var(--rytm) + var(--tytul) + var(--podtytul) + 94px);
   align-items: center; gap: var(--rytm); padding: var(--rytm) 40px;
   background: var(--tusz); color: #fff; text-align: center;
 }
-.os .os-film h2 { color: #fff; }
+@media (min-width: 961px) {
+  .os-sekcja.os-film {
+    --gora: var(--odstep-sekcji);
+    --podtytul: clamp(12px, 1.5svh, 16px);
+    padding-top: var(--gora);
+  }
+}
+.os .os-film h2 { color: #fff; margin-bottom: var(--podtytul); }
 .os-film-wstep p { font-size: clamp(16px, 1.8svh, 19px); line-height: 24px; color: #c9d3f1; }
 .os-film-pokaz {
   --czas: 4.8s;
@@ -458,7 +494,21 @@ html:has(.os) { background: #F2F4FB; scroll-behavior: smooth; }
   0%, 50%, 100% { --os-film-skala: 1.06; transform: translate(0%, 0%) scale(1.06); }
   81%, 89% { --os-film-skala: 1.15; transform: translate(-7.5%, -7.5%) scale(1.15); }
 }
-.os-film-warstwa img { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
+.os-film-warstwa > div { position: absolute; inset: 0; opacity: 0; }
+.os-film-warstwa img { width: 100%; height: 100%; }
+@media (min-width: 961px) {
+  /* Okno ma 70% szerokości zrzutu. Pionowy margines każdej sceny jest
+     procentem wysokości, a padding liczy się od szerokości kadru 16:10. */
+  .os-film-warstwa > :is(.aktualny, .poprzedni)::after {
+    content: ""; position: absolute; inset: 0;
+    padding: calc(var(--margines) * 10 / 16) 15%;
+    background: rgb(14 20 51 / .38);
+    backdrop-filter: blur(.55cqw);
+    -webkit-backdrop-filter: blur(.55cqw);
+    mask: linear-gradient(black 0 0) content-box, linear-gradient(black 0 0);
+    mask-composite: exclude;
+  }
+}
 .os-film-warstwa .aktualny { opacity: 1; }
 .os-film-warstwa .poprzedni { z-index: 1; animation: osFilmZnikanie .38s ease both; }
 @keyframes osFilmZnikanie { from { opacity: 1; } to { opacity: 0; } }
@@ -616,9 +666,11 @@ html:has(.os) { background: #F2F4FB; scroll-behavior: smooth; }
   color: #dce1ef;
 }
 @media (min-width: 961px) {
+  /* Każdy z dwóch członów tytułu zajmuje osobny wiersz także w niskim oknie. */
+  .os-cena h2 .os-slowo { display: block; }
   .os .os-cena {
     display: grid;
-    grid-template-columns: minmax(0, 560px) minmax(0, 540px);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 540px); /* od krawędzi kontenera, jak logo */
     align-items: center;
   }
 }

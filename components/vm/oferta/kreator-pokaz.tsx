@@ -12,23 +12,23 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 
 const SCENY = [
   {
-    plik: "szablon", tytul: "Szablon", x: 78.5, y: 87,
+    plik: "szablon", margines: 7.3, tytul: "Szablon", x: 78.5, y: 87,
     opis: <><strong>Szablon</strong> uzupełnia godziny, halę i składkę.</>,
   },
   {
-    plik: "termin", tytul: "Termin", x: 78.5, y: 74.9,
+    plik: "termin", margines: 19.4, tytul: "Termin", x: 78.5, y: 74.9,
     opis: <>Ustawiasz <strong>cztery piątki</strong> o 19.00.</>,
   },
   {
-    plik: "sklad", tytul: "Składka i skład", x: 78.5, y: 87.9,
+    plik: "sklad", margines: 6.55, tytul: "Składka i skład", x: 78.5, y: 87.9,
     opis: <><strong>Stały skład</strong> trafia na listę każdego meczu.</>,
   },
   {
-    plik: "miejsce", tytul: "Miejsce", x: 78.5, y: 76.9,
+    plik: "miejsce", margines: 17.4, tytul: "Miejsce", x: 78.5, y: 76.9,
     opis: <>Wybierasz <strong>halę z listy</strong>.</>,
   },
   {
-    plik: "podsumowanie", tytul: "Podsumowanie", x: 74.9, y: 92.2,
+    plik: "podsumowanie", margines: 2.15, tytul: "Podsumowanie", x: 74.9, y: 92.2,
     opis: <>Sprawdzasz szczegóły i <strong>zatwierdzasz całą serię</strong>.</>,
   },
 ];
@@ -125,13 +125,17 @@ export function KreatorPokaz() {
         <div className="os-film-warstwa" key={wersja}>
           {SCENY.map((k, n) => (
             // Wszystkie zrzuty ładują się przy zbliżeniu do kadru, przed kolejnymi scenami.
-            <img
+            <div
               key={k.plik}
-              src={`/img/oferta/kreator-${k.plik}.webp?v=2`}
-              alt={n === scena ? `Kreator meczu — ${k.tytul}` : ""}
-              width={3200} height={2000} loading="lazy" decoding="async"
               className={n === scena ? "aktualny" : n === poprzednia ? "poprzedni" : undefined}
-            />
+              style={{ "--margines": `${k.margines}%` } as CSSProperties}
+            >
+              <img
+                src={`/img/oferta/kreator-${k.plik}.webp?v=2`}
+                alt={n === scena ? `Kreator meczu — ${k.tytul}` : ""}
+                width={3200} height={2000} loading="lazy" decoding="async"
+              />
+            </div>
           ))}
           {s && !spokoj && (
             <span className="os-film-kursor" aria-hidden="true"
