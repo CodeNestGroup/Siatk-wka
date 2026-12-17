@@ -6,7 +6,7 @@
  * Uwagi:
  * - Pierwsza część (.of, .of-btn, .of-tel, .of-sprawdz…) to klocki pokazu zapisu (pokaz-zapisu.tsx)
  *   i ramka telefonu (telefon.tsx), przeniesione z poprzedniej wersji strony; niżej nadpisane pod jasne tło.
- * - Wejścia sekcji działają tylko z html[data-os-ruch] (ustawia RuchStrony, bez „ogranicz ruch”),
+ * - Wejścia sekcji działają tylko z html[data-os-ruch] (ustawia AktywnaSekcja, bez „ogranicz ruch”),
  *   więc bez JS albo z „ogranicz ruch” treść jest od razu widoczna.
  * - Wejście sceny 3D to animacje z fill-mode backwards: stan końcowy jest stanem bazowym, więc gdy
  *   animacje są wyłączone, laptop od razu stoi otwarty.
@@ -108,9 +108,7 @@
   --pas: max(40px, calc((100vw - 1240px) / 2));
   --wjazd: cubic-bezier(.16, 1, .3, 1);
 }
-html:has(.os) { background: #F2F4FB; }
-html.lenis:has(.os) { scroll-behavior: auto; }
-html:has(.os):not(.lenis) { scroll-snap-type: y proximity; }
+html:has(.os) { background: #F2F4FB; scroll-behavior: smooth; }
 .os-skip { position: absolute; left: 16px; top: -60px; z-index: 100; padding: 10px 16px; border-radius: var(--r); background: var(--tusz); color: #fff; font-weight: 600; text-decoration: none; }
 .os-skip:focus { top: 12px; }
 
@@ -136,51 +134,50 @@ html:has(.os):not(.lenis) { scroll-snap-type: y proximity; }
 .os .os-lnk { display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; font-weight: 600; color: var(--tusz); text-decoration: none; }
 .os .os-lnk:hover { text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 2px; }
 
-/* ---------- Nagłówek i szyna ---------- */
+/* ---------- Nagłówek ---------- */
 .os-head {
   position: fixed; inset: 0 0 auto; z-index: 50;
   display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 24px;
   height: var(--head); padding: 0 var(--pas);
   background: rgba(242, 244, 251, .8); backdrop-filter: saturate(1.4) blur(14px); -webkit-backdrop-filter: saturate(1.4) blur(14px);
   border-bottom: 1px solid rgba(220, 225, 239, .8);
+  transition: background-color .18s, border-color .18s, backdrop-filter .18s;
 }
 .os-logo { display: inline-flex; align-items: center; gap: 12px; min-height: 44px; color: var(--tusz); text-decoration: none; font: 600 17px/1 var(--font-vm-display), sans-serif; letter-spacing: -.01em; }
 .os-logo-znak { display: block; width: 84px; }
 .os-logo-znak + span { padding-left: 12px; border-left: 1px solid var(--ln); }
 .os-head nav { display: flex; justify-content: center; gap: 4px; }
-.os-head nav a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 999px; font-size: 15px; font-weight: 500; color: var(--t2); text-decoration: none; transition: color .15s, background-color .15s; }
+.os-head nav a { position: relative; display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 999px; font-size: 15px; font-weight: 500; color: var(--t2); text-decoration: none; transition: color .18s, background-color .18s; }
 .os-head nav a:hover { color: var(--tusz); background: rgba(14, 20, 51, .05); }
 .os-head-akcje { display: flex; align-items: center; gap: 8px; }
 
-.os-szyna { position: fixed; right: 20px; top: 50%; z-index: 40; display: grid; gap: 2px; transform: translateY(-50%); }
-.os-szyna a { position: relative; display: flex; align-items: center; justify-content: flex-end; width: 44px; height: 30px; text-decoration: none; }
-.os-szyna a::after { content: ""; width: 8px; height: 8px; margin-right: 18px; border-radius: 4px; background: #C3CADB; transition: height .35s var(--wjazd), background-color .25s; }
-.os-szyna a:hover::after { background: var(--t3); }
-.os-szyna a[aria-current]::after { height: 24px; background: var(--tusz); }
-.os-szyna span { position: absolute; right: 40px; padding: 5px 10px; border-radius: 6px; background: var(--tusz); color: #fff; font-size: 13px; font-weight: 600; white-space: nowrap; opacity: 0; transform: translateX(6px); pointer-events: none; transition: opacity .15s, transform .2s var(--wjazd); }
-.os-szyna a:hover span, .os-szyna a:focus-visible span { opacity: 1; transform: none; }
+.os-head :is(.os-logo, .os-lnk) { transition: color .18s; }
+.os-head nav a::after {
+  content: ""; position: absolute; inset: auto 14px 5px; height: 2px; background: var(--zolty);
+  transform: scaleX(0); opacity: 0; transition: transform .2s, opacity .2s;
+}
+.os-head nav a[aria-current="true"]::after { transform: scaleX(1); opacity: 1; }
 
 /* ---------- Sekcje ---------- */
 .os-sekcja {
   position: relative; min-height: 100svh;
   display: flex; flex-direction: column; justify-content: center; gap: 36px;
   padding: calc(var(--head) + 32px) var(--pas) 40px;
-  scroll-snap-align: start;
 }
+.os .os-sekcja[id] { scroll-margin-top: var(--head); }
 .os-sekcja-gora { display: grid; gap: 14px; max-width: 760px; }
 .os h2 { font: 650 clamp(34px, 3.3vw, 52px)/1.06 var(--font-vm-display), sans-serif; letter-spacing: -.035em; color: var(--tusz); text-wrap: balance; }
 .os-lead { max-width: 58ch; font-size: 18px; line-height: 1.55; color: var(--t2); text-wrap: pretty; }
 
 /* ---------- Otwarcie: boisko i przykładowy bilet ---------- */
-/* RuchStrony oznacza aktywną kropkę również przy ograniczonym ruchu. Przed pierwszym
-   pomiarem zakładamy start, żeby nagłówek nie mignął jasnym tłem. */
-.os-head:not(:has(~ .os-szyna a[aria-current]:not([href="#start"]))) {
+/* Przed pierwszym pomiarem zakładamy start, żeby nagłówek nie mignął jasnym tłem. */
+.os-head:not([data-po-hero]) {
   --es2: #fff;
   background: transparent; border-color: transparent;
   backdrop-filter: none; -webkit-backdrop-filter: none;
 
   & :is(.os-logo, nav a, .os-lnk) { color: #fff; }
-  & nav a:hover, & .os-btn { background: rgb(255 255 255 / .1); }
+  & nav a:hover, & .os-btn { color: #fff; background: rgb(255 255 255 / .1); }
   & .os-btn:hover { background: rgb(255 255 255 / .18); }
   & :focus-visible { outline-color: #fff; }
 }
@@ -245,10 +242,8 @@ html:has(.os):not(.lenis) { scroll-snap-type: y proximity; }
 @keyframes osHeroTekst { from { opacity: 0; transform: translateY(14px); } }
 @keyframes osHeroBilet { from { transform: translateY(100%); } }
 @supports (animation-timeline: scroll()) {
-  .os-szyna { animation: osPoNakladce linear both; animation-timeline: scroll(root); animation-range: 30svh 80svh; }
   .os-hero-napis { animation: osNakladkaGasnie linear both; animation-timeline: scroll(root); animation-range: 0 55svh; }
 }
-@keyframes osPoNakladce { from { opacity: 0; visibility: hidden; } }
 @keyframes osNakladkaGasnie { to { opacity: 0; } }
 
 /* Przenikanie zrzutów w pokazach */
@@ -405,10 +400,6 @@ html:has(.os):not(.lenis) { scroll-snap-type: y proximity; }
 
 /* ---------- Kreator meczu: przyklejona plansza, ekran przewijania na każdy krok ---------- */
 .os-kreator { display: block; min-height: 0; height: calc(var(--kroki, 6) * 100svh); padding: 0; }
-.os-kreator-znacznik { position: absolute; left: 0; width: 1px; height: 100svh; pointer-events: none; scroll-snap-align: start; }
-/* Sekcje i znaczniki kroków mają własny odstęp pod nagłówkiem (padding) — kotwica ma trafić równo w ich górę,
-   inaczej .of [id] (80px) zostawiał ekran 80 px za wysoko i Snap nie dociągał. */
-.os .os-sekcja[id], .os .os-kreator-znacznik[id] { scroll-margin-top: 0; }
 .os-kreator-plansza { position: sticky; top: 0; height: 100svh; padding: calc(var(--head) + 32px) var(--pas) 40px; }
 .os-kreator-lista { grid-column: 1; grid-row: 2; align-self: start; display: grid; }
 .os-kreator-lista button { width: 100%; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
@@ -534,7 +525,6 @@ html[data-os-ruch] .os-pokaz-urz { transition: opacity .7s ease-out .25s, transf
 html[data-os-ruch] .os-sekcja[data-czeka] .os-pokaz-laptop .os-pokaz-urz { opacity: 0; transform: perspective(1600px) rotateX(26deg) translateY(90px) scale(.94); }
 
 /* ---------- Węższe ekrany (wersja na telefon dopiero w kolejnym kroku) ---------- */
-@media (max-width: 1279px) { .os-szyna { display: none; } }
 @media (max-width: 1100px) { .os-head nav { display: none; } .os-head { grid-template-columns: auto 1fr; } .os-head-akcje { justify-self: end; } }
 @media (max-width: 960px) {
   .os-sekcja { min-height: 0; padding-top: calc(var(--head) + 40px); padding-bottom: 64px; }
@@ -544,5 +534,6 @@ html[data-os-ruch] .os-sekcja[data-czeka] .os-pokaz-laptop .os-pokaz-urz { opaci
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html:has(.os) { scroll-behavior: auto; }
   .os *, .os *::before, .os *::after { animation: none !important; transition: none !important; }
 }
