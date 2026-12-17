@@ -20,8 +20,7 @@
 
 import { useEffect, useState } from "react"
 import { Download, Share, SquarePlus, Smartphone } from "lucide-react"
-
-const ADRES_APK = "https://github.com/CodeNestGroup/Siatk-wka/releases/latest/download/ESCO-VolleyManager.apk"
+import { ADRES_APK } from "@/lib/adres-apk"
 
 export function InstalacjaAppki() {
   const [ukryj, setUkryj] = useState(false)
