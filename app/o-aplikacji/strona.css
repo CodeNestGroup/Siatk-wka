@@ -4,8 +4,7 @@
  *   ramki laptopa i telefonu z prawdziwymi zrzutami, wejścia sekcji.
  * Używany przez: app/o-aplikacji/page.tsx.
  * Uwagi:
- * - Pierwsza część (.of, .of-btn, .of-tel, .of-sprawdz…) to klocki pokazu zapisu (pokaz-zapisu.tsx)
- *   i ramka telefonu (telefon.tsx), przeniesione z poprzedniej wersji strony; niżej nadpisane pod jasne tło.
+ * - Pasek ESCO i lokalny pokaz zapisów mają osobne style. Ramka telefonu jest wspólna z galerią.
  * - Wejścia sekcji działają tylko z html[data-os-ruch] (ustawia AktywnaSekcja, bez „ogranicz ruch”),
  *   więc bez JS albo z „ogranicz ruch” treść jest od razu widoczna.
  * - Wejście sceny 3D to animacje z fill-mode backwards: stan końcowy jest stanem bazowym, więc gdy
@@ -44,23 +43,7 @@
 .of-skip { position: absolute; left: 16px; top: -60px; z-index: 100; padding: 10px 16px; border-radius: var(--r); background: var(--kob); color: #fff; font-weight: 600; text-decoration: none; }
 .of-skip:focus { top: 12px; }
 
-/* ---------- Przyciski i linki ---------- */
-.of .of-btn {
-  display: inline-flex; align-items: center; justify-content: center;
-  min-height: 48px; padding: 0 22px; border: 0; border-radius: var(--r);
-  background: var(--kob); color: #fff;
-  font: 600 16px/1 var(--font-vm-sans), sans-serif;
-  text-decoration: none; cursor: pointer; white-space: nowrap;
-  transition: background-color var(--szyb) ease-out, transform 100ms ease-out;
-}
-.of .of-btn:hover { background: var(--kobh); }
-.of .of-btn:active { transform: scale(.97); }
-.of .of-btn:disabled { cursor: default; opacity: .4; transform: none; }
-.of .of-btn-maly { min-height: 40px; padding: 0 16px; font-size: 15px; }
-.of .of-btn-duzy { min-height: 60px; padding: 0 36px; font-size: 18px; }
-.of .of-btn-jasny { background: #fff; color: var(--t); }
-.of .of-btn-jasny:hover { background: #E2E6F3; }
-.of .of-btn-jasny:disabled { background: #fff; }
+/* ---------- Telefon ---------- */
 .of-tel {
   position: relative; width: 300px; padding: 9px; border-radius: 50px;
   background: #151925;
@@ -68,21 +51,6 @@
 }
 .of-tel-ekran { position: relative; aspect-ratio: 720 / 1464; border-radius: 41px; overflow: hidden; background: #fff; isolation: isolate; }
 .of-tel-wyspa { position: absolute; top: 9px; left: 50%; z-index: 5; width: 86px; height: 25px; margin-left: -43px; border-radius: 20px; background: #151925; }
-.of-sprawdz { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 28px 48px; align-items: start; }
-.of-okno-przegl { border-radius: 10px; overflow: hidden; background: var(--bg); box-shadow: 0 50px 90px -40px rgba(0, 0, 0, .7); }
-.of-okno-pasek { position: relative; display: flex; align-items: center; gap: 7px; height: 38px; padding: 0 14px; background: #E4E8F2; border-bottom: 1px solid #D3D9E8; }
-.of-okno-pasek i { width: 11px; height: 11px; border-radius: 50%; background: #C3CADB; }
-.of-okno-pasek span { position: absolute; left: 50%; transform: translateX(-50%); font-size: 13px; color: var(--t2); }
-/* .vm z appki ma min-height: 100dvh (cały ekran) — tu to tylko wycinek okna. */
-.of .of-okno-tresc.vm { min-height: 0; padding: 28px; }
-.of-okno-pusto { min-height: 520px; }
-.of-sprawdz-bok { display: flex; justify-content: center; }
-.of-sprawdz-ster { grid-column: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 14px 20px; }
-.of-kroki { display: flex; gap: 6px; }
-.of-kroki li { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, .3); font-size: 14px; font-weight: 600; color: rgba(255, 255, 255, .6); transition: background-color var(--sred), color var(--sred), border-color var(--sred); }
-.of-kroki .of-krok-byl { border-color: rgba(255, 255, 255, .6); color: #fff; }
-.of-kroki .of-krok-teraz { background: #fff; border-color: #fff; color: var(--t); }
-.of-podpowiedz { flex: 1 1 260px; font-size: 16px; color: rgba(255, 255, 255, .85); }
 
 /* Ekran blokady i powiadomienia */
 /* Ekran blokady: tapeta z tego samego rozmytego zdjęcia hali co nakładka, powiadomienia jak w iOS (mleczne szkło). */
@@ -242,7 +210,21 @@ html:has(.os) { background: #F2F4FB; scroll-behavior: smooth; }
 @keyframes osHeroTekst { from { opacity: 0; transform: translateY(14px); } }
 @keyframes osHeroBilet { from { transform: translateY(100%); } }
 @supports (animation-timeline: scroll()) {
+  /* Wiadomości lecą do środka biletu, z dala od dolnej krawędzi przyciętego hero. */
+  .os-hero-pytanie { --lot-x: 290px; --lot-y: 54px; --od: 0svh; }
+  .os-hero-plus { --lot-x: 320px; --lot-y: -40px; --od: 6svh; }
+  .os-hero-wypis { --lot-x: -290px; --lot-y: 12px; --od: 12svh; }
+  .os-hero-pokaz > span {
+    z-index: 1;
+    animation: osDoBiletu linear both;
+    animation-timeline: scroll(root);
+    animation-range: var(--od) calc(var(--od) + 32svh);
+  }
   .os-hero-napis { animation: osNakladkaGasnie linear both; animation-timeline: scroll(root); animation-range: 0 55svh; }
+}
+@keyframes osDoBiletu {
+  12% { opacity: 1; }
+  to { transform: translate(var(--lot-x), var(--lot-y)) scale(.35); opacity: 0; }
 }
 @keyframes osNakladkaGasnie { to { opacity: 0; } }
 
@@ -250,19 +232,57 @@ html:has(.os) { background: #F2F4FB; scroll-behavior: smooth; }
 .os-zrzut { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; opacity: 0; transform: scale(1.04); transition: opacity .6s ease, transform 1.3s var(--wjazd); }
 .os-zrzut.jest { opacity: 1; transform: none; }
 
-/* ---------- Zawodnik: prawdziwy bilet ---------- */
-.os .of-sprawdz { grid-template-columns: minmax(0, 1fr) auto; gap: 20px 56px; align-items: center; }
-.os .of-okno-przegl { box-shadow: 0 0 0 1px var(--ln), 0 50px 90px -45px rgba(14, 20, 51, .4); }
-.os .of-okno-tresc.vm { padding: 22px 26px; }
-.os .of-sprawdz-bok .of-tel { width: min(290px, calc((100svh - var(--head) - 310px) * .49)); }
-.os .of-sprawdz-ster { min-height: 48px; }
-.os .of-kroki li { border-color: var(--ln); color: var(--t3); }
-.os .of-kroki .of-krok-byl { border-color: var(--t3); color: var(--tusz); }
-.os .of-kroki .of-krok-teraz { background: var(--tusz); border-color: var(--tusz); color: #fff; }
-.os .of-podpowiedz { color: var(--t2); }
-.os .of-btn-jasny { background: #fff; color: var(--tusz); box-shadow: inset 0 0 0 1.5px var(--ln); border-radius: 999px; }
-.os .of-btn-jasny:hover { background: #EBEEF7; }
-.os-zawodnik { gap: 24px; padding-bottom: 28px; }
+/* ---------- Zawodnik: najbliższy mecz ESCO ---------- */
+.os-sekcja.os-zawodnik { min-height: 0; gap: 24px; padding-block: 28px; }
+.os-esco {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center;
+  gap: 36px; padding: 24px 32px; border: 1px solid var(--ln); border-radius: 24px; background: #fff;
+}
+.os-esco h2 { font-size: 24px; }
+.os-esco small { display: block; margin-top: 6px; color: var(--t2); }
+.os-esco-dane { display: grid; gap: 6px; overflow-wrap: anywhere; }
+.os-esco-dane strong { font-size: 20px; }
+.os-esco-dane strong::first-letter { text-transform: uppercase; }
+.os-esco-dane p { color: var(--t2); font-size: 16px; }
+.os-esco-dane svg { display: inline-block; vertical-align: middle; width: 17px; margin-right: 6px; }
+.os-esco-dane svg + svg { margin-left: 16px; }
+.os-esco-dane ul { display: flex; flex-wrap: wrap; gap: 4px; }
+.os-esco-dane li {
+  padding: 4px 6px; border-radius: 8px; background: var(--bg); color: var(--t2); font-size: 12px; font-weight: 600;
+}
+.os-esco-wolne {
+  padding-left: 32px; border-left: 2px dashed var(--ln);
+  font: 600 26px/1.1 var(--font-vm-display), sans-serif; letter-spacing: -.03em;
+}
+.os-esco-wolne b { display: block; font-size: 52px; letter-spacing: -.05em; }
+
+/* ---------- Zawodnik: lokalny pokaz zapisu ---------- */
+.os-demo {
+  display: grid; grid-template-columns: 280px minmax(0, 1fr) clamp(280px, 22vw, 300px);
+  align-items: center; gap: 32px; padding: 36px; border-radius: 32px; background: var(--tusz); color: #fff;
+}
+.os-demo .of-tel { width: 100%; min-width: 260px; }
+.os-demo-opis > p:first-child {
+  color: var(--zolty); text-transform: uppercase; letter-spacing: .12em; font-weight: 650; font-size: 13px;
+}
+.os-demo h3 {
+  margin: 12px 0 24px; font: 650 44px/1.04 var(--font-vm-display), sans-serif; letter-spacing: -.04em;
+}
+.os-demo-opis strong { font-size: 19px; }
+.os-demo-opis [role="status"] { margin-top: 24px; padding-top: 20px; border-top: 1px solid #ffffff40; }
+.os-demo-opis [role="status"] p { margin: 8px 0 20px; min-height: 4.5em; color: #dce1ef; }
+.os-demo .os-btn { padding: 0 24px; background: var(--zolty); color: var(--tusz); }
+.os-demo .os-btn:hover { background: #ffd65f; }
+.os-demo .os-btn:focus-visible { outline-color: #fff; }
+/* Rezerwujemy miejsce na ławkę także przed zapisem i po awansie. */
+.os-demo-boisko.vm { min-height: 0; border-radius: 24px; background: #f2f4fb; }
+.os-demo-boisko .bo-sklad { padding: 20px 12px; }
+.os-demo-boisko .bo-zespol { min-height: 438px; }
+.os-demo-boisko .bo-scena { height: 350px; }
+.os-demo-boisko .bo-ja .bo-koszulka { color: #674700; --bo-tkanina: var(--zolty); --bo-numer: var(--tusz); }
+.os-demo-boisko .bo-lawka::before {
+  content: "Rezerwa"; align-self: center; font-weight: 600; font-size: 15px; color: var(--tusz);
+}
 
 /* ---------- Pokazy ekranów (organizator, aplikacja) ---------- */
 .os-dwa { display: grid; grid-template-columns: minmax(320px, 420px) minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 72px; row-gap: 30px; align-content: center; }
@@ -528,7 +548,7 @@ html[data-os-ruch] .os-sekcja[data-czeka] .os-pokaz-laptop .os-pokaz-urz { opaci
 @media (max-width: 1100px) { .os-head nav { display: none; } .os-head { grid-template-columns: auto 1fr; } .os-head-akcje { justify-self: end; } }
 @media (max-width: 960px) {
   .os-sekcja { min-height: 0; padding-top: calc(var(--head) + 40px); padding-bottom: 64px; }
-  .os-dwa, .os-cena, .os .of-sprawdz { display: flex; flex-direction: column; align-items: stretch; }
+  .os-dwa, .os-cena { display: flex; flex-direction: column; align-items: stretch; }
   .os-hero { min-height: 100svh; }
   .os-stopka { position: static; margin-top: 24px; }
 }

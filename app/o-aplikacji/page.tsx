@@ -4,9 +4,7 @@
  * Uwagi:
  * - Bez sesji. Przykład w #start pokazuje najbliższy piątek według czasu warszawskiego.
  *   Z bazy tylko najbliższy mecz do biletu w sekcji #zawodnik (lib/oferta-mecz.ts, zawodnicy
- *   jako inicjały); strona odświeża się co minutę (revalidate), bez meczu pokazuje przykład.
- *   Wszystkie ekrany to prawdziwa appka: zrzuty z działającej wersji
- *   (public/img/oferta/*.webp) i prawdziwy komponent biletu z pulpitu (PokazZapisu), na zmyślonych danych.
+ *   jako inicjały). Bez meczu pokazujemy komunikat. Demo zawsze korzysta z przykładu z hero.
  * - AktywnaSekcja obserwuje sekcje [data-sekcja] i steruje wyglądem nagłówka.
  * - Otwarcie (#start) pokazuje stałe hasło i statyczny fragment przykładowego biletu.
  * - Style: ./strona.css (klasy os-*; .of-* to klocki pokazu zapisu i ramka telefonu).
@@ -17,6 +15,8 @@ import { ArrowDown, ArrowUpRight, MapPin, Users, Wallet } from "lucide-react"
 import type { CSSProperties } from "react"
 import { EscoLogo } from "@/components/vm/esco-logo"
 import { AktywnaSekcja } from "@/components/vm/oferta/aktywna-sekcja"
+import { godziny, zl } from "@/components/vm/mecz-format"
+import type { MeczPulpitu } from "@/lib/mecze"
 import { pobierzNajblizszyMeczPubliczny } from "@/lib/oferta-mecz"
 import { PokazZapisu } from "@/components/vm/oferta/pokaz-zapisu"
 import { APLIKACJA, KROKI_PANEL, PYTANIA } from "@/components/vm/oferta/ekrany-oferty"
@@ -39,7 +39,8 @@ const d = (n: number) => ({ "--d": n }) as CSSProperties
 // raz na minutę (ISR), więc ruch na stronie nie obciąża bazy, a liczba zapisanych jest prawie bieżąca.
 export const revalidate = 60
 
-function najblizszyPiatek(teraz: Date) {
+function przykladowyMecz(teraz: Date) {
+  const koniec = "21:00"
   const timeZone = "Europe/Warsaw"
   const czesci = new Intl.DateTimeFormat("pl-PL", {
     timeZone, year: "numeric", month: "numeric", day: "numeric", hour: "numeric", hourCycle: "h23",
@@ -50,16 +51,55 @@ function najblizszyPiatek(teraz: Date) {
   // zawsze wypada tego samego dnia.
   const piatek = new Date(Date.UTC(liczba("year"), liczba("month") - 1, liczba("day"), 12))
   const dni = (5 - piatek.getUTCDay() + 7) % 7
-  piatek.setUTCDate(piatek.getUTCDate() + (dni === 0 && liczba("hour") >= 21 ? 7 : dni))
+  piatek.setUTCDate(piatek.getUTCDate() + (dni === 0 && liczba("hour") >= Number(koniec.slice(0, 2)) ? 7 : dni))
   const opis = new Intl.DateTimeFormat("pl-PL", {
     timeZone, weekday: "long", day: "numeric", month: "long",
   }).format(piatek)
-  return { iso: piatek.toISOString().slice(0, 10), opis: opis[0].toUpperCase() + opis.slice(1) }
+  return {
+    data: piatek.toISOString().slice(0, 10), opis: opis[0].toUpperCase() + opis.slice(1),
+    start: "19:00", koniec, miejsce: "Hala Parkowa", skladka: 25, pojemnosc: 12, zapisani: 9,
+  }
+}
+
+function BiletEsco({ mecz }: { mecz: MeczPulpitu | null }) {
+  const wolne = mecz ? mecz.pojemnosc - mecz.sklad.length : 0
+  const forma = new Intl.PluralRules("pl").select(wolne)
+  const miejsca = forma === "one" ? "wolne miejsce" : forma === "few" ? "wolne miejsca" : "wolnych miejsc"
+  return (
+    <div className="os-esco">
+      <div>
+        <h2 id="h-zawodnik">Najbliższy mecz ESCO</h2>
+        {mecz && <small>Aktualizowane co minutę</small>}
+      </div>
+      {mecz ? (
+        <>
+          <div className="os-esco-dane">
+            <strong>
+              <time dateTime={mecz.data}>
+                {new Date(mecz.data + "T12:00:00Z").toLocaleDateString("pl-PL", {
+                  weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Warsaw",
+                })}
+              </time> {godziny(mecz)}
+            </strong>
+            <p><MapPin aria-hidden="true" />{mecz.miejsce} <Wallet aria-hidden="true" />Składka {zl(mecz.skladka)} zł</p>
+            {mecz.sklad.length > 0 && (
+              <ul aria-label="W składzie">
+                {mecz.sklad.map(z => <li key={z.id}>{z.nazwa}</li>)}
+              </ul>
+            )}
+          </div>
+          <p className="os-esco-wolne">
+            {wolne ? <><b>{wolne}</b> {miejsca}</> : <><b>Komplet</b> · rezerwa: {mecz.rezerwa.length}</>}
+          </p>
+        </>
+      ) : <p>Najbliższy mecz pojawi się tutaj, gdy organizator go doda.</p>}
+    </div>
+  )
 }
 
 export default async function OAplikacji() {
   const najblizszy = await pobierzNajblizszyMeczPubliczny()
-  const piatek = najblizszyPiatek(new Date())
+  const przyklad = przykladowyMecz(new Date())
   return (
     <div className="of os">
       <AktywnaSekcja />
@@ -113,14 +153,14 @@ export default async function OAplikacji() {
                     <p className="tkl">Najbliższy mecz</p>
                     <p className="tkh">Trening siatkówki</p>
                     <p className="tk-termin">
-                      <time dateTime={piatek.iso}>{piatek.opis}</time>
-                      <time dateTime="19:00">19:00–21:00</time>
+                      <time dateTime={przyklad.data}>{przyklad.opis}</time>
+                      <time dateTime={przyklad.start}>{przyklad.start}–{przyklad.koniec}</time>
                     </p>
                   </div>
                   <dl className="tk-dane">
-                    <div><dt><MapPin className="i" />Miejsce</dt><dd className="num">Hala Parkowa</dd></div>
-                    <div><dt><Wallet className="i" />Składka</dt><dd className="num">25 <span>zł</span></dd></div>
-                    <div><dt><Users className="i" />Wolne miejsca</dt><dd className="num">3 <span>/ 12</span></dd></div>
+                    <div><dt><MapPin className="i" />Miejsce</dt><dd className="num">{przyklad.miejsce}</dd></div>
+                    <div><dt><Wallet className="i" />Składka</dt><dd className="num">{przyklad.skladka} <span>zł</span></dd></div>
+                    <div><dt><Users className="i" />Wolne miejsca</dt><dd className="num">{przyklad.pojemnosc - przyklad.zapisani} <span>/ {przyklad.pojemnosc}</span></dd></div>
                   </dl>
                 </div>
               </div>
@@ -129,19 +169,8 @@ export default async function OAplikacji() {
         </section>
 
         <section id="zawodnik" className="os-sekcja os-zawodnik" data-sekcja aria-labelledby="h-zawodnik">
-          <div className="os-sekcja-gora">
-            <h2 id="h-zawodnik">
-              <Slowa tekst={najblizszy ? "Najbliższy mecz, na żywo." : "Tak to widzi zawodnik."} />
-            </h2>
-            <p className="os-lead os-wejdz" style={d(1)}>
-              {najblizszy
-                ? "Prawdziwy bilet z aplikacji: termin i kto już jest zapisany. Zawodników widać tylko jako inicjały."
-                : "To prawdziwy bilet z aplikacji. Kliknij „Zapisz się” i zobacz, co dzieje się, gdy ktoś zwalnia miejsce."}
-            </p>
-          </div>
-          <div className="os-wejdz os-zawodnik-pokaz" style={d(2)}>
-            <PokazZapisu prawdziwy={najblizszy} />
-          </div>
+          <BiletEsco mecz={najblizszy} />
+          <PokazZapisu przyklad={przyklad} />
         </section>
 
         <PokazPrzewijany
