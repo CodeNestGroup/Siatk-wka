@@ -1,6 +1,6 @@
 /**
  * Co to jest: dane strony /o-aplikacji.
- * Eksportuje: NAW_PANEL, PANEL, APLIKACJA i PYTANIA.
+ * Eksportuje: NAW_PANEL, PANEL, APLIKACJA, CENA_OD, CZAS_ODPOWIEDZI i PYTANIA.
  * Robi: przypisuje strefom kliknięcia nazwę ekranu lub odnośnik do kreatora.
  * Używany przez: app/o-aplikacji/page.tsx i pokaz-przewijany.tsx.
  * Uwagi: strefy to procenty zrzutu (public/img/oferta/*.webp) — po nowych zrzutach sprawdzić je od nowa.
@@ -54,10 +54,15 @@ export const APLIKACJA: EkranPokazu[] = [
   { plik: "tel-statystyki", tytul: "Statystyki", opis: "Ranking i **MVP sezonu**. Jest o co grać." },
 ]
 
+// Kwota w złotych za grupę miesięcznie. Do ustalenia cennika ukrywamy ten wiersz.
+export const CENA_OD: number | null = null
+// Mateusz potwierdzi termin przed publikacją.
+export const CZAS_ODPOWIEDZI = "Odpowiadamy w ciągu 24 godzin"
+
 export const PYTANIA = [
+  ["Ile kosztuje dostęp dla grupy?", `Każdą grupę wyceniamy indywidualnie. Napisz, ile osób gra i jak często się spotykacie. ${CZAS_ODPOWIEDZI}.`],
   ["Czy każdy musi instalować aplikację?", "Nie. Wystarczy przeglądarka. Na Androidzie można zainstalować aplikację, a na iPhonie dodać ją do ekranu początkowego. Powiadomienia działają po włączeniu ich na telefonie."],
   ["Jak zapewnić miejsce stałym graczom?", "Dodaj ich do stałego składu. Przy tworzeniu kolejnych meczów wstawisz całą listę jednym kliknięciem. O pozostałych miejscach decyduje kolejność zapisów."],
   ["Co jeśli ktoś zrezygnuje?", "Ze składu można się wypisać do 3 godzin przed meczem. Miejsce zajmuje wtedy pierwsza osoba z rezerwy i dostaje powiadomienie."],
   ["Czy aplikacja pobiera pieniądze z karty?", "Nie. Sposób płatności ustalacie w grupie, a organizator odnotowuje wpłaty w panelu. Można też korzystać z depozytu, czyli pieniędzy wpłaconych z góry na kolejne mecze."],
-  ["Ile kosztuje dostęp dla grupy?", "Wycena jest indywidualna. Wybierz wielkość grupy i to, jak często gracie, a przygotujemy ofertę."],
 ]

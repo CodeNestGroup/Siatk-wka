@@ -7,7 +7,7 @@
  *   jako inicjały). Bez meczu pokazujemy komunikat. Demo zawsze korzysta z przykładu z hero.
  * - AktywnaSekcja obserwuje sekcje [data-sekcja] i steruje wyglądem nagłówka.
  * - Otwarcie (#start) pokazuje stałe hasło i statyczny fragment przykładowego biletu.
- * - Style: ./strona.css (klasy os-*; .of-* to klocki pokazu zapisu i ramka telefonu).
+ * - Style w ./strona.css (klasy os-*; .of-* to klocki pokazu zapisu i ramka telefonu).
  */
 import type { Metadata } from "next"
 import Link from "next/link"
@@ -19,7 +19,7 @@ import { godziny, zl } from "@/components/vm/mecz-format"
 import type { MeczPulpitu } from "@/lib/mecze"
 import { pobierzNajblizszyMeczPubliczny } from "@/lib/oferta-mecz"
 import { PokazZapisu } from "@/components/vm/oferta/pokaz-zapisu"
-import { APLIKACJA, PYTANIA } from "@/components/vm/oferta/ekrany-oferty"
+import { APLIKACJA, CENA_OD, CZAS_ODPOWIEDZI, PYTANIA } from "@/components/vm/oferta/ekrany-oferty"
 import { PokazPrzewijany } from "@/components/vm/oferta/pokaz-przewijany"
 import { Telefon3D } from "@/components/vm/oferta/telefon-3d"
 import { KreatorPokaz } from "@/components/vm/oferta/kreator-pokaz"
@@ -201,18 +201,17 @@ export default async function OAplikacji() {
         <section id="cena" className="os-sekcja os-cena" data-sekcja aria-labelledby="h-cena">
           <div className="os-cena-tekst">
             <h2 id="h-cena">
-              <Slowa tekst="Zapytaj o cenę dla swojej grupy." />
+              <Slowa tekst="Policzymy to dla Twojej grupy." />
             </h2>
-            <p className="os-lead os-wejdz" style={d(1)}>
-              Jedna grupa, jeden panel organizatora i aplikacja dla wszystkich zawodników. Napisz, ile osób gra i jak
-              często, a przygotujemy ofertę.
-            </p>
-            <ul className="os-cena-lista os-wejdz" style={d(2)}>
-              <li>Panel organizatora z kreatorem meczów i rozliczeniami</li>
-              <li>Aplikacja dla zawodników: przeglądarka, Android i iPhone</li>
-              <li>Powiadomienia o meczach i wejściu z rezerwy</li>
-              <li>Pomoc przy założeniu grupy i dodaniu zawodników</li>
+            <p>Przygotujemy <strong>indywidualną wycenę</strong>. Co obejmuje oferta?</p>
+            <ul className="os-cena-lista">
+              <li><strong>Konfiguracja grupy</strong> i panelu organizatora</li>
+              <li><strong>Pomoc na start</strong> przy pierwszych zapisach</li>
+              <li><strong>Aplikacja</strong> dla wszystkich zawodników</li>
+              <li><strong>Wsparcie</strong> przy kolejnych meczach</li>
             </ul>
+            {CENA_OD !== null && <p><strong>od {CENA_OD} zł / miesiąc za grupę</strong></p>}
+            <p className="os-cena-czas"><strong>{CZAS_ODPOWIEDZI}.</strong></p>
           </div>
           <Zapytanie />
         </section>

@@ -386,25 +386,6 @@ html:has(.os) { background: #F2F4FB; scroll-behavior: smooth; }
   }
 }
 
-/* ---------- Cena ---------- */
-.os-cena { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 540px); align-items: center; gap: 72px; }
-.os-cena { overflow: clip; isolation: isolate; }
-.os-cena::before { content: ""; position: absolute; z-index: -1; left: 52%; right: 0; top: 34%; height: 40%; background: var(--zolty); transform: skewY(-9deg); }
-.os-cena-tekst { display: grid; gap: 14px; }
-.os-cena-lista { display: grid; gap: 12px; margin-top: 14px; }
-.os-cena-lista li { display: flex; align-items: baseline; gap: 12px; font-size: 16.5px; color: var(--tusz); }
-.os-cena-lista li::before { content: ""; flex: none; width: 12px; height: 5px; background: var(--zolty); transform: translateY(-3px) skewX(-28deg); }
-.os-zap { display: grid; gap: 20px; padding: 34px; border-radius: 24px; background: #fff; box-shadow: 0 0 0 1px var(--ln), 0 50px 90px -50px rgba(14, 20, 51, .35); }
-.os-zap-pola { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-.os-zap label { display: grid; gap: 8px; font-size: 14px; font-weight: 600; color: var(--t2); }
-.os-zap select { min-height: 50px; padding: 0 14px; border: 1.5px solid var(--ln); border-radius: 12px; background: #fff; color: var(--tusz); font: 500 16px var(--font-vm-sans), sans-serif; cursor: pointer; }
-.os-zap select:hover { border-color: #BCC4D8; }
-.os-zap-tekst { padding: 16px 18px; border-radius: 14px; background: var(--bg); font-size: 15.5px; line-height: 1.5; color: var(--t2); user-select: all; }
-.os-zap-akcje { display: flex; flex-wrap: wrap; gap: 12px; }
-.os .os-zap-akcje .os-btn-drugi { gap: 10px; }
-.os-zap-adres { font-size: 14px; color: var(--t3); }
-.os-zap-wynik { min-height: 1.4em; margin-top: -12px; font-size: 14px; color: var(--ok); }
-
 /* ---------- Pytania ---------- */
 .os-pytania { align-items: center; }
 .os-pytania .os-sekcja-gora { width: min(100%, 820px); max-width: none; }
@@ -604,6 +585,51 @@ html[data-os-ruch] .os-sekcja[data-czeka] .os-slowo:not(.os-slowo-start) { opaci
   .os-hero { min-height: 100svh; }
   .os-stopka { position: static; margin-top: 24px; }
 }
+
+/* Oferta na /o-aplikacji. Szerokość tła i kolumn kontrolujemy osobno. */
+.os .os-cena {
+  min-height: 0;
+  padding-block: clamp(56px, 8svh, 108px);
+  gap: clamp(40px, 6vw, 100px);
+  background: var(--tusz);
+  color: #dce1ef;
+}
+@media (min-width: 961px) {
+  .os .os-cena {
+    display: grid;
+    grid-template-columns: minmax(0, 560px) minmax(0, 540px);
+    align-items: center;
+  }
+}
+.os-cena-tekst { display: grid; gap: 20px; }
+.os .os-cena h2, .os-cena strong { color: #fff; }
+.os-cena-lista { display: grid; gap: 10px; }
+.os-cena-lista li { position: relative; padding-left: 26px; }
+.os-cena-lista li::before {
+  content: ""; position: absolute; left: 0; top: .68em;
+  width: 14px; height: 3px; background: var(--zolty);
+}
+.os-cena .os-cena-czas strong { color: var(--zolty); }
+.os-zap { display: grid; gap: 18px; min-width: 0; font-size: 15px; overflow-wrap: anywhere; }
+.os-zap-pola { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 16px; }
+.os-zap label { display: grid; gap: 7px; color: #fff; font-weight: 600; }
+.os-zap :is(input, select, textarea) {
+  width: 100%; min-width: 0; min-height: 50px; padding: 10px 14px;
+  color-scheme: dark; color: #fff; background: #1b2549;
+  border: 1px solid #8793b9; border-radius: 12px;
+  font: 500 16px/1.5 var(--font-vm-sans), sans-serif;
+}
+.os-zap select { cursor: pointer; }
+.os-zap :is(input, select, textarea):hover { border-color: #fff; }
+.os-zap-akcje { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 6px; }
+.os .os-zap .os-btn { background: var(--zolty); color: var(--tusz); }
+.os .os-zap .os-btn:hover { background: #ffd65f; }
+.os-zap .os-btn-ikona { background: var(--tusz); color: #fff; }
+.os .os-zap .os-btn-drugi { background: transparent; color: #fff; box-shadow: inset 0 0 0 1.5px #8793b9; }
+.os .os-zap .os-btn-drugi:hover { background: var(--tuszh); }
+.os-zap [role="status"]:empty { display: none; }
+.os-zap p a { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
+.os .os-zap :focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
 
 @media (prefers-reduced-motion: reduce) {
   html:has(.os) { scroll-behavior: auto; }
