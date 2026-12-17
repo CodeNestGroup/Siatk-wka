@@ -85,17 +85,19 @@
 .of-podpowiedz { flex: 1 1 260px; font-size: 16px; color: rgba(255, 255, 255, .85); }
 
 /* Ekran blokady i powiadomienia */
-.of-blok { position: absolute; inset: 0; padding: 62px 12px 16px; background: #1A2452; color: #fff; text-align: center; }
+/* Ekran blokady: tapeta z tego samego rozmytego zdjęcia hali co nakładka, powiadomienia jak w iOS (mleczne szkło). */
+.of-blok { position: absolute; inset: 0; isolation: isolate; overflow: hidden; padding: 62px 10px 16px; background: #1A2452; color: #fff; text-align: center; }
+.of-blok::before { content: ""; position: absolute; inset: -24px; z-index: -1; background: linear-gradient(180deg, rgba(14, 20, 51, .25), rgba(14, 20, 51, .55)), url(/img/oferta/hala-rozmyta.webp) 50% 60% / cover; filter: blur(10px) saturate(1.15); }
 .of-blok-godz { font: 600 68px/1 var(--font-vm-display), sans-serif; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .of-blok-data { margin-top: 6px; font-size: 16px; color: rgba(255, 255, 255, .8); }
 .of-blok-lista { display: grid; gap: 8px; margin-top: 36px; text-align: left; }
-.of-push { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 10px; padding: 11px 12px; border-radius: 18px; background: #F4F5FA; color: var(--t); box-shadow: 0 10px 24px -14px rgba(0, 0, 0, .6); animation: ofPush 280ms var(--wyj); }
-.of-push img { width: 34px; height: 34px; border-radius: 8px; }
+.of-push { display: grid; grid-template-columns: 38px minmax(0, 1fr); gap: 11px; align-items: start; padding: 12px 13px 13px; border-radius: 22px; background: rgba(246, 247, 251, .8); -webkit-backdrop-filter: blur(18px) saturate(1.6); backdrop-filter: blur(18px) saturate(1.6); color: var(--t); box-shadow: 0 12px 30px -16px rgba(0, 0, 0, .55); animation: ofPush 420ms var(--wjazd); }
+.of-push img { width: 38px; height: 38px; border-radius: 9px; }
 .of-push-gora { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; color: var(--t3); }
 .of-push-gora b { color: var(--t); font-weight: 600; }
 .of-push-tyt { margin-top: 2px; font-size: 14px; font-weight: 600; line-height: 1.3; }
-.of-push-tresc { margin-top: 2px; font-size: 13.5px; line-height: 1.35; color: var(--t2); }
-@keyframes ofPush { from { opacity: 0; transform: translateY(-14px) scale(.97); } }
+.of-push-tresc { margin-top: 2px; font-size: 13.5px; line-height: 1.35; color: var(--t2); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+@keyframes ofPush { from { opacity: 0; transform: translateY(-22px) scale(.96); } }
 
 /* ---------- Podstawy ---------- */
 .os {
@@ -166,58 +168,72 @@ html:has(.os):not(.lenis) { scroll-snap-type: y proximity; }
   scroll-snap-align: start;
 }
 .os-sekcja-gora { display: grid; gap: 14px; max-width: 760px; }
-.os-nadtytul { font-size: 13px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--t3); }
 .os h2 { font: 650 clamp(34px, 3.3vw, 52px)/1.06 var(--font-vm-display), sans-serif; letter-spacing: -.035em; color: var(--tusz); text-wrap: balance; }
 .os-lead { max-width: 58ch; font-size: 18px; line-height: 1.55; color: var(--t2); text-wrap: pretty; }
 
-/* ---------- Otwarcie ---------- */
+/* ---------- Otwarcie: nakładka na cały ekran ---------- */
+/* Uwaga Mateusza (2026-12-17): w hero sam napis na tle i nic więcej (bez telefonów, opisu, przycisków);
+   funkcje pokazują dopiero sekcje niżej. Nagłówek i kropki sekcji są ukryte, dopóki nakładka
+   zakrywa ekran (blok @supports niżej), więc nic nie leży na niej z wierzchu. */
 .os-hero {
-  display: grid; grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr); align-items: center; gap: 24px;
-  overflow: clip;
-  background:
-    linear-gradient(118deg, transparent 0 58%, rgba(36, 66, 214, .07) 58% 58.15%, transparent 58.15% 71%, rgba(36, 66, 214, .07) 71% 71.15%, transparent 71.15%),
-    radial-gradient(70% 60% at 75% 45%, #FFFFFF 0%, rgba(255, 255, 255, 0) 70%);
+  align-items: center; justify-content: center; gap: 0;
+  padding: 0 var(--pas); text-align: center; overflow: clip; color: #fff; background: var(--tusz);
 }
-.os-hero-tekst { position: relative; z-index: 2; display: grid; gap: 26px; }
-.os-hero .os-nadtytul { display: inline-flex; align-items: center; gap: 12px; color: var(--t2); }
-.os-hero .os-nadtytul::before { content: ""; width: 26px; height: 6px; background: var(--zolty); transform: skewX(-28deg); }
+/* Tło: zdjęcie hali (wygenerowane), mocno rozmyte — ostre wyglądało zbyt „AI” (uwaga Mateusza 2026-12-17).
+   Rozmyte i tak nie pokaże szczegółów, więc plik ma tylko 960 px. scale ukrywa jasny brzeg, który daje blur
+   na krawędziach. Bez paralaksy; przy wczytaniu samo przenikanie. Granat na wierzchu trzyma czytelność napisu. */
+.os-hero-tlo { position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 70%; filter: blur(18px) saturate(1.1); scale: 1.12; animation: osHalaWjazd 1.6s ease-out backwards; }
+@keyframes osHalaWjazd { from { opacity: 0; } }
+.os-hero::before {
+  content: ""; position: absolute; inset: 0; z-index: 1;
+  background: linear-gradient(180deg, rgba(14, 20, 51, .5) 0%, rgba(14, 20, 51, .3) 55%, rgba(14, 20, 51, .55) 100%);
+}
+.os-hero-napis { position: relative; z-index: 2; }
 .os h1 { font: 700 clamp(54px, 5.7vw, 96px)/.95 var(--font-vm-display), sans-serif; letter-spacing: -.05em; color: var(--tusz); text-wrap: balance; }
+.os .os-hero h1 { color: #fff; }
+/* Żółta kreska pod słowami, nie pod nimi w tle — biały tekst na żółtym byłby nieczytelny. */
 .os-hero-sam {
-  white-space: nowrap;
-  background: linear-gradient(100deg, transparent 0 2%, var(--zolty) 2% 98%, transparent 98%) no-repeat 0 88% / 100% .3em;
-  animation: osMarker .9s var(--wjazd) 1.25s backwards;
+  white-space: nowrap; padding-bottom: .08em;
+  background: linear-gradient(100deg, transparent 0 1%, var(--zolty) 1% 99%, transparent 99%) no-repeat 0 100% / 100% .11em;
 }
-@keyframes osMarker { from { background-size: 0 .3em; } }
-.os-hero-cta { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 6px; }
-.os-hero-fakty { display: flex; flex-wrap: wrap; gap: 8px 22px; font-size: 14.5px; color: var(--t3); }
-.os-hero-fakty li { display: inline-flex; align-items: center; gap: 9px; }
-.os-hero-fakty li::before { content: ""; width: 9px; height: 4px; background: var(--zolty); transform: skewX(-28deg); }
+@keyframes osMarker { from { background-size: 0 .11em; } }
+/* Karuzela haseł (haslo-karuzela.tsx): wszystkie hasła w jednej komórce siatki, widać tylko [data-aktywne].
+   Wychodzące słowa gasną spokojnie (.9 s), wchodzące ruszają w połowie tego, słowo po słowie, z małym
+   rozmyciem i przesunięciem — przy ostrzejszych wartościach Mateusz uznał zmianę za zbyt szarpaną. */
+.os-karuzela { --gladko: cubic-bezier(.45, 0, .2, 1); display: grid; }
+.os-karuzela-haslo { grid-area: 1 / 1; align-self: center; } /* jednolinijkowe hasło na środku, nie przy górze */
+.os-karuzela-slowo {
+  display: inline-block; opacity: 0; filter: blur(10px); transform: translateY(.14em);
+  transition: opacity .9s var(--gladko), filter .9s var(--gladko), transform .9s var(--gladko);
+}
+.os-karuzela-haslo[data-aktywne] .os-karuzela-slowo {
+  opacity: 1; filter: none; transform: none;
+  transition: opacity 1.3s var(--gladko), filter 1.3s var(--gladko), transform 1.3s var(--gladko);
+  transition-delay: calc(var(--i, 0) * 60ms + 450ms);
+}
+.os-karuzela .os-hero-sam { background-size: 0 .11em; transition: background-size .7s var(--gladko); }
+.os-karuzela-haslo[data-aktywne] .os-hero-sam { background-size: 100% .11em; transition: background-size 1s var(--gladko) calc(var(--n, 4) * 60ms + 1000ms); }
+/* Pierwsze hasło przy wczytaniu wchodzi animacją (przejście nie rusza przy pierwszym renderze). */
+.os-karuzela-pierwsze .os-karuzela-slowo { animation: osSlowo .9s var(--wjazd) backwards; animation-delay: calc(var(--i, 0) * 75ms + 120ms); }
+.os-karuzela-pierwsze .os-hero-sam { animation: osMarker .9s var(--wjazd) 1.25s backwards; }
+/* Wejście (os-wejdz-hero) na wewnętrznym spanie, bo na samym linku siedzi gaśnięcie przy przewijaniu niżej
+   — dwie animacje na jednym elemencie nadpisałyby się. */
+.os-hero-dalej { position: absolute; z-index: 2; left: 50%; bottom: 34px; translate: -50% 0; min-height: 44px; font-size: 14.5px; font-weight: 500; color: rgba(255, 255, 255, .7); text-decoration: none; }
+.os-hero-dalej > span { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.os-hero-dalej:hover { color: #fff; }
+.os-hero-dalej svg { width: 20px; height: 20px; animation: osDalej 2.4s ease-in-out 2.4s infinite; }
+@keyframes osDalej { 50% { transform: translateY(7px); } }
+/* Nagłówek i kropki wjeżdżają razem ze zjazdem nakładki, a jej napis gaśnie (bez przesuwania — bez paralaksy).
+   Bez obsługi animation-timeline (np. Firefox) nagłówek po prostu stoi na nakładce od początku. */
+@supports (animation-timeline: scroll()) {
+  .os-head, .os-szyna { animation: osPoNakladce linear both; animation-timeline: scroll(root); animation-range: 30svh 80svh; }
+  .os-hero-napis, .os-hero-dalej { animation: osNakladkaGasnie linear both; animation-timeline: scroll(root); animation-range: 0 55svh; }
+}
+@keyframes osPoNakladce { from { opacity: 0; visibility: hidden; } }
+@keyframes osNakladkaGasnie { to { opacity: 0; filter: blur(12px); } }
 .os-wejdz-hero { animation: osWejdz .85s var(--wjazd) backwards; animation-delay: calc(var(--d, 0) * 90ms + 80ms); }
 @keyframes osWejdz { from { opacity: 0; transform: translateY(26px); filter: blur(10px); } }
 
-/* Scena 3D */
-.os-scena { --h: min(680px, calc(100svh - var(--head) - 72px)); position: relative; height: var(--h); perspective: 1900px; perspective-origin: 50% 40%; }
-.os-scena-pas {
-  position: absolute; left: 14%; right: calc(-1 * var(--pas)); top: 30%; height: 44%;
-  background: var(--zolty); transform: skewY(-9deg); transform-origin: 0 50%;
-  clip-path: inset(0 0 0 0); animation: osPas 1.1s var(--wjazd) .1s backwards;
-}
-@keyframes osPas { from { clip-path: inset(0 100% 0 0); } }
-/* Bez paralaksy (mysz, przewijanie) — uwaga Mateusza: źle wyglądała. Zostaje wejście i spokojne unoszenie. */
-.os-scena-3d { position: absolute; inset: 0; transform-style: preserve-3d; }
-.os-tel3d { position: absolute; top: 50%; transform-style: preserve-3d; }
-.os-tel3d-przod { left: 24%; width: calc(var(--h) * .42); transform: translateY(-50%) translateZ(60px); animation: osTelWjazd 1.05s var(--wjazd) .15s backwards; }
-@keyframes osTelWjazd { from { opacity: 0; transform: translateY(-36%) translateZ(-140px) rotateX(16deg); } }
-.os-tel3d-tyl { left: 51%; width: calc(var(--h) * .36); transform: translateY(-47%) translateZ(-30px) rotate(9deg); animation: osTelTyl 1.1s var(--wjazd) .6s backwards; }
-@keyframes osTelTyl { from { opacity: 0; transform: translateY(-49%) translateX(-42%) translateZ(-30px) rotate(0deg); } }
-.os-tel3d .of-tel { width: 100%; padding: 7px; border-radius: 40px; box-shadow: inset 0 0 0 1.5px #343A4D, 0 50px 80px -34px rgba(14, 20, 51, .55); }
-.os-tel3d .of-tel-ekran { border-radius: 33px; }
-.os-tel3d .of-tel-wyspa { top: 7px; width: 64px; height: 19px; margin-left: -32px; }
-.os-tel3d-tyl .of-tel { box-shadow: inset 0 0 0 1.5px #343A4D, 0 30px 60px -30px rgba(14, 20, 51, .45); }
-/* Unoszenie po wejściu: osobna właściwość translate na ramce, żeby nie gryzło się z transformem wejścia. */
-.os-tel3d .of-tel { animation: osUnos 6s ease-in-out 1.3s infinite alternate; }
-@keyframes osUnos { to { translate: 0 -12px; } }
-.os-tel3d-tyl .of-tel { animation-duration: 7.5s; animation-delay: 2s; }
 
 
 /* Przenikanie zrzutów (hero i pokazy) */
@@ -240,35 +256,10 @@ html:has(.os):not(.lenis) { scroll-snap-type: y proximity; }
 
 /* ---------- Pokazy ekranów (organizator, aplikacja) ---------- */
 .os-dwa { display: grid; grid-template-columns: minmax(320px, 420px) minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 72px; row-gap: 30px; align-content: center; }
-.os-dwa .os-pokaz { display: contents; }
 .os-dwa .os-sekcja-gora { grid-column: 1; grid-row: 1; align-self: end; }
 .os-dwa h2 { font-size: clamp(32px, 2.9vw, 44px); }
 .os-dwa .os-lead { font-size: 17px; }
-.os-dwa .os-pokaz-lista { grid-column: 1; grid-row: 2; align-self: start; }
 .os-dwa .os-pokaz-urz { grid-column: 2; grid-row: 1 / span 2; align-self: center; justify-self: center; width: 100%; display: flex; justify-content: center; }
-.os-pokaz-lista { display: grid; }
-.os-pokaz-lista button {
-  position: relative; display: grid; grid-template-columns: 34px minmax(0, 1fr); column-gap: 6px; width: 100%; min-height: 48px;
-  padding: 13px 0 13px 18px; border: 0; border-left: 2px solid var(--ln); background: transparent;
-  color: var(--t); text-align: left; font: inherit; cursor: pointer; transition: border-color .2s;
-}
-.os-pokaz-nr { grid-row: 1 / span 2; padding-top: 3px; font-size: 13px; font-weight: 600; color: var(--t3); font-variant-numeric: tabular-nums; }
-.os-pokaz-lista b { font: 600 18px/1.25 var(--font-vm-display), sans-serif; color: var(--t3); transition: color .2s; }
-.os-pokaz-opis { display: grid; grid-template-rows: 0fr; opacity: 0; font-size: 15px; line-height: 1.4; color: var(--t2); transition: grid-template-rows .45s var(--wjazd), opacity .3s ease-out; }
-.os-pokaz-opis > span { overflow: hidden; padding-top: 0; }
-.os-pokaz-lista button[aria-pressed="true"] .os-pokaz-opis { grid-template-rows: 1fr; opacity: 1; }
-.os-pokaz-lista button[aria-pressed="true"] .os-pokaz-opis > span { padding-top: 5px; }
-.os-pokaz-lista button:hover b { color: var(--t2); }
-.os-pokaz-lista button[aria-pressed="true"] { border-left-color: var(--tusz); }
-.os-pokaz-lista button[aria-pressed="true"] b { color: var(--tusz); }
-.os-pokaz-lista button[aria-pressed="true"] .os-pokaz-opis { color: var(--t2); }
-.os-pokaz-lista button[aria-pressed="true"] .os-pokaz-nr { color: var(--tusz); }
-.os-pokaz[data-gra] button[aria-pressed="true"] { border-left-color: var(--ln); }
-.os-pokaz-czas { position: absolute; left: -2px; top: 0; width: 2px; height: 100%; background: var(--tusz); transform: scaleY(0); transform-origin: 50% 0; }
-.os-pokaz[data-gra] .os-pokaz-czas { animation: osCzas 5.5s linear forwards; }
-.os-pokaz:hover .os-pokaz-czas { animation-play-state: paused; }
-@keyframes osCzas { to { transform: scaleY(1); } }
-.os-pokaz-lista button { padding-block: 11px; }
 
 /* Scena urządzenia (karta z żółtym pasem, jak w hero) */
 .os-dwa .os-pokaz-urz {
@@ -279,32 +270,91 @@ html:has(.os):not(.lenis) { scroll-snap-type: y proximity; }
   box-shadow: inset 0 0 0 1px var(--ln);
 }
 .os-pokaz-rama { position: relative; display: flex; justify-content: center; width: 100%; }
+/* Laptop bez karty i żółtego pasa — stoi „na blacie” z samym cieniem (telefon zostaje w karcie). */
+.os-pokaz-laptop .os-pokaz-urz { padding: 8px 0 34px; border-radius: 0; background: none; box-shadow: none; }
 
 /* Strefy kliknięcia na zrzutach */
 .os-strefy { position: absolute; inset: 0; z-index: 4; }
 .os-strefa { position: absolute; padding: 0; border: 0; border-radius: 8px; background: transparent; cursor: pointer; transition: background-color .15s, box-shadow .15s; }
 .os-strefa:hover { background: rgba(255, 198, 41, .16); box-shadow: 0 0 0 2px var(--zolty); }
 .os .os-strefa:focus-visible { outline: 3px solid var(--zolty); outline-offset: 1px; }
-.os-pokaz-telefon .os-strefa { border-radius: 14px; }
-.os-podpowiedz {
-  position: absolute; left: 50%; top: 100%; z-index: 1;
-  display: flex; align-items: center; gap: 7px; padding: 6px 11px 6px 9px; border-radius: 999px;
-  background: var(--tusz); color: #fff; font: 600 12.5px/1 var(--font-vm-sans), sans-serif; white-space: nowrap;
-  transform: translate(-50%, 8px); pointer-events: none; animation: osPodp 2.4s ease-in-out infinite;
-}
-.os-podpowiedz i { width: 8px; height: 8px; border-radius: 50%; background: var(--zolty); animation: osPuls 1.6s ease-out infinite; }
-.os-pokaz-telefon .os-podpowiedz { top: auto; bottom: 100%; transform: translate(-50%, -8px); }
-@keyframes osPodp { 50% { translate: 0 3px; } }
 @keyframes osPuls { from { box-shadow: 0 0 0 0 rgba(255, 198, 41, .8); } to { box-shadow: 0 0 0 9px rgba(255, 198, 41, 0); } }
 
 /* Dymek przy urządzeniu */
 
-.os-laptop { width: min(100%, calc((100svh - var(--head) - 210px) / .7)); }
-.os-laptop-wieko { padding: 1.5% 1.5% 2%; border-radius: 18px 18px 0 0; background: #151925; box-shadow: inset 0 0 0 1.5px #343A4D, 0 60px 110px -55px rgba(14, 20, 51, .55); }
-.os-laptop-ekran { position: relative; aspect-ratio: 16 / 10; overflow: hidden; border-radius: 4px; background: #F0F2FA; }
-.os-laptop-podstawa { position: relative; width: 112%; height: 16px; margin-left: -6%; border-radius: 0 0 16px 16px; background: linear-gradient(#E1E5EE, #C2C9D8); }
-.os-laptop-podstawa::after { content: ""; position: absolute; left: 50%; top: 0; width: 120px; height: 6px; margin-left: -60px; border-radius: 0 0 8px 8px; background: #B4BBCD; }
-.os .os-pokaz-tel { width: min(300px, calc((100svh - var(--head) - 200px) * .48)); }
+/* Laptop: cienka czarna ramka z aluminiowym brzegiem i kamerą, odbicie na ekranie, srebrna podstawa
+   z wycięciem na palec i miękki cień na „blacie”. Poprzednia makieta (gruba ramka, płaska podstawa)
+   wyglądała tanio — uwaga Mateusza 2026-12-17. */
+.os-laptop { position: relative; width: min(100%, calc((100svh - var(--head) - 170px) / .68)); }
+.os-laptop::after { content: ""; position: absolute; z-index: -1; left: 0; right: 0; bottom: -34px; height: 56px; background: radial-gradient(closest-side, rgba(14, 20, 51, .3), rgba(14, 20, 51, 0)); pointer-events: none; }
+.os-laptop-wieko { position: relative; padding: 1.4% 1.4% 2.4%; border-radius: 22px 22px 8px 8px; background: #0B0D14; box-shadow: 0 0 0 1.5px #B9BFCC, 0 0 0 2.5px #8E95A6, inset 0 0 0 1px #262B38, 0 50px 90px -50px rgba(14, 20, 51, .55); }
+.os-laptop-wieko::before { content: ""; position: absolute; left: 50%; top: .55%; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: #20242F; box-shadow: inset 0 0 0 1.5px #2E3443; }
+.os-laptop-ekran { position: relative; aspect-ratio: 16 / 10; overflow: hidden; border-radius: 6px; background: #F0F2FA; }
+.os-laptop-ekran::after { content: ""; position: absolute; inset: 0; z-index: 5; pointer-events: none; background: linear-gradient(118deg, rgba(255, 255, 255, .1) 0 32%, rgba(255, 255, 255, 0) 32.2%); }
+.os-laptop-podstawa { position: relative; width: 116%; height: clamp(12px, 1.7vw, 20px); margin-left: -8%; border-radius: 3px 3px 22px 22px / 3px 3px 12px 12px; background: linear-gradient(180deg, #F1F3F8 0%, #D9DEE8 38%, #B3BAC9 100%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), 0 2px 3px rgba(14, 20, 51, .15); }
+.os-laptop-podstawa::after { content: ""; position: absolute; left: 50%; top: 0; width: 13%; height: 42%; transform: translateX(-50%); border-radius: 0 0 12px 12px; background: linear-gradient(180deg, #BCC3D1, #D6DBE5); box-shadow: inset 0 1px 2px rgba(14, 20, 51, .18); }
+
+/* Na komputerze skalujemy detale obudowy razem z ekranem. */
+@media (min-width: 961px) {
+  .os-laptop { isolation: isolate; }
+  .os-laptop::after {
+    inset: auto -10% -5%;
+    height: 10%;
+    background:
+      radial-gradient(50% 17% at 50% 49%, #10142799, #10142755 76%, transparent 98%),
+      radial-gradient(closest-side, #28305145, transparent);
+  }
+  .os-laptop-wieko {
+    padding: 1.65% 1.25% 2.15%;
+    border: 2px solid transparent;
+    border-radius: 2.3% 2.3% .8% .8% / 3.5% 3.5% 1% 1%;
+    background:
+      linear-gradient(125deg, #1d1e22, #08090b 35%, #101114 80%, #050608) padding-box,
+      linear-gradient(110deg, #858891, #fff 6%, #acafb7 24%, #edeef0 60%, #9498a1 93%, #fafafa) border-box;
+    box-shadow: 0 0 0 1px #626670, inset 0 0 0 1px #050506, 0 25px 45px -26px #14172e66;
+  }
+  .os-laptop-wieko::before {
+    top: 1.27%;
+    width: .82%;
+    height: auto;
+    aspect-ratio: 1;
+    margin: 0;
+    transform: translate(-50%, -50%);
+    background: radial-gradient(circle at 38% 34%, #85a8c9, #243656 14%, #070813 43%, #333743 60%, #08090a 72%);
+    box-shadow: 0 0 0 1px #000;
+  }
+  .os-laptop-ekran::after {
+    background: linear-gradient(116deg, #ffffff1a, #ffffff06 30%, transparent 30.2%);
+  }
+  /* Zawias schowany pod dolnym brzegiem szkła. */
+  .os-laptop-wieko::after {
+    content: "";
+    position: absolute;
+    inset: auto 8% 0;
+    height: 1.15%;
+    border-radius: 3px 3px 0 0;
+    background:
+      linear-gradient(90deg, #050506, transparent 2%, transparent 98%, #050506),
+      linear-gradient(#030305, #34363c 34%, #141519 73%, #060609);
+    pointer-events: none;
+  }
+  .os-laptop-podstawa {
+    height: auto;
+    aspect-ratio: 52;
+    border-radius: .3% .3% 4% 4% / 10% 10% 65% 65%;
+    background:
+      linear-gradient(#fff 0%, #ffffff44 9%, transparent 21% 49%, #ffffff66 54%, #24273044 76%, #20232bc9),
+      linear-gradient(90deg, #797d85, #fafafa 1%, #a1a5ac 3%, #d7d9de 9%, #f3f4f6 30%, #c1c4cb 66%, #e8eaed 90%, #9599a2 97%, #fff 99%, #747981);
+    box-shadow: inset 0 -1px 1px #555963, 0 2px 3px #15162540;
+    pointer-events: none;
+  }
+  .os-laptop-podstawa::after {
+    height: 47%;
+    border-radius: 0 0 12% 12% / 0 0 95% 95%;
+    background: linear-gradient(90deg, #52565e, #a9acb4 5%, #e5e6e9 16%, #ced0d5 80%, #999da5 95%, #51565e);
+    box-shadow: inset 0 2px 3px #22253466, 0 1px 1px #fff;
+  }
+}
 
 /* ---------- Cena ---------- */
 .os-cena { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 540px); align-items: center; gap: 72px; }
@@ -346,22 +396,115 @@ html:has(.os):not(.lenis) { scroll-snap-type: y proximity; }
 .os .os-sekcja[id], .os .os-kreator-znacznik[id] { scroll-margin-top: 0; }
 .os-kreator-plansza { position: sticky; top: 0; height: 100svh; padding: calc(var(--head) + 32px) var(--pas) 40px; }
 .os-kreator-lista { grid-column: 1; grid-row: 2; align-self: start; display: grid; }
-.os-kreator-lista a {
+.os-kreator-lista button { width: 100%; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
+.os-kreator-lista :is(a, button) {
   display: grid; grid-template-columns: 34px minmax(0, 1fr); column-gap: 6px; min-height: 44px; padding: 9px 0 9px 18px;
   border-left: 2px solid var(--ln); color: var(--t3); text-decoration: none; transition: border-color .35s, color .2s;
 }
-.os-kreator-lista a:hover { color: var(--tusz); }
+.os-kreator-lista :is(a, button):hover { color: var(--tusz); }
 .os-kreator-nr { font-size: 13px; font-weight: 600; line-height: 26px; font-variant-numeric: tabular-nums; }
 .os-kreator-lista b { font-size: 17px; font-weight: 600; line-height: 26px; }
 .os-kreator-opis { grid-column: 2; display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .45s var(--wjazd), opacity .3s; }
 .os-kreator-opis > span { overflow: hidden; font-size: 15px; line-height: 1.5; color: var(--t2); }
-.os-kreator-lista .byl a { border-left-color: var(--tusz); }
-.os-kreator-lista a[aria-current] { border-left-color: var(--zolty); color: var(--tusz); }
-.os-kreator-lista a[aria-current] .os-kreator-opis { grid-template-rows: 1fr; opacity: 1; }
-.os-kreator-lista a[aria-current] .os-kreator-opis > span { padding-top: 4px; }
+.os-kreator-lista .byl :is(a, button) { border-left-color: var(--tusz); }
+.os-kreator-lista [aria-current] { border-left-color: var(--zolty); color: var(--tusz); }
+.os-kreator-lista [aria-current] .os-kreator-opis { grid-template-rows: 1fr; opacity: 1; }
+.os-kreator-lista [aria-current] .os-kreator-opis > span { padding-top: 4px; }
+/* Panel organizatora bez przewijania kroków: zwykła sekcja na jeden ekran. */
+.os-kreator-staly { height: auto; min-height: 100svh; }
+.os-kreator-staly .os-kreator-plansza { position: relative; }
 .os-kreator .os-pokaz-urz { flex-direction: column; align-items: center; gap: 16px; }
-.os-kreator .os-podpowiedz { top: auto; bottom: 100%; transform: translate(-50%, -8px); }
-.os-kreator-licznik { font-size: 13.5px; font-weight: 600; color: var(--t3); font-variant-numeric: tabular-nums; }
+/* Kreator jako film na cały ekran (kreator-pokaz.tsx): kadr pod nagłówkiem, warstwa ze zrzutem, którą
+   „kamera” przybliża (transform z JS), kursor w tej samej warstwie, karta z napisami i paskiem postępu. */
+.os-film { position: relative; display: block; height: 100svh; min-height: 0; padding: 0; overflow: clip; background: var(--tusz); }
+.os-film-kadr { position: absolute; inset: var(--head) 0 0; overflow: hidden; }
+/* Cały ekran appki w kadrze (16:10), nad paskiem z napisami — nic go nie przycina ani nie zasłania. */
+.os-film-ekran {
+  position: absolute; left: 50%; top: 24px; width: min(calc(100% - 2 * var(--pas)), calc((100svh - var(--head) - 174px) * 1.6)); aspect-ratio: 16 / 10;
+  translate: -50% 0; overflow: hidden; border-radius: 12px; background: #F0F2FA; box-shadow: 0 0 0 1px rgba(255, 255, 255, .12), 0 40px 90px -30px rgba(0, 0, 0, .7);
+}
+.os-film-warstwa {
+  --kamera: cubic-bezier(.45, 0, .2, 1);
+  position: absolute; inset: 0; transition: transform 1.5s var(--kamera); will-change: transform;
+}
+.os-film-kursor {
+  position: absolute; z-index: 6; width: 30px; height: 30px; margin: -4px 0 0 -6px; pointer-events: none;
+  transform-origin: 6px 4px; transform: scale(var(--odwrot, 1));
+  transition: left 1.1s var(--kamera), top 1.1s var(--kamera), transform 1.5s var(--kamera);
+}
+.os-film-kursor svg { width: 100%; height: 100%; fill: var(--tusz); stroke: #fff; stroke-width: 1.6; stroke-linejoin: round; filter: drop-shadow(0 3px 6px rgba(14, 20, 51, .35)); }
+.os-film-kursor:has(.os-film-klik) svg { animation: osFilmWcisk .3s ease-out; }
+.os-film-klik { position: absolute; left: 6px; top: 4px; width: 46px; height: 46px; margin: -23px 0 0 -23px; border: 3px solid var(--zolty); border-radius: 50%; animation: osFilmKlik .6s ease-out both; }
+@keyframes osFilmKlik { from { opacity: 1; transform: scale(.2); } to { opacity: 0; transform: scale(1.3); } }
+@keyframes osFilmWcisk { 50% { transform: scale(.85); } }
+.os-film-dodano {
+  position: absolute; z-index: 7; top: 18px; right: 18px; display: flex; align-items: flex-start; gap: 14px; max-width: 380px;
+  padding: 16px 20px 16px 16px; border-radius: 14px; background: #fff; box-shadow: 0 24px 60px -20px rgba(14, 20, 51, .45), 0 0 0 1px var(--ln);
+  font-size: 14.5px; line-height: 1.45; color: var(--t2); opacity: 0; transform: translateY(-12px) scale(.97); pointer-events: none;
+  transition: opacity .35s, transform .45s var(--wjazd);
+}
+.os-film-dodano.jest { opacity: 1; transform: none; }
+.os-film-dodano b { display: block; font-size: 16px; color: var(--tusz); }
+.os-film-dodano-ik { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #1E9E5A; color: #fff; }
+.os-film-dodano-ik svg { width: 18px; height: 18px; }
+.os-film-karta { position: absolute; z-index: 8; left: 50%; bottom: 26px; translate: -50% 0; width: min(calc(100% - 2 * var(--pas)), calc((100svh - var(--head) - 174px) * 1.6)); display: grid; grid-template-columns: auto minmax(0, 1fr) 300px; align-items: center; column-gap: 32px; color: #fff; }
+.os .os-film-karta h2 { font-size: 24px; color: #fff; white-space: nowrap; }
+.os-film-krok { display: grid; gap: 2px; font-size: 19px; line-height: 1.35; color: rgba(255, 255, 255, .72); }
+.os-film-krok-nazwa { font-size: 13px; font-weight: 600; color: var(--zolty); }
+.os-film-krok strong { font-weight: 650; color: #fff; }
+.os-film-dol { display: flex; align-items: center; gap: 14px; }
+.os-film-postep { flex: 1; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.os-film-postep button { position: relative; display: block; width: 100%; height: 22px; padding: 0; border: 0; background: none; cursor: pointer; }
+.os-film-postep button::before, .os-film-postep i { content: ""; position: absolute; left: 0; right: 0; top: 9px; height: 4px; border-radius: 2px; }
+.os-film-postep button::before { background: rgba(255, 255, 255, .2); transition: background-color .2s; }
+.os-film-postep button:hover::before, .os-film-postep [aria-current]::before { background: rgba(255, 255, 255, .45); }
+.os-film-postep .byl button::before { background: #fff; }
+/* Wypełnianie aktywnego odcinka trwa tyle co scena (T_DALEJ w kreator-pokaz.tsx). */
+.os-film-postep i { background: var(--zolty); transform-origin: left; transform: scaleX(0); animation: osFilmPasek 4.8s linear forwards paused; }
+.os-film[data-gra] .os-film-postep i { animation-play-state: running; }
+@keyframes osFilmPasek { to { transform: scaleX(1); } }
+.os-film-pauza { flex: none; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .12); color: #fff; cursor: pointer; transition: background-color .15s; }
+.os-film-pauza:hover { background: rgba(255, 255, 255, .22); }
+.os-film-pauza svg { width: 16px; height: 16px; }
+
+/* Aplikacja zawodnika — telefon i podpis zajmują stałe miejsce podczas obrotu. */
+.os-apka {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 540px)); grid-template-rows: 1fr 1fr;
+  gap: 42px 2vw; background: var(--zolty); overflow: clip; padding-block: var(--head) 0;
+}
+.os-apka .os-sekcja-gora { align-self: end; gap: 22px; }
+.os-apka h2 { font-size: clamp(46px, 5vw, 76px); }
+.os-apka .os-lead { max-width: 39ch; color: rgba(14,20,51,.76); font-size: 20px; }
+.os-model {
+  grid-area: 1 / 2 / 3 / 3; align-self: center; position: relative; display: grid; place-items: center;
+  height: min(810px, calc(100svh - var(--head))); isolation: isolate;
+}
+.os-model::before {
+  content: ""; position: absolute; bottom: 1%; width: 85%; height: 7%; z-index: -1;
+  background: radial-gradient(ellipse, rgba(77,42,0,.32), transparent 68%); filter: blur(7px);
+}
+.os-model canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.os-model .of-tel { width: min(64%, 340px, 40svh); pointer-events: none; }
+.os-model .of-tel-wyspa { width: 25%; margin-left: -12.5%; height: 3.3%; top: 1.3%; }
+.os-model-info { align-self: start; border-top: 1px solid #0e143343; padding-top: 30px; }
+.os-model-opis { display: grid; font-size: 19px; color: var(--tusz); }
+.os-model-opis p { grid-area: 1 / 1; transition: opacity .24s; }
+.os-model-opis [aria-hidden=true] { opacity: 0; }
+.os-model-opis span { display: block; font: 650 32px/1.2 var(--font-vm-display), sans-serif; letter-spacing: -.025em; margin-bottom: 8px; }
+.os-model-nav { display: flex; margin: 14px 0 0 -12px; }
+.os-model-nav button { display: grid; place-items: center; width: 44px; height: 44px; cursor: pointer; }
+.os-model-nav button::before { content: ""; width: 10px; height: 10px; border-radius: 12px; background: var(--tusz); opacity: .32; transition: width .3s, opacity .2s; }
+.os-model-nav button:hover::before { opacity: .75; }
+.os-model-nav [aria-current=true]::before { width: 30px; opacity: 1; }
+@media (max-width: 960px) {
+  .os .os-apka { display: flex; align-items: center; text-align: center; gap: 16px; padding-inline: 20px; }
+  .os-apka .os-sekcja-gora, .os-model-info { align-self: center; justify-items: center; }
+  .os-apka h2 { font-size: 36px; }
+  .os-apka .os-lead, .os-model-opis { font-size: 16px; }
+  .os-model { width: 100%; max-width: 440px; height: min(60svh, 530px); }
+  .os-model-info { border: 0; padding: 0; }
+  .os-model-nav { justify-content: center; margin: 6px 0 0; }
+}
 
 /* ---------- Wejścia sekcji ---------- */
 html[data-os-ruch] .os-wejdz { transition: opacity .7s ease-out, transform .9s var(--wjazd), filter .8s ease-out; transition-delay: calc(var(--d, 0) * 110ms + 120ms); }
@@ -374,17 +517,14 @@ html[data-os-ruch] .os-slowo:not(.os-slowo-start) { transition: opacity .7s ease
 html[data-os-ruch] .os-sekcja[data-czeka] .os-slowo:not(.os-slowo-start) { opacity: 0; filter: blur(14px); transform: translateY(.3em); }
 html[data-os-ruch] .os-pokaz-urz { transition: opacity .7s ease-out .25s, transform 1.1s var(--wjazd) .2s; }
 html[data-os-ruch] .os-sekcja[data-czeka] .os-pokaz-laptop .os-pokaz-urz { opacity: 0; transform: perspective(1600px) rotateX(26deg) translateY(90px) scale(.94); }
-html[data-os-ruch] .os-sekcja[data-czeka] .os-pokaz-telefon .os-pokaz-urz { opacity: 0; transform: perspective(1400px) rotateY(-24deg) translateX(80px); }
 
 /* ---------- Węższe ekrany (wersja na telefon dopiero w kolejnym kroku) ---------- */
 @media (max-width: 1279px) { .os-szyna { display: none; } }
 @media (max-width: 1100px) { .os-head nav { display: none; } .os-head { grid-template-columns: auto 1fr; } .os-head-akcje { justify-self: end; } }
 @media (max-width: 960px) {
   .os-sekcja { min-height: 0; padding-top: calc(var(--head) + 40px); padding-bottom: 64px; }
-  .os-hero, .os-dwa, .os-cena, .os .of-sprawdz { display: flex; flex-direction: column; align-items: stretch; }
+  .os-dwa, .os-cena, .os .of-sprawdz { display: flex; flex-direction: column; align-items: stretch; }
   .os-hero { min-height: 100svh; }
-  .os-scena { --h: 440px; }
-  .os-dwa .os-pokaz { display: flex; flex-direction: column; gap: 28px; }
   .os-stopka { position: static; margin-top: 24px; }
 }
 

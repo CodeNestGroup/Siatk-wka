@@ -2,11 +2,15 @@
  * Co to jest: publiczna strona prezentująca VolleyManager organizatorom (sprzedażowa).
  * Eksportuje: stronę i metadane. Używany przez: App Router, przekierowanie z /.
  * Uwagi:
- * - Bez sesji i bazy. Wszystkie ekrany to prawdziwa appka: zrzuty z działającej wersji
+ * - Bez sesji. Z bazy tylko najbliższy mecz do biletu w sekcji #zawodnik (lib/oferta-mecz.ts, zawodnicy
+ *   jako inicjały); strona odświeża się co minutę (revalidate), bez meczu pokazuje przykład.
+ *   Wszystkie ekrany to prawdziwa appka: zrzuty z działającej wersji
  *   (public/img/oferta/*.webp) i prawdziwy komponent biletu z pulpitu (PokazZapisu), na zmyślonych danych.
  * - Sekcje [data-sekcja] na cały ekran — RuchStrony przewija je jedna po drugiej i nie mogą być wyższe
  *   od ekranu (patrz ruch-strony.tsx). Wyjątek: Kreator meczu (KreatorPokaz) ma ekran na każdy krok,
  *   każdy ze swoim punktem przyciągania [data-krok].
+ * - Otwarcie (#start) to nakładka na cały ekran z samym napisem na tle (HasloKaruzela, zmienia się co 5 s); nagłówek i kropki
+ *   sekcji wjeżdżają dopiero po zjechaniu z niej (strona.css, animation-timeline).
  * - Style: ./strona.css (klasy os-*; .of-* to klocki pokazu zapisu i ramka telefonu).
  */
 import type { Metadata } from "next"
@@ -15,10 +19,12 @@ import { ArrowDown, ArrowUpRight } from "lucide-react"
 import type { CSSProperties } from "react"
 import { EscoLogo } from "@/components/vm/esco-logo"
 import { RuchStrony } from "@/components/vm/oferta/ruch-strony"
-import { HeroUrzadzenia } from "@/components/vm/oferta/hero-urzadzenia"
+import { pobierzNajblizszyMeczPubliczny } from "@/lib/oferta-mecz"
 import { PokazZapisu } from "@/components/vm/oferta/pokaz-zapisu"
-import { PokazEkranow } from "@/components/vm/oferta/pokaz-ekranow"
-import { APLIKACJA, NAW_PANEL, NAW_TEL, PANEL, PYTANIA } from "@/components/vm/oferta/ekrany-oferty"
+import { APLIKACJA, KROKI_PANEL, PYTANIA } from "@/components/vm/oferta/ekrany-oferty"
+import { PokazPrzewijany } from "@/components/vm/oferta/pokaz-przewijany"
+import { Telefon3D } from "@/components/vm/oferta/telefon-3d"
+import { HasloKaruzela } from "@/components/vm/oferta/haslo-karuzela"
 import { KreatorPokaz } from "@/components/vm/oferta/kreator-pokaz"
 import { Slowa } from "@/components/vm/oferta/slowa"
 import { Zapytanie } from "@/components/vm/oferta/zapytanie"
@@ -42,7 +48,12 @@ const SEKCJE = [
 
 const d = (n: number) => ({ "--d": n }) as CSSProperties
 
-export default function OAplikacji() {
+// Strona jest statyczna, ale bilet pokazuje prawdziwy najbliższy mecz: Next odświeża ją w tle najwyżej
+// raz na minutę (ISR), więc ruch na stronie nie obciąża bazy, a liczba zapisanych jest prawie bieżąca.
+export const revalidate = 60
+
+export default async function OAplikacji() {
+  const najblizszy = await pobierzNajblizszyMeczPubliczny()
   return (
     <div className="of os">
       <RuchStrony />
@@ -76,78 +87,57 @@ export default function OAplikacji() {
       </nav>
 
       <main>
+        {/* Nakładka na cały ekran: sam napis na rozmytym zdjęciu hali i strzałka w dół (uwaga Mateusza) — hasła zmieniają się co 5 s. Funkcje pokazują sekcje
+            niżej; nagłówek strony z „Zaloguj się” pojawia się dopiero po zjechaniu (strona.css). */}
         <section id="start" className="os-sekcja os-hero" data-sekcja aria-labelledby="h-start">
-          <div className="os-hero-tekst">
-            <p className="os-nadtytul os-wejdz-hero" style={d(0)}>Dla organizatorów amatorskiej siatkówki</p>
-            <h1 id="h-start">
-              <Slowa tekst="Skład na piątek" start />{" "}
-              <span className="os-hero-sam">
-                <Slowa tekst="zbiera się sam." od={3} start />
-              </span>
-            </h1>
-            <p className="os-lead os-wejdz-hero" style={d(2)}>
-              Zawodnicy sami zapisują się na mecze, rezerwa wchodzi na zwolnione miejsca, a składki i ogłoszenia są
-              w jednym miejscu, nie w pięciu rozmowach na komunikatorze.
-            </p>
-            <div className="os-hero-cta os-wejdz-hero" style={d(3)}>
-              <a className="os-btn os-btn-duzy" href="#cena">
-                Zapytaj o cenę <span className="os-btn-ikona"><ArrowUpRight aria-hidden="true" /></span>
-              </a>
-              <a className="os-btn os-btn-duzy os-btn-drugi" href="#zawodnik">
-                Przeklikaj demo <ArrowDown aria-hidden="true" />
-              </a>
-            </div>
-            <ul className="os-hero-fakty os-wejdz-hero" style={d(4)}>
-              <li>Przeglądarka, Android i iPhone</li>
-              <li>Powiadomienia o meczach</li>
-              <li>Jasny i ciemny motyw</li>
-            </ul>
-          </div>
-          <HeroUrzadzenia />
+          {/* Tło: rozmyte zdjęcie hali (ozdoba, więc alt=""); przyciemnia je .os-hero::before. */}
+          <img className="os-hero-tlo" src="/img/oferta/hala-rozmyta.webp" alt="" fetchPriority="high" />
+          <HasloKaruzela />
+          <a className="os-hero-dalej" href="#zawodnik">
+            <span className="os-wejdz-hero" style={d(8)}>
+              Zobacz, jak działa <ArrowDown aria-hidden="true" />
+            </span>
+          </a>
         </section>
 
         <section id="zawodnik" className="os-sekcja os-zawodnik" data-sekcja aria-labelledby="h-zawodnik">
           <div className="os-sekcja-gora">
-            <p className="os-nadtytul os-wejdz" style={d(0)}>01 · Zawodnik</p>
             <h2 id="h-zawodnik">
-              <Slowa tekst="Tak to widzi zawodnik." />
+              <Slowa tekst={najblizszy ? "Najbliższy mecz, na żywo." : "Tak to widzi zawodnik."} />
             </h2>
             <p className="os-lead os-wejdz" style={d(1)}>
-              To prawdziwy bilet z aplikacji. Kliknij „Zapisz się” i zobacz, co dzieje się, gdy ktoś zwalnia miejsce.
+              {najblizszy
+                ? "Prawdziwy bilet z aplikacji: termin i kto już jest zapisany. Zawodników widać tylko jako inicjały."
+                : "To prawdziwy bilet z aplikacji. Kliknij „Zapisz się” i zobacz, co dzieje się, gdy ktoś zwalnia miejsce."}
             </p>
           </div>
           <div className="os-wejdz os-zawodnik-pokaz" style={d(2)}>
-            <PokazZapisu />
+            <PokazZapisu prawdziwy={najblizszy} />
           </div>
         </section>
 
-        <section id="organizator" className="os-sekcja os-dwa" data-sekcja aria-labelledby="h-organizator">
-          <div className="os-sekcja-gora">
-            <p className="os-nadtytul os-wejdz" style={d(0)}>02 · Organizator</p>
-            <h2 id="h-organizator">
-              <Slowa tekst="Ty ustawiasz mecze. Resztę robi aplikacja." />
-            </h2>
-            <p className="os-lead os-wejdz" style={d(1)}>Prawdziwy panel organizatora. Klikaj w zakładki i przyciski na ekranie laptopa albo wybierz z listy.</p>
-          </div>
-          <PokazEkranow ekrany={PANEL} nawigacja={NAW_PANEL} urzadzenie="laptop" podpis="Panel organizatora" />
-        </section>
+        <PokazPrzewijany
+          id="organizator"
+          tytul="Ty ustawiasz mecze. Resztę robi aplikacja."
+          lead="Prawdziwy panel organizatora: mecze, zawodnicy, ogłoszenia, kasa i sezon w jednym miejscu."
+          kroki={KROKI_PANEL}
+          podpis="Panel organizatora"
+        />
 
         <KreatorPokaz />
 
-        <section id="aplikacja" className="os-sekcja os-dwa os-dwa-tel" data-sekcja aria-labelledby="h-aplikacja">
+        <section id="aplikacja" className="os-sekcja os-apka" data-sekcja aria-labelledby="h-aplikacja">
           <div className="os-sekcja-gora">
-            <p className="os-nadtytul os-wejdz" style={d(0)}>03 · Aplikacja</p>
             <h2 id="h-aplikacja">
               <Slowa tekst="W telefonie każdego zawodnika." />
             </h2>
-            <p className="os-lead os-wejdz" style={d(1)}>Przypomina o meczu, pokazuje skład i to, ile kto ma do zapłaty. Dolny pasek w telefonie działa.</p>
+            <p className="os-lead os-wejdz" style={d(1)}>Przypomina o meczu, pokazuje skład i to, ile kto ma do zapłaty.</p>
           </div>
-          <PokazEkranow ekrany={APLIKACJA} nawigacja={NAW_TEL} urzadzenie="telefon" podpis="Aplikacja zawodnika" />
+          <Telefon3D ekrany={APLIKACJA} />
         </section>
 
         <section id="cena" className="os-sekcja os-cena" data-sekcja aria-labelledby="h-cena">
           <div className="os-cena-tekst">
-            <p className="os-nadtytul os-wejdz" style={d(0)}>04 · Cena</p>
             <h2 id="h-cena">
               <Slowa tekst="Zapytaj o cenę dla swojej grupy." />
             </h2>
