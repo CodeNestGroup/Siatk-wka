@@ -1,186 +1,285 @@
-"use client"
+"use client";
 
 /**
- * KreatorPokaz — sekcja „Kreator meczu” na /o-aplikacji: laptop stoi w miejscu, a przewijanie prowadzi
- * przez kolejne kroki tworzenia meczu w panelu organizatora (jak w pierwszym designie strony dla gości).
+ * KreatorPokaz — sekcja „Kreator meczu” na /o-aplikacji jako film na cały ekran: organizator tworzy mecze
+ * w kreatorze, kamera robi zbliżenia, a kursor sam klika kolejne przyciski.
  *
- * Co to jest: sekcja wysoka na tyle ekranów, ile kroków. W środku przyklejona (sticky) plansza: lista
- *   kroków i laptop z prawdziwymi zrzutami kreatora (public/img/oferta/panel-mecze.webp, kreator-*.webp).
+ * Co to jest: „film” złożony w przeglądarce z prawdziwych zrzutów kreatora (public/img/oferta/panel-mecze.webp,
+ *   kreator-*.webp). Każda scena: zbliżenie na treść kroku → kursor jedzie do przycisku → kamera dojeżdża do
+ *   niego → klik → następny zrzut. Na końcu komunikat „Dodano 4 mecze” i film leci od nowa.
+ *   Ekran appki widać w całości (kadr na granatowym tle), a pod nim pasek z nagłówkiem, opisem kroku,
+ *   postępem (klik = skok do kroku) i pauzą — nic nie zasłania kreatora.
  * Eksportuje: KreatorPokaz().
  * Używany przez: app/o-aplikacji/page.tsx.
  * Uwagi:
- * - Każdy krok ma znacznik [data-krok] wysoki na ekran. RuchStrony dodaje znaczniki do przyciągania
- *   (Lenis Snap), więc jeden ruch kółkiem = jeden krok; bez Lenisa przyciąga natywny scroll-snap z CSS.
- * - Aktywny jest krok, którego znacznik przecina środek ekranu. Lista i strefy na zrzutach to linki do
- *   znaczników (#kreator-N): Lenis (anchors: true) przewija do nich płynnie, bez skryptu skacze przeglądarka.
- * - Zrzuty z kont tymczasowych, na zmyślonych nazwiskach: szablon „Piątek”, 4 terminy co tydzień od
- *   8.01.2027. „Dodaj” nie było klikane, w bazie nic nie powstało. Strefy to procenty zrzutu 1280×800
- *   zmierzone z przycisków w przeglądarce (okno kreatora ma w każdym kroku inną wysokość). Po zmianie
- *   wyglądu kreatora zrobić zrzuty i strefy od nowa.
+ * - Zamiast nagrania mp4 (Mateusz 2026-12-17 chciał film ze zbliżeniami): zrzuty są ostre przy każdym
+ *   zbliżeniu, ważą po kilkadziesiąt KB, a po zmianie wyglądu kreatora wystarczy podmienić zrzuty i punkty.
+ * - Zrzuty 3200×2000 (układ 1280×800 przy DPR 2,5) zrobione 2026-12-17 na tymczasowym koncie (usuniętym zaraz
+ *   potem), nazwiska podmienione na zmyślone; „Dodaj” nie było klikane, w bazie nic nie powstało. Poprzednie
+ *   (1600×1000) przy zbliżeniu były rozmyte. Punkty (kursor, zbliżenia) to procenty zrzutu, zmierzone z przycisków.
+ * - `?v=2` w adresie zrzutu: nowe pliki mają te same nazwy co stare, a przeglądarka trzymała stare w pamięci.
+ * - Kamera tylko delikatnie: treść kroku ×1,06, dojazd do przycisku ×1,15 — ma być widać cały ekran i to, jak
+ *   mało trzeba kliknąć (Mateusz 2026-12-17: „bez aż takich przybliżeń”).
+ * - Gra tylko, gdy sekcja jest na ekranie i nie ma pauzy. Przy „ogranicz ruch” nie gra wcale: widać
+ *   pierwszy krok, a kroki zmienia się paskiem postępu.
+ * - Kamera: translate + scale warstwy ze zrzutem (procenty jej rozmiaru), z przycięciem, żeby przy
+ *   zbliżeniu nie było widać krawędzi. Kursor jest w tej samej warstwie, więc trzyma się przycisku;
+ *   skalujemy go odwrotnie (--odwrot), żeby przy zbliżeniu nie rósł.
  */
-import { useEffect, useRef, useState, type CSSProperties } from "react"
-import { Laptop } from "@/components/vm/oferta/pokaz-ekranow"
-import { Slowa } from "@/components/vm/oferta/slowa"
+import { Check, Pause, Play } from "lucide-react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 
-type Prost = [number, number, number, number] // lewo, góra, szerokość, wysokość — w % zrzutu
-type StrefaKroku = { r: Prost; etykieta: string; do: number | string; podpowiedz?: boolean }
-type Krok = { plik: string; tytul: string; opis: string; strefy: StrefaKroku[] }
+type Kamera = { x: number; y: number; s: number }; // punkt w % zrzutu, który ma być na środku, i powiększenie
+type Scena = {
+  plik: string;
+  tytul: string;
+  opis: string;
+  tresc: Kamera;
+  cel: { x: number; y: number };
+};
 
-// Zakładki kroków u góry okna kreatora (ten sam rząd, tylko okno ma różną wysokość).
-const ZAKLADKI = ["Szablon", "Termin", "Składka i skład", "Miejsce", "Podsumowanie"]
-const zakladki = (gora: number): StrefaKroku[] =>
-  ZAKLADKI.map((n, k) => ({ r: [17.4 + k * 13.2, gora, 12.4, 4.9], etykieta: `Pokaż krok: ${n}`, do: k + 1 }))
-const wstecz = (gora: number, k: number): StrefaKroku => ({ r: [17.4, gora, 6.5, 5.5], etykieta: "Wstecz", do: k })
-const dalej = (gora: number, k: number): StrefaKroku => ({ r: [74.6, gora, 7.9, 5.5], etykieta: "Dalej", do: k, podpowiedz: true })
-
-const KROKI: Krok[] = [
+const SCENY: Scena[] = [
   {
     plik: "panel-mecze",
     tytul: "Nowy mecz",
-    opis: "Jeden przycisk na ekranie Mecze otwiera kreator.",
-    strefy: [{ r: [85.1, 14.1, 11.8, 5.5], etykieta: "Nowy mecz", do: 1, podpowiedz: true }],
+    opis: "**Jeden przycisk** otwiera kreator.",
+    tresc: { x: 50, y: 50, s: 1 },
+    cel: { x: 91, y: 16.9 },
   },
   {
     plik: "kreator-szablon",
     tytul: "Szablon",
-    opis: "Godziny, hala, składka i limit miejsc z ostatnich meczów. Data sama ustawia się na najbliższy piątek.",
-    strefy: [...zakladki(17.6), { r: [17.4, 84.2, 5.9, 5.5], etykieta: "Anuluj", do: 0 }, dalej(84.2, 2)],
+    opis: "Godziny, hala i składka **wpisują się same**.",
+    tresc: { x: 50, y: 48, s: 1.06 },
+    cel: { x: 78.5, y: 87 },
   },
   {
     plik: "kreator-termin",
     tytul: "Termin i powtarzanie",
-    opis: "Co tydzień, co 2 tygodnie albo co miesiąc. Kreator od razu pokazuje wszystkie daty.",
-    strefy: [...zakladki(29.7), wstecz(72.1, 1), dalej(72.1, 3)],
+    opis: "**Cały miesiąc** meczów naraz.",
+    tresc: { x: 50, y: 48, s: 1.06 },
+    cel: { x: 78.5, y: 74.9 },
   },
   {
     plik: "kreator-sklad",
     tytul: "Składka i skład",
-    opis: "Stały skład wchodzi na listę sam. Kto się nie zmieści, trafia na rezerwę.",
-    strefy: [...zakladki(16.8), wstecz(85.1, 2), dalej(85.1, 4)],
+    opis: "**Stały skład** wchodzi na listę sam.",
+    tresc: { x: 50, y: 50, s: 1.06 },
+    cel: { x: 78.5, y: 87.9 },
   },
   {
     plik: "kreator-miejsce",
     tytul: "Miejsce",
-    opis: "Hala z listy, z wyszukiwaniem. Nową dodaje się bez wychodzenia z kreatora.",
-    strefy: [...zakladki(27.7), wstecz(74.1, 3), dalej(74.1, 5)],
+    opis: "Hala **z listy**, jednym kliknięciem.",
+    tresc: { x: 50, y: 50, s: 1.06 },
+    cel: { x: 78.5, y: 76.9 },
   },
   {
     plik: "kreator-podsumowanie",
     tytul: "Podsumowanie",
-    opis: "Wszystko na jednym ekranie. Po dodaniu skład i rezerwa dostają powiadomienie.",
-    strefy: [
-      ...zakladki(12.5),
-      wstecz(89.4, 4),
-      // Prawdziwego dodawania tu nie ma — przycisk prowadzi do appki zawodnika, gdzie te mecze widać.
-      { r: [67.3, 89.4, 15.2, 5.5], etykieta: "Dodaj 4 spotkania i zobacz appkę zawodnika", do: "aplikacja", podpowiedz: true },
-    ],
+    opis: "**Jeden klik** i mecze są w appce.",
+    tresc: { x: 50, y: 50, s: 1.06 },
+    cel: { x: 74.9, y: 92.2 },
   },
-]
+];
+const OGOL: Kamera = { x: 50, y: 50, s: 1 };
+const ZBLIZENIE = 1.15;
 
-const d = (n: number) => ({ "--d": n }) as CSSProperties
-const cel = (k: number | string) => (typeof k === "number" ? `#kreator-${k + 1}` : `#${k}`)
+// Rytm sceny (ms od jej początku) — spokojnie, ale bez dłużyzn: 4,8 s na krok, ok. 33 s cały film.
+// T_DALEJ musi się zgadzać z czasem animacji paska postępu (osFilmPasek w strona.css).
+const T_KURSOR = 2100;
+const T_DOJAZD = 2500;
+const T_KLIK = 4000;
+const T_DALEJ = 4800;
+const T_KONIEC = 4500;
+
+const przytnij = (v: number, m: number) => Math.max(-m, Math.min(m, v));
+function transformKamery(k: Kamera) {
+  const m = (k.s - 1) * 50; // tyle % można przesunąć, zanim pokaże się krawędź zrzutu
+  return `translate(${przytnij(-k.s * (k.x - 50), m)}%, ${przytnij(-k.s * (k.y - 50), m)}%) scale(${k.s})`;
+}
 
 export function KreatorPokaz() {
-  const [akt, ustaw] = useState(0)
-  const sekcja = useRef<HTMLElement>(null)
+  const [scena, ustawScene] = useState(0);
+  const [kamera, ustawKamere] = useState<Kamera>(OGOL);
+  const [kursor, ustawKursor] = useState({ x: 60, y: 62 });
+  const [klik, ustawKlik] = useState(false);
+  const [koniec, ustawKoniec] = useState(false);
+  const [widac, ustawWidac] = useState(false);
+  const [pauza, ustawPauze] = useState(false);
+  const [spokoj, ustawSpokoj] = useState(false);
+  const sekcja = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    const el = sekcja.current
-    if (!el) return
-    // Pasek w połowie wysokości ekranu: aktywny jest krok, którego znacznik go przecina.
-    const io = new IntersectionObserver(
-      (wpisy) => {
-        for (const w of wpisy) if (w.isIntersecting) ustaw(Number((w.target as HTMLElement).dataset.krok))
-      },
-      { rootMargin: "-50% 0px -50% 0px" },
-    )
-    el.querySelectorAll("[data-krok]").forEach((z) => io.observe(z))
-    return () => io.disconnect()
-  }, [])
+    ustawSpokoj(window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    const el = sekcja.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([w]) => ustawWidac(w.isIntersecting), {
+      threshold: 0.6,
+    });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
 
-  const krok = KROKI[akt]
+  const gra = widac && !pauza && !spokoj;
+
+  // Jedna scena: zbliżenie na treść → kursor → dojazd kamery do przycisku → klik → następna scena.
+  // Po pauzie scena zaczyna się od początku (pasek postępu też — ma key z `gra`).
+  useEffect(() => {
+    if (!gra || koniec) return;
+    const s = SCENY[scena];
+    ustawKlik(false);
+    ustawKamere(s.tresc);
+    const t = [
+      setTimeout(() => ustawKursor(s.cel), T_KURSOR),
+      setTimeout(() => ustawKamere({ ...s.cel, s: ZBLIZENIE }), T_DOJAZD),
+      setTimeout(() => ustawKlik(true), T_KLIK),
+      setTimeout(() => {
+        if (scena < SCENY.length - 1) ustawScene(scena + 1);
+        else {
+          ustawKoniec(true);
+          ustawKamere(OGOL);
+        }
+      }, T_DALEJ),
+    ];
+    return () => t.forEach(clearTimeout);
+  }, [scena, gra, koniec]);
+
+  // Po komunikacie „Dodano” film wraca na początek.
+  useEffect(() => {
+    if (!gra || !koniec) return;
+    const t = setTimeout(() => {
+      ustawKoniec(false);
+      ustawScene(0);
+    }, T_KONIEC);
+    return () => clearTimeout(t);
+  }, [gra, koniec]);
+
+  const skocz = (n: number) => {
+    ustawKoniec(false);
+    ustawKlik(false);
+    ustawKamere(spokoj ? OGOL : SCENY[n].tresc);
+    ustawScene(n);
+  };
+
+  const s = SCENY[scena];
 
   return (
     <section
       ref={sekcja}
       id="kreator"
-      className="os-sekcja os-kreator"
+      className="os-sekcja os-film"
       data-sekcja
-      data-kroki
+      data-gra={gra ? "" : undefined}
       aria-labelledby="h-kreator"
-      style={{ "--kroki": KROKI.length } as CSSProperties}
     >
-      {KROKI.map((k, n) => (
-        <span key={k.plik} id={`kreator-${n + 1}`} className="os-kreator-znacznik" data-krok={n} style={{ top: `${n * 100}svh` }} aria-hidden="true" />
-      ))}
-
-      <div className="os-kreator-plansza os-dwa os-pokaz-laptop">
-        <div className="os-sekcja-gora">
-          <p className="os-nadtytul os-wejdz">Kreator meczu</p>
-          <h2 id="h-kreator">
-            <Slowa tekst="Miesiąc meczów w sześciu krokach." />
-          </h2>
-          <p className="os-lead os-wejdz" style={d(2)}>
-            Organizator wybiera szablon, ustawia powtarzanie i jednym przyciskiem dodaje wszystkie terminy. Stały skład od razu trafia na listę.
-          </p>
-        </div>
-
-        <ol className="os-kreator-lista os-wejdz" style={d(3)}>
-          {KROKI.map((k, n) => (
-            <li key={k.plik} className={n < akt ? "byl" : undefined}>
-              <a href={cel(n)} aria-current={n === akt ? "step" : undefined}>
-                <span className="os-kreator-nr">{String(n + 1).padStart(2, "0")}</span>
-                <b>{k.tytul}</b>
-                <span className="os-kreator-opis">
-                  <span>{k.opis}</span>
-                </span>
-              </a>
-            </li>
-          ))}
-        </ol>
-
-        <div className="os-pokaz-urz">
-          <div className="os-pokaz-rama">
-            <Laptop>
-              {KROKI.map((k, n) => (
-                // eslint-disable-next-line @next/next/no-img-element -- images.unoptimized w next.config, gotowe WebP
-                <img
-                  key={k.plik}
-                  src={`/img/oferta/${k.plik}.webp`}
-                  alt={n === akt ? `Panel organizatora, kreator meczu: ${k.tytul}` : ""}
-                  aria-hidden={n === akt ? undefined : true}
-                  width={1600}
-                  height={1000}
-                  loading="lazy"
-                  decoding="async"
-                  className={n === akt ? "os-zrzut jest" : "os-zrzut"}
-                />
-              ))}
-              <div className="os-strefy">
-                {krok.strefy.map((s, n) => (
-                  <a
-                    key={`${krok.plik}-${n}`}
-                    className="os-strefa"
-                    href={cel(s.do)}
-                    aria-label={s.etykieta}
-                    style={{ left: `${s.r[0]}%`, top: `${s.r[1]}%`, width: `${s.r[2]}%`, height: `${s.r[3]}%` }}
-                  >
-                    {s.podpowiedz ? (
-                      <span className="os-podpowiedz" aria-hidden="true">
-                        <i />
-                        Kliknij
-                      </span>
-                    ) : null}
-                  </a>
-                ))}
-              </div>
-            </Laptop>
+      <div className="os-film-kadr">
+        <div className="os-film-ekran">
+          <div
+            className="os-film-warstwa"
+            style={{ transform: transformKamery(kamera) }}
+          >
+            {SCENY.map((k, n) => (
+              // eslint-disable-next-line @next/next/no-img-element -- images.unoptimized w next.config, gotowe WebP
+              <img
+                key={k.plik}
+                src={`/img/oferta/${k.plik}.webp?v=2`}
+                alt={
+                  n === scena
+                    ? `Panel organizatora, kreator meczu: ${k.tytul}`
+                    : ""
+                }
+                aria-hidden={n === scena ? undefined : true}
+                width={1600}
+                height={1000}
+                loading="lazy"
+                decoding="async"
+                className={n === scena ? "os-zrzut jest" : "os-zrzut"}
+              />
+            ))}
+            {spokoj ? null : (
+              <span
+                className="os-film-kursor"
+                aria-hidden="true"
+                style={
+                  {
+                    left: `${kursor.x}%`,
+                    top: `${kursor.y}%`,
+                    "--odwrot": 1 / kamera.s,
+                  } as CSSProperties
+                }
+              >
+                {klik ? <i key={scena} className="os-film-klik" /> : null}
+                <svg viewBox="0 0 24 24">
+                  <path d="M5 3l14 8.2-6.3 1.4L9.6 19z" />
+                </svg>
+              </span>
+            )}
           </div>
-          <p className="os-kreator-licznik">
-            Krok {akt + 1} z {KROKI.length} · przewiń albo kliknij na ekranie
-          </p>
+
+          <div
+            className={koniec ? "os-film-dodano jest" : "os-film-dodano"}
+            role="status"
+          >
+            {koniec ? (
+              <>
+                <span className="os-film-dodano-ik">
+                  <Check aria-hidden="true" />
+                </span>
+                <span>
+                  <b>Dodano 4 mecze</b>
+                  Stały skład jest już na liście, a zawodnicy dostali
+                  powiadomienie.
+                </span>
+              </>
+            ) : null}
+          </div>
+        </div>
+      </div>
+
+      <div className="os-film-karta">
+        <h2 id="h-kreator">Miesiąc meczów w sześciu krokach.</h2>
+        <p className="os-film-krok" aria-live="polite">
+          <span className="os-film-krok-nazwa">{s.tytul}</span>
+          {/* **tak** w opisie = pogrubienie (krótkie zdanie, najważniejsze słowa wyróżnione) */}
+          <span>{s.opis.split("**").map((x, i) => (i % 2 ? <strong key={i}>{x}</strong> : x))}</span>
+        </p>
+        <div className="os-film-dol">
+          <ol className="os-film-postep">
+            {SCENY.map((k, n) => (
+              <li
+                key={k.plik}
+                className={n < scena || koniec ? "byl" : undefined}
+              >
+                <button
+                  type="button"
+                  aria-label={`Krok ${n + 1}: ${k.tytul}`}
+                  aria-current={n === scena && !koniec ? "step" : undefined}
+                  onClick={() => skocz(n)}
+                >
+                  {n === scena && !koniec ? (
+                    <i key={`${scena}-${gra}`} />
+                  ) : null}
+                </button>
+              </li>
+            ))}
+          </ol>
+          {spokoj ? null : (
+            <button
+              type="button"
+              className="os-film-pauza"
+              onClick={() => ustawPauze((p) => !p)}
+              aria-label={pauza ? "Odtwórz film" : "Wstrzymaj film"}
+            >
+              {pauza ? (
+                <Play aria-hidden="true" />
+              ) : (
+                <Pause aria-hidden="true" />
+              )}
+            </button>
+          )}
         </div>
       </div>
     </section>
-  )
+  );
 }

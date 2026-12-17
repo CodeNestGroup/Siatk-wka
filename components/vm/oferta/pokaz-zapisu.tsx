@@ -6,7 +6,10 @@
  * Co to jest: w oknie przeglądarki działa PRAWDZIWY komponent biletu z pulpitu (KartaNajblizszego
  *   z app/pulpit/pulpit-ekran.tsx, z boiskiem SkladBoisko), tylko na fikcyjnym meczu i lokalnym stanie.
  *   Obok telefon z ekranem blokady, na który przychodzą powiadomienia z prawdziwymi treściami z appki.
- * Eksportuje: PokazZapisu().
+ * Eksportuje: PokazZapisu({ prawdziwy? }).
+ * Tryb prawdziwy (prop `prawdziwy` z lib/oferta-mecz.ts): bilet najbliższego meczu z bazy, zawodnicy
+ *   jako inicjały, tylko do oglądania — „Zapisz się” prowadzi do logowania i potem do tego meczu.
+ *   Bez meczu w bazie (albo przy błędzie) zostaje pokaz na fikcyjnym meczu z krokami.
  * Używany przez: app/o-aplikacji/page.tsx.
  * Uwagi:
  * - Nic nie idzie na serwer: onPrzelacz liczy zapis/wypis tak jak lib/mecze.ts — pierwsze miejsca
@@ -69,22 +72,23 @@ type Powiadomienie = { id: number; tytul: string; tresc: string; kiedy: string }
 
 const WD = ["niedziela", "poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota"]
 
-export function PokazZapisu() {
+export function PokazZapisu({ prawdziwy = null }: { prawdziwy?: MeczPulpitu | null }) {
   const [teraz, ustawTeraz] = useState<Date | null>(null)
   const [mecz, ustawMecz] = useState<MeczPulpitu | null>(null)
   const [trwa, ustawTrwa] = useState(false)
   const [ok, ustawOk] = useState<{ rezerwa: boolean } | null>(null)
   const [powiad, ustawPowiad] = useState<Powiadomienie[]>([])
   const czasy = useRef<number[]>([])
+  const bok = useRef<HTMLDivElement>(null)
 
   function poczatek(t: Date) {
-    const m = nowyMecz(t)
+    const m = prawdziwy ?? nowyMecz(t)
     const d = new Date(m.data + "T12:00:00")
     ustawMecz(m)
     ustawPowiad([{
       id: 1,
       tytul: "Nowy mecz w harmonogramie",
-      tresc: `${WD[d.getDay()].charAt(0).toUpperCase() + WD[d.getDay()].slice(1)} ${d.getDate()}.${dwa(d.getMonth() + 1)}, 19:00 • Hala Sportowa ESCO Jaworze`,
+      tresc: `${WD[d.getDay()].charAt(0).toUpperCase() + WD[d.getDay()].slice(1)} ${d.getDate()}.${dwa(d.getMonth() + 1)}, ${m.start ?? "19:00"} • ${m.miejsce}`,
       kiedy: "2 godz. temu",
     }])
   }
@@ -101,12 +105,41 @@ export function PokazZapisu() {
     }
   }, [])
 
+  // Prawdziwy mecz: gdy telefon wjedzie na ekran, przychodzi drugie powiadomienie (prawdziwa treść
+  // z powiadomOAwansie w lib/mecze.ts), żeby było widać, jak appka daje znać. Raz, bez pętli.
+  useEffect(() => {
+    const el = bok.current
+    if (!prawdziwy || !el) return
+    const d = new Date(prawdziwy.data + "T12:00:00")
+    const io = new IntersectionObserver(([w]) => {
+      if (!w.isIntersecting) return
+      io.disconnect()
+      pozniej(1200, () =>
+        ustawPowiad((p) => [{
+          id: 2,
+          tytul: `Jesteś w składzie — mecz ${d.getDate()}.${dwa(d.getMonth() + 1)}`,
+          tresc: "Zwolniło się miejsce i z rezerwy wchodzisz do składu. Jeśli nie możesz grać, wypisz się najpóźniej 3 godz. przed meczem.",
+          kiedy: "teraz",
+        }, ...p.filter((x) => x.id !== 2)]),
+      )
+    }, { threshold: 0.6 })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [prawdziwy])
+
   function pozniej(ms: number, f: () => void) {
     czasy.current.push(window.setTimeout(f, ms))
   }
 
+  // Prawdziwy mecz: zapis tylko po zalogowaniu, potem pulpit otwiera ten mecz (/pulpit?mecz=…).
+  const doLogowania = prawdziwy ? `/logowanie?dalej=${encodeURIComponent(`/pulpit?mecz=${prawdziwy.id}`)}` : null
+
   // Zapis/wypis jak w lib/mecze.ts, tylko lokalnie.
   function przelacz() {
+    if (doLogowania) {
+      window.location.href = doLogowania
+      return
+    }
     if (!mecz || trwa) return
     // Nowy stan liczymy od razu (poza updaterem — w trybie deweloperskim React wywołuje go dwa razy),
     // a pokazujemy po chwili „Zapisywanie…”, jak przy prawdziwym zapytaniu do serwera.
@@ -197,7 +230,7 @@ export function PokazZapisu() {
         </div>
       </div>
 
-      <div className="of-sprawdz-bok">
+      <div className="of-sprawdz-bok" ref={bok}>
         <Telefon className="of-tel-blokada">
           <div className="of-blok">
             <p className="of-blok-godz">{teraz ? `${dwa(teraz.getHours())}:${dwa(teraz.getMinutes())}` : " "}</p>
@@ -219,6 +252,8 @@ export function PokazZapisu() {
         </Telefon>
       </div>
 
+      {/* Prawdziwy mecz: pod biletem nic — bez opisu i przycisku logowania (uwaga Mateusza). */}
+      {prawdziwy ? null : (
       <div className="of-sprawdz-ster">
         <ol className="of-kroki" aria-label="Kroki pokazu">
           {[1, 2, 3].map((k) => <li key={k} className={k === krok ? "of-krok-teraz" : k < krok ? "of-krok-byl" : ""}>{k}</li>)}
@@ -232,6 +267,7 @@ export function PokazZapisu() {
           </button>
         )}
       </div>
+      )}
     </div>
   )
 }

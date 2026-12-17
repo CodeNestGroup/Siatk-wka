@@ -1,19 +1,18 @@
 /**
- * Dane ekranów strony /o-aplikacji: zrzuty panelu i aplikacji ze strefami kliknięcia oraz pytania.
- *
- * Co to jest: listy dla PokazEkranow (PANEL + NAW_PANEL dla laptopa, APLIKACJA + NAW_TEL dla telefonu)
- *   i pytania z odpowiedziami. Wydzielone z page.tsx, żeby strona była krótsza i czytelniejsza.
- * Eksportuje: NAW_PANEL, PANEL, NAW_TEL, APLIKACJA, PYTANIA.
+ * Co to jest: dane strony /o-aplikacji.
+ * Eksportuje: NAW_PANEL, PANEL, KROKI_PANEL, APLIKACJA i PYTANIA.
+ * Robi: przypisuje strefom kliknięcia numer ekranu lub odnośnik do kreatora.
  * Używany przez: app/o-aplikacji/page.tsx.
  * Uwagi: strefy to procenty zrzutu (public/img/oferta/*.webp) — po nowych zrzutach sprawdzić je od nowa.
  */
 import type { EkranPokazu, Strefa } from "@/components/vm/oferta/pokaz-ekranow"
+import type { Krok } from "@/components/vm/oferta/pokaz-przewijany"
 
-// Strefy kliknięcia w procentach zrzutu (patrz pokaz-ekranow.tsx). Nawigacja panelu: górny pasek.
+// Górny pasek nawigacji panelu.
 export const NAW_PANEL: Strefa[] = [
   { do: "panel-pulpit", l: 31, t: 3, w: 4.6, h: 4.6, etykieta: "Pulpit" },
   { do: "panel-mecze", l: 36, t: 3, w: 5.2, h: 4.6, etykieta: "Mecze" },
-  { do: "panel-zawodnicy", l: 41.6, t: 3, w: 7.8, h: 4.6, etykieta: "Zawodnicy", podpowiedz: true },
+  { do: "panel-zawodnicy", l: 41.6, t: 3, w: 7.8, h: 4.6, etykieta: "Zawodnicy" },
   { do: "panel-ogloszenia", l: 49.7, t: 3, w: 7.8, h: 4.6, etykieta: "Ogłoszenia" },
   { do: "panel-finanse", l: 57.8, t: 3, w: 5.8, h: 4.6, etykieta: "Finanse" },
   { do: "panel-sezon", l: 63.9, t: 3, w: 5.2, h: 4.6, etykieta: "Sezon" },
@@ -34,13 +33,6 @@ export const PANEL: EkranPokazu[] = [
     strefy: [{ do: "panel-kreator", l: 85.1, t: 14.1, w: 11.8, h: 5.5, etykieta: "Nowy mecz" }],
   },
   {
-    plik: "panel-kreator", tytul: "Kreator meczów", opis: "Szablon, termin, składka i hala. Kilka meczów naraz.", bezNawigacji: true,
-    strefy: [
-      { do: "panel-mecze", l: 80.6, t: 9.6, w: 3, h: 4.8, etykieta: "Zamknij kreator" },
-      { do: "panel-mecze", l: 17.4, t: 84.3, w: 5.8, h: 5.4, etykieta: "Anuluj" },
-    ],
-  },
-  {
     plik: "panel-zawodnicy", tytul: "Zawodnicy", opis: "Stały skład, kolejka rezerwy i akceptacja nowych kont.",
   },
   {
@@ -54,19 +46,23 @@ export const PANEL: EkranPokazu[] = [
   },
 ]
 
-// Dolny pasek appki w telefonie: pięć równych pól.
-export const NAW_TEL: Strefa[] = ["tel-mecze", "tel-zawodnicy", "tel-ogloszenia", "tel-finanse", "tel-statystyki"].map((plik, i) => ({
-  do: plik, l: i * 20, t: 91.4, w: 20, h: 8.6,
-  etykieta: ["Mecze", "Zawodnicy", "Ogłoszenia", "Finanse", "Statystyki"][i],
-  podpowiedz: i === 4,
+// „Nowy mecz” prowadzi do osobnej sekcji #kreator.
+export const KROKI_PANEL: Krok[] = PANEL.map((e) => ({
+  plik: e.plik,
+  tytul: e.tytul,
+  opis: e.opis,
+  strefy: [...NAW_PANEL, ...(e.strefy ?? [])].map((s) => {
+    const k = PANEL.findIndex((x) => x.plik === s.do)
+    return { r: [s.l, s.t, s.w, s.h], etykieta: s.etykieta, do: k >= 0 ? k : s.do === "panel-kreator" ? "kreator" : 0 }
+  }),
 }))
 
 export const APLIKACJA: EkranPokazu[] = [
-  { plik: "tel-mecze", tytul: "Mecze", opis: "Najbliższy mecz, wolne miejsca i zapis jednym kliknięciem." },
-  { plik: "tel-zawodnicy", tytul: "Zawodnicy", opis: "Cała grupa z frekwencją i miejscem w rankingu." },
-  { plik: "tel-ogloszenia", tytul: "Ogłoszenia", opis: "Odwołany mecz albo zmiana hali? Każdy dowie się od razu." },
-  { plik: "tel-finanse", tytul: "Finanse", opis: "Każdy widzi, ile ma do zapłaty i ile w depozycie." },
-  { plik: "tel-statystyki", tytul: "Statystyki", opis: "Ranking, MVP i podium sezonu. Jest o co grać." },
+  { plik: "tel-mecze", tytul: "Mecze", opis: "**Zapis na mecz** jednym kliknięciem." },
+  { plik: "tel-zawodnicy", tytul: "Zawodnicy", opis: "Cała grupa i **frekwencja** każdego." },
+  { plik: "tel-ogloszenia", tytul: "Ogłoszenia", opis: "Zmiana hali? **Każdy wie od razu.**" },
+  { plik: "tel-finanse", tytul: "Finanse", opis: "Każdy widzi, **ile ma zapłacić**." },
+  { plik: "tel-statystyki", tytul: "Statystyki", opis: "Ranking i **MVP sezonu**. Jest o co grać." },
 ]
 
 export const PYTANIA = [

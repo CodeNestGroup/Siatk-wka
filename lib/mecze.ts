@@ -3,7 +3,7 @@
  *
  * Co to jest: zapytania SQL do pulpitu (lista meczów ze składami i drużynami) oraz zapis i wypis zawodnika
  * w transakcji.
- * Eksportuje: typy MeczPulpitu/ZawodnikWSkladzie, pobierzMeczePulpitu(idGracza),
+ * Eksportuje: typy MeczPulpitu/ZawodnikWSkladzie, pobierzMeczePulpitu(idGracza), kolumnyMeczu/WierszMeczu (też dla lib/oferta-mecz.ts),
  * zapiszNaMecz(idMeczu, idGracza), wypiszZMeczu(idMeczu, idGracza), zglosNieobecnosc(idMeczu, idGracza),
  * cofnijNieobecnosc(idMeczu, idGracza), kwotaZwrotuDepozytu(tx, idMeczu, idGracza, skladka),
  * pobierzDepozytPrzyAwansie(tx, mecz, skladPrzed, skladPo, kto), powiadomOAwansie(awans), terminWypisu,
@@ -95,7 +95,7 @@ export async function zablokujDepozyty(tx: Tx, ids: string[]) {
     ) as blokady`
 }
 
-type WierszMeczu = {
+export type WierszMeczu = {
   id: string; data: string; start: string | null; koniec: string | null; poczatek_iso: string; miejsce: string | null
   tytul: string | null; pojemnosc: number; skladka: number; odwolany: boolean; rozliczony: boolean; rozpoczety: boolean
   wypis_zamkniety: boolean; wypis_do_ms: number
@@ -110,7 +110,8 @@ export const terminWypisu = (t: typeof sql | Tx) => t`
 
 // Funkcja, a nie stała: fragment SQL powstaje dopiero przy zapytaniu (build nie łączy się z bazą),
 // i z tym samym klientem co zapytanie (także wewnątrz transakcji).
-const kolumnyMeczu = (t: typeof sql | Tx) => t`
+// Eksportowane też dla lib/oferta-mecz.ts (najbliższy mecz na publicznej stronie /o-aplikacji).
+export const kolumnyMeczu = (t: typeof sql | Tx) => t`
   m.id,
   to_char(m.date, 'YYYY-MM-DD') as data,
   to_char(m.time_start, 'HH24:MI') as start,
