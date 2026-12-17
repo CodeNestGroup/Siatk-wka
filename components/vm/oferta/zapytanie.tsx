@@ -1,44 +1,57 @@
 "use client"
 
 /**
- * Formularz „Zapytaj o cenę” na końcu /o-aplikacji
- *
- * Co to jest: dwa pola (wielkość grupy, jak często gracie) składają gotową treść zapytania;
- *   przycisk otwiera ją w programie pocztowym, drugi kopiuje do schowka.
- * Eksportuje: Zapytanie().
+ * Co to jest: formularz indywidualnej wyceny dla grupy.
+ * Eksportuje: Zapytanie.
+ * Robi: przygotowuje tę samą wiadomość dla programu pocztowego i schowka.
  * Używany przez: app/o-aplikacji/page.tsx.
- * Uwagi:
- * - Nic nie idzie na nasz serwer i nic nie zapisujemy — wysyła dopiero użytkownik w swojej poczcie.
- * - Adres z NEXT_PUBLIC_VOLLEYMANAGER_KONTAKT; bez niej przykładowy w domenie .example (zarezerwowanej,
- *   nikt jej nie przejmie) i podpis „adres przykładowy”. Prawdziwy adres ustawić przed publikacją.
+ * Uwagi: dane zostają w przeglądarce do czasu przekazania ich do poczty lub schowka.
+ * Bez NEXT_PUBLIC_VOLLEYMANAGER_KONTAKT dostępne jest tylko kopiowanie.
  */
-import { useState, type CSSProperties } from "react"
-import { ArrowUpRight, Check, Copy } from "lucide-react"
+import { useState } from "react"
+import { ArrowUpRight, Copy } from "lucide-react"
 
-const odbiorca = process.env.NEXT_PUBLIC_VOLLEYMANAGER_KONTAKT?.trim()
-const ADRES = odbiorca || "kontakt@volleymanager.example"
+const ADRES = process.env.NEXT_PUBLIC_VOLLEYMANAGER_KONTAKT?.trim()
+if (process.env.NODE_ENV === "development" && !ADRES) {
+  console.warn("Brak NEXT_PUBLIC_VOLLEYMANAGER_KONTAKT. W ofercie dostępne jest tylko kopiowanie.")
+}
 
 export function Zapytanie() {
   const [ile, ustawIle] = useState("12–15")
   const [kiedy, ustawKiedy] = useState("raz w tygodniu")
-  const [wynik, ustawWynik] = useState("")
-  const tekst = `Dzień dobry, proszę o wycenę ESCO VolleyManager dla grupy ${ile} osób. Gramy ${kiedy}. Jak możemy zacząć?`
-  const mailto = `mailto:${ADRES}?subject=${encodeURIComponent("ESCO VolleyManager — wycena")}&body=${encodeURIComponent(tekst)}`
+  const [grupa, ustawGrupe] = useState("")
+  const [miasto, ustawMiasto] = useState("")
+  const [otwarto, ustawOtwarto] = useState(false)
+  const [wynik, ustawWynik] = useState<"sukces" | "blad" | null>(null)
+
+  const tekst = [
+    "Dzień dobry,",
+    "proszę o wycenę VolleyManagera dla naszej grupy.",
+    `Liczba zawodników: ${ile}`,
+    `Gramy ${kiedy}.`,
+    grupa.trim() && `Grupa: ${grupa.trim()}`,
+    miasto.trim() && `Miasto: ${miasto.trim()}`,
+  ].filter(Boolean).join("\r\n")
+  const mailto = ADRES && `mailto:${ADRES}?subject=${encodeURIComponent("VolleyManager — prośba o wycenę")}&body=${encodeURIComponent(tekst)}`
 
   async function kopiuj() {
     try {
       await navigator.clipboard.writeText(tekst)
-      ustawWynik("Skopiowano treść zapytania.")
+      ustawWynik("sukces")
     } catch {
-      ustawWynik("Nie udało się skopiować. Zaznacz treść powyżej.")
+      ustawWynik("blad")
     }
   }
 
   return (
-    <div className="os-zap os-wejdz" style={{ "--d": 1 } as CSSProperties}>
-      <div className="os-zap-pola" onChange={() => ustawWynik("")}>
+    <form className="os-zap" aria-label="Zapytanie o wycenę" onSubmit={(e) => e.preventDefault()}
+      onChange={() => {
+        ustawWynik(null)
+        ustawOtwarto(false)
+      }}>
+      <div className="os-zap-pola">
         <label>
-          Liczba osób
+          Liczba zawodników
           <select value={ile} onChange={(e) => ustawIle(e.target.value)}>
             {["do 11", "12–15", "16–20", "21–30", "powyżej 30"].map((v) => (
               <option key={v}>{v}</option>
@@ -53,22 +66,37 @@ export function Zapytanie() {
             ))}
           </select>
         </label>
+        <label>
+          Nazwa grupy (opcjonalnie)
+          <input value={grupa} maxLength={80} onChange={(e) => ustawGrupe(e.target.value)} />
+        </label>
+        <label>
+          Miasto (opcjonalnie)
+          <input value={miasto} maxLength={60} onChange={(e) => ustawMiasto(e.target.value)} />
+        </label>
       </div>
-      <p className="os-zap-tekst">{tekst}</p>
       <div className="os-zap-akcje">
-        <a className="os-btn" href={mailto}>
-          Wyślij zapytanie <span className="os-btn-ikona"><ArrowUpRight aria-hidden="true" /></span>
-        </a>
+        {mailto && (
+          <a className="os-btn" href={mailto} onClick={() => ustawOtwarto(true)}>
+            Otwórz wiadomość e-mail <span className="os-btn-ikona"><ArrowUpRight aria-hidden="true" /></span>
+          </a>
+        )}
         <button type="button" className="os-btn os-btn-drugi" onClick={kopiuj}>
-          {wynik.startsWith("Skopiowano") ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
-          Kopiuj treść
+          <Copy aria-hidden="true" /> Skopiuj treść
         </button>
       </div>
-      <p className="os-zap-adres">
-        {ADRES}
-        {!odbiorca && " · adres przykładowy"}
-      </p>
-      <p className="os-zap-wynik" role="status">{wynik}</p>
-    </div>
+      <div role="status">
+        {!ADRES && <p>Adres kontaktowy pojawi się wkrótce.</p>}
+        {ADRES && otwarto && <p>Nie otworzyła się poczta? Skopiuj treść i wyślij na: <strong>{ADRES}</strong></p>}
+        {wynik === "sukces" && <p>Skopiowano treść zapytania.</p>}
+        {wynik === "blad" && (
+          <label>
+            Nie udało się skopiować. Zaznacz i skopiuj treść ręcznie.
+            <textarea readOnly rows={6} value={tekst} onFocus={(e) => e.target.select()} />
+          </label>
+        )}
+      </div>
+      <p>O tym, jak przetwarzamy dane, przeczytasz w <a href="/polityka-prywatnosci">polityce prywatności</a>.</p>
+    </form>
   )
 }
