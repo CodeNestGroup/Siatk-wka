@@ -234,7 +234,7 @@ export default function ScheduleScreen() {
           return (
             <PressableScale
               onPress={() => handlePress(item)}
-              style={styles.rowWrap}
+              style={[styles.rowWrap, isCancelled && styles.rowCancelled]}
               accessibilityRole="button"
               accessibilityLabel={`${title}, ${statusLabel}, ${currentSigned} z ${capacityLimit} w składzie`}
             >
@@ -245,7 +245,7 @@ export default function ScheduleScreen() {
                   <Text style={[styles.title, isCancelled && styles.titleCancelled]} numberOfLines={2}>
                     {title}
                   </Text>
-                  <Text style={styles.meta} numberOfLines={1}>
+                  <Text style={[styles.meta, isCancelled && styles.metaCancelled]} numberOfLines={1}>
                     {weekday} · {formatTime(item.time_start)}–{formatTime(item.time_end)}
                   </Text>
                   <Text style={styles.meta} numberOfLines={1}>
@@ -301,6 +301,8 @@ const getStyles = (c: Palette) =>
     status: { fontFamily: fonts.sansSemiBold, fontSize: fontSize.caption, letterSpacing: 0.96, textTransform: 'uppercase', marginBottom: 2 },
     title: { fontFamily: fonts.sansMedium, fontSize: fontSize.bodyLg, lineHeight: 22, color: c.ink, marginBottom: 2 },
     titleCancelled: { textDecorationLine: 'line-through', color: c.ink3 },
+    rowCancelled: { opacity: 0.5 },
+    metaCancelled: { textDecorationLine: 'line-through' },
     meta: { fontFamily: fonts.sans, fontSize: fontSize.small, lineHeight: 19, color: c.ink3 },
     badgesRow: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 4, marginTop: 8 },
     badge: { flexDirection: 'row', alignItems: 'center', gap: 6 },

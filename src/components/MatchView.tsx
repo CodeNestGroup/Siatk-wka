@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Dimensions, ActivityIndicator, Modal, Linking } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Dimensions, ActivityIndicator, Linking } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -23,7 +23,7 @@ import Pill, { type PillVariant } from './ui/Pill';
 import PrimaryButton from './ui/PrimaryButton';
 import DangerButton from './ui/DangerButton';
 import CourtRoster, { type CourtSeat } from './CourtRoster';
-import CourtReserveList, { type ReserveItem } from './CourtReserveList';
+
 import { courtCaption, courtA11yLabel } from '@/lib/courtCaption';
 import MvpVoting from './MvpVoting';
 import MatchCountdown from './MatchCountdown';
@@ -116,7 +116,7 @@ export default function MatchView({
   useEffect(() => () => { if (signUpOkTimer.current) clearTimeout(signUpOkTimer.current); }, []);
 
   const [page, setPage] = useState(0); // start: Boisko (z listą rezerwy pod spodem)
-  const [pageH, setPageH] = useState<number[]>([0, 0]);
+  const [pageH, setPageH] = useState<number[]>([0, 0, 0]);
   const [courtFx, setCourtFx] = useState<{ type: 'in' | 'out'; at: number } | null>(null);
   const fxTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const triggerCourtFx = (type: 'in' | 'out') => {
@@ -135,9 +135,6 @@ export default function MatchView({
     }
   }, [loading, cancelledMatch]);
   const [footerHeight, setFooterHeight] = useState(0);
-  // Pełnoekranowy podgląd listy zawodników — przydatny przy komplecie/rezerwie, gdy skład nie
-  // mieści się wygodnie pod biletem i zakładkami.
-  const [rosterModalVisible, setRosterModalVisible] = useState(false);
 
   const matchBadges = useItemBadges('matches');
   useEffect(() => {
@@ -163,6 +160,7 @@ export default function MatchView({
 
   // Dialog usuwania meczu z kalendarza lub prośba o uprawnienia
   const [calendarDialog, setCalendarDialog] = useState<null | 'remove' | 'permission'>(null);
+  const [confirmLeave, setConfirmLeave] = useState(false);
 
   const handleCalendarPress = async () => {
     if (!match || calendarBusy || match.status_id === 2) return;
@@ -321,7 +319,7 @@ export default function MatchView({
     }, [loadData])
   );
 
-  const PAGE_LABELS = ['Boisko', 'Ogłoszenia'];
+  const PAGE_LABELS = ['Boisko', 'Tabela', 'Ogłoszenia'];
   // Tabela połączona z boiskiem: boisko jest zawsze, także dla meczu odwołanego.
   const minPage = 0;
 
@@ -369,12 +367,16 @@ export default function MatchView({
 
   const isCancelled = match.status_id === 2;
   const isFinished = isDateInPast(match.date) || isCancelled;
-  const capacity = match.capacity ?? match.max_players;
-  // Nie ma osobnej flagi "rezerwa" w bazie — rejestracje są posortowane po created_at (kto pierwszy),
-  // więc pierwsze `capacity` zapisów to skład główny, a reszta automatycznie trafia na listę rezerwową.
-  const mainList = registrations.slice(0, capacity);
-  const waitlist = registrations.slice(capacity);
-  const isFull = registrations.length >= capacity;
+  // Od 17.12.2026: max_players = ilu gra na boisku (skład), capacity = limit całego meczu (skład + rezerwa).
+  const squadSize = match.max_players ?? match.capacity ?? 12;
+  const totalLimit = match.capacity != null ? Math.max(match.capacity, squadSize) : null;
+  const capacity = squadSize;
+  const mainList = registrations.slice(0, squadSize);
+  const waitlist = registrations.slice(squadSize);
+  const isFull = registrations.length >= squadSize;
+  const noSlots = totalLimit != null && registrations.length >= totalLimit;
+  // Głosowanie MVP liczy skład jak WWW (capacity).
+  const mvpSquad = registrations.slice(0, match.capacity ?? match.max_players ?? 12);
   const myRegistration = registrations.find((r) => String(r.player_id) === String(currentPlayer?.id));
   const isUserInMain = mainList.some((r) => String(r.player_id) === String(currentPlayer?.id));
   const isCancellable = canCancelMatch(match.date, match.time_start);
@@ -395,7 +397,7 @@ export default function MatchView({
   const hasCoreRosterMembers = registrations.some((r) => getPlayerInfo(r.players).isCoreRoster);
 
   const isMeReg = (r: Registration) => String(r.player_id) === String(currentPlayer?.id);
-  const courtSeats: CourtSeat[] = Array.from({ length: 12 }, (_, k) => {
+  const courtSeats: CourtSeat[] = Array.from({ length: Math.min(squadSize, 12) }, (_, k) => {
     const reg = mainList[k];
     const n = String(k + 1);
     if (!reg) return { n, kind: 'free', label: courtA11yLabel(null, n) };
@@ -403,14 +405,17 @@ export default function MatchView({
     const name = getPlayerInfo(reg.players).name;
     return { n, kind: me ? 'me' : 'pl', me, caption: courtCaption(name) || name, label: (me ? 'Ty. ' : '') + courtA11yLabel(name, n) };
   });
-  const reserveItems: ReserveItem[] = waitlist.map((reg) => {
+
+  const benchSeats: CourtSeat[] = waitlist.map((reg, j) => {
     const name = getPlayerInfo(reg.players).name;
-    return { id: String(reg.id), caption: courtCaption(name) || name, fullName: name, isPaid: !!reg.is_paid, isMe: isMeReg(reg) };
+    const me = isMeReg(reg);
+    return { n: `R${j + 1}`, kind: 'res', me, caption: courtCaption(name) || name, label: `Rezerwa ${j + 1}: ${me ? 'Ty, ' : ''}${name}` };
   });
+  const courtSummary = `Skład ${mainList.length}/${squadSize} · Rezerwa ${waitlist.length}` + (totalLimit != null ? `/${totalLimit - squadSize}` : '');
   const myMainIdx = mainList.findIndex(isMeReg);
   const myReserveIdx = waitlist.findIndex(isMeReg);
   const courtLabel =
-    `Boisko: zajęte ${mainList.length} z ${Math.min(capacity, 12)} miejsc` +
+    `Boisko: zajęte ${mainList.length} z ${Math.min(squadSize, 12)} miejsc` +
     (myMainIdx >= 0 ? `, Twoje miejsce: ${myMainIdx + 1}` : '') +
     `. Rezerwa: ${waitlist.length > 0 ? waitlist.length : 'brak'}` +
     (myReserveIdx >= 0 ? `, Twoja pozycja: R${myReserveIdx + 1}` : '') +
@@ -422,7 +427,7 @@ export default function MatchView({
     // Złoty tylko dla NAJBLIŻSZEGO meczu (tak jak widget "Najbliższe spotkanie" na stronie WWW
     // klubu) — każdy kolejny nadchodzący mecz zostaje przy granatowo-niebieskiej plakietce.
     return {
-      label: fullLabel ? 'NADCHODZĄCY MECZ' : 'NADCHODZĄCY',
+      label: fullLabel ? (isNearestMatch ? 'NAJBLIŻSZY MECZ' : 'NADCHODZĄCY MECZ') : 'NADCHODZĄCY',
       variant: isNearestMatch ? 'solidGold' : 'blue',
     };
   };
@@ -442,6 +447,10 @@ export default function MatchView({
     }
     if (isCancelled) {
       showAlert('Błąd', 'Nie można zapisać się na odwołany mecz.');
+      return;
+    }
+    if (noSlots) {
+      showAlert('Brak miejsc', 'Wszystkie miejsca na ten mecz (skład i rezerwa) są zajęte.');
       return;
     }
 
@@ -529,12 +538,9 @@ export default function MatchView({
         {rowKind === 'own' && <Text style={styles.participantTag}>Ty</Text>}
         {rowKind === 'admin' && <Text style={styles.participantTag}>Admin</Text>}
         {/* Widoczne dla każdego, tak jak na stronie WWW klubu — status opłat nie jest ukrywany przed zwykłymi graczami. */}
-        <Ionicons
-          name={item.is_paid ? 'checkmark-circle-outline' : 'close-circle-outline'}
-          size={18}
-          color={item.is_paid ? c.greenInk : c.redInk}
-          accessibilityLabel={item.is_paid ? `Opłacone ${Number(match.price_per_player)} PLN` : 'Nieopłacone'}
-        />
+        {item.is_paid ? (
+          <Ionicons name="checkmark-circle-outline" size={18} color={c.greenInk} accessibilityLabel={`Opłacone ${Number(match.price_per_player)} PLN`} />
+        ) : null}
       </Animated.View>
     );
   };
@@ -610,6 +616,15 @@ export default function MatchView({
         onClose={() => { setCalendarDialog(null); Linking.openSettings(); }}
         onCancel={() => setCalendarDialog(null)}
       />
+      <CustomAlert
+        visible={confirmLeave}
+        title="Wypisać się z meczu?"
+        message="Twoje miejsce zwolni się dla innych graczy."
+        confirmText="Tak, wypisz"
+        cancelText="Nie"
+        onClose={() => { setConfirmLeave(false); handleCancel(); }}
+        onCancel={() => setConfirmLeave(false)}
+      />
 
       <Animated.View style={styles.flexOne} entering={!showBack ? FadeInDown.duration(340) : undefined}>
         {showBack && (
@@ -666,7 +681,10 @@ export default function MatchView({
 
           <View style={styles.infoGrid}>
             <View style={styles.infoFull}>
-              <Text style={styles.infoLabel}>Gdzie</Text>
+              <View style={styles.infoLabelRow}>
+                <Ionicons name="location-outline" size={14} color={c.ink3} />
+                <Text style={styles.infoLabel}>Miejsce</Text>
+              </View>
               <Text style={[styles.infoValue, isCancelled && styles.textCancelled]} numberOfLines={2}>
                 {match.location}
               </Text>
@@ -710,7 +728,7 @@ export default function MatchView({
             <SegmentButtons
               c={c}
               role="tab"
-              options={PAGE_LABELS.map((label, k) => ({ key: String(k), label })).filter((_, k) => k >= minPage)}
+              options={PAGE_LABELS.map((label, k) => ({ key: String(k), label }))}
               activeKey={String(page)}
               onChange={(key) => goPage(Number(key))}
             />
@@ -736,21 +754,17 @@ export default function MatchView({
           contentContainerStyle={styles.pagerContent}
         >
           <View style={styles.page}>
-            <View onLayout={onPageLayout(0)} style={styles.courtPage}>
+            <View onLayout={onPageLayout(0)} style={[styles.courtPage, isCancelled && styles.pageCancelled]}>
               <CourtRoster
                 c={c}
                 width={SCREEN_WIDTH - space.screen * 2 - 8}
                 seats={courtSeats}
-                onPress={() => setRosterModalVisible(true)}
+                bench={benchSeats}
+                summary={courtSummary}
+                showCoreLegend={hasCoreRosterMembers}
+                onPress={() => goPage(1)}
                 accessibilityLabel={courtLabel}
                 fx={courtFx}
-              />
-              <CourtReserveList
-                c={c}
-                reserve={reserveItems}
-                mainCount={mainList.length}
-                capacity={capacity}
-                onShowFullList={() => setRosterModalVisible(true)}
               />
               <MvpVoting
                 c={c}
@@ -759,7 +773,7 @@ export default function MatchView({
                 date={match.date}
                 timeEnd={match.time_end ?? null}
                 cancelled={isCancelled}
-                squad={mainList.map((r) => ({ id: String(r.player_id), name: getPlayerInfo(r.players).name }))}
+                squad={mvpSquad.map((r) => ({ id: String(r.player_id), name: getPlayerInfo(r.players).name }))}
                 meId={currentPlayer?.id != null ? String(currentPlayer.id) : null}
               />
             </View>
@@ -767,6 +781,33 @@ export default function MatchView({
 
           <View style={styles.page}>
             <View onLayout={onPageLayout(1)} style={styles.pageContent}>
+              <Text style={styles.sectionHeading}>
+                Skład główny ({mainList.length}/{capacity})
+              </Text>
+              {hasCoreRosterMembers && (
+                <View style={styles.legendRow}>
+                  <View style={styles.coreRosterDotLegend} />
+                  <Text style={styles.legendText}>stały skład</Text>
+                </View>
+              )}
+              {mainList.length === 0 ? (
+                <Text style={styles.emptySubText}>Brak zapisanych graczy.</Text>
+              ) : (
+                mainList.map((item, index) => renderParticipant(item, index))
+              )}
+              <Text style={[styles.sectionHeading, styles.sectionHeadingSpaced]}>
+                Rezerwa ({waitlist.length})
+              </Text>
+              {waitlist.length === 0 ? (
+                <Text style={styles.emptySubText}>Brak osób na rezerwie.</Text>
+              ) : (
+                waitlist.map((item, index) => renderParticipant(item, index))
+              )}
+            </View>
+          </View>
+
+          <View style={styles.page}>
+            <View onLayout={onPageLayout(2)} style={styles.pageContent}>
               <Text style={styles.sectionHeading}>Ogłoszenia o meczu</Text>
               {announcements.length === 0 ? (
                 <Text style={styles.emptySubText}>Brak ogłoszeń powiązanych z tym meczem.</Text>
@@ -800,7 +841,7 @@ export default function MatchView({
                   isCancellable ? (
                     <DangerButton
                       label="Wypisz się z meczu"
-                      onPress={handleCancel}
+                      onPress={() => setConfirmLeave(true)}
                       loading={actionLoading}
                       c={c}
                       icon="exit-outline"
@@ -811,9 +852,10 @@ export default function MatchView({
                 ) : (
                   <PrimaryButton
                     c={c}
-                    label={isFull ? 'Zapisz się na listę rezerwową' : 'Zapisz się na mecz'}
+                    label={noSlots ? 'Brak wolnych miejsc' : isFull ? 'Zapisz się na listę rezerwową' : 'Zapisz się na mecz'}
                     onPress={handleSignUp}
                     loading={actionLoading}
+                    disabled={noSlots}
                   />
                 )}
               </View>
@@ -824,52 +866,6 @@ export default function MatchView({
         <ToastHost c={c} isDark={isDark} bottom={(footerHeight || 0) + 10} />
       </Animated.View>
     </SafeAreaView>
-
-    <Modal
-      visible={rosterModalVisible}
-      animationType="slide"
-      presentationStyle="pageSheet"
-      onRequestClose={() => setRosterModalVisible(false)}
-    >
-      <SafeAreaView style={styles.rosterModalSafeArea} edges={['top', 'bottom', 'left', 'right']}>
-        <View style={styles.rosterModalHeader}>
-          <Text style={styles.rosterModalTitle}>Uczestnicy</Text>
-          <PressableScale
-            onPress={() => setRosterModalVisible(false)}
-            style={styles.closeBtn}
-            accessibilityRole="button"
-            accessibilityLabel="Zamknij listę uczestników"
-          >
-            <Ionicons name="close" size={24} color={c.ink} />
-          </PressableScale>
-        </View>
-        <ScrollView contentContainerStyle={styles.rosterModalContent} showsVerticalScrollIndicator={false}>
-          <Text style={styles.sectionHeading}>
-            Skład główny ({mainList.length}/{capacity})
-          </Text>
-          {hasCoreRosterMembers && (
-            <View style={styles.legendRow}>
-              <View style={styles.coreRosterDotLegend} />
-              <Text style={styles.legendText}>stały skład</Text>
-            </View>
-          )}
-          {mainList.length === 0 ? (
-            <Text style={styles.emptySubText}>Brak zapisanych graczy.</Text>
-          ) : (
-            mainList.map((item, index) => renderParticipant(item, index))
-          )}
-
-          <Text style={[styles.sectionHeading, styles.sectionHeadingSpaced]}>
-            Rezerwa ({waitlist.length})
-          </Text>
-          {waitlist.length === 0 ? (
-            <Text style={styles.emptySubText}>Brak osób na rezerwie.</Text>
-          ) : (
-            waitlist.map((item, index) => renderParticipant(item, index))
-          )}
-        </ScrollView>
-      </SafeAreaView>
-    </Modal>
     </>
   );
 }
@@ -934,6 +930,7 @@ const getStyles = (c: Palette, _isDark: boolean) =>
     infoCell: { flex: 1, paddingVertical: 7, paddingRight: 16 },
     infoCellDivider: { paddingRight: 0, paddingLeft: 16, borderLeftWidth: 1, borderLeftColor: c.line },
     infoLabel: { fontFamily: fonts.sans, fontSize: fontSize.small, lineHeight: 18, color: c.ink3 },
+    infoLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
     infoValue: { fontFamily: fonts.displayMedium, fontSize: fontSize.lead, lineHeight: 22, color: c.ink, marginTop: 2 },
     infoNumber: { fontFamily: fonts.display, fontSize: fontSize.number, lineHeight: 21, color: c.ink, marginTop: 1 },
     infoUnit: { fontFamily: fonts.sans, fontSize: fontSize.button, color: c.ink3 },
@@ -974,6 +971,7 @@ const getStyles = (c: Palette, _isDark: boolean) =>
     pagerContent: { alignItems: 'flex-start' },
     page: { width: SCREEN_WIDTH },
     courtPage: { paddingHorizontal: space.screen + 4, paddingTop: 18, paddingBottom: 16 },
+    pageCancelled: { opacity: 0.45 },
     tableHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: touch.min, marginBottom: 6 },
     tableHeaderText: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 10 },
     tableTitle: { fontSize: 17, lineHeight: 22, fontFamily: fonts.sansMedium, color: c.ink },

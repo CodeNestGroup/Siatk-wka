@@ -1,9 +1,11 @@
-import React, { useEffect, useRef } from 'react';
+import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import Svg, { Path, Defs, LinearGradient, RadialGradient, Stop, Rect } from 'react-native-svg';
+import { Ionicons } from '@expo/vector-icons';
 import { fonts } from '@/constants/app-theme';
 import type { Palette } from '@/constants/app-theme';
 import CourtJersey, { type CourtSeat } from './CourtJersey';
+import CourtBench from './CourtBench';
 
 export type { CourtSeat };
 
@@ -11,11 +13,14 @@ export default function CourtRoster(props: {
   c: Palette;
   width: number;
   seats: CourtSeat[];
+  bench: CourtSeat[];
+  summary: string;
+  showCoreLegend: boolean;
   onPress: () => void;
   accessibilityLabel: string;
   fx?: { type: 'in' | 'out'; at: number } | null;
 }) {
-  const { c, width, seats, onPress, accessibilityLabel, fx } = props;
+  const { c, width, seats, bench, summary, showCoreLegend, onPress, accessibilityLabel, fx } = props;
   const H = Math.round(width * 1.18);
   const fontPx = Math.max(10, Math.round(width * 0.032));
 
@@ -23,8 +28,8 @@ export default function CourtRoster(props: {
   // wiedzieć, które miejsce się zwolniło.
   const meIdx = seats.findIndex((x) => x.me || x.kind === 'me');
   const curMe = meIdx >= 0 ? meIdx : -1;
-  const lastMe = useRef(-1);
-  useEffect(() => {
+  const lastMe = React.useRef(-1);
+  React.useEffect(() => {
     if (curMe >= 0) lastMe.current = curMe;
   }, [curMe]);
 
@@ -48,8 +53,143 @@ export default function CourtRoster(props: {
   const jerseyW = base * rows[3].scale; // skala bazowa dla fontu
   const jerseyH = jerseyW * 1.1;
 
+  // Obliczanie pozycji dla N miejsc
+  const N = seats.length;
+  const farCount = Math.ceil(N / 2);
+  const nearCount = N - farCount;
+
+  // Definicje rzędów dla każdej połowy
+  const getRowsForCount = (count: number) => {
+    if (count <= 3) return [{ y: count === 1 ? 22 : 13, inset: count === 1 ? 16 : 18, scale: count === 1 ? 0.85 : 0.82 }];
+    // Dwa rzędy
+    const topY = count === 4 ? 13 : 32;
+    const topInset = count === 4 ? 18 : 14;
+    const topScale = count === 4 ? 0.82 : 0.88;
+    const bottomY = count === 4 ? 32 : 13; // W spec: górna połowa dwa rzędy [13, 32]
+    const bottomInset = count === 4 ? 14 : 18;
+    const bottomScale = count === 4 ? 0.88 : 0.82;
+    
+    // Poprawka zgodnie ze spec:
+    // górna połowa dwa rzędy [13, 32] -> y=13 (inset 18, scale 0.82), y=32 (inset 14, scale 0.88)
+    // dolna połowa dwa rzędy [58, 80] -> y=58 (inset 10, scale 0.95), y=80 (inset 6, scale 1.0)
+    
+    if (count === 4) {
+      return [
+        { y: 13, inset: 18, scale: 0.82 },
+        { y: 32, inset: 14, scale: 0.88 },
+      ];
+    }
+    if (count === 5) {
+      return [
+        { y: 13, inset: 18, scale: 0.82 },
+        { y: 32, inset: 14, scale: 0.88 },
+      ];
+    }
+    // Dla 6 miejsc: 3 i 3
+    return [
+      { y: 13, inset: 18, scale: 0.82 },
+      { y: 32, inset: 14, scale: 0.88 },
+    ];
+  };
+
+  // Dla dolnej połowy musimy przesunąć Y o 45% (siatka jest na 50%, ale rzędy są przesunięte)
+  // Spec: dolna połowa dwa rzędy [58, 80], jeden rząd [69]
+  const getNearRows = (count: number) => {
+    if (count <= 3) return [{ y: count === 1 ? 69 : 58, inset: count === 1 ? 8 : 10, scale: count === 1 ? 0.97 : 0.95 }];
+    if (count === 4) {
+      return [
+        { y: 58, inset: 10, scale: 0.95 },
+        { y: 80, inset: 6, scale: 1.0 },
+      ];
+    }
+    if (count === 5) {
+      return [
+        { y: 58, inset: 10, scale: 0.95 },
+        { y: 80, inset: 6, scale: 1.0 },
+      ];
+    }
+    return [
+      { y: 58, inset: 10, scale: 0.95 },
+      { y: 80, inset: 6, scale: 1.0 },
+    ];
+  };
+
+  const farRows = getRowsForCount(farCount);
+  const nearRows = getNearRows(nearCount);
+
+  // Renderowanie etykiety pod koszulką
+  const renderLabel = (seat: CourtSeat, slotW: number, centerX: number, centerY: number, jH: number, z: number) => {
+    const isFree = seat.kind === 'free';
+    const isMe = seat.kind === 'me';
+    
+    return (
+      <View
+        style={{
+          position: 'absolute',
+          left: centerX - slotW / 2 + 2,
+          width: slotW - 4,
+          top: centerY + jH * 0.18,
+          alignItems: 'center',
+          zIndex: z + 1,
+        }}
+        importantForAccessibility="no"
+      >
+        {isFree ? (
+          <Text
+            numberOfLines={1}
+            ellipsizeMode="tail"
+            allowFontScaling={false}
+            style={{
+              fontFamily: fonts.sansMedium,
+              fontSize: Math.max(10, Math.min(12, Math.round(width * 0.032))),
+              color: 'rgba(255,255,255,0.85)',
+            }}
+          >
+            Wolne
+          </Text>
+        ) : (
+          <View
+            style={{
+              backgroundColor: 'rgba(10,15,36,0.78)',
+              borderRadius: 6,
+              paddingHorizontal: 5,
+              paddingVertical: 1,
+              maxWidth: '100%',
+            }}
+          >
+            <Text
+              numberOfLines={1}
+              ellipsizeMode="tail"
+              allowFontScaling={false}
+              style={{
+                fontFamily: fonts.sansMedium,
+                fontSize: Math.max(10, Math.min(12, Math.round(width * 0.032))),
+                color: isMe ? '#B9F5DA' : '#FFFFFF',
+              }}
+            >
+              {seat.caption}
+            </Text>
+          </View>
+        )}
+      </View>
+    );
+  };
+
   return (
     <View style={{ width }}>
+      {/* Podsumowanie nad boiskiem */}
+      <Text
+        style={{
+          fontFamily: fonts.sansMedium,
+          fontSize: 14,
+          color: c.ink,
+          textAlign: 'center',
+          marginBottom: 8,
+        }}
+      >
+        {summary}
+      </Text>
+
       {/* Glow */}
       <View
         style={{
@@ -77,7 +217,7 @@ export default function CourtRoster(props: {
         onPress={onPress}
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel}
-        accessibilityHint="Otwiera pełną listę zawodników"
+        accessibilityHint="Otwiera tabelę zawodników"
         style={{ width, height: H }}
       >
         {/* Court SVG */}
@@ -136,85 +276,88 @@ export default function CourtRoster(props: {
           </Svg>
         </View>
 
-        {/* Jerseys */}
-        {seats.map((seat, k) => {
-          const rowIdx = Math.floor(k / 3);
-          const colIdx = k % 3;
-          const row = rows[rowIdx];
-          const slotW = (width * (1 - 2 * row.inset / 100)) / 3;
-          const centerX = (width * row.inset / 100) + slotW * (colIdx + 0.5);
-          const centerY = (row.y / 100) * H;
-          const jerseyScale = row.scale;
-          const jW = base * jerseyScale;
-          const jH = jW * 1.1;
-          const z = rowIdx < 2 ? 100 + rowIdx * 100 + colIdx : 600 + rowIdx * 100 + colIdx;
+        {/* Jerseys - Far Side (Upper Half) */}
+        {farRows.map((row, rIdx) => {
+          const countInRow = rIdx === 0 ? Math.min(farCount, 3) : farCount - 3;
+          // Jeśli tylko jeden rząd, to countInRow = farCount
+          const actualCount = farCount <= 3 ? farCount : (rIdx === 0 ? 3 : farCount - 3);
+          const slotW = (width * (1 - 2 * row.inset / 100)) / actualCount;
+          
+          return Array.from({ length: actualCount }).map((_, k) => {
+            const seatIdx = rIdx === 0 ? k : k + 3;
+            if (seatIdx >= farCount) return null;
+            const seat = seats[seatIdx];
+            const centerX = (width * row.inset / 100) + slotW * (k + 0.5);
+            const centerY = (row.y / 100) * H;
+            const jerseyScale = row.scale;
+            const jW = base * jerseyScale;
+            const jH = jW * 1.1;
+            const z = 100 + rIdx * 100 + k;
 
-          return (
-            <React.Fragment key={k}>
-              <CourtJersey
-                c={c}
-                seat={seat}
-                x={(centerX / width) * 100}
-                y={row.y}
-                z={z}
-                courtW={width}
-                courtH={H}
-                fontPx={Math.max(10, Math.round(jW * 0.34))}
-                jerseyW={jW}
-                jerseyH={jH}
-                fx={fxFor(seat, k)}
-              />
-              {/* Caption */}
-              {seat.kind !== 'free' && seat.caption ? (
-                <Text
-                  numberOfLines={1}
-                  ellipsizeMode="tail"
-                  allowFontScaling={false}
-                  style={{
-                    position: 'absolute',
-                    left: centerX - slotW / 2 + 2,
-                    width: slotW - 4,
-                    top: centerY + jH * 0.18,
-                    textAlign: 'center',
-                    fontFamily: fonts.sansMedium,
-                    fontSize: Math.max(10, Math.min(12, Math.round(width * 0.032))),
-                    color: seat.kind === 'me' ? '#B9F5DA' : '#FFFFFF',
-                    textShadowColor: 'rgba(6,12,44,0.6)',
-                    textShadowOffset: { width: 0, height: 1 },
-                    textShadowRadius: 2,
-                    zIndex: z + 1,
-                  }}
-                  importantForAccessibility="no"
-                >
-                  {seat.caption}
-                </Text>
-              ) : seat.kind === 'free' ? (
-                <Text
-                  numberOfLines={1}
-                  ellipsizeMode="tail"
-                  allowFontScaling={false}
-                  style={{
-                    position: 'absolute',
-                    left: centerX - slotW / 2 + 2,
-                    width: slotW - 4,
-                    top: centerY + jH * 0.18,
-                    textAlign: 'center',
-                    fontFamily: fonts.sansMedium,
-                    fontSize: Math.max(10, Math.min(12, Math.round(width * 0.032))),
-                    color: 'rgba(255,255,255,0.75)',
-                    zIndex: z + 1,
-                  }}
-                  importantForAccessibility="no"
-                >
-                  Wolne
-                </Text>
-              ) : null}
-            </React.Fragment>
-          );
+            return (
+              <React.Fragment key={`far-${seatIdx}`}>
+                <CourtJersey
+                  c={c}
+                  seat={seat}
+                  x={(centerX / width) * 100}
+                  y={row.y}
+                  z={z}
+                  courtW={width}
+                  courtH={H}
+                  fontPx={Math.max(10, Math.round(jW * 0.34))}
+                  jerseyW={jW}
+                  jerseyH={jH}
+                  fx={fxFor(seat, seatIdx)}
+                />
+                {renderLabel(seat, slotW, centerX, centerY, jH, z)}
+              </React.Fragment>
+            );
+          });
+        })}
+
+        {/* Jerseys - Near Side (Lower Half) */}
+        {nearRows.map((row, rIdx) => {
+          const countInRow = rIdx === 0 ? Math.min(nearCount, 3) : nearCount - 3;
+          const actualCount = nearCount <= 3 ? nearCount : (rIdx === 0 ? 3 : nearCount - 3);
+          const slotW = (width * (1 - 2 * row.inset / 100)) / actualCount;
+          
+          return Array.from({ length: actualCount }).map((_, k) => {
+            const seatIdx = farCount + (rIdx === 0 ? k : k + 3);
+            if (seatIdx >= N) return null;
+            const seat = seats[seatIdx];
+            const centerX = (width * row.inset / 100) + slotW * (k + 0.5);
+            const centerY = (row.y / 100) * H;
+            const jerseyScale = row.scale;
+            const jW = base * jerseyScale;
+            const jH = jW * 1.1;
+            const z = 600 + rIdx * 100 + k;
+
+            return (
+              <React.Fragment key={`near-${seatIdx}`}>
+                <CourtJersey
+                  c={c}
+                  seat={seat}
+                  x={(centerX / width) * 100}
+                  y={row.y}
+                  z={z}
+                  courtW={width}
+                  courtH={H}
+                  fontPx={Math.max(10, Math.round(jW * 0.34))}
+                  jerseyW={jW}
+                  jerseyH={jH}
+                  fx={fxFor(seat, seatIdx)}
+                />
+                {renderLabel(seat, slotW, centerX, centerY, jH, z)}
+              </React.Fragment>
+            );
+          });
         })}
       </Pressable>
 
-      {/* Legend */}
+      {/* ŁAWKA */}
+      <CourtBench c={c} width={width} bench={bench} />
+
+      {/* LEGENDA */}
       <View
         style={[
           styles.legend,
@@ -234,6 +377,20 @@ export default function CourtRoster(props: {
         <View style={styles.legendItem}>
           <View style={[styles.swatch, { borderWidth: 1.5, borderStyle: 'dashed', borderColor: c.ink3 }]} />
           <Text style={[styles.legendText, { color: c.ink3 }]}>Wolne miejsce</Text>
+        </View>
+        <View style={styles.legendItem}>
+          <View style={[styles.swatch, { backgroundColor: c.reserveSolid }]} />
+          <Text style={[styles.legendText, { color: c.ink3 }]}>Rezerwa</Text>
+        </View>
+        {showCoreLegend && (
+          <View style={styles.legendItem}>
+            <View style={[styles.swatch, { width: 8, height: 8, borderRadius: 4, backgroundColor: c.priInk }]} />
+            <Text style={[styles.legendText, { color: c.ink3 }]}>Stały skład</Text>
+          </View>
+        )}
+        <View style={styles.legendItem}>
+          <Ionicons name="checkmark-circle-outline" size={14} color={c.greenInk} />
+          <Text style={[styles.legendText, { color: c.ink3 }]}>Opłacone</Text>
         </View>
       </View>
     </View>

@@ -13,7 +13,7 @@ import { removeMatchFromCalendar } from '@/services/calendarService';
 import { successHaptic } from '@/lib/haptics';
 import { showToast } from '@/lib/toast';
 import { useAppTheme } from '@/hooks/use-theme';
-import { space, radius, fontSize, type Palette, fonts } from '@/constants/app-theme';
+import { space, radius, fontSize, type Palette, fonts, touch } from '@/constants/app-theme';
 import CustomAlert from '@/components/CustomAlert';
 import PressableScale from '@/components/ui/PressableScale';
 import EmptyBox from '@/components/EmptyBox';
@@ -114,7 +114,7 @@ function RegistrationCard({
       onPress={onPress}
       onLongPress={onLongPress}
       delayLongPress={420}
-      style={[styles.wrap, isSelectionMode && isSelected && styles.cardSelected]}
+      style={[styles.wrap, isCancelled && styles.cardCancelled, isSelectionMode && isSelected && styles.cardSelected]}
       accessibilityRole="button"
       accessibilityState={isSelectionMode ? { selected: isSelected } : undefined}
     >
@@ -191,6 +191,7 @@ export default function MojeZapisyScreen() {
   const [alertTitle, setAlertTitle] = useState('');
   const [alertMessage, setAlertMessage] = useState('');
   const [alertCallback, setAlertCallback] = useState<(() => void) | null>(null);
+  const [confirm, setConfirm] = useState<null | { title: string; message: string; action: () => void }>(null);
 
   const showAlert = (title: string, message: string, onCloseCallback?: () => void) => {
     setAlertTitle(title);
@@ -330,7 +331,11 @@ export default function MojeZapisyScreen() {
         return;
       }
     }
-    executeCancellation(reg);
+    setConfirm({
+      title: 'Wypisać się z meczu?',
+      message: `${reg.matches?.title?.trim() || 'Mecz'}${reg.matches?.date ? ` (${reg.matches.date.split('-').reverse().join('.')})` : ''}. Twoje miejsce zwolni się dla innych.`,
+      action: () => executeCancellation(reg),
+    });
   };
 
   const handlePressMatch = (matchId: string) => {
@@ -460,6 +465,15 @@ export default function MojeZapisyScreen() {
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
       <CustomAlert visible={alertVisible} title={alertTitle} message={alertMessage} onClose={handleAlertClose} />
+      <CustomAlert
+        visible={confirm !== null}
+        title={confirm?.title ?? ''}
+        message={confirm?.message ?? ''}
+        confirmText="Tak, wypisz"
+        cancelText="Nie"
+        onClose={() => { const a = confirm?.action; setConfirm(null); a?.(); }}
+        onCancel={() => setConfirm(null)}
+      />
 
       <FlatList
         data={filteredRegistrations}
@@ -495,6 +509,9 @@ export default function MojeZapisyScreen() {
                       setSelectedRegIds([]);
                       setSelectedRange(null);
                     }}
+                    style={styles.cancelSelectionBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel="Anuluj zaznaczanie"
                   >
                     <Text style={styles.cancelSelectionText}>Anuluj</Text>
                   </PressableScale>
@@ -582,7 +599,7 @@ export default function MojeZapisyScreen() {
         <View style={styles.bulkFooter} onLayout={(e) => setFooterHeight(e.nativeEvent.layout.height)}>
           <DangerButton
             label={`Wypisz się z zaznaczonych (${selectedRegIds.length})`}
-            onPress={handleBulkCancel}
+            onPress={() => setConfirm({ title: 'Wypisać się z zaznaczonych meczów?', message: `Zaznaczone mecze: ${selectedRegIds.length}. Tej operacji nie można cofnąć.`, action: handleBulkCancel })}
             disabled={selectedRegIds.length === 0}
             loading={bulkActionLoading}
             c={c}
@@ -622,7 +639,8 @@ const getStyles = (c: Palette) =>
     },
     selectionTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
     selectionCount: { fontSize: fontSize.body, fontFamily: fonts.sansSemiBold, color: c.ink },
-    cancelSelectionText: { fontSize: fontSize.body, fontFamily: fonts.sansMedium, color: c.accent, textDecorationLine: 'underline' },
+    cancelSelectionText: { fontSize: fontSize.button, fontFamily: fonts.sansSemiBold, color: c.accent },
+    cancelSelectionBtn: { minHeight: touch.min, paddingHorizontal: 18, borderRadius: radius.pill, borderWidth: 1.5, borderColor: c.accent, alignItems: 'center', justifyContent: 'center' },
     rangeRow: { gap: 8 },
 
     emptyState: { alignItems: 'center', gap: 14, paddingVertical: 32, paddingHorizontal: 12 },
@@ -641,6 +659,7 @@ const getCardStyles = (c: Palette) =>
   StyleSheet.create({
     wrap: { paddingVertical: space.lg, borderBottomWidth: 1, borderBottomColor: c.line },
     cardSelected: { backgroundColor: c.selected },
+    cardCancelled: { opacity: 0.5 },
     mainRow: { flexDirection: 'row', alignItems: 'flex-start' },
     checkbox: {
       width: 24,

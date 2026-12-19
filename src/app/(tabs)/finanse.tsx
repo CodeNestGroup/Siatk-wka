@@ -211,9 +211,7 @@ export default function FinanseScreen() {
           })
         )}
 
-        <Text style={[styles.infoText, { color: c.ink3 }]}>
-          Wpłaty zgłasza i rozlicza się na stronie WWW klubu. Aplikacja pokazuje tylko Twoje dane.
-        </Text>
+
       </ScrollView>
     </SafeAreaView>
   );
@@ -240,7 +238,6 @@ const styles = StyleSheet.create({
   statusBadge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: radius.pill },
   statusText: { fontFamily: fonts.sansBold, fontSize: 11 },
   emptyText: { fontSize: 14, textAlign: 'center', padding: 24 },
-  infoText: { fontSize: 12, marginTop: 16, textAlign: 'center' },
   errorBox: { padding: 24, alignItems: 'center' },
   errorText: { fontSize: 14 },
   loader: { marginTop: 32 },

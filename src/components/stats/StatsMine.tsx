@@ -54,6 +54,13 @@ export default function StatsMine({ c, isDark, my, current }: { c: Palette; isDa
     { state: 'fut', label: 'zaplanowany' },
   ];
 
+  const stateStyle = (s: MatchState): { bg: string; fg: string; border: string; strike: boolean } => {
+    if (s === 'in') return { bg: c.accent, fg: c.onAccent, border: c.accent, strike: false };
+    if (s === 'out') return { bg: c.lineStrong, fg: c.ink, border: c.lineStrong, strike: false };
+    if (s === 'cx') return { bg: 'transparent', fg: c.redInk, border: c.redInk, strike: true };
+    return { bg: 'transparent', fg: c.ink3, border: c.ink3, strike: false };
+  };
+
   // Renderowanie kalendarza
   const renderCalendar = () => {
     if (my.calendar.length === 0) {
@@ -64,43 +71,26 @@ export default function StatsMine({ c, isDark, my, current }: { c: Palette; isDa
       <View>
         <View style={styles.calendarContainer}>
           {my.calendar.map((x) => {
-            let bg = c.line;
-            let txt = c.ink2;
-            let style: any = { backgroundColor: bg, color: txt };
-
-            if (x.state === 'in') {
-              bg = c.greenInk; txt = c.bg;
-              style = { backgroundColor: bg, color: txt };
-            } else if (x.state === 'cx') {
-              bg = 'transparent'; txt = c.redInk;
-              style = { borderWidth: 1, borderColor: c.redInk, color: c.redInk, textDecorationLine: 'line-through' };
-            } else if (x.state === 'fut') {
-              bg = 'transparent'; txt = c.ink3;
-              style = { borderWidth: 1, borderColor: c.lineStrong, color: c.ink3 };
-            }
-
+            const st = stateStyle(x.state);
             return (
               <View
                 key={x.matchId}
-                style={[styles.circle, style]}
+                style={[styles.circle, { backgroundColor: st.bg, borderWidth: 1.5, borderColor: st.border }]}
                 accessible
                 accessibilityLabel={`${x.date}: ${legendItems.find(l => l.state === x.state)?.label}`}
               >
-                <Text style={[styles.circleText, { color: style.color }]}>{Number(x.date.slice(8, 10))}</Text>
+                <Text style={[styles.circleText, { color: st.fg, textDecorationLine: st.strike ? 'line-through' : 'none' }]}>{Number(x.date.slice(8, 10))}</Text>
               </View>
             );
           })}
         </View>
         <View style={styles.legend}>
           {legendItems.map((item) => {
-            let bg = c.line;
-            let border = 'transparent';
-            if (item.state === 'cx') border = c.redInk;
-            if (item.state === 'fut') border = c.lineStrong;
+            const st = stateStyle(item.state);
             return (
               <View key={item.state} style={styles.legendItem}>
-                <View style={[styles.legendDot, { backgroundColor: bg, borderWidth: item.state === 'cx' || item.state === 'fut' ? 1 : 0, borderColor: border }]} />
-                <Text style={[styles.legendText, { color: c.ink3 }]}>{item.label}</Text>
+                <View style={[styles.legendDot, { backgroundColor: st.bg, borderWidth: 1.5, borderColor: st.border }]} />
+                <Text style={[styles.legendText, { color: c.ink2 }]}>{item.label}</Text>
               </View>
             );
           })}

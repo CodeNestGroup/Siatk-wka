@@ -1,61 +1,15 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import Card from '@/components/ui/Card';
-import { fonts, fontSize, radius, space, type Palette } from '@/constants/app-theme';
+import StatsPodium from './StatsPodium';
+import { fonts, radius } from '@/constants/app-theme';
+import type { Palette } from '@/constants/app-theme';
 import type { RankRow } from '@/lib/stats';
 import { courtCaption } from '@/lib/courtCaption';
 
-export default function StatsRanking({ c, ranking, played, meId, isDark }: { c: Palette; ranking: RankRow[]; played: number; meId: string | null; isDark: boolean }) {
-  // Filtruj osoby z meczami i weź top 3
-  const podiumPlayers = ranking.filter(r => r.matches > 0).slice(0, 3);
-  const hasPodium = podiumPlayers.length >= 2;
-
-  // Renderowanie podium
-  const renderPodium = () => {
-    if (!hasPodium) return null;
-
-    // Kolejność: 1. miejsce na środku, 2. po lewej, 3. po prawej
-    const order: number[] = [];
-    if (podiumPlayers.length === 3) {
-      order.push(1, 0, 2); // indeksy w podiumPlayers: 2.miejsce, 1.miejsce, 3.miejsce
-    } else {
-      order.push(1, 0); // 2.miejsce, 1.miejsce
-    }
-
-    // Budowanie listy imion dla accessibilityLabel
-    const podiumNames = order.map(idx => podiumPlayers[idx].name);
-    const podiumLabel = `Podium: 1. ${podiumNames[1]}, 2. ${podiumNames[0]}${podiumNames[2] ? `, 3. ${podiumNames[2]}` : ''}`;
-
-    return (
-      <View accessible accessibilityLabel={podiumLabel}><Card c={c} isDark={isDark}>
-        <View style={styles.podiumRow}>
-          {order.map((idx) => {
-            const player = podiumPlayers[idx];
-            const place = idx + 1;
-            // Wysokość słupka: 1. -> 96, 2. -> 72, 3. -> 56
-            const height = place === 1 ? 96 : place === 2 ? 72 : 56;
-            const isWinner = place === 1;
-            const bgColor = isWinner ? c.accent : c.card2;
-            const textColor = isWinner ? c.onAccent : c.ink;
-
-            return (
-              <View key={player.id} style={[styles.podiumCol, { height }]}>
-                <Text style={[styles.podiumName, { color: c.ink }]} numberOfLines={1}>
-                  {courtCaption(player.name) || player.name}
-                </Text>
-                <Text style={[styles.podiumMatches, { color: c.ink3 }]}>{player.matches} mecz.</Text>
-                <View style={[styles.podiumBar, { height, backgroundColor: bgColor }]}>
-                  <Text style={[styles.podiumPlace, { color: textColor }]}>{place}.</Text>
-                </View>
-              </View>
-            );
-          })}
-        </View>
-      </Card></View>
-    );
-  };
-
-  // Renderowanie pustego stanu
+export default function StatsRanking({ c, isDark, ranking, played, meId }: { c: Palette; isDark: boolean; ranking: RankRow[]; played: number; meId: string | null }) {
+  // Pusty ranking
   if (ranking.length === 0) {
     return (
       <View style={styles.emptyContainer}>
@@ -64,55 +18,75 @@ export default function StatsRanking({ c, ranking, played, meId, isDark }: { c: 
     );
   }
 
-  // Renderowanie listy
+  // Renderowanie tabeli
   const listItems = ranking.map((r, i) => {
     const isMe = r.id === meId;
     const pct = r.pct ?? 0;
+    const isEven = i % 2 === 0;
+    
+    // Tło wiersza
+    const rowBg = isMe ? c.tintB : (isEven ? c.card2 : 'transparent');
+    // Kolor "Stały"
+    const positionColor = r.position != null ? c.priInk : c.ink3;
+    // Kolor MVP
+    const mvpColor = r.mvp > 0 ? c.priInk : c.ink3;
+    // Tekst MVP
+    const mvpText = r.mvp > 0 ? `★${r.mvp}` : '—';
+    // Tekst Stały
+    const positionText = r.position != null ? `#${r.position}` : '—';
+
+    // Etykieta accessibility dla wiersza
+    const rowLabel = `${i + 1}. miejsce, ${r.name}${r.position != null ? `, stały skład numer ${r.position}` : ''}, meczów ${r.matches}, udział ${pct} procent, MVP ${r.mvp}`;
 
     return (
       <View
         key={r.id}
         style={[
           styles.row,
-          { borderBottomColor: c.line },
-          isMe && { backgroundColor: c.tintB, borderRadius: radius.sm },
+          { borderBottomColor: c.line, backgroundColor: rowBg }
         ]}
-        accessibilityLabel={`${i + 1}. miejsce, ${r.name}, meczów ${r.matches}, udział ${pct} procent, MVP ${r.mvp}`}
+        accessibilityLabel={rowLabel}
       >
         {/* Miejsce */}
-        <Text style={[styles.rankNum, { color: c.ink2 }]}>{i + 1}.</Text>
+        <Text style={[styles.cell, styles.numCol, { color: c.ink2 }]}>{i + 1}</Text>
 
-        {/* Imię i pasek */}
-        <View style={styles.nameCol}>
-          <Text style={[styles.nameText, { color: c.ink }]} numberOfLines={1}>
-            {courtCaption(r.name) || r.name}
-          </Text>
-          <View style={styles.pctBg}>
-            <View style={[styles.pctFill, { width: `${pct}%`, backgroundColor: c.accent }]} />
-          </View>
-        </View>
+        {/* Zawodnik */}
+        <Text style={[styles.cell, styles.nameCol, { color: c.ink }]} numberOfLines={1}>
+          {r.name}
+        </Text>
 
-        {/* Statystyki */}
-        <View style={styles.statsCol}>
-          <Text style={[styles.matchesText, { color: c.ink }]}>{r.matches}</Text>
-          <Text style={[styles.pctText, { color: c.ink3 }]}>{pct}%</Text>
-        </View>
+        {/* Stały */}
+        <Text style={[styles.cell, styles.statsCol, { color: positionColor }]}>{positionText}</Text>
+
+        {/* Mecze */}
+        <Text style={[styles.cell, styles.statsCol, { color: c.ink }]}>{r.matches}</Text>
+
+        {/* % */}
+        <Text style={[styles.cell, styles.statsCol, { color: c.ink2 }]}>{pct}%</Text>
 
         {/* MVP */}
-        {r.mvp > 0 && (
-          <Text style={[styles.mvpText, { color: c.priInk }]}>★ {r.mvp}</Text>
-        )}
+        <Text style={[styles.cell, styles.statsCol, { color: mvpColor }]}>{mvpText}</Text>
       </View>
     );
   });
 
   return (
     <View>
-      {renderPodium()}
-      <Text style={[styles.headerText, { color: c.ink3, marginVertical: space.sm }]}>
+      <StatsPodium c={c} isDark={isDark} top={ranking} played={played} meId={meId} />
+      <Text style={[styles.headerText, { color: c.ink3 }]}>
         Rozegrane mecze w sezonie: {played}
       </Text>
-      <Card c={c} isDark={isDark}>
+      <Card c={c} isDark={isDark} style={styles.tableCard}>
+        {/* Nagłówek tabeli */}
+        <View style={[styles.headerRow, { backgroundColor: c.card2 }]}>
+          <Text style={[styles.headerCell, styles.numCol]}>#</Text>
+          <Text style={[styles.headerCell, styles.nameCol]}>Zawodnik</Text>
+          <Text style={[styles.headerCell, styles.statsCol]}>Stały</Text>
+          <Text style={[styles.headerCell, styles.statsCol]}>Mecze</Text>
+          <Text style={[styles.headerCell, styles.statsCol]}>%</Text>
+          <Text style={[styles.headerCell, styles.statsCol]}>MVP</Text>
+        </View>
+        {/* Wiersze danych */}
         {listItems}
       </Card>
     </View>
@@ -120,101 +94,123 @@ export default function StatsRanking({ c, ranking, played, meId, isDark }: { c: 
 }
 
 const styles = StyleSheet.create({
+  podiumContainer: {
+    marginTop: 20,
+  },
+  podiumCard: {
+    paddingTop: 28,
+  },
   podiumRow: {
     flexDirection: 'row',
     alignItems: 'flex-end',
-    gap: space.sm,
-    paddingHorizontal: space.md,
-    paddingBottom: space.md,
+    gap: 6,
   },
   podiumCol: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'flex-end',
   },
+  trophyIcon: {
+    marginBottom: 4,
+  },
+  medal: {
+    borderRadius: radius.pill,
+    borderWidth: 3,
+    borderColor: '#fff', // c.card w light mode, ale specyfikacja mówi c.card. W RN StyleSheet nie mamy dostępu do c bez inline style.
+    // Poprawka: specyfikacja mówi "borderColor c.card". Ponieważ Card wymaga c, a my jesteśmy wewnątrz Card, 
+    // ale styles są statyczne. Musimy użyć inline style dla koloru ramki medalu, jeśli zależy nam na adaptacji motywu.
+    // Jednak specyfikacja mówi "borderColor c.card". W statycznym StyleSheet nie możemy tego zrobić.
+    // Zgodnie z konwencją "nie zmieniaj wyglądu poza zleceniem", ale tutaj mamy nowy element.
+    // Użyję inline style w komponencie dla koloru ramki, aby zachować spójność motywu.
+    // Tutaj w StyleSheet tylko rozmiar.
+  },
+  medalText: {
+    fontFamily: fonts.sansBold,
+    fontSize: 16,
+  },
   podiumName: {
     fontFamily: fonts.sansMedium,
-    fontSize: fontSize.caption,
-    marginBottom: space.xs,
+    fontSize: 13,
+    marginTop: 6,
+    maxWidth: '95%',
+    textAlign: 'center',
   },
-  podiumMatches: {
+  podiumStats: {
     fontFamily: fonts.sans,
-    fontSize: fontSize.caption,
-    marginBottom: space.xs,
+    fontSize: 11,
+    marginBottom: 8,
   },
   podiumBar: {
-    width: '100%',
-    borderTopLeftRadius: radius.sm,
-    borderTopRightRadius: radius.sm,
+    width: '88%',
+    borderTopLeftRadius: radius.md,
+    borderTopRightRadius: radius.md,
+    borderTopWidth: 4,
+    backgroundColor: '#fff', // c.card2 - zakładam light mode dla tła stopnia, lub inline style
     alignItems: 'center',
     justifyContent: 'center',
   },
   podiumPlace: {
-    fontFamily: fonts.sansBold,
-    fontSize: fontSize.numberLg,
+    fontFamily: fonts.display,
+    fontSize: 30,
+  },
+  podiumFloor: {
+    height: 1,
+    marginTop: 4,
   },
   headerText: {
     fontFamily: fonts.sans,
-    fontSize: fontSize.caption,
+    fontSize: 13,
+    marginTop: 16,
+    marginBottom: 8,
+  },
+  tableCard: {
+    padding: 0,
+    overflow: 'hidden',
+  },
+  headerRow: {
+    flexDirection: 'row',
+    minHeight: 36,
+    alignItems: 'center',
+  },
+  headerCell: {
+    fontFamily: fonts.sansBold,
+    fontSize: 11,
+    color: '#666', // c.ink3
+    textTransform: 'uppercase',
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     minHeight: 44,
-    gap: space.md,
-    paddingHorizontal: space.md,
+    paddingHorizontal: 8,
     borderBottomWidth: 1,
   },
-  rankNum: {
+  cell: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 14,
+  },
+  numCol: {
+    width: 30,
+    textAlign: 'center',
     fontFamily: fonts.sansBold,
-    fontSize: fontSize.button,
-    width: 28,
+    fontSize: 14,
   },
   nameCol: {
     flex: 1,
-  },
-  nameText: {
-    fontFamily: fonts.sansMedium,
-    fontSize: fontSize.button,
-  },
-  pctBg: {
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: 'rgba(0,0,0,0.05)', // c.line approx for light mode or use c.line if available in style context, but StyleSheet doesn't support dynamic c.line easily without prop. Using standard opacity or assuming c.line is passed via props? No, styles are static.
-    // Correction: The spec says "tło c.line". Since StyleSheet is static, we rely on the fact that c.line is usually a specific hex.
-    // However, to be safe and follow "no new deps", we can't pass c.line here easily without prop drilling.
-    // But wait, the spec says "tło c.line". In React Native StyleSheet, we can't use dynamic values from props directly in StyleSheet.create.
-    // We must use inline styles for dynamic values like c.line if it's not a constant.
-    // Let's fix the inline style below.
-  },
-  pctFill: {
-    height: 4,
-    borderRadius: 2,
+    textAlign: 'left',
   },
   statsCol: {
-    alignItems: 'flex-end',
-    gap: 2,
-  },
-  matchesText: {
-    fontFamily: fonts.sansBold,
-    fontSize: fontSize.button,
-  },
-  pctText: {
-    fontFamily: fonts.sans,
-    fontSize: fontSize.caption,
-  },
-  mvpText: {
-    fontFamily: fonts.sansMedium,
-    fontSize: fontSize.caption,
+    width: 46,
+    textAlign: 'center',
   },
   emptyContainer: {
-    padding: space.lg,
+    padding: 24,
     alignItems: 'center',
     justifyContent: 'center',
   },
   emptyText: {
     fontFamily: fonts.sans,
-    fontSize: fontSize.button,
+    fontSize: 14,
     textAlign: 'center',
   },
 });
