@@ -18,8 +18,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { getCurrentPlayer } from '@/lib/player';
-import { supabase } from '@/lib/supabase';
-import { syncMatchNotifications } from '@/services/notificationService';
+import { resyncNotificationsForPlayer } from '@/services/notificationService';
 import { tapHaptic } from '@/lib/haptics';
 import { useAppTheme } from '@/hooks/use-theme';
 import { useBadgeCounts } from '@/hooks/use-badges';
@@ -176,28 +175,7 @@ export default function TabsLayout() {
         const player = await getCurrentPlayer();
         if (!player) return;
 
-        // przypomnienia dotyczą tylko przyszłych meczów, więc pobieramy tylko potrzebne kolumny i daty od dziś
-        const now = new Date();
-        const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-        const { data: matchesData } = await supabase.from('matches').select('id, title, date, time_start, location, status_id').gte('date', today);
-        const { data: regsData } = await supabase
-          .from('match_registrations')
-          .select('match_id, player_id')
-          .eq('player_id', player.id);
-
-        if (matchesData) {
-          const registeredMatchIds = new Set((regsData || []).map((r) => r.match_id));
-          const formattedMatches = matchesData.map((m) => ({
-            id: m.id,
-            title: m.title,
-            date: m.date,
-            time_start: m.time_start,
-            location: m.location,
-            status_id: m.status_id,
-            isRegistered: registeredMatchIds.has(m.id),
-          }));
-          await syncMatchNotifications(formattedMatches);
-        }
+        await resyncNotificationsForPlayer(player.id);
       } catch (error) {
         console.error('Błąd synchronizacji powiadomień:', error);
       }

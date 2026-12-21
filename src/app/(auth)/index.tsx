@@ -12,8 +12,9 @@ import {
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { supabase } from '@/lib/supabase';
-import { syncMatchNotifications } from '@/services/notificationService';
+
+import { verifyLogin } from '@/api/api';
+import { clearCurrentPlayerCache } from '@/lib/player';
 import { useAppTheme } from '@/hooks/use-theme';
 import { Ionicons } from '@expo/vector-icons';
 import { radius, space, touch, fontSize, type Palette, fonts } from '@/constants/app-theme';
@@ -82,19 +83,12 @@ export default function LoginScreen() {
     setLoading(true);
 
     try {
-      // verify_login robi po stronie bazy to, czego apka nigdy nie powinna: porównuje hasło
-      // z zaszyfrowanym (bcrypt/pgcrypto) players.password i sprawdza rolę konta. Zwraca albo
-      // dane gracza, albo { error: 'wrong_password' | 'pending' | ... } — nigdy samego hasła.
-      const { data, error } = await supabase.rpc('verify_login', {
-        p_email: email.trim().toLowerCase(),
-        p_password: password,
-      });
+      // Hasło porównuje baza (bcrypt) — apka dostaje tylko wynik, nigdy hasło ani hash.
+      const result = await verifyLogin(email, password);
 
-      if (error || !data || data.error) {
+      if (!result.ok) {
         setLoading(false);
-        const errType = data?.error;
-        // role_id = 3 ("pending") = konto czeka na akceptację admina — patrz players_role w bazie.
-        if (errType === 'pending') {
+        if (result.reason === 'pending') {
           showAlert(
             'Konto oczekuje na zatwierdzenie',
             'Twoje konto nie zostało jeszcze zatwierdzone przez administratora. Spróbuj ponownie później.',
@@ -106,39 +100,12 @@ export default function LoginScreen() {
         return;
       }
 
-      const player = data;
-
-      await AsyncStorage.setItem(CURRENT_PLAYER_KEY, player.id);
+      clearCurrentPlayerCache();
+      await AsyncStorage.setItem(CURRENT_PLAYER_KEY, result.playerId);
       await AsyncStorage.setItem(REMEMBER_ME_KEY, rememberMe ? 'true' : 'false');
       await AsyncStorage.removeItem('current_player_data'); // pełne dane gracza (e-mail, telefon) nie są już zapisywane lokalnie
 
-      // Przypomnienia dotyczą tylko przyszłych meczów, więc pobieramy tylko potrzebne kolumny i daty od dziś
-      const nowDate = new Date();
-      const todayStr = `${nowDate.getFullYear()}-${String(nowDate.getMonth() + 1).padStart(2, '0')}-${String(nowDate.getDate()).padStart(2, '0')}`;
-      const { data: matchesData } = await supabase.from('matches').select('id, title, date, time_start, location, status_id').gte('date', todayStr);
-      const { data: regsData } = await supabase
-        .from('match_registrations')
-        .select('match_id, player_id')
-        .eq('player_id', player.id);
-
-      if (matchesData) {
-        const registeredMatchIds = new Set((regsData || []).map((r) => r.match_id));
-        const formattedMatches = matchesData.map((m) => ({
-          id: m.id,
-          title: m.title,
-          date: m.date,
-          time_start: m.time_start,
-          location: m.location,
-          status_id: m.status_id,
-          isRegistered: registeredMatchIds.has(m.id),
-        }));
-        try {
-          await syncMatchNotifications(formattedMatches);
-        } catch (e) {
-          console.warn('Logowanie: błąd synchronizacji powiadomień', e);
-        }
-      }
-
+      // Przypomnienia odświeża layout zakładek zaraz po przejściu do (tabs) — tu nie dublujemy zapytań.
       setLoading(false);
       router.replace('/(tabs)');
     } catch (err) {

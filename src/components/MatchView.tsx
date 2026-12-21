@@ -4,7 +4,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, { FadeInDown, LinearTransition } from 'react-native-reanimated';
-import { supabase } from '@/lib/supabase';
+
+import { cancelMatchSignUp, fetchMatchView, signUpForMatch, type MatchViewData } from '@/api/api';
+
 import { formatMatchDate, formatTime, isDateInPast } from '@/lib/format';
 import { getCurrentPlayer, type Player } from '@/lib/player';
 import { afterSignUp, afterCancel } from '@/services/registrationService';
@@ -233,23 +235,14 @@ export default function MatchView({
     // inaczej podmieniało całe drzewo na <ActivityIndicator>, odmontowując ToastHost i ucinając
     // dopiero co pokazany toast z podsumowaniem akcji, zanim zdążył się pokazać na 5 sekund.
     if (!silent) setLoading(true);
-    const player = await getCurrentPlayer();
+    // Mecz, skład i ogłoszenia przychodzą jednym zapytaniem; gracz równolegle (zwykle z pamięci).
+    const [player, view] = await Promise.all([
+      getCurrentPlayer(),
+      fetchMatchView(matchId ?? null).catch((): MatchViewData | null => null),
+    ]);
     setCurrentPlayer(player);
 
-    const matchQuery = matchId
-      ? supabase.from('matches').select('*').eq('id', matchId).single()
-      : supabase
-          .from('matches')
-          .select('*')
-          .gte('date', new Date().toISOString().split('T')[0])
-          .order('date', { ascending: true })
-          .order('time_start', { ascending: true })
-          .limit(1)
-          .maybeSingle();
-
-    const { data: matchData, error: matchError } = await matchQuery;
-
-    if (matchError || !matchData) {
+    if (!view) {
       setMatch(null);
       setLoading(false);
       if (matchId) {
@@ -258,55 +251,12 @@ export default function MatchView({
       return;
     }
 
-    setMatch(matchData);
-
-    // Ekran Start pyta od razu o najbliższy mecz, więc to co się wczyta zawsze nim jest. Ekran
-    // szczegółów (z Terminarza/Moich zapisów) dostaje konkretne matchId, więc trzeba osobno
-    // sprawdzić, czy akurat TEN mecz jest tym samym, co pokazałby ekran Start.
-    if (!matchId) {
-      setIsNearestMatch(true);
-    } else {
-      const { data: nearestData } = await supabase
-        .from('matches')
-        .select('id')
-        .gte('date', new Date().toISOString().split('T')[0])
-        .order('date', { ascending: true })
-        .order('time_start', { ascending: true })
-        .limit(1)
-        .maybeSingle();
-      setIsNearestMatch(nearestData?.id === matchData.id);
-    }
-
-    const { data: regsData, error: regsError } = await supabase
-      .from('match_registrations')
-      .select(
-        'id, match_id, player_id, is_paid, created_at, players:player_id ( full_name, is_core_roster, core_order, roles:role_id ( name ) )'
-      )
-      .eq('match_id', matchData.id)
-      .order('created_at', { ascending: true });
-
-    if (!regsError) {
-      setRegistrations(regsData ?? []);
-    }
-
-    const { data: annData, error: annError } = await supabase
-      .from('announcements')
-      .select(
-        `
-        id, title, content, category_id, is_pinned, author_id, created_at, match_id,
-        players:author_id ( full_name )
-      `
-      )
-      .eq('match_id', matchData.id);
-
-    if (!annError && annData) {
-      const sorted = [...annData].sort((a, b) => {
-        if (a.is_pinned && !b.is_pinned) return -1;
-        if (!a.is_pinned && b.is_pinned) return 1;
-        return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
-      });
-      setAnnouncements(sorted);
-    }
+    setMatch(view.match);
+    // Ekran Start zawsze pokazuje najbliższy mecz; szczegóły z Terminarza/Moich zapisów —
+    // API sprawdza, czy to akurat ten sam mecz.
+    setIsNearestMatch(view.isNearest);
+    setRegistrations(view.participants);
+    setAnnouncements(view.announcements);
 
     setLoading(false);
     loadedOnceRef.current = true;
@@ -455,14 +405,15 @@ export default function MatchView({
     }
 
     setActionLoading(true);
-    const { error } = await supabase.from('match_registrations').insert({
-      match_id: match.id,
-      player_id: currentPlayer.id,
-    });
+    let failed = false;
+    try {
+      await signUpForMatch(match.id, currentPlayer.id);
+    } catch {
+      failed = true;
+    }
     setActionLoading(false);
 
-    if (error) {
-      console.warn('Zapis na mecz: błąd bazy', error.message);
+    if (failed) {
       showAlert('Błąd', 'Nie udało się zapisać na mecz. Spróbuj ponownie.');
       return;
     }
@@ -490,15 +441,15 @@ export default function MatchView({
     const willPromote = isUserInMain && waitlist.length > 0;
 
     setActionLoading(true);
-    const { error } = await supabase
-      .from('match_registrations')
-      .delete()
-      .eq('match_id', match.id)
-      .eq('player_id', currentPlayer.id);
+    let failed = false;
+    try {
+      await cancelMatchSignUp(match.id, currentPlayer.id);
+    } catch {
+      failed = true;
+    }
     setActionLoading(false);
 
-    if (error) {
-      console.warn('Wypis z meczu: błąd bazy', error.message);
+    if (failed) {
       showAlert('Błąd', 'Nie udało się wypisać z meczu. Spróbuj ponownie.');
       return;
     }

@@ -3,7 +3,14 @@ import { View, Text, StyleSheet, FlatList, ActivityIndicator, RefreshControl } f
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { supabase } from '@/lib/supabase';
+
+import {
+  cancelRegistrations,
+  fetchMyRegistrationsWithOrder,
+  type MyRegistrationRow,
+  type MyRegistrationsData,
+} from '@/api/api';
+
 import { formatMatchDate, formatTime } from '@/lib/format';
 import { canCancelMatch, isMatchFinished } from '@/lib/match-rules';
 import { getCurrentPlayer, type Player } from '@/lib/player';
@@ -23,26 +30,7 @@ import Chip from '@/components/ui/Chip';
 import DangerButton from '@/components/ui/DangerButton';
 import ToastHost from '@/components/ui/Toast';
 
-type MatchInfo = {
-  id: string;
-  title: string | null;
-  date: string;
-  time_start: string;
-  time_end: string;
-  location: string;
-  price_per_player: number;
-  max_players: number;
-  capacity: number | null;
-  status_id: number;
-};
-
-type MyRegistration = {
-  id: string;
-  match_id: string;
-  player_id: string;
-  is_paid: boolean;
-  created_at: string;
-  matches: MatchInfo | null;
+type MyRegistration = MyRegistrationRow & {
   registrationStatus?: 'main' | 'waitlist';
   totalRegisteredCount?: number;
 };
@@ -219,47 +207,27 @@ export default function MojeZapisyScreen() {
         return;
       }
 
-      const { data: userRegs, error: regError } = await supabase
-        .from('match_registrations')
-        .select(
-          'id, match_id, player_id, is_paid, created_at, matches(id, title, date, time_start, time_end, location, price_per_player, max_players, capacity, status_id)'
-        )
-        .eq('player_id', player.id);
-
-      if (regError) {
-        console.warn('Moje zapisy: błąd pobierania zapisów', regError.message);
+      // Moje zapisy, ich mecze i kolejność wszystkich zapisów na te mecze — jedno zapytanie.
+      let data: MyRegistrationsData;
+      try {
+        data = await fetchMyRegistrationsWithOrder(player.id);
+      } catch {
         setErrorMsg('Nie udało się pobrać zapisów. Spróbuj ponownie później.');
         setLoading(false);
         return;
       }
+      const { registrations: userRegs, order: allRegs } = data;
 
-      if (!userRegs || userRegs.length === 0) {
+      if (userRegs.length === 0) {
         setRegistrations([]);
         setErrorMsg(null);
         setLoading(false);
         return;
       }
 
-      const matchIds = userRegs.map((r) => r.match_id);
-
-      const { data: allRegsForMatches, error: allRegsError } = await supabase
-        .from('match_registrations')
-        .select('match_id, player_id, created_at')
-        .in('match_id', matchIds)
-        .order('created_at', { ascending: true });
-
-      if (allRegsError) {
-        console.error('Błąd pobierania list meczowych:', allRegsError);
-      }
-
-      const allRegs = allRegsForMatches ?? [];
-
-      const processed: MyRegistration[] = userRegs.map((reg: any) => {
-        const match: MatchInfo | null = Array.isArray(reg.matches) ? reg.matches[0] ?? null : reg.matches;
-
-        if (!match) {
-          return { ...reg, matches: null } as MyRegistration;
-        }
+      const processed: MyRegistration[] = userRegs.map((reg) => {
+        const match = reg.matches;
+        if (!match) return reg;
 
         const matchAllRegs = allRegs.filter((r) => r.match_id === match.id);
         const capacityLimit = match.capacity ?? match.max_players ?? 10;
@@ -268,10 +236,9 @@ export default function MojeZapisyScreen() {
 
         return {
           ...reg,
-          matches: match,
           registrationStatus: isInMain ? 'main' : 'waitlist',
           totalRegisteredCount: matchAllRegs.length,
-        } as MyRegistration;
+        };
       });
 
       setErrorMsg(null);
@@ -302,12 +269,16 @@ export default function MojeZapisyScreen() {
     setCancellingId(reg.id);
 
     // usuwamy tylko własny zapis
-    const { error } = await supabase.from('match_registrations').delete().eq('id', reg.id).eq('player_id', currentPlayer.id);
+    let failed = false;
+    try {
+      await cancelRegistrations([reg.id], currentPlayer.id);
+    } catch {
+      failed = true;
+    }
 
     setCancellingId(null);
 
-    if (error) {
-      console.warn('Wypis: błąd bazy', error.message);
+    if (failed) {
       showAlert('Błąd', 'Nie udało się wypisać z meczu. Spróbuj ponownie.');
       return;
     }
@@ -416,12 +387,16 @@ export default function MojeZapisyScreen() {
     setBulkActionLoading(true);
 
     // usuwamy tylko własne zapisy
-    const { error } = await supabase.from('match_registrations').delete().in('id', selectedRegIds).eq('player_id', currentPlayer.id);
+    let failed = false;
+    try {
+      await cancelRegistrations(selectedRegIds, currentPlayer.id);
+    } catch {
+      failed = true;
+    }
 
     setBulkActionLoading(false);
 
-    if (error) {
-      console.warn('Wypis zbiorczy: błąd bazy', error.message);
+    if (failed) {
       showAlert('Błąd', 'Nie udało się wypisać z wybranych meczów. Spróbuj ponownie.');
       return;
     }

@@ -3,7 +3,9 @@ import { View, Text, StyleSheet, FlatList, ActivityIndicator, RefreshControl } f
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { supabase } from '@/lib/supabase';
+
+import { fetchAnnouncements, type AnnouncementListItem } from '@/api/api';
+
 import { formatRelativeDate } from '@/lib/format';
 import { unwrapRelation } from '@/lib/relations';
 import { getCategoryMeta } from '@/lib/announcement-category';
@@ -18,21 +20,7 @@ import Chip from '@/components/ui/Chip';
 // z ewentualnym powiązanym meczem (zapis/wypis) żyją tam, nie tutaj, żeby kafelek na liście miał
 // jeden jasny cel dotyku.
 
-type AnnouncementCategory = { id: number; name: string };
-
-type Announcement = {
-  id: string;
-  title: string;
-  content: string;
-  category_id: number | null;
-  is_pinned: boolean;
-  author_id: string;
-  created_at: string;
-  match_id: string | null;
-  announcements_category?: AnnouncementCategory | AnnouncementCategory[] | null;
-  players?: { full_name: string } | { full_name: string }[] | null;
-  announcement_comments?: { count: number }[] | { count: number } | null;
-};
+type Announcement = AnnouncementListItem;
 
 function AnnouncementCard({
   item,
@@ -51,7 +39,7 @@ function AnnouncementCard({
   const category = unwrapRelation(item.announcements_category);
   const meta = getCategoryMeta(category?.name);
   const authorName = unwrapRelation(item.players)?.full_name || 'Administrator';
-  const commentCount = unwrapRelation(item.announcement_comments)?.count ?? 0;
+  const commentCount = item.comment_count;
 
   return (
     <PressableScale
@@ -127,28 +115,12 @@ export default function AnnouncementsScreen() {
   const [filter, setFilter] = useState<number | 'all'>('all');
 
   const loadData = async () => {
-    // `announcement_comments ( count )` to wbudowany agregat PostgREST — liczy komentarze po
-    // stronie bazy w tym samym zapytaniu, więc nie trzeba osobno odpytywać każdego ogłoszenia.
-    const { data, error } = await supabase
-      .from('announcements')
-      .select(
-        `
-        id, title, content, is_pinned, category_id, match_id, created_at, author_id,
-        announcements_category ( id, name ),
-        players:author_id ( full_name ),
-        announcement_comments ( count )
-      `
-      )
-      .order('is_pinned', { ascending: false })
-      .order('created_at', { ascending: false })
-      .limit(50); // rozsądny limit listy ogłoszeń
-
-    if (error) {
-      console.warn('Ogłoszenia: błąd pobierania', error.message);
-      setErrorMsg('Nie udało się pobrać ogłoszeń. Spróbuj ponownie później.');
-    } else {
+    // Liczba komentarzy liczona po stronie bazy w tym samym zapytaniu (patrz fetchAnnouncements).
+    try {
+      setAnnouncements(await fetchAnnouncements());
       setErrorMsg(null);
-      setAnnouncements((data ?? []) as Announcement[]);
+    } catch {
+      setErrorMsg('Nie udało się pobrać ogłoszeń. Spróbuj ponownie później.');
     }
     setLoading(false);
   };

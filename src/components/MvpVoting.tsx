@@ -6,7 +6,7 @@ import Chip from '@/components/ui/Chip';
 import PrimaryButton from '@/components/ui/PrimaryButton';
 import { fonts, radius } from '@/constants/app-theme';
 import { mvpPhase, canVote, candidatesFor, validateVote, myVoteOf, tally, type MvpVote } from '@/lib/mvp';
-import { fetchMatchVotes, castMvpVote } from '@/services/mvpService';
+import { fetchMatchVotes, castMvpVote } from '@/api/api';
 import { courtCaption } from '@/lib/courtCaption';
 import { showToast } from '@/lib/toast';
 

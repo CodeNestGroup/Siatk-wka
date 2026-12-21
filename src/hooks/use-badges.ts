@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { DeviceEventEmitter } from 'react-native';
-import { supabase } from '@/lib/supabase';
+
+import { fetchCreatedStamps } from '@/api/api';
 
 const SEEN_ANN_KEY = 'seen_announcements_at';
 const SEEN_MATCH_KEY = 'seen_matches_at';
@@ -42,14 +43,6 @@ const KEYS: Record<Kind, { seen: string; opened: string }> = {
   matches: { seen: SEEN_MATCH_KEY, opened: OPENED_MATCH_KEY },
 };
 
-// Pobiera pozycje nowsze niż seenAt; gdy seenAt null — limit 200 najnowszych.
-async function fetchNewerThan(table: 'announcements' | 'matches', seenAt: string | null) {
-  let query = supabase.from(table).select('id, created_at');
-  query = seenAt ? query.gt('created_at', seenAt) : query.order('created_at', { ascending: false }).limit(200);
-  const { data } = await query;
-  return data ?? [];
-}
-
 // Licznik na pastylce zakładki: zawsze aktualny stan seen_*_at, odświeżany na żądanie i po zdarzeniu BADGES_CHANGED_EVENT.
 export function useBadgeCounts() {
   const [announcementsCount, setAnnouncementsCount] = useState(0);
@@ -63,8 +56,8 @@ export function useBadgeCounts() {
       readSet(OPENED_MATCH_KEY),
     ]);
     const [annData, matchData] = await Promise.all([
-      fetchNewerThan('announcements', seenAnnAt),
-      fetchNewerThan('matches', seenMatchAt),
+      fetchCreatedStamps('announcements', seenAnnAt),
+      fetchCreatedStamps('matches', seenMatchAt),
     ]);
     setAnnouncementsCount(annData.filter((a) => isNewItem(a.created_at, seenAnnAt, a.id, openedAnn)).length);
     setMatchesCount(matchData.filter((m) => isNewItem(m.created_at, seenMatchAt, m.id, openedMatch)).length);

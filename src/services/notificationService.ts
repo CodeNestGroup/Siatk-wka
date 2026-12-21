@@ -1,7 +1,9 @@
 import * as Notifications from 'expo-notifications';
-import { supabase } from '@/lib/supabase';
+import { fetchNotificationMatches, type NotificationMatch } from '@/api/api';
 
-export async function syncMatchNotifications(matches: Array<{ id: string; title: string | null; date: string; time_start: string; location: string; status_id: number; isRegistered?: boolean }>) {
+export async function syncMatchNotifications(
+  matches: Array<Omit<NotificationMatch, 'isRegistered'> & { isRegistered?: boolean }>
+) {
   try {
     // 1. Anuluj poprzednie zaplanowane powiadomienia, aby uniknąć duplikatów i starych terminów
     await Notifications.cancelAllScheduledNotificationsAsync();
@@ -38,31 +40,16 @@ export async function syncMatchNotifications(matches: Array<{ id: string; title:
 
 /**
  * Odświeża lokalne przypomnienia 24h-przed-meczem dla jednego gracza po każdej zmianie jego
- * zapisów (zapis/wypis, pojedynczy lub zbiorczy). Wcześniej ta sama sekwencja zapytań była
- * powielona w kilku ekranach — teraz jest w jednym miejscu.
+ * zapisów albo przy starcie apki / logowaniu. Jedno miejsce zamiast kopii w kilku ekranach.
+ * Nigdy nie rzuca — przypomnienia nie mogą zablokować zapisu, wypisu ani logowania.
  */
 export async function resyncNotificationsForPlayer(playerId: string): Promise<void> {
+  // od wczoraj — mecze przez północ; przeszłe terminy i tak odpadają w syncMatchNotifications
   const fromDate = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString().split('T')[0];
-  const { data: matchesData } = await supabase
-    .from('matches')
-    .select('id, title, date, time_start, location, status_id')
-    .gte('date', fromDate);
-  const { data: regsData } = await supabase
-    .from('match_registrations')
-    .select('match_id, player_id')
-    .eq('player_id', playerId);
-
-  if (!matchesData) return;
-
-  const registeredMatchIds = new Set((regsData ?? []).map((r) => r.match_id));
-  const formattedMatches = matchesData.map((m) => ({
-    id: m.id,
-    title: m.title,
-    date: m.date,
-    time_start: m.time_start,
-    location: m.location,
-    status_id: m.status_id,
-    isRegistered: registeredMatchIds.has(m.id),
-  }));
-  await syncMatchNotifications(formattedMatches);
+  try {
+    const matches = await fetchNotificationMatches(playerId, fromDate);
+    await syncMatchNotifications(matches);
+  } catch (error) {
+    console.warn('Przypomnienia: nie udało się odświeżyć', error);
+  }
 }

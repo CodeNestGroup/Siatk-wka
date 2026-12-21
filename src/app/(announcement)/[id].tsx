@@ -13,12 +13,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, { FadeInDown, LinearTransition, ZoomIn, FadeOut } from 'react-native-reanimated';
-import { supabase } from '@/lib/supabase';
+
+
 import { formatMatchDate, formatTime, isDateInPast } from '@/lib/format';
 import { unwrapRelation } from '@/lib/relations';
 import { getCategoryMeta } from '@/lib/announcement-category';
 import { getCurrentPlayer, type Player } from '@/lib/player';
-import { fetchComments, addComment, deleteComment, type Comment } from '@/services/commentService';
+import { fetchComments, addComment, deleteComment, fetchAnnouncementById, type Comment, type AnnouncementDetail } from '@/api/api';
 import { showToast } from '@/lib/toast';
 import { useAppTheme } from '@/hooks/use-theme';
 import { radius, space, touch, fontSize, type Palette, fonts } from '@/constants/app-theme';
@@ -27,36 +28,6 @@ import PressableScale from '@/components/ui/PressableScale';
 import DateChip from '@/components/ui/DateChip';
 import Pill from '@/components/ui/Pill';
 import ToastHost from '@/components/ui/Toast';
-
-type LinkedMatch = {
-  id: string;
-  title: string | null;
-  date: string;
-  time_start: string;
-  time_end: string;
-  location: string;
-  max_players: number;
-  capacity: number | null;
-  price_per_player: number;
-  status_id: number;
-};
-
-type NestedCategory = { id: number; name: string };
-type NestedAuthor = { full_name: string; roles?: { name: string } | { name: string }[] | null };
-
-type AnnouncementDetail = {
-  id: string;
-  title: string;
-  content: string;
-  category_id: number | null;
-  is_pinned: boolean;
-  author_id: string;
-  created_at: string;
-  match_id: string | null;
-  announcements_category?: NestedCategory | NestedCategory[] | null;
-  matches?: LinkedMatch | LinkedMatch[] | null;
-  players?: NestedAuthor | NestedAuthor[] | null;
-};
 
 function formatDateTime(iso: string): string {
   return new Date(iso).toLocaleString('pl-PL', {
@@ -165,38 +136,27 @@ export default function AnnouncementDetailScreen() {
     // spinnera — inaczej odmontowywał ToastHost i ucinał toast zanim zdążył się pokazać.
     if (!silent) setLoading(true);
 
-    const [player, annRes] = await Promise.all([
+    // Gracz, ogłoszenie i komentarze lecą równolegle.
+    const [player, annRes, commentsRes] = await Promise.allSettled([
       getCurrentPlayer(),
-      supabase
-        .from('announcements')
-        .select(
-          `
-          id, title, content, category_id, is_pinned, author_id, created_at, match_id,
-          announcements_category ( id, name ),
-          matches ( id, title, date, time_start, time_end, location, max_players, capacity, price_per_player, status_id ),
-          players:author_id ( full_name, roles:role_id ( name ) )
-        `
-        )
-        .eq('id', id)
-        .single(),
+      fetchAnnouncementById(id),
+      fetchComments(id),
     ]);
 
-    setCurrentPlayer(player);
+    setCurrentPlayer(player.status === 'fulfilled' ? player.value : null);
 
-    if (annRes.error || !annRes.data) {
+    if (annRes.status === 'rejected') {
       setLoading(false);
       showAlert('Błąd', 'Nie udało się pobrać ogłoszenia.', () => router.back());
       return;
     }
 
-    const ann = annRes.data as unknown as AnnouncementDetail;
-    setAnnouncement(ann);
+    setAnnouncement(annRes.value);
 
-    try {
-      const commentsData = await fetchComments(id);
-      setComments(commentsData);
-    } catch (e) {
-      console.error('Błąd pobierania komentarzy:', e);
+    if (commentsRes.status === 'fulfilled') {
+      setComments(commentsRes.value);
+    } else {
+      console.error('Błąd pobierania komentarzy:', commentsRes.reason);
     }
 
     setLoading(false);

@@ -10,7 +10,9 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { supabase } from '@/lib/supabase';
+
+import { checkRegistrationAvailability, registerPlayer } from '@/api/api';
+
 import { useHumanCheck } from '@/lib/antiBot';
 import { useAppTheme } from '@/hooks/use-theme';
 import { Ionicons } from '@expo/vector-icons';
@@ -115,27 +117,17 @@ export default function RegisterScreen() {
       // players.full_name jest UNIQUE w bazie, tak samo jak email — dwóch graczy nie może
       // nazywać się identycznie, nie tylko mieć tego samego adresu email. Sprawdzamy oba pola
       // z wyprzedzeniem, żeby dać konkretny komunikat zamiast surowego błędu bazy przy insercie.
-      const { data: byEmail, error: emailCheckError } = await supabase
-        .from('players')
-        .select('id')
-        .eq('email', cleanEmail)
-        .limit(1);
-
-      const { data: byName, error: nameCheckError } = await supabase
-        .from('players')
-        .select('id')
-        .eq('full_name', cleanName)
-        .limit(1);
-
-      if (emailCheckError || nameCheckError) {
+      let availability: { emailTaken: boolean; nameTaken: boolean };
+      try {
+        availability = await checkRegistrationAvailability(cleanEmail, cleanName);
+      } catch {
         setLoading(false);
         showAlert('Błąd', 'Nie udało się zweryfikować unikalności danych.', 'error');
         human.regenerate();
         return;
       }
 
-      const emailTaken = !!byEmail && byEmail.length > 0;
-      const nameTaken = !!byName && byName.length > 0;
+      const { emailTaken, nameTaken } = availability;
 
       if (emailTaken || nameTaken) {
         setLoading(false);
@@ -154,19 +146,9 @@ export default function RegisterScreen() {
       // po stronie Supabase zamienia je na hash bcrypt — players.password nigdy nie przechowuje
       // czystego tekstu (potwierdzone empirycznie: to samo dzieje się przy każdym UPDATE hasła).
       // Nowe konto dostaje domyślnie role_id "pending" — stąd komunikat o oczekiwaniu na admina.
-      const { data, error: insertError } = await supabase
-        .from('players')
-        .insert({
-          full_name: cleanName,
-          email: cleanEmail,
-          phone: cleanPhone || null,
-          password: password,
-        })
-        .select('id')
-        .single();
-
-      if (insertError || !data) {
-        if (insertError) console.warn('Rejestracja: błąd zapisu', insertError.message);
+      try {
+        await registerPlayer({ fullName: cleanName, email: cleanEmail, phone: cleanPhone || null, password });
+      } catch {
         setLoading(false);
         showAlert('Błąd rejestracji', 'Nie udało się utworzyć konta. Spróbuj ponownie później.', 'error');
         human.regenerate();

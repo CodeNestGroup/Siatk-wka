@@ -2,7 +2,9 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, FlatList, ActivityIndicator, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
-import { supabase } from '@/lib/supabase';
+
+import { fetchSchedule, type Match, type ScheduleData } from '@/api/api';
+
 import { formatMatchDate, formatTime } from '@/lib/format';
 import { isMatchFinished } from '@/lib/match-rules';
 import { getCurrentPlayer, type Player } from '@/lib/player';
@@ -18,18 +20,7 @@ import EmptyBox from '@/components/EmptyBox';
 import DateChip from '@/components/ui/DateChip';
 import SegmentButtons from '@/components/ui/SegmentButtons';
 
-type MatchItem = {
-  id: string;
-  title: string | null;
-  date: string;
-  time_start: string;
-  time_end: string;
-  location: string;
-  max_players: number;
-  capacity: number | null;
-  price_per_player: number;
-  status_id: number;
-  created_at: string;
+type MatchItem = Match & {
   mainCount?: number;
   totalRegistrationsCount?: number;
   capacityLimit?: number;
@@ -38,9 +29,6 @@ type MatchItem = {
 };
 
 type TabType = 'upcoming' | 'past';
-
-// jawna lista kolumn zamiast select('*')
-const MATCH_COLUMNS = 'id, title, date, time_start, time_end, location, max_players, capacity, price_per_player, status_id, created_at';
 
 // Pełna lista meczów (nadchodzące/zakończone), tylko do przeglądania — zapis/wypis dzieje się
 // dopiero po wejściu w szczegóły (MatchView), stąd ten ekran tylko liczy skład/rezerwę do
@@ -68,37 +56,26 @@ export default function ScheduleScreen() {
   };
 
   const loadSchedule = useCallback(async () => {
-    const player = await getCurrentPlayer();
-    setCurrentPlayer(player);
+    const playerPromise = getCurrentPlayer(); // równolegle z meczami
 
     // mecze od wczoraj wzwyż — wczoraj z powodu meczów przez północ — oraz 50 starszych do zakładki Zakończone
     const yesterday = new Date();
     yesterday.setDate(yesterday.getDate() - 1);
     const fromDate = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, '0')}-${String(yesterday.getDate()).padStart(2, '0')}`;
-    const [recentRes, olderRes] = await Promise.all([
-      supabase.from('matches').select(MATCH_COLUMNS).gte('date', fromDate),
-      supabase.from('matches').select(MATCH_COLUMNS).lt('date', fromDate).order('date', { ascending: false }).limit(50),
-    ]);
-    const matchesError = recentRes.error ?? olderRes.error;
-    const matchesData = matchesError ? null : [...(recentRes.data ?? []), ...(olderRes.data ?? [])];
-
-    if (matchesError || !matchesData) {
-      if (matchesError) console.warn('Terminarz: błąd pobierania meczów', matchesError.message);
+    // Mecze razem z zapisami: nadchodzące i zakończone, dwa zapytania równolegle.
+    let schedule: ScheduleData;
+    try {
+      schedule = await fetchSchedule(fromDate);
+    } catch {
+      setCurrentPlayer(await playerPromise);
       showAlert('Błąd', 'Nie udało się pobrać listy meczów. Spróbuj ponownie później.');
       setLoading(false);
       return;
     }
+    const { matches: matchesData, registrations } = schedule;
 
-    const { data: regsData, error: regsError } = await supabase
-      .from('match_registrations')
-      .select('match_id, player_id, is_paid, created_at')
-      .order('created_at', { ascending: true });
-
-    if (regsError) {
-      console.error('Błąd pobierania rejestracji:', regsError);
-    }
-
-    const registrations = regsData ?? [];
+    const player = await playerPromise;
+    setCurrentPlayer(player);
 
     const processedMatches: MatchItem[] = matchesData.map((match) => {
       const matchRegs = registrations.filter((r) => r.match_id === match.id);

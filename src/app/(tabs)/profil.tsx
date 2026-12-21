@@ -14,8 +14,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { supabase } from '@/lib/supabase';
+
+import { changePassword, fetchPlayerProfile, updatePlayerSettings, type PlayerProfile } from '@/api/api';
+
 import { validatePassword } from '@/lib/validation';
+import { clearCurrentPlayerCache } from '@/lib/player';
 import { ensureCalendarPermission } from '@/services/calendarService';
 import { tapHaptic } from '@/lib/haptics';
 import { useAppTheme, type ThemeMode } from '@/hooks/use-theme';
@@ -154,19 +157,10 @@ export default function ProfilScreen() {
 
       setPlayerId(storedPlayerId);
 
-      const { data, error } = await supabase
-        .from('players')
-        .select(
-          `
-          id, full_name, email, phone, notif_match_reminders, calendar_sync_enabled,
-          roles:role_id ( name ),
-          player_status:player_status_id ( name )
-        `
-        )
-        .eq('id', storedPlayerId)
-        .single();
-
-      if (error || !data) {
+      let data: PlayerProfile;
+      try {
+        data = await fetchPlayerProfile(storedPlayerId);
+      } catch {
         showAlert('Błąd', 'Nie udało się pobrać danych profilu.');
         return;
       }
@@ -175,10 +169,10 @@ export default function ProfilScreen() {
       setEmail(data.email ?? '');
       setPhone(data.phone ?? 'Brak numeru');
 
-      const fetchedRole = (data as any).roles?.name || 'user';
+      const fetchedRole = data.roles?.name || 'user';
       setRoleName(fetchedRole.toUpperCase());
 
-      const fetchedStatus = (data as any).player_status?.name || 'aktywny';
+      const fetchedStatus = data.player_status?.name || 'aktywny';
       setPlayerStatusName(fetchedStatus);
 
       setNotifMatchReminders(data.notif_match_reminders ?? true);
@@ -197,9 +191,10 @@ export default function ProfilScreen() {
     const newValue = !notifMatchReminders;
     setNotifMatchReminders(newValue);
 
-    const { error } = await supabase.from('players').update({ notif_match_reminders: newValue }).eq('id', playerId);
-
-    if (error) {
+    try {
+      await updatePlayerSettings(playerId, { notif_match_reminders: newValue });
+      clearCurrentPlayerCache();
+    } catch {
       showAlert('Błąd', 'Nie udało się zapisać ustawienia powiadomień.');
       setNotifMatchReminders(!newValue);
     }
@@ -225,9 +220,10 @@ export default function ProfilScreen() {
     }
 
     setCalendarSyncEnabled(newValue);
-    const { error } = await supabase.from('players').update({ calendar_sync_enabled: newValue }).eq('id', playerId);
-
-    if (error) {
+    try {
+      await updatePlayerSettings(playerId, { calendar_sync_enabled: newValue });
+      clearCurrentPlayerCache();
+    } catch {
       showAlert('Błąd', 'Nie udało się zapisać ustawienia kalendarza.');
       setCalendarSyncEnabled(!newValue);
     }
@@ -252,30 +248,24 @@ export default function ProfilScreen() {
     setChangingPassword(true);
 
     try {
-      // Hasła w players.password są haszowane (bcrypt) triggerem po stronie bazy — porównanie
-      // "na piechotę" (player.password !== oldPassword) zawsze się nie zgadzało, bo porównywało
-      // hash z jawnym tekstem. Weryfikację i podmianę robi teraz atomowo RPC change_player_password
-      // (patrz supabase/change_player_password.sql), tak samo jak logowanie robi to w verify_login.
-      const { data, error } = await supabase.rpc('change_player_password', {
-        p_player_id: playerId,
-        p_old_password: oldPassword,
-        p_new_password: newPassword,
-      });
-
-      setChangingPassword(false);
-
-      if (error) {
-        console.warn('Zmiana hasła: błąd bazy', error.message);
+      // Weryfikację starego hasła i podmianę robi atomowo baza (RPC change_player_password).
+      let result: Awaited<ReturnType<typeof changePassword>>;
+      try {
+        result = await changePassword(playerId, oldPassword, newPassword);
+      } catch {
+        setChangingPassword(false);
         showAlert('Błąd', 'Nie udało się zmienić hasła. Spróbuj ponownie później.');
         return;
       }
 
-      if (data?.error === 'wrong_password') {
+      setChangingPassword(false);
+
+      if (result === 'wrong_password') {
         showAlert('Błąd', 'Stare hasło jest niepoprawne.');
         return;
       }
 
-      if (data?.error) {
+      if (result === 'failed') {
         showAlert('Błąd', 'Nie udało się zmienić hasła.');
         return;
       }
@@ -298,6 +288,7 @@ export default function ProfilScreen() {
     // Uwaga: tokeny push żyją w osobnej tabeli player_devices (per urządzenie), nie w players —
     // usuwanie ich przy wylogowaniu wymagałoby najpierw zapisywania tokenu przy logowaniu,
     // czego ta apka jeszcze nie robi, więc nie ma tu nic do wyczyszczenia.
+    clearCurrentPlayerCache();
     await AsyncStorage.removeItem('current_player_id');
     await AsyncStorage.removeItem('remember_me_status');
     await AsyncStorage.removeItem('current_player_data');
