@@ -33,7 +33,7 @@ export function isMatchFinished(dateStr: string, timeEndStr: string, timeStartSt
 // max_players = ilu gra na boisku (skład główny), capacity = limit całego meczu (skład + rezerwa).
 // Np. max_players 12, capacity 16 → 12 w składzie, max 4 na ławce rezerwowej, dalej zapisy zamknięte.
 // Kolejność zapisów (created_at) decyduje, kto jest w składzie. W bazie nie ma flagi "rezerwa".
-export const DEFAULT_SQUAD_SIZE = 12;
+const DEFAULT_SQUAD_SIZE = 12;
 
 /** Ilu gra w składzie głównym (max_players). */
 export function squadSize(maxPlayers: number | null | undefined): number {
@@ -45,13 +45,19 @@ export function totalLimit(maxPlayers: number | null | undefined, capacity: numb
   return capacity != null ? Math.max(capacity, squadSize(maxPlayers)) : null;
 }
 
-/** Grupuje zapisy po match_id jednym przejściem (kolejność w grupie = kolejność wejścia). */
-export function groupByMatch<T extends { match_id: string }>(regs: T[]): Map<string, T[]> {
+/** Grupuje elementy po kluczu jednym przejściem (kolejność w grupie = kolejność wejścia). */
+export function groupBy<T>(items: T[], key: (item: T) => string): Map<string, T[]> {
   const map = new Map<string, T[]>();
-  for (const r of regs) {
-    const list = map.get(r.match_id);
-    if (list) list.push(r);
-    else map.set(r.match_id, [r]);
+  for (const item of items) {
+    const k = key(item);
+    const list = map.get(k);
+    if (list) list.push(item);
+    else map.set(k, [item]);
   }
   return map;
+}
+
+/** Zapisy pogrupowane po match_id. */
+export function groupByMatch<T extends { match_id: string }>(regs: T[]): Map<string, T[]> {
+  return groupBy(regs, (r) => r.match_id);
 }

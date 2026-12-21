@@ -11,7 +11,7 @@ import { formatPln } from '@/lib/finance';
 import { logError, logWarn } from '@/lib/log';
 
 const CALENDAR_TITLE = 'ESCO VolleyManager';
-export const EVENT_MAP_KEY = 'calendar_event_map';
+const EVENT_MAP_KEY = 'calendar_event_map';
 
 // Kolejka obietnic serializuje odczyt/zapis mapy matchId→eventId, by równoległe dodawanie i usuwanie się nie nadpisywały.
 let mapQueue: Promise<unknown> = Promise.resolve();

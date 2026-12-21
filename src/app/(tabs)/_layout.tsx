@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { View, StyleSheet, Pressable, LayoutChangeEvent, Text, ScrollView } from 'react-native';
 import { createMaterialTopTabNavigator } from 'expo-router/js-top-tabs';
 import { withLayoutContext } from 'expo-router';
@@ -22,7 +22,7 @@ import { resyncNotificationsForPlayer } from '@/services/notificationService';
 import { tapHaptic } from '@/lib/haptics';
 import { useAppTheme } from '@/hooks/use-theme';
 import { useBadgeCounts } from '@/hooks/use-badges';
-import { brand, motion, radius, touch, type Palette, fonts } from '@/constants/app-theme';
+import { motion, radius, touch, type Palette, fonts } from '@/constants/app-theme';
 import { logError } from '@/lib/log';
 
 const { Navigator } = createMaterialTopTabNavigator();

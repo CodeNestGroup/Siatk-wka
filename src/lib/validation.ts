@@ -42,7 +42,7 @@ export function validatePersonName(name: string): string | null {
   return null;
 }
 
-export const PASSWORD_MIN_LENGTH = 8;
+const PASSWORD_MIN_LENGTH = 8;
 const PASSWORD_MAX_LENGTH = 128;
 
 export const PASSWORD_LABELS = [`min. ${PASSWORD_MIN_LENGTH} znaków`, 'duża litera', 'cyfra', 'znak specjalny'];
@@ -57,12 +57,12 @@ export function passwordChecks(password: string): boolean[] {
   ];
 }
 
-export function isPasswordStrong(password: string): boolean {
+function isPasswordStrong(password: string): boolean {
   if (password.length > PASSWORD_MAX_LENGTH || INVISIBLE_OR_CONTROL.test(password)) return false;
   return passwordChecks(password).every(Boolean);
 }
 
-export const PASSWORD_RULE_MESSAGE = `Hasło musi mieć co najmniej ${PASSWORD_MIN_LENGTH} znaków (bez spacji), zawierać wielką literę, cyfrę oraz znak specjalny, bez znaków niewidocznych.`;
+const PASSWORD_RULE_MESSAGE = `Hasło musi mieć co najmniej ${PASSWORD_MIN_LENGTH} znaków (bez spacji), zawierać wielką literę, cyfrę oraz znak specjalny, bez znaków niewidocznych.`;
 
 export function validatePassword(password: string): string | null {
   return isPasswordStrong(password) ? null : PASSWORD_RULE_MESSAGE;

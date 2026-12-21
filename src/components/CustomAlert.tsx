@@ -1,4 +1,3 @@
-import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Modal } from 'react-native';
 import { tapHaptic } from '@/lib/haptics';
 import { Ionicons } from '@expo/vector-icons';

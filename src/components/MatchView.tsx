@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, Dimensions, ActivityIndicator, Linking } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
@@ -12,16 +12,18 @@ import { getCurrentPlayer, type Player } from '@/lib/player';
 import { afterSignUp, afterCancel } from '@/services/registrationService';
 import { isMatchInCalendar, addMatchToCalendar, removeMatchFromCalendar, ensureCalendarPermission } from '@/services/calendarService';
 import { useAppTheme } from '@/hooks/use-theme';
+import { useAlert } from '@/hooks/use-alert';
 import { useItemBadges } from '@/hooks/use-badges';
 import { openInGoogleMaps } from '@/lib/maps';
 import { showToast } from '@/lib/toast';
+import { type PillVariant } from './ui/Pill';
 import { canCancelMatch, cancelDeadline as getCancelDeadline, hasMatchStarted, isMatchFinished, squadSize, totalLimit } from '@/lib/match-rules';
-import { matchInstant } from '@/lib/matchTime';
+import { formatWarsawDayTime, matchInstant } from '@/lib/matchTime';
 import { radius, space, touch, fontSize, type Palette, fonts, brand } from '@/constants/app-theme';
 import CustomAlert from '@/components/CustomAlert';
 import PressableScale from './ui/PressableScale';
 import SegmentButtons from './ui/SegmentButtons';
-import Pill, { type PillVariant } from './ui/Pill';
+
 import PrimaryButton from './ui/PrimaryButton';
 import DangerButton from './ui/DangerButton';
 import CourtRoster, { type CourtSeat } from './CourtRoster';
@@ -146,10 +148,7 @@ export default function MatchView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [matchId]);
 
-  const [alertVisible, setAlertVisible] = useState(false);
-  const [alertTitle, setAlertTitle] = useState('');
-  const [alertMessage, setAlertMessage] = useState('');
-  const [alertCallback, setAlertCallback] = useState<(() => void) | null>(null);
+  const { showAlert, alertProps } = useAlert();
 
   // stan wydarzenia w kalendarzu telefonu dla tego meczu
   const [inCalendar, setInCalendar] = useState(false);
@@ -214,21 +213,6 @@ export default function MatchView({
       showToast('Nie udało się usunąć z kalendarza', 'alert-circle');
     } finally {
       setCalendarBusy(false);
-    }
-  };
-
-  const showAlert = (title: string, message: string, onCloseCallback?: () => void) => {
-    setAlertTitle(title);
-    setAlertMessage(message);
-    setAlertCallback(() => onCloseCallback || null);
-    setAlertVisible(true);
-  };
-
-  const handleAlertClose = () => {
-    setAlertVisible(false);
-    if (alertCallback) {
-      alertCallback();
-      setAlertCallback(null);
     }
   };
 
@@ -307,7 +291,7 @@ export default function MatchView({
     if (matchId) {
       return (
         <SafeAreaView style={styles.loadingContainer} edges={['top', 'bottom', 'left', 'right']}>
-          <CustomAlert visible={alertVisible} title={alertTitle} message={alertMessage} onClose={handleAlertClose} />
+          <CustomAlert {...alertProps} />
         </SafeAreaView>
       );
     }
@@ -335,14 +319,10 @@ export default function MatchView({
   const isUserInMain = mainList.some((r) => String(r.player_id) === String(currentPlayer?.id));
   const isCancellable = canCancelMatch(match.date, match.time_start);
   const cancelDeadline = getCancelDeadline(match.date, match.time_start);
-  const cancelDeadlineText = Number.isNaN(cancelDeadline.getTime())
-    ? ''
-    : `${String(cancelDeadline.getDate()).padStart(2, '0')}.${String(cancelDeadline.getMonth() + 1).padStart(2, '0')}, godz. ${String(
-        cancelDeadline.getHours()
-      ).padStart(2, '0')}:${String(cancelDeadline.getMinutes()).padStart(2, '0')}`;
+  const cancelDeadlineText = formatWarsawDayTime(cancelDeadline);
   const title = match.title?.trim() || (matchId ? 'Szczegóły Meczu' : 'Najbliższy Trening');
   const { weekday } = formatMatchDate(match.date);
-  const pct = capacity > 0 ? Math.min(1, registrations.length / capacity) : 0;
+
   // Ikony godziny/lokalizacji złote tylko na bilecie najbliższego meczu — reszta zostaje przy
   // istniejącym jasnoniebieskim akcencie biletu (brand.ticketLabel), tak jak zwykłe wiersze
   // terminarza na stronie WWW klubu.
@@ -386,13 +366,6 @@ export default function MatchView({
     };
   };
 
-  const getUserStatusInfo = (): { label: string; variant: PillVariant } => {
-    if (isCancelled) return { label: 'Mecz odwołany', variant: 'red' };
-    if (!myRegistration) return { label: 'Nie jesteś zapisany', variant: 'neutral' };
-    return isUserInMain
-      ? { label: 'Jesteś w składzie głównym', variant: 'green' }
-      : { label: 'Jesteś na liście rezerwowej', variant: 'amber' };
-  };
 
   const handleSignUp = async () => {
     if (!currentPlayer) {
@@ -563,7 +536,7 @@ export default function MatchView({
       style={styles.safeArea}
       edges={showBack ? ['top', 'bottom', 'left', 'right'] : ['top', 'left', 'right']}
     >
-      <CustomAlert visible={alertVisible} title={alertTitle} message={alertMessage} onClose={handleAlertClose} />
+      <CustomAlert {...alertProps} />
       <CustomAlert
         visible={calendarDialog === 'remove'}
         type="info"

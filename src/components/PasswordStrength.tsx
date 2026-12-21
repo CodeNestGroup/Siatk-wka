@@ -1,4 +1,3 @@
-import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { fonts, fontSize, type Palette } from '@/constants/app-theme';
 import { passwordChecks, PASSWORD_LABELS } from '@/lib/validation';

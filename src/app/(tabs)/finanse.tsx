@@ -1,4 +1,4 @@
-import React, { useCallback, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, ActivityIndicator, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from 'expo-router';
@@ -6,7 +6,8 @@ import { useAppTheme } from '@/hooks/use-theme';
 import { getCurrentPlayer } from '@/lib/player';
 import { fetchMyFinance, type MyFinance } from '@/services/financeService';
 import { fetchSeasons, type StatSeason } from '@/services/statsService';
-import { formatPln, methodLabel, type FeeItem, type FeeStatus } from '@/lib/finance';
+import { formatPln, methodLabel, type FeeStatus } from '@/lib/finance';
+import { formatDateDots } from '@/lib/format';
 import Chip from '@/components/ui/Chip';
 import Card from '@/components/ui/Card';
 import { fonts, radius, space } from '@/constants/app-theme';
@@ -173,7 +174,7 @@ export default function FinanseScreen() {
           <Text style={[styles.emptyText, { color: c.ink3 }]}>Brak składek do wyświetlenia.</Text>
         ) : (
           filteredItems.map((item) => {
-            const dateStr = item.date.split('-').reverse().join('.');
+            const dateStr = formatDateDots(item.date);
             const statusMeta = (s: FeeStatus, method: string | null) => {
               if (s === 'paid') return { text: 'Opłacone', bg: c.greenInk, fg: c.bg };
               if (s === 'credit') return { text: 'Z depozytu', bg: c.accent, fg: c.onAccent };

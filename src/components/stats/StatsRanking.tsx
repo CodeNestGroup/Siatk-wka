@@ -1,12 +1,11 @@
-import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+
 import Card from '@/components/ui/Card';
 import StatsPodium from './StatsPodium';
 import { fonts, radius } from '@/constants/app-theme';
 import type { Palette } from '@/constants/app-theme';
 import type { RankRow } from '@/lib/stats';
-import { courtCaption } from '@/lib/courtCaption';
+
 
 export default function StatsRanking({ c, isDark, ranking, played, meId }: { c: Palette; isDark: boolean; ranking: RankRow[]; played: number; meId: string | null }) {
   // Pusty ranking

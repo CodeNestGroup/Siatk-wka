@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { Animated, Easing } from 'react-native';
 import Svg, { Path, Circle, Defs, LinearGradient, Stop, ClipPath, G, Rect } from 'react-native-svg';
 import type { Palette } from '@/constants/app-theme';

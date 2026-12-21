@@ -1,5 +1,5 @@
 import { matchRange } from './matchTime';
-import { squadSize } from './match-rules';
+import { groupBy, squadSize } from './match-rules';
 
 export type StatMatch = {
   id: string;
@@ -121,7 +121,7 @@ export function squadOf(
   return { main, reserve };
 }
 
-export function mvpWinners(votes: StatVote[]): Set<string> {
+function mvpWinners(votes: StatVote[]): Set<string> {
   const counts = new Map<string, number>();
   for (const v of votes) {
     counts.set(v.votedForId, (counts.get(v.votedForId) ?? 0) + 1);
@@ -188,6 +188,9 @@ export function computeSeason({
 }): SeasonStats {
   const sortedMatches = [...matches].sort((a, b) => a.date.localeCompare(b.date));
   const playedMatches = sortedMatches.filter((m) => !isCancelled(m) && isPlayed(m, now));
+  // Zapisy i głosy pogrupowane po meczu raz, zamiast filtrowania całej listy dla każdego meczu.
+  const regsByMatch = groupBy(regs, (r) => r.matchId);
+  const votesByMatch = groupBy(votes, (v) => v.matchId);
   const played = playedMatches.length;
 
   const playerMap = new Map<string, StatPlayer>();
@@ -199,8 +202,8 @@ export function computeSeason({
   const mvpCounts = new Map<string, number>();
 
   for (const m of playedMatches) {
-    const mReqs = regs.filter((r) => r.matchId === m.id);
-    const mVotes = votes.filter((v) => v.matchId === m.id);
+    const mReqs = regsByMatch.get(m.id) ?? [];
+    const mVotes = votesByMatch.get(m.id) ?? [];
     const { main } = squadOf(mReqs, m.maxPlayers);
     const winners = mvpWinners(mVotes);
 
@@ -331,7 +334,7 @@ export function computeSeason({
       } else if (!isPlayed(m, now)) {
         state = 'fut';
       } else {
-        const mReqs = regs.filter((r) => r.matchId === m.id);
+        const mReqs = regsByMatch.get(m.id) ?? [];
         const { main } = squadOf(mReqs, m.maxPlayers);
         const isIn = main.some((r) => r.playerId === meId);
         state = isIn ? 'in' : 'out';
@@ -349,7 +352,7 @@ export function computeSeason({
       }
       const bar = monthsMap.get(key)!;
       bar.total += 1;
-      const mReqs = regs.filter((r) => r.matchId === m.id);
+      const mReqs = regsByMatch.get(m.id) ?? [];
       const { main } = squadOf(mReqs, m.maxPlayers);
       if (main.some((r) => r.playerId === meId)) {
         bar.mine += 1;
@@ -397,7 +400,7 @@ export function computeSeason({
 
   let fees = 0;
   for (const m of playedMatches) {
-    const mReqs = regs.filter((r) => r.matchId === m.id);
+    const mReqs = regsByMatch.get(m.id) ?? [];
     const { main } = squadOf(mReqs, m.maxPlayers);
     for (const reg of main) {
       if (reg.isPaid || reg.paidFromCredit) {

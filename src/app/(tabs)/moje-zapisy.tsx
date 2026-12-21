@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, FlatList, ActivityIndicator, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
@@ -11,7 +11,7 @@ import {
   type MyRegistrationsData,
 } from '@/api/api';
 
-import { formatMatchDate, formatTime } from '@/lib/format';
+import { formatDateDots, formatMatchDate, formatTime } from '@/lib/format';
 import { canCancelMatch, groupByMatch, isMatchFinished, squadSize } from '@/lib/match-rules';
 import { matchInstant } from '@/lib/matchTime';
 import { logWarn } from '@/lib/log';
@@ -22,6 +22,7 @@ import { removeMatchFromCalendar } from '@/services/calendarService';
 import { successHaptic } from '@/lib/haptics';
 import { showToast } from '@/lib/toast';
 import { useAppTheme } from '@/hooks/use-theme';
+import { useAlert } from '@/hooks/use-alert';
 import { space, radius, fontSize, type Palette, fonts, touch } from '@/constants/app-theme';
 import CustomAlert from '@/components/CustomAlert';
 import PressableScale from '@/components/ui/PressableScale';
@@ -64,7 +65,6 @@ function RegistrationCard({
   isSelectionMode,
   isSelected,
   c,
-  isDark,
 }: {
   reg: MyRegistration;
   onCancel: (reg: MyRegistration) => void;
@@ -75,7 +75,6 @@ function RegistrationCard({
   isSelectionMode: boolean;
   isSelected: boolean;
   c: Palette;
-  isDark: boolean;
 }) {
   if (!reg.matches) return null;
   const styles = getCardStyles(c);
@@ -177,26 +176,8 @@ export default function MojeZapisyScreen() {
   const [bulkActionLoading, setBulkActionLoading] = useState(false);
   const [footerHeight, setFooterHeight] = useState(0);
 
-  const [alertVisible, setAlertVisible] = useState(false);
-  const [alertTitle, setAlertTitle] = useState('');
-  const [alertMessage, setAlertMessage] = useState('');
-  const [alertCallback, setAlertCallback] = useState<(() => void) | null>(null);
+  const { showAlert, alertProps } = useAlert();
   const [confirm, setConfirm] = useState<null | { title: string; message: string; action: () => void }>(null);
-
-  const showAlert = (title: string, message: string, onCloseCallback?: () => void) => {
-    setAlertTitle(title);
-    setAlertMessage(message);
-    setAlertCallback(() => onCloseCallback || null);
-    setAlertVisible(true);
-  };
-
-  const handleAlertClose = () => {
-    setAlertVisible(false);
-    if (alertCallback) {
-      alertCallback();
-      setAlertCallback(null);
-    }
-  };
 
   const loadData = async () => {
     try {
@@ -307,7 +288,7 @@ export default function MojeZapisyScreen() {
     }
     setConfirm({
       title: 'Wypisać się z meczu?',
-      message: `${reg.matches?.title?.trim() || 'Mecz'}${reg.matches?.date ? ` (${reg.matches.date.split('-').reverse().join('.')})` : ''}. Twoje miejsce zwolni się dla innych.`,
+      message: `${reg.matches?.title?.trim() || 'Mecz'}${reg.matches?.date ? ` (${formatDateDots(reg.matches.date)})` : ''}. Twoje miejsce zwolni się dla innych.`,
       action: () => executeCancellation(reg),
     });
   };
@@ -466,7 +447,7 @@ export default function MojeZapisyScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-      <CustomAlert visible={alertVisible} title={alertTitle} message={alertMessage} onClose={handleAlertClose} />
+      <CustomAlert {...alertProps} />
       <CustomAlert
         visible={confirm !== null}
         title={confirm?.title ?? ''}
@@ -592,7 +573,6 @@ export default function MojeZapisyScreen() {
             isSelectionMode={isSelectionMode && activeTab === 'active'}
             isSelected={selectedRegIds.includes(item.id)}
             c={c}
-            isDark={isDark}
           />
         )}
       />

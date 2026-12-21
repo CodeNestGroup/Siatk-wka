@@ -1,5 +1,4 @@
-import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text } from 'react-native';
 import Svg, { G, Path, Ellipse, Text as SvgText } from 'react-native-svg';
 import Card from '@/components/ui/Card';
 import { fonts, type Palette } from '@/constants/app-theme';
@@ -66,8 +65,6 @@ export default function StatsPodium({ c, isDark, top, played, meId }: { c: Palet
 
   // Przygotowanie podpisów
   const podpisy = list.map((r, i) => {
-    const k = dwa ? (i === 0 ? 0 : 1) : i;
-    const miejsce = k === 1 ? 1 : k === 0 ? 2 : 3;
     const szersze = dwa ? ['60.3%', '39.7%'] : ['37.6%', '24.8%', '37.6%'];
     return (
       <View key={r.id} style={{ width: szersze[i] as import('react-native').DimensionValue, alignItems: 'center', paddingHorizontal: 4 }}>

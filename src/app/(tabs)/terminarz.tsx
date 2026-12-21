@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, FlatList, ActivityIndicator, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
@@ -8,11 +8,13 @@ import { fetchSchedule, type Match, type ScheduleData } from '@/api/api';
 import { formatMatchDate, formatTime } from '@/lib/format';
 import { groupByMatch, isMatchFinished, squadSize, totalLimit } from '@/lib/match-rules';
 import { getCurrentPlayer, type Player } from '@/lib/player';
+import { warsawToday } from '@/lib/matchTime';
 import { syncMatchNotifications } from '@/services/notificationService';
 import { useAppTheme } from '@/hooks/use-theme';
+import { useAlert } from '@/hooks/use-alert';
 import { useItemBadges } from '@/hooks/use-badges';
 import { Ionicons } from '@expo/vector-icons';
-import { fonts, fontSize, radius, space, type Palette } from '@/constants/app-theme';
+import { fonts, fontSize, space, type Palette } from '@/constants/app-theme';
 import CustomAlert from '@/components/CustomAlert';
 import PressableScale from '@/components/ui/PressableScale';
 
@@ -36,7 +38,7 @@ type TabType = 'upcoming' | 'past';
 // wyświetlenia i nie ma tu żadnych mutacji match_registrations.
 export default function ScheduleScreen() {
   const router = useRouter();
-  const { isDark, c } = useAppTheme();
+  const { c } = useAppTheme();
   const styles = useMemo(() => getStyles(c), [c]);
   const badges = useItemBadges('matches');
 
@@ -46,23 +48,13 @@ export default function ScheduleScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [activeTab, setActiveTab] = useState<TabType>('upcoming');
 
-  const [alertVisible, setAlertVisible] = useState(false);
-  const [alertTitle, setAlertTitle] = useState('');
-  const [alertMessage, setAlertMessage] = useState('');
-
-  const showAlert = (title: string, message: string) => {
-    setAlertTitle(title);
-    setAlertMessage(message);
-    setAlertVisible(true);
-  };
+  const { showAlert, alertProps } = useAlert();
 
   const loadSchedule = useCallback(async () => {
     const playerPromise = getCurrentPlayer(); // równolegle z meczami
 
     // mecze od wczoraj wzwyż — wczoraj z powodu meczów przez północ — oraz 50 starszych do zakładki Zakończone
-    const yesterday = new Date();
-    yesterday.setDate(yesterday.getDate() - 1);
-    const fromDate = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, '0')}-${String(yesterday.getDate()).padStart(2, '0')}`;
+    const fromDate = warsawToday(new Date(Date.now() - 24 * 60 * 60 * 1000));
     // Mecze razem z zapisami: nadchodzące i zakończone, dwa zapytania równolegle.
     let schedule: ScheduleData;
     try {
@@ -114,7 +106,7 @@ export default function ScheduleScreen() {
     } catch (e) {
       logWarn('Terminarz: błąd synchronizacji powiadomień', e);
     }
-  }, []);
+  }, [showAlert]);
 
   useFocusEffect(
     useCallback(() => {
@@ -156,7 +148,7 @@ export default function ScheduleScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-      <CustomAlert visible={alertVisible} title={alertTitle} message={alertMessage} onClose={() => setAlertVisible(false)} />
+      <CustomAlert {...alertProps} />
 
       <FlatList
         data={filteredMatches}

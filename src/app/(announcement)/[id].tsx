@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -65,20 +65,7 @@ function Avatar({ name, size, c }: { name: string; size: number; c: Palette }) {
   );
 }
 
-function dotFor(variant: string, c: Palette): string {
-  switch (variant) {
-    case 'amber':
-      return c.amberInk;
-    case 'blue':
-      return c.accent;
-    case 'red':
-      return c.redInk;
-    case 'green':
-      return c.greenInk;
-    default:
-      return c.ink3;
-  }
-}
+
 
 type AlertState = {
   visible: boolean;

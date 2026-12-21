@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import {
   View,
   Text,
@@ -27,7 +27,7 @@ import PrimaryButton from '@/components/ui/PrimaryButton';
 export default function LoginScreen() {
   const router = useRouter();
   usePreventScreenCapture('login');
-  const { isDark, c } = useAppTheme();
+  const { c } = useAppTheme();
   const styles = getStyles(c);
 
   const [email, setEmail] = useState('');

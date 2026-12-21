@@ -22,7 +22,7 @@ export default function CourtRoster(props: {
 }) {
   const { c, width, seats, bench, summary, showCoreLegend, onPress, accessibilityLabel, fx } = props;
   const H = Math.round(width * 1.18);
-  const fontPx = Math.max(10, Math.round(width * 0.032));
+
 
   // Indeks mojego miejsca (0..11); pamiętamy ostatni, żeby po wypisie
   // wiedzieć, które miejsce się zwolniło.
@@ -40,18 +40,8 @@ export default function CourtRoster(props: {
     return undefined;
   };
 
-  // Ustawienia rzędów: środek Y (%), wcięcie boku (%), skala koszulki
-  const rows = [
-    { y: 13, inset: 18, scale: 0.82 },
-    { y: 32, inset: 14, scale: 0.88 },
-    { y: 58, inset: 10, scale: 0.95 },
-    { y: 80, inset: 6, scale: 1.0 },
-  ];
-
   // Rozmiar koszulki
   const base = Math.min(46, Math.max(30, width * 0.115));
-  const jerseyW = base * rows[3].scale; // skala bazowa dla fontu
-  const jerseyH = jerseyW * 1.1;
 
   // Obliczanie pozycji dla N miejsc
   const N = seats.length;
@@ -62,13 +52,6 @@ export default function CourtRoster(props: {
   const getRowsForCount = (count: number) => {
     if (count <= 3) return [{ y: count === 1 ? 22 : 13, inset: count === 1 ? 16 : 18, scale: count === 1 ? 0.85 : 0.82 }];
     // Dwa rzędy
-    const topY = count === 4 ? 13 : 32;
-    const topInset = count === 4 ? 18 : 14;
-    const topScale = count === 4 ? 0.82 : 0.88;
-    const bottomY = count === 4 ? 32 : 13; // W spec: górna połowa dwa rzędy [13, 32]
-    const bottomInset = count === 4 ? 14 : 18;
-    const bottomScale = count === 4 ? 0.88 : 0.82;
-    
     // Poprawka zgodnie ze spec:
     // górna połowa dwa rzędy [13, 32] -> y=13 (inset 18, scale 0.82), y=32 (inset 14, scale 0.88)
     // dolna połowa dwa rzędy [58, 80] -> y=58 (inset 10, scale 0.95), y=80 (inset 6, scale 1.0)
@@ -278,8 +261,6 @@ export default function CourtRoster(props: {
 
         {/* Jerseys - Far Side (Upper Half) */}
         {farRows.map((row, rIdx) => {
-          const countInRow = rIdx === 0 ? Math.min(farCount, 3) : farCount - 3;
-          // Jeśli tylko jeden rząd, to countInRow = farCount
           const actualCount = farCount <= 3 ? farCount : (rIdx === 0 ? 3 : farCount - 3);
           const slotW = (width * (1 - 2 * row.inset / 100)) / actualCount;
           
@@ -317,7 +298,6 @@ export default function CourtRoster(props: {
 
         {/* Jerseys - Near Side (Lower Half) */}
         {nearRows.map((row, rIdx) => {
-          const countInRow = rIdx === 0 ? Math.min(nearCount, 3) : nearCount - 3;
           const actualCount = nearCount <= 3 ? nearCount : (rIdx === 0 ? 3 : nearCount - 3);
           const slotW = (width * (1 - 2 * row.inset / 100)) / actualCount;
           

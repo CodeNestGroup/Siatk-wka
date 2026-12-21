@@ -81,3 +81,13 @@ export function warsawToday(now: Date = new Date()): string {
   if (!p) return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
   return `${p.year}-${pad(p.month)}-${pad(p.day)}`;
 }
+
+/** Chwila jako "DD.MM, godz. HH:MM" w czasie polskim (np. termin wypisu). Zła data → ''. */
+export function formatWarsawDayTime(d: Date): string {
+  const ts = d.getTime();
+  if (Number.isNaN(ts)) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const p = warsawParts(ts);
+  if (!p) return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}, godz. ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return `${pad(p.day)}.${pad(p.month)}, godz. ${pad(p.hour)}:${pad(p.minute)}`;
+}

@@ -1,6 +1,7 @@
 import { matchInstant } from './matchTime';
 
 import { squadOf, type StatReg } from './stats';
+import { groupBy } from './match-rules';
 
 export type FinMatch = {
   id: string;
@@ -57,7 +58,7 @@ export function hasStarted(m: FinMatch, now: Date): boolean {
 /**
  * Określa status składki na podstawie rejestracji gracza.
  */
-export function feeStatus(r: MyReg): FeeStatus {
+function feeStatus(r: MyReg): FeeStatus {
   if (r.paidFromCredit) {
     return 'credit';
   }
@@ -90,6 +91,7 @@ export function computeMyFees(args: {
 
   const items: FeeItem[] = [];
 
+  const regsByMatch = groupBy(allRegs, (r) => r.matchId);
   for (const m of matches) {
     // Warunki: mecz istnieje, nieodwołany, cena > 0, już się zaczął
     if (m.statusId === 2 || m.price <= 0 || !hasStarted(m, now)) {
@@ -97,7 +99,7 @@ export function computeMyFees(args: {
     }
 
     // Sprawdź, czy gracz był w składzie (main)
-    const matchRegs = allRegs.filter((r) => r.matchId === m.id);
+    const matchRegs = regsByMatch.get(m.id) ?? [];
     const { main } = squadOf(matchRegs, m.maxPlayers);
     const isInSquad = main.some((r) => r.playerId === meId);
 

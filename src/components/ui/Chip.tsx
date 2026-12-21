@@ -1,4 +1,3 @@
-import React from 'react';
 import { Text, View, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import PressableScale from './PressableScale';
 import { fonts, fontSize, radius, space, touch, type Palette } from '@/constants/app-theme';

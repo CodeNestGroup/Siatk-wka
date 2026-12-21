@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import {
   View,
   Text,
@@ -26,7 +26,7 @@ import SliderCaptcha from '@/components/SliderCaptcha';
 
 export default function RegisterScreen() {
   const router = useRouter();
-  const { isDark, c } = useAppTheme();
+  const { c } = useAppTheme();
   const styles = getStyles(c);
 
   const [name, setName] = useState('');

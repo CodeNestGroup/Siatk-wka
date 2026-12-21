@@ -1,10 +1,10 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Card from '@/components/ui/Card';
 import Chip from '@/components/ui/Chip';
 import PrimaryButton from '@/components/ui/PrimaryButton';
-import { fonts, radius } from '@/constants/app-theme';
+import { fonts } from '@/constants/app-theme';
 import { mvpPhase, canVote, candidatesFor, validateVote, myVoteOf, tally, type MvpVote } from '@/lib/mvp';
 import { fetchMatchVotes, castMvpVote, ApiError } from '@/api/api';
 import { isMatchFinished } from '@/lib/match-rules';

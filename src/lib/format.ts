@@ -53,3 +53,8 @@ export function formatShortDate(dateStr: string): string {
   const [, month, day] = dateStr.split('-').map(Number);
   return `${day}.${String(month).padStart(2, '0')}`;
 }
+
+/** YYYY-MM-DD → DD.MM.YYYY */
+export function formatDateDots(dateStr: string): string {
+  return dateStr.split('-').reverse().join('.');
+}

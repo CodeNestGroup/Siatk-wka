@@ -1,4 +1,3 @@
-import React from 'react';
 import { View, Text, StyleSheet, type DimensionValue } from 'react-native';
 import Card from '@/components/ui/Card';
 import { fonts, radius, type Palette } from '@/constants/app-theme';
@@ -36,15 +35,7 @@ export default function StatsMine({ c, isDark, my, current }: { c: Palette; isDa
     </View>
   );
 
-  // Renderowanie kafelków 2x2
-  const tiles = (
-    <View style={styles.grid}>
-      {renderTile('Mecze', my.matches)}
-      {renderTile('Frekwencja', my.pct == null ? '—' : `${my.pct}%`)}
-      {renderTile('MVP', my.mvp)}
-      {renderTile('Opłacone', `${my.paid}/${my.matches}`)}
-    </View>
-  );
+
 
   // Renderowanie legendy kalendarza
   const legendItems: { state: MatchState; label: string }[] = [

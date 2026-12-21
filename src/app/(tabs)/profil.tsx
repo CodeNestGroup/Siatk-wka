@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -7,7 +7,6 @@ import {
   ScrollView,
   Switch,
   ActivityIndicator,
-  Platform,
   Modal,
   Linking,
 } from 'react-native';
@@ -23,6 +22,7 @@ import { logWarn } from '@/lib/log';
 import { ensureCalendarPermission } from '@/services/calendarService';
 import { tapHaptic } from '@/lib/haptics';
 import { useAppTheme, type ThemeMode } from '@/hooks/use-theme';
+import { useAlert } from '@/hooks/use-alert';
 import { radius, space, touch, fontSize, shadow, type Palette, fonts } from '@/constants/app-theme';
 import CustomAlert from '@/components/CustomAlert';
 import PressableScale from '@/components/ui/PressableScale';
@@ -97,7 +97,7 @@ function CustomConfirm({
 
 export default function ProfilScreen() {
   useSecureScreen('profil');
-  const { isDark, themeMode, setThemeMode, c } = useAppTheme();
+  const { themeMode, setThemeMode, c } = useAppTheme();
   const styles = useMemo(() => getStyles(c), [c]);
 
   const [loadingUser, setLoadingUser] = useState(true);
@@ -119,25 +119,7 @@ export default function ProfilScreen() {
   const [notifMatchReminders, setNotifMatchReminders] = useState(true);
   const [calendarSyncEnabled, setCalendarSyncEnabled] = useState(false);
 
-  const [alertVisible, setAlertVisible] = useState(false);
-  const [alertTitle, setAlertTitle] = useState('');
-  const [alertMessage, setAlertMessage] = useState('');
-  const [alertCallback, setAlertCallback] = useState<(() => void) | null>(null);
-
-  const showAlert = (title: string, message: string, onCloseCallback?: () => void) => {
-    setAlertTitle(title);
-    setAlertMessage(message);
-    setAlertCallback(() => onCloseCallback || null);
-    setAlertVisible(true);
-  };
-
-  const handleAlertClose = () => {
-    setAlertVisible(false);
-    if (alertCallback) {
-      alertCallback();
-      setAlertCallback(null);
-    }
-  };
+  const { showAlert, alertProps } = useAlert();
 
   const [logoutConfirmVisible, setLogoutConfirmVisible] = useState(false);
   const [deleteConfirmVisible, setDeleteConfirmVisible] = useState(false);
@@ -326,7 +308,7 @@ export default function ProfilScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-      <CustomAlert visible={alertVisible} title={alertTitle} message={alertMessage} onClose={handleAlertClose} />
+      <CustomAlert {...alertProps} />
 
       <CustomConfirm
         visible={logoutConfirmVisible}

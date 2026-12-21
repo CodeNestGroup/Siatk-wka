@@ -3,7 +3,7 @@ import { Linking } from 'react-native';
 import { logWarn } from '@/lib/log';
 
 /** Link wyszukiwania w Mapach Google; pusta lokalizacja → null. */
-export function buildGoogleMapsUrl(location: string): string | null {
+function buildGoogleMapsUrl(location: string): string | null {
   const query = location?.trim();
   if (!query) return null;
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;

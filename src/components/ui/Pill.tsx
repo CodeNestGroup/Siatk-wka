@@ -1,4 +1,3 @@
-import React from 'react';
 import { Text, View, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { brand, light, fonts, fontSize, radius, space, type Palette } from '@/constants/app-theme';
 

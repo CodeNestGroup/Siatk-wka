@@ -9,7 +9,7 @@ const SEEN_ANN_KEY = 'seen_announcements_at';
 const SEEN_MATCH_KEY = 'seen_matches_at';
 const OPENED_ANN_KEY = 'opened_announcements';
 const OPENED_MATCH_KEY = 'opened_matches';
-export const BADGES_CHANGED_EVENT = 'badgesChanged';
+const BADGES_CHANGED_EVENT = 'badgesChanged';
 /** Klucze AsyncStorage odznak "nowe" — czyszczone przy wylogowaniu. */
 export const BADGE_STORAGE_KEYS = [SEEN_ANN_KEY, SEEN_MATCH_KEY, OPENED_ANN_KEY, OPENED_MATCH_KEY];
 

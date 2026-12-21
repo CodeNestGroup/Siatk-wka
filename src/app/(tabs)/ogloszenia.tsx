@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { View, Text, StyleSheet, FlatList, ActivityIndicator, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
@@ -25,13 +25,11 @@ function AnnouncementCard({
   item,
   isNew,
   c,
-  isDark,
   onPress,
 }: {
   item: Announcement;
   isNew: boolean;
   c: Palette;
-  isDark: boolean;
   onPress: () => void;
 }) {
   const styles = getCardStyles(c);
@@ -86,24 +84,9 @@ function AnnouncementCard({
   );
 }
 
-function categoryDot(variant: string, c: Palette): string {
-  switch (variant) {
-    case 'amber':
-      return c.amberInk;
-    case 'blue':
-      return c.accent;
-    case 'red':
-      return c.redInk;
-    case 'green':
-      return c.greenInk;
-    default:
-      return c.ink3;
-  }
-}
-
 export default function AnnouncementsScreen() {
   const router = useRouter();
-  const { isDark, c } = useAppTheme();
+  const { c } = useAppTheme();
   const styles = getStyles(c);
   const badges = useItemBadges('announcements');
 
@@ -217,7 +200,6 @@ export default function AnnouncementsScreen() {
             item={item}
             isNew={badges.isNew(item.id, item.created_at)}
             c={c}
-            isDark={isDark}
             onPress={() => handleOpen(item)}
           />
         )}

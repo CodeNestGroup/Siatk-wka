@@ -1,4 +1,3 @@
-import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { formatDateChip } from '@/lib/format';
 import { fonts, fontSize, radius, type Palette } from '@/constants/app-theme';
