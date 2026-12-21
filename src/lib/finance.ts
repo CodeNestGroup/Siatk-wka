@@ -98,7 +98,7 @@ export function computeMyFees(args: {
 
     // Sprawdź, czy gracz był w składzie (main)
     const matchRegs = allRegs.filter((r) => r.matchId === m.id);
-    const { main } = squadOf(matchRegs, m.capacity, m.maxPlayers);
+    const { main } = squadOf(matchRegs, m.maxPlayers);
     const isInSquad = main.some((r) => r.playerId === meId);
 
     if (!isInSquad) {

@@ -1,4 +1,3 @@
-import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 // SDK 57 wprowadził nowe, klasowe API kalendarza — stare funkcje (requestCalendarPermissionsAsync,
 // createEventAsync, deleteEventAsync...) rzucają wyjątkiem, jeśli zaimportować je z głównego
@@ -51,7 +50,6 @@ async function writeEventMap(map: Record<string, string>) {
 
 /** Sprawdza aktualne uprawnienia, a jeśli ich brak — dopiero wtedy pyta użytkownika. */
 export async function ensureCalendarPermission(): Promise<boolean> {
-  if (Platform.OS === 'web') return false;
   try {
     const current = await Calendar.getCalendarPermissionsAsync();
     if (current.status === 'granted') return true;
@@ -64,10 +62,6 @@ export async function ensureCalendarPermission(): Promise<boolean> {
 }
 
 async function resolveLocalSource(): Promise<Calendar.Source> {
-  if (Platform.OS === 'ios') {
-    const defaultCalendar = await Calendar.getDefaultCalendarAsync();
-    return defaultCalendar.source;
-  }
   // Android: konto "lokalne" telefonu — nie wymaga istniejącego konta Google/Exchange.
   // Używane tylko jako rezerwa, gdy na telefonie nie ma zapisanego konta Google (patrz niżej).
   return { isLocalAccount: true, name: CALENDAR_TITLE, type: Calendar.SourceType.LOCAL };
@@ -99,10 +93,8 @@ async function findGoogleCalendarId(): Promise<string | null> {
  */
 async function getOrCreateCalendarId(): Promise<string | null> {
   try {
-    if (Platform.OS === 'android') {
-      const googleId = await findGoogleCalendarId();
-      if (googleId) return googleId;
-    }
+    const googleId = await findGoogleCalendarId();
+    if (googleId) return googleId;
 
     const calendars = await Calendar.getCalendarsAsync(Calendar.EntityTypes.EVENT);
     const existing = calendars.find((c) => c.title === CALENDAR_TITLE && c.allowsModifications);
@@ -113,10 +105,9 @@ async function getOrCreateCalendarId(): Promise<string | null> {
       title: CALENDAR_TITLE,
       color: brand.primary,
       entityType: Calendar.EntityTypes.EVENT,
-      sourceId: Platform.OS === 'ios' ? source.id : undefined,
       source,
       name: 'escoVolleyManagerLocalCalendar',
-      ownerAccount: Platform.OS === 'android' ? CALENDAR_TITLE : undefined,
+      ownerAccount: CALENDAR_TITLE,
       accessLevel: Calendar.CalendarAccessLevel.OWNER,
     });
   } catch (e) {
@@ -171,8 +162,6 @@ export async function addMatchToCalendar(match: MatchForCalendar): Promise<boole
 
 /** Usuwa (jeśli istnieje) wydarzenie kalendarza powiązane z danym meczem. Bezpieczne do wywołania zawsze. */
 export async function removeMatchFromCalendar(matchId: string): Promise<void> {
-  if (Platform.OS === 'web') return;
-
   await withMapLock(async () => {
     const map = await readEventMap();
     const eventId = map[matchId];
@@ -192,7 +181,6 @@ export async function removeMatchFromCalendar(matchId: string): Promise<void> {
 
 /** Sprawdza, czy mecz ma żywe wydarzenie w kalendarzu; martwy wpis w mapie czyści */
 export async function isMatchInCalendar(matchId: string): Promise<boolean> {
-  if (Platform.OS === 'web') return false;
   try {
     return await withMapLock(async () => {
       const map = await readEventMap();
@@ -221,7 +209,7 @@ export async function removeAllMatchEvents(): Promise<void> {
   await withMapLock(async () => {
     const map = await readEventMap();
     const ids = Object.values(map);
-    if (ids.length > 0 && Platform.OS !== 'web') {
+    if (ids.length > 0) {
       try {
         const { status } = await Calendar.getCalendarPermissionsAsync();
         if (status === 'granted') {

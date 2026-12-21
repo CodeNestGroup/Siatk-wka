@@ -12,6 +12,7 @@ export async function syncMatchNotifications(
 
     // 2. Filtrujemy tylko nadchodzące, nieodwołane mecze, na które użytkownik jest zapisany (lub ogólnie wszystkie przyszłe, jeśli wolisz)
     // Tutaj ustawiamy dla meczów, na które użytkownik jest zapisany: (match.isRegistered && match.status_id !== 2)
+    const pending: Promise<string>[] = [];
     for (const match of matches) {
       if (match.status_id === 2 || !match.isRegistered) continue;
 
@@ -22,7 +23,7 @@ export async function syncMatchNotifications(
 
       // Sprawdzamy czy czas powiadomienia jest w przyszłości
       if (triggerTime.getTime() > Date.now()) {
-        await Notifications.scheduleNotificationAsync({
+        pending.push(Notifications.scheduleNotificationAsync({
           content: {
             title: "Mecz już jutro!",
             body: `Przypomnienie: ${match.title || 'Trening'} odbędzie się jutro o ${match.time_start.slice(0, 5)}. Miejsce: ${match.location}`,
@@ -33,9 +34,10 @@ export async function syncMatchNotifications(
             type: Notifications.SchedulableTriggerInputTypes.DATE,
             date: triggerTime,
           },
-        });
+        }));
       }
     }
+    await Promise.all(pending);
   } catch (error) {
     logError('Błąd synchronizacji powiadomień:', error);
   }

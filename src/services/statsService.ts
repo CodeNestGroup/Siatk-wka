@@ -10,12 +10,16 @@ export type StatSeason = {
   current: boolean;
 };
 
+// Sezony zmieniają się rzadko, a pytają o nie Finanse i Statystyki — pamięć w module na 5 min.
+const SEASONS_TTL_MS = 5 * 60 * 1000;
+let seasonsCache: { at: number; data: StatSeason[] } | null = null;
 const LOAD_ERROR = 'Nie udało się wczytać statystyk.';
 
-export async function fetchSeasons(): Promise<StatSeason[]> {
+export async function fetchSeasons(force = false): Promise<StatSeason[]> {
+  if (!force && seasonsCache && Date.now() - seasonsCache.at < SEASONS_TTL_MS) return seasonsCache.data;
   try {
     const rows = await fetchSeasonRows();
-    return rows.map((s) => {
+    const data = rows.map((s) => {
       let name = s.name?.trim() ?? '';
       name = name.replace(/^sezon\s+/i, '');
       if (!name) {
@@ -29,6 +33,8 @@ export async function fetchSeasons(): Promise<StatSeason[]> {
         current: s.closedAt == null,
       };
     });
+    seasonsCache = { at: Date.now(), data };
+    return data;
   } catch (err: any) {
     logWarn('Statystyki: sezony', err?.message);
     throw new Error(LOAD_ERROR);

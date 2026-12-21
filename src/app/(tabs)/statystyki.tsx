@@ -35,6 +35,7 @@ export default function StatystykiScreen() {
   const loadSeason = useCallback(async (season: StatSeason, force = false) => {
     if (!force && cache.current.has(season.id)) {
       setStats(cache.current.get(season.id)!);
+      setErrorMsg(null);
       return;
     }
     setLoading(true);
@@ -42,6 +43,7 @@ export default function StatystykiScreen() {
       const data = await fetchSeasonStats(season, meIdRef.current);
       cache.current.set(season.id, data);
       setStats(data);
+      setErrorMsg(null);
     } catch {
       setErrorMsg('Nie udało się wczytać statystyk.');
     } finally {
@@ -51,12 +53,10 @@ export default function StatystykiScreen() {
 
   const init = useCallback(async (force: boolean) => {
     try {
-      const gracz = await getCurrentPlayer();
+      const [gracz, lista] = await Promise.all([getCurrentPlayer(), fetchSeasons(force)]);
       const id = gracz?.id ? String(gracz.id) : null;
       setMeId(id);
       meIdRef.current = id;
-
-      const lista = await fetchSeasons();
       setSeasons(lista);
 
       const prevId = selectedIdRef.current;

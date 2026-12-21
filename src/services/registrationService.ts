@@ -15,7 +15,8 @@ export async function afterSignUp(
   player: Player,
   opts: { isFull: boolean }
 ): Promise<void> {
-  await resyncNotificationsForPlayer(player.id);
+  // Przypomnienia w tle (nigdy nie rzucają) — toast nie czeka na bazę.
+  void resyncNotificationsForPlayer(player.id);
   successHaptic();
 
   const dateLbl = formatShortDate(match.date);
@@ -37,12 +38,13 @@ export async function afterCancel(
   player: Player,
   opts: { willPromote: boolean }
 ): Promise<void> {
-  await resyncNotificationsForPlayer(player.id);
+  // Przypomnienia w tle (nigdy nie rzucają) — toast nie czeka na bazę.
+  void resyncNotificationsForPlayer(player.id);
   successHaptic();
 
-  if (player.calendar_sync_enabled) {
-    await removeMatchFromCalendar(match.id);
-  }
+  // Zawsze: wydarzenie mogło zostać dodane, zanim gracz wyłączył synchronizację kalendarza.
+  // Bez zapamiętanego wpisu nic się nie dzieje.
+  await removeMatchFromCalendar(match.id);
 
   const dateLbl = formatShortDate(match.date);
   const message = opts.willPromote

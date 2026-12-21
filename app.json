@@ -7,11 +7,6 @@
     "icon": "./assets/images/icon.png",
     "scheme": "escovolleymanager",
     "userInterfaceStyle": "automatic",
-    "ios": {
-      "icon": "./assets/expo.icon",
-      "supportsTablet": true,
-      "bundleIdentifier": "com.bartoszbrudny.escovolleymanager"
-    },
     "android": {
       "adaptiveIcon": {
         "backgroundColor": "#0F172A",
@@ -27,10 +22,6 @@
         "android.permission.WRITE_EXTERNAL_STORAGE"
       ]
     },
-    "web": {
-      "output": "static",
-      "favicon": "./assets/images/icon.png"
-    },
     "plugins": [
       "expo-router",
       [
@@ -45,7 +36,6 @@
           }
         }
       ],
-      "expo-image",
       [
         "expo-calendar",
         {

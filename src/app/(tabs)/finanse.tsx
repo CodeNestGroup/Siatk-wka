@@ -31,14 +31,13 @@ export default function FinanseScreen() {
         setLoading(false);
         return;
       }
-      const financeData = await fetchMyFinance(String(gracz.id));
+      // Finanse i sezony równolegle; błąd sezonów = pusta lista (filtr sezonu po prostu znika).
+      const [financeData, lista] = await Promise.all([
+        fetchMyFinance(String(gracz.id)),
+        fetchSeasons().catch(() => []),
+      ]);
       setData(financeData);
-      try {
-        const lista = await fetchSeasons();
-        setSeasons(lista);
-      } catch {
-        setSeasons([]);
-      }
+      setSeasons(lista);
       setErrorMsg(null);
     } catch {
       setErrorMsg('Nie udało się wczytać finansów.');

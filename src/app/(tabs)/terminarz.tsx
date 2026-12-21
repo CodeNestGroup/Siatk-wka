@@ -6,7 +6,7 @@ import { useRouter, useFocusEffect } from 'expo-router';
 import { fetchSchedule, type Match, type ScheduleData } from '@/api/api';
 
 import { formatMatchDate, formatTime } from '@/lib/format';
-import { isMatchFinished } from '@/lib/match-rules';
+import { groupByMatch, isMatchFinished, squadSize, totalLimit } from '@/lib/match-rules';
 import { getCurrentPlayer, type Player } from '@/lib/player';
 import { syncMatchNotifications } from '@/services/notificationService';
 import { useAppTheme } from '@/hooks/use-theme';
@@ -78,13 +78,14 @@ export default function ScheduleScreen() {
     const player = await playerPromise;
     setCurrentPlayer(player);
 
+    const regsByMatch = groupByMatch(registrations);
     const processedMatches: MatchItem[] = matchesData.map((match) => {
-      const matchRegs = registrations.filter((r) => r.match_id === match.id);
-      const capacityLimit = match.capacity ?? match.max_players ?? 10;
+      const matchRegs = regsByMatch.get(match.id) ?? [];
+      // Pasek pokazuje zapisy względem limitu całego meczu (skład + rezerwa).
+      const capacityLimit = totalLimit(match.max_players, match.capacity) ?? squadSize(match.max_players);
 
-      // Jak wszędzie indziej: brak osobnej flagi rezerwy w bazie — pierwsze `capacityLimit`
-      // zapisów (posortowanych po created_at) to skład główny, reszta to lista rezerwowa.
-      const mainList = matchRegs.slice(0, capacityLimit);
+      // Pierwsze max_players zapisów (po created_at) to skład główny, reszta to rezerwa (lib/match-rules.ts).
+      const mainList = matchRegs.slice(0, squadSize(match.max_players));
       const userReg = player ? matchRegs.find((r) => r.player_id === player.id) : null;
 
       let regStatus: 'main' | 'waitlist' | undefined = undefined;
@@ -192,7 +193,7 @@ export default function ScheduleScreen() {
           const isCancelled = item.status_id === 2;
           const finished = isMatchFinished(item.date, item.time_end, item.time_start);
           const title = item.title?.trim() || 'Trening Siatkówki';
-          const capacityLimit = item.capacityLimit ?? 10;
+          const capacityLimit = item.capacityLimit ?? squadSize(item.max_players);
           const currentSigned = item.totalRegistrationsCount ?? 0;
           const { weekday } = formatMatchDate(item.date);
 
@@ -214,7 +215,7 @@ export default function ScheduleScreen() {
               onPress={() => handlePress(item)}
               style={[styles.rowWrap, isCancelled && styles.rowCancelled]}
               accessibilityRole="button"
-              accessibilityLabel={`${title}, ${statusLabel}, ${currentSigned} z ${capacityLimit} w składzie`}
+              accessibilityLabel={`${title}, ${statusLabel}, ${currentSigned} z ${capacityLimit} miejsc`}
             >
               <View style={styles.rowMain}>
                 <DateChip date={item.date} dot={isNew} c={c} />

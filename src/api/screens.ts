@@ -53,7 +53,7 @@ export async function fetchSchedule(fromDate: string): Promise<ScheduleData> {
   return { matches, registrations };
 }
 
-/** Moje zapisy: moje zapisy z meczami i kolejnością wszystkich zapisów — jedno zapytanie. */
+/** Moje zapisy (300 najnowszych) z meczami i kolejnością wszystkich zapisów — jedno zapytanie. */
 export async function fetchMyRegistrationsWithOrder(playerId: string): Promise<MyRegistrationsData> {
   const { data, error } = await db
     .from('match_registrations')
@@ -63,6 +63,8 @@ export async function fetchMyRegistrationsWithOrder(playerId: string): Promise<M
                match_registrations(${ORDER_COLUMNS}))`
     )
     .eq('player_id', playerId)
+    .order('created_at', { ascending: false })
+    .limit(300)
     .order('created_at', { referencedTable: 'matches.match_registrations', ascending: true });
   if (error) throw toApiError(error, 'moje zapisy');
 

@@ -1,10 +1,9 @@
-import React, { useEffect, useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Modal, useColorScheme } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import React from 'react';
+import { View, Text, TouchableOpacity, StyleSheet, Modal } from 'react-native';
 import { tapHaptic } from '@/lib/haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { paletteFor, fonts, fontSize, radius, space, touch, shadow } from '@/constants/app-theme';
-import { logError } from '@/lib/log';
+import { useAppTheme } from '@/hooks/use-theme';
 
 type CustomAlertProps = {
   visible: boolean;
@@ -27,29 +26,9 @@ export default function CustomAlert({
   onClose,
   onCancel,
 }: CustomAlertProps) {
-  const systemColorScheme = useColorScheme();
-  const [themeMode, setThemeMode] = useState<'system' | 'light' | 'dark'>('system');
-
-  const isDark = themeMode === 'system' ? systemColorScheme === 'dark' : themeMode === 'dark';
+  const { isDark, c } = useAppTheme();
   const styles = getStyles(isDark);
-  const c = paletteFor(isDark);
   const isError = type === 'error';
-
-  useEffect(() => {
-    const loadThemePreference = async () => {
-      try {
-        const savedTheme = await AsyncStorage.getItem('app_theme_mode');
-        if (savedTheme === 'light' || savedTheme === 'dark' || savedTheme === 'system') {
-          setThemeMode(savedTheme);
-        }
-      } catch (e) {
-        logError('Błąd wczytywania motywu w CustomAlert:', e);
-      }
-    };
-    if (visible) {
-      loadThemePreference();
-    }
-  }, [visible]);
 
   return (
     <Modal

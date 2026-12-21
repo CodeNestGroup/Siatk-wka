@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { DeviceEventEmitter, useColorScheme as useRNColorScheme } from 'react-native';
+import { useSyncExternalStore } from 'react';
+import { useColorScheme as useRNColorScheme } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { paletteFor, type Palette } from '@/constants/app-theme';
 import { logError } from '@/lib/log';
@@ -14,40 +14,50 @@ export type AppTheme = {
   c: Palette;
 };
 
-// Jedyne źródło prawdy o motywie aplikacji: AsyncStorage('app_theme_mode') +
-// DeviceEventEmitter('themeChanged'), tak żeby każdy ekran reagował natychmiast na zmianę.
+// Jedyne źródło prawdy o motywie aplikacji: wartość w pamięci modułu, zapisywana w
+// AsyncStorage('app_theme_mode'). Odczyt z dysku tylko raz na uruchomienie apki, a zmiana
+// motywu od razu odświeża każdy komponent korzystający z useAppTheme().
+let mode: ThemeMode = 'system';
+let loaded = false;
+const listeners = new Set<() => void>();
+
+function emit() {
+  listeners.forEach((l) => l());
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  if (!loaded) {
+    loaded = true;
+    AsyncStorage.getItem(THEME_STORAGE_KEY)
+      .then((saved) => {
+        if ((saved === 'light' || saved === 'dark' || saved === 'system') && saved !== mode) {
+          mode = saved;
+          emit();
+        }
+      })
+      .catch((e) => logError('Błąd wczytywania motywu:', e));
+  }
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+const getMode = () => mode;
+
+async function setThemeMode(next: ThemeMode): Promise<void> {
+  mode = next;
+  emit();
+  try {
+    await AsyncStorage.setItem(THEME_STORAGE_KEY, next);
+  } catch (e) {
+    logError('Błąd zapisu motywu:', e);
+  }
+}
+
 export function useAppTheme(): AppTheme {
   const systemColorScheme = useRNColorScheme();
-  const [themeMode, setThemeModeState] = useState<ThemeMode>('system');
-
-  const loadThemePreference = useCallback(async () => {
-    try {
-      const saved = await AsyncStorage.getItem(THEME_STORAGE_KEY);
-      if (saved === 'light' || saved === 'dark' || saved === 'system') {
-        setThemeModeState(saved);
-      }
-    } catch (e) {
-      logError('Błąd wczytywania motywu:', e);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadThemePreference();
-    const sub = DeviceEventEmitter.addListener('themeChanged', loadThemePreference);
-    return () => sub.remove();
-  }, [loadThemePreference]);
-
-  const setThemeMode = useCallback(async (mode: ThemeMode) => {
-    setThemeModeState(mode);
-    try {
-      await AsyncStorage.setItem(THEME_STORAGE_KEY, mode);
-      DeviceEventEmitter.emit('themeChanged');
-    } catch (e) {
-      logError('Błąd zapisu motywu:', e);
-    }
-  }, []);
-
+  const themeMode = useSyncExternalStore(subscribe, getMode);
   const isDark = themeMode === 'system' ? systemColorScheme === 'dark' : themeMode === 'dark';
-
   return { isDark, themeMode, setThemeMode, c: paletteFor(isDark) };
 }

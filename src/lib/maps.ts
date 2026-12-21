@@ -1,18 +1,17 @@
-/**
- * Plik zawiera funkcję do otwierania lokalizacji w aplikacji Google Maps.
- * Wykorzystuje Linking z React Native oraz helper do budowania URL.
- */
-
+// Otwieranie lokalizacji meczu w Mapach Google.
 import { Linking } from 'react-native';
-import { buildGoogleMapsUrl } from './mapsUrl';
 import { logWarn } from '@/lib/log';
+
+/** Link wyszukiwania w Mapach Google; pusta lokalizacja → null. */
+export function buildGoogleMapsUrl(location: string): string | null {
+  const query = location?.trim();
+  if (!query) return null;
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+}
 
 export async function openInGoogleMaps(location: string): Promise<boolean> {
   const url = buildGoogleMapsUrl(location);
-  if (!url) {
-    return false;
-  }
-
+  if (!url) return false;
   try {
     await Linking.openURL(url);
     return true;

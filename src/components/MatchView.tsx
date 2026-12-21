@@ -15,7 +15,7 @@ import { useAppTheme } from '@/hooks/use-theme';
 import { useItemBadges } from '@/hooks/use-badges';
 import { openInGoogleMaps } from '@/lib/maps';
 import { showToast } from '@/lib/toast';
-import { canCancelMatch, cancelDeadline as getCancelDeadline, hasMatchStarted, isMatchFinished } from '@/lib/match-rules';
+import { canCancelMatch, cancelDeadline as getCancelDeadline, hasMatchStarted, isMatchFinished, squadSize, totalLimit } from '@/lib/match-rules';
 import { matchInstant } from '@/lib/matchTime';
 import { radius, space, touch, fontSize, type Palette, fonts, brand } from '@/constants/app-theme';
 import CustomAlert from '@/components/CustomAlert';
@@ -322,16 +322,15 @@ export default function MatchView({
   const isFinished = isCancelled || isMatchFinished(match.date, match.time_end, match.time_start);
   // Po rozpoczęciu meczu nie da się już zapisać (inaczej można było wejść do składu po meczu i głosować w MVP).
   const hasStarted = hasMatchStarted(match.date, match.time_start);
-  // Od 17.12.2026: max_players = ilu gra na boisku (skład), capacity = limit całego meczu (skład + rezerwa).
-  const squadSize = match.max_players ?? match.capacity ?? 12;
-  const totalLimit = match.capacity != null ? Math.max(match.capacity, squadSize) : null;
-  const capacity = squadSize;
-  const mainList = registrations.slice(0, squadSize);
-  const waitlist = registrations.slice(squadSize);
-  const isFull = registrations.length >= squadSize;
-  const noSlots = totalLimit != null && registrations.length >= totalLimit;
-  // Głosowanie MVP liczy skład jak WWW (capacity).
-  const mvpSquad = registrations.slice(0, match.capacity ?? match.max_players ?? 12);
+  // max_players = skład na boisku, capacity = limit całego meczu (skład + rezerwa) — lib/match-rules.ts.
+  const capacity = squadSize(match.max_players);
+  const limitAll = totalLimit(match.max_players, match.capacity);
+  const mainList = registrations.slice(0, capacity);
+  const waitlist = registrations.slice(capacity);
+  const isFull = registrations.length >= capacity;
+  const noSlots = limitAll != null && registrations.length >= limitAll;
+  // W głosowaniu MVP biorą udział gracze ze składu głównego.
+  const mvpSquad = mainList;
   const myRegistration = registrations.find((r) => String(r.player_id) === String(currentPlayer?.id));
   const isUserInMain = mainList.some((r) => String(r.player_id) === String(currentPlayer?.id));
   const isCancellable = canCancelMatch(match.date, match.time_start);
@@ -352,7 +351,7 @@ export default function MatchView({
   const hasCoreRosterMembers = registrations.some((r) => getPlayerInfo(r.players).isCoreRoster);
 
   const isMeReg = (r: Registration) => String(r.player_id) === String(currentPlayer?.id);
-  const courtSeats: CourtSeat[] = Array.from({ length: Math.min(squadSize, 12) }, (_, k) => {
+  const courtSeats: CourtSeat[] = Array.from({ length: Math.min(capacity, 12) }, (_, k) => {
     const reg = mainList[k];
     const n = String(k + 1);
     if (!reg) return { n, kind: 'free', label: courtA11yLabel(null, n) };
@@ -366,11 +365,11 @@ export default function MatchView({
     const me = isMeReg(reg);
     return { n: `R${j + 1}`, kind: 'res', me, caption: courtCaption(name) || name, label: `Rezerwa ${j + 1}: ${me ? 'Ty, ' : ''}${name}` };
   });
-  const courtSummary = `Skład ${mainList.length}/${squadSize} · Rezerwa ${waitlist.length}` + (totalLimit != null ? `/${totalLimit - squadSize}` : '');
+  const courtSummary = `Skład ${mainList.length}/${capacity} · Rezerwa ${waitlist.length}` + (limitAll != null ? `/${limitAll - capacity}` : '');
   const myMainIdx = mainList.findIndex(isMeReg);
   const myReserveIdx = waitlist.findIndex(isMeReg);
   const courtLabel =
-    `Boisko: zajęte ${mainList.length} z ${Math.min(squadSize, 12)} miejsc` +
+    `Boisko: zajęte ${mainList.length} z ${Math.min(capacity, 12)} miejsc` +
     (myMainIdx >= 0 ? `, Twoje miejsce: ${myMainIdx + 1}` : '') +
     `. Rezerwa: ${waitlist.length > 0 ? waitlist.length : 'brak'}` +
     (myReserveIdx >= 0 ? `, Twoja pozycja: R${myReserveIdx + 1}` : '') +

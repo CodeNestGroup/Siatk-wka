@@ -12,7 +12,7 @@ import {
 } from '@/api/api';
 
 import { formatMatchDate, formatTime } from '@/lib/format';
-import { canCancelMatch, isMatchFinished } from '@/lib/match-rules';
+import { canCancelMatch, groupByMatch, isMatchFinished, squadSize } from '@/lib/match-rules';
 import { matchInstant } from '@/lib/matchTime';
 import { logWarn } from '@/lib/log';
 import { getCurrentPlayer, type Player } from '@/lib/player';
@@ -227,13 +227,14 @@ export default function MojeZapisyScreen() {
         return;
       }
 
+      const regsByMatch = groupByMatch(allRegs);
       const processed: MyRegistration[] = userRegs.map((reg) => {
         const match = reg.matches;
         if (!match) return reg;
 
-        const matchAllRegs = allRegs.filter((r) => r.match_id === match.id);
-        const capacityLimit = match.capacity ?? match.max_players ?? 10;
-        const mainList = matchAllRegs.slice(0, capacityLimit);
+        const matchAllRegs = regsByMatch.get(match.id) ?? [];
+        // Pierwsze max_players zapisów to skład główny, reszta to rezerwa (lib/match-rules.ts).
+        const mainList = matchAllRegs.slice(0, squadSize(match.max_players));
         const isInMain = mainList.some((r) => r.player_id === player.id);
 
         return {
@@ -286,8 +287,8 @@ export default function MojeZapisyScreen() {
     }
 
     if (currentPlayer && reg.matches) {
-      const capacityLimit = reg.matches.capacity ?? reg.matches.max_players ?? 10;
-      const willPromote = reg.registrationStatus === 'main' && (reg.totalRegisteredCount ?? 0) > capacityLimit;
+      const willPromote =
+        reg.registrationStatus === 'main' && (reg.totalRegisteredCount ?? 0) > squadSize(reg.matches.max_players);
       await afterCancel(reg.matches, currentPlayer, { willPromote });
     }
     await loadData();
@@ -425,16 +426,16 @@ export default function MojeZapisyScreen() {
 
     if (currentPlayer) {
       try {
-        await resyncNotificationsForPlayer(currentPlayer.id);
+        // Przypomnienia w tle (nigdy nie rzucają) — toast nie czeka na bazę.
+        void resyncNotificationsForPlayer(currentPlayer.id);
         successHaptic();
 
-        if (currentPlayer.calendar_sync_enabled) {
-          // Zbiorczy wypis może obejmować kilka różnych meczów — usuwamy każde wydarzenie osobno.
-          const matchIds = registrations
-            .filter((r) => allowedIds.includes(r.id) && r.matches)
-            .map((r) => r.matches!.id);
-          await Promise.all(matchIds.map((id) => removeMatchFromCalendar(id)));
-        }
+        // Zawsze (jak przy pojedynczym wypisie): wydarzenie mogło zostać dodane przed wyłączeniem
+        // synchronizacji. Każdy mecz ma osobne wydarzenie.
+        const matchIds = registrations
+          .filter((r) => allowedIds.includes(r.id) && r.matches)
+          .map((r) => r.matches!.id);
+        await Promise.all(matchIds.map((id) => removeMatchFromCalendar(id)));
       } catch (e) {
         logWarn('Wypis zbiorczy: błąd synchronizacji powiadomień/kalendarza', e);
       }

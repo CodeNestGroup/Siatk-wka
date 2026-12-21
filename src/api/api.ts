@@ -13,7 +13,7 @@
 // Mapa: plik → tabele/funkcje bazy
 //   auth.ts          verify_login, change_player_password, players (rejestracja)
 //   players.ts       players
-//   matches.ts       matches + match_registrations (przypomnienia)
+//   matches.ts       match_registrations → matches (przypomnienia)
 //   registrations.ts match_registrations (zapis / wypis)
 //   announcements.ts announcements
 //   comments.ts      announcement_comments
