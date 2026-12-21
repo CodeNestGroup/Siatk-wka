@@ -1,33 +1,30 @@
-// Wspólne reguły biznesowe dotyczące meczów — wcześniej powielone w czterech ekranach.
-// Trzymane w jednym miejscu, żeby zmiana progu (np. "2 godziny przed startem") nie wymagała
-// pamiętania o czterech kopiach tej samej funkcji.
+// Wspólne reguły czasu meczów. Godziny z bazy liczymy w czasie polskim (lib/matchTime.ts),
+// więc zmiana strefy czasowej w telefonie nie zmienia terminów.
+// UWAGA: to tylko podpowiedź dla UI — wiążąco reguły musi pilnować serwer.
+import { matchInstant, matchRange } from './matchTime';
 
-/** Czy wciąż można się wypisać: musi zostać więcej niż 2h do startu meczu. */
-export function canCancelMatch(matchDateStr: string, matchTimeStartStr: string): boolean {
-  try {
-    const matchDateTime = new Date(`${matchDateStr}T${matchTimeStartStr}`);
-    const diffHours = (matchDateTime.getTime() - Date.now()) / (1000 * 60 * 60);
-    return diffHours > 2;
-  } catch {
-    // Błędny/nieoczekiwany format daty — bezpieczniej nie blokować wypisu niż zablokować bez powodu.
-    return true;
-  }
+const CANCEL_LIMIT_MS = 2 * 60 * 60 * 1000;
+
+/** Termin, do którego można się wypisać (2 h przed startem). Zła data → Date z NaN. */
+export function cancelDeadline(matchDateStr: string, matchTimeStartStr: string): Date {
+  return new Date(matchInstant(matchDateStr, matchTimeStartStr).getTime() - CANCEL_LIMIT_MS);
 }
 
-/** Czy mecz się już zakończył (liczone od godziny końca, z fallbackiem na godzinę startu; mecz przez północ kończy się następnego dnia). */
-export function isMatchFinished(dateStr: string, timeEndStr: string, timeStartStr: string): boolean {
-  try {
-    const timeString = timeEndStr || timeStartStr || '23:59';
-    const end = new Date(`${dateStr}T${timeString}`);
-    if (timeEndStr && timeStartStr) {
-      const start = new Date(`${dateStr}T${timeStartStr}`);
-      // mecz przez północ kończy się następnego dnia
-      if (end.getTime() <= start.getTime()) {
-        end.setDate(end.getDate() + 1);
-      }
-    }
-    return end.getTime() < Date.now();
-  } catch {
-    return false;
-  }
+/** Czy wciąż można się wypisać: musi zostać więcej niż 2 h do startu meczu. Zła data → false. */
+export function canCancelMatch(matchDateStr: string, matchTimeStartStr: string, now: number = Date.now()): boolean {
+  const deadline = cancelDeadline(matchDateStr, matchTimeStartStr).getTime();
+  return !Number.isNaN(deadline) && now < deadline;
+}
+
+/** Czy mecz już się zaczął. Zła data → false. */
+export function hasMatchStarted(dateStr: string, timeStartStr: string, now: number = Date.now()): boolean {
+  const start = matchInstant(dateStr, timeStartStr).getTime();
+  return !Number.isNaN(start) && start <= now;
+}
+
+/** Czy mecz się już zakończył (od godziny końca, z fallbackiem na start; mecz przez północ kończy się następnego dnia). */
+export function isMatchFinished(dateStr: string, timeEndStr: string, timeStartStr: string, now: number = Date.now()): boolean {
+  const start = timeStartStr || timeEndStr || '23:59';
+  const { end } = matchRange(dateStr, start, timeEndStr || start);
+  return !Number.isNaN(end.getTime()) && end.getTime() < now;
 }

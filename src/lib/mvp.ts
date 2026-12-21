@@ -35,10 +35,8 @@ export function canVote(meId: string | null, squadIds: string[], phase: MvpPhase
  * @returns Lista ID kandydatów bez meId (nie można głosować na siebie), zachowująca kolejność.
  */
 export function candidatesFor(meId: string | null, squadIds: string[]): string[] {
-  if (meId == null) {
-    return squadIds;
-  }
-  return squadIds.filter((id) => id !== meId);
+  // Set usuwa duplikaty ze składu (np. podwójny zapis tego samego gracza).
+  return [...new Set(squadIds)].filter((id) => id !== meId);
 }
 
 /**
@@ -97,7 +95,9 @@ export function myVoteOf(meId: string | null, votes: MvpVote[]): string | null {
  * @returns Obiekt z wynikami: licznikami, rankingiem, liderami.
  */
 export function tally(votes: MvpVote[]): MvpTally {
-  const counts: Record<string, number> = {};
+  // Liczniki w Map, a na wyjściu obiekt bez prototypu — id typu "constructor"/"__proto__"
+  // nie zderzą się z polami Object.prototype.
+  const countMap = new Map<string, number>();
   
   // Przyjmujemy, że ostatni głos danego voterId jest ważny
   const uniqueVotes = new Map<string, string>();
@@ -107,13 +107,15 @@ export function tally(votes: MvpVote[]): MvpTally {
 
   // Policz głosy dla każdego kandydata
   for (const votedForId of uniqueVotes.values()) {
-    counts[votedForId] = (counts[votedForId] || 0) + 1;
+    countMap.set(votedForId, (countMap.get(votedForId) ?? 0) + 1);
   }
+  const counts: Record<string, number> = Object.create(null);
+  for (const [id, n] of countMap) counts[id] = n;
 
-  const total = Object.values(counts).reduce((sum, count) => sum + count, 0);
+  const total = uniqueVotes.size;
 
   // Przygotuj ranking: malejąco po votes, remis po id rosnąco
-  const ranking = Object.entries(counts)
+  const ranking = [...countMap.entries()]
     .map(([id, votesCount]) => ({ id, votes: votesCount }))
     .sort((a, b) => {
       if (b.votes !== a.votes) {

@@ -11,10 +11,10 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { usePreventScreenCapture } from 'expo-screen-capture';
 
 import { verifyLogin } from '@/api/api';
-import { clearCurrentPlayerCache } from '@/lib/player';
+import { loginPlayer } from '@/lib/player';
 import { useAppTheme } from '@/hooks/use-theme';
 import { Ionicons } from '@expo/vector-icons';
 import { radius, space, touch, fontSize, type Palette, fonts } from '@/constants/app-theme';
@@ -23,14 +23,11 @@ import CustomAlert from '@/components/CustomAlert';
 import PressableScale from '@/components/ui/PressableScale';
 import PrimaryButton from '@/components/ui/PrimaryButton';
 
-const CURRENT_PLAYER_KEY = 'current_player_id';
-const REMEMBER_ME_KEY = 'remember_me_status';
-
-// Logowanie nie korzysta z Supabase Auth — nie ma tu prawdziwej sesji/JWT. "Zalogowanie" to
-// zapisanie player.id z RPC verify_login w AsyncStorage; wszystkie kolejne zapytania w apce
-// identyfikują gracza właśnie po tym id (patrz src/lib/player.ts: getCurrentPlayer()).
+// Po poprawnym logowaniu sesję zakłada src/lib/player.ts (loginPlayer); strażnik w
+// src/app/_layout.tsx sam przełącza ekran na zakładki.
 export default function LoginScreen() {
   const router = useRouter();
+  usePreventScreenCapture('login');
   const { isDark, c } = useAppTheme();
   const styles = getStyles(c);
 
@@ -100,14 +97,9 @@ export default function LoginScreen() {
         return;
       }
 
-      clearCurrentPlayerCache();
-      await AsyncStorage.setItem(CURRENT_PLAYER_KEY, result.playerId);
-      await AsyncStorage.setItem(REMEMBER_ME_KEY, rememberMe ? 'true' : 'false');
-      await AsyncStorage.removeItem('current_player_data'); // pełne dane gracza (e-mail, telefon) nie są już zapisywane lokalnie
-
       // Przypomnienia odświeża layout zakładek zaraz po przejściu do (tabs) — tu nie dublujemy zapytań.
       setLoading(false);
-      router.replace('/(tabs)');
+      await loginPlayer(result.playerId, rememberMe);
     } catch (err) {
       setLoading(false);
       showAlert('Błąd', 'Wystąpił nieoczekiwany błąd podczas logowania.', 'error');
@@ -152,7 +144,9 @@ export default function LoginScreen() {
                 placeholderTextColor={c.ink3}
                 keyboardType="email-address"
                 autoCapitalize="none"
+                autoCorrect={false}
                 autoComplete="email"
+                textContentType="emailAddress"
                 value={email}
                 onChangeText={setEmail}
               />

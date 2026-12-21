@@ -53,11 +53,3 @@ export function formatShortDate(dateStr: string): string {
   const [, month, day] = dateStr.split('-').map(Number);
   return `${day}.${String(month).padStart(2, '0')}`;
 }
-
-export function isDateInPast(dateStr: string): boolean {
-  const [year, month, day] = dateStr.split('-').map(Number);
-  const matchDate = new Date(year, month - 1, day);
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  return matchDate < today;
-}

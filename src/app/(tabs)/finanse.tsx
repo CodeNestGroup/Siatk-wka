@@ -10,8 +10,10 @@ import { formatPln, methodLabel, type FeeItem, type FeeStatus } from '@/lib/fina
 import Chip from '@/components/ui/Chip';
 import Card from '@/components/ui/Card';
 import { fonts, radius, space } from '@/constants/app-theme';
+import { useSecureScreen } from '@/hooks/use-secure-screen';
 
 export default function FinanseScreen() {
+  useSecureScreen('finanse');
   const { c, isDark } = useAppTheme();
   const [data, setData] = useState<MyFinance | null>(null);
   const [seasons, setSeasons] = useState<StatSeason[]>([]);
@@ -38,8 +40,8 @@ export default function FinanseScreen() {
         setSeasons([]);
       }
       setErrorMsg(null);
-    } catch (e: any) {
-      setErrorMsg(e.message || 'Nie udało się wczytać finansów.');
+    } catch {
+      setErrorMsg('Nie udało się wczytać finansów.');
     } finally {
       setLoading(false);
     }

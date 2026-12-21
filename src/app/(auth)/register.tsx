@@ -18,8 +18,8 @@ import { useAppTheme } from '@/hooks/use-theme';
 import { Ionicons } from '@expo/vector-icons';
 import { radius, space, touch, fontSize, type Palette, fonts } from '@/constants/app-theme';
 import EscoLogo from '@/components/EscoLogo';
-import PasswordStrength, { isPasswordStrong } from '@/components/PasswordStrength';
-import { isValidEmail, validatePersonName } from '@/lib/validation';
+import PasswordStrength from '@/components/PasswordStrength';
+import { isValidEmail, normalizeEmail, normalizeInput, validatePassword, validatePersonName } from '@/lib/validation';
 import CustomAlert from '@/components/CustomAlert';
 import PressableScale from '@/components/ui/PressableScale';
 import PrimaryButton from '@/components/ui/PrimaryButton';
@@ -87,12 +87,14 @@ export default function RegisterScreen() {
       return;
     }
 
-    if (!isPasswordStrong(password)) {
-      showAlert(
-        'Błąd',
-        'Hasło musi mieć co najmniej 8 znaków, zawierać jedną wielką literę, jedną cyfrę oraz jeden znak specjalny.',
-        'error'
-      );
+    if (phone.trim() && !/^\+?[\d -]{6,20}$/.test(normalizeInput(phone))) {
+      showAlert('Błąd', 'Podaj poprawny numer telefonu (same cyfry, opcjonalnie + na początku).', 'error');
+      return;
+    }
+
+    const passwordError = validatePassword(password);
+    if (passwordError) {
+      showAlert('Błąd', passwordError, 'error');
       return;
     }
 
@@ -109,9 +111,9 @@ export default function RegisterScreen() {
 
     setLoading(true);
 
-    const cleanEmail = email.trim().toLowerCase();
-    const cleanName = name.trim();
-    const cleanPhone = phone.trim();
+    const cleanEmail = normalizeEmail(email);
+    const cleanName = normalizeInput(name);
+    const cleanPhone = normalizeInput(phone);
 
     try {
       // players.full_name jest UNIQUE w bazie, tak samo jak email — dwóch graczy nie może
@@ -142,10 +144,7 @@ export default function RegisterScreen() {
         return;
       }
 
-      // Wysyłamy hasło jawnym tekstem w tym insercie, ale nim faktycznie trafi do bazy, trigger
-      // po stronie Supabase zamienia je na hash bcrypt — players.password nigdy nie przechowuje
-      // czystego tekstu (potwierdzone empirycznie: to samo dzieje się przy każdym UPDATE hasła).
-      // Nowe konto dostaje domyślnie role_id "pending" — stąd komunikat o oczekiwaniu na admina.
+      // Nowe konto dostaje domyślnie rolę "pending" — stąd komunikat o oczekiwaniu na admina.
       try {
         await registerPlayer({ fullName: cleanName, email: cleanEmail, phone: cleanPhone || null, password });
       } catch {
@@ -255,6 +254,8 @@ export default function RegisterScreen() {
                 placeholder="Hasło"
                 placeholderTextColor={c.ink3}
                 secureTextEntry
+                autoComplete="new-password"
+                textContentType="newPassword"
                 value={password}
                 onChangeText={setPassword}
               />
@@ -268,6 +269,8 @@ export default function RegisterScreen() {
                 placeholder="Powtórz hasło"
                 placeholderTextColor={c.ink3}
                 secureTextEntry
+                autoComplete="new-password"
+                textContentType="newPassword"
                 value={confirmPassword}
                 onChangeText={setConfirmPassword}
               />

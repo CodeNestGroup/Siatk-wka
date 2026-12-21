@@ -9,7 +9,7 @@
 //
 // android/ jest w całości regenerowany przy każdym `expo prebuild --clean` (CNG), więc ten plugin
 // musi za każdym razem: skopiować plik keystore do android/app/, wstrzyknąć hasła do
-// android/gradle.properties i podmienić signingConfig buildu release w android/app/build.gradle.
+// android/gradle.properties i ustawić signingConfig buildu release w android/app/build.gradle.
 //
 // Gdy brakuje plików keystore, wtyczka przerywa prebuild błędem, a wyjątek robi tylko
 // ALLOW_DEBUG_SIGNING=1 (z ostrzeżeniem).
@@ -57,20 +57,40 @@ function withReleaseSigning(config) {
     return cfg;
   });
 
+  // Zamiast podmieniać fragmenty szablonu build.gradle wyrażeniami regularnymi (po aktualizacji
+  // Expo/RN szablon się zmienia i podmiana potrafiła po cichu nie zadziałać → release podpisany
+  // kluczem debug), dopisujemy na KOŃCU pliku osobny blok android {}. Gradle stosuje go po bloku
+  // z szablonu, więc nadpisuje signingConfig niezależnie od jego układu. Dodatkowo build przerywa
+  // się błędem, jeśli release mimo to nie byłby podpisany kluczem release.
   config = withAppBuildGradle(config, (cfg) => {
+    const MARKER = '// withReleaseSigning: podpis release';
     let contents = cfg.modResults.contents;
-
-    if (!contents.includes('signingConfigs.release')) {
-      contents = contents.replace(
-        /signingConfigs\s*\{/,
-        `signingConfigs {\n        release {\n            storeFile file(RELEASE_STORE_FILE)\n            storePassword RELEASE_STORE_PASSWORD\n            keyAlias RELEASE_KEY_ALIAS\n            keyPassword RELEASE_KEY_PASSWORD\n        }`
-      );
-      contents = contents.replace(
-        /(buildTypes\s*\{\s*debug\s*\{[^}]*\}\s*release\s*\{\s*)(\/\/[^\n]*\n\s*\/\/[^\n]*\n\s*)?signingConfig signingConfigs\.debug/,
-        '$1signingConfig signingConfigs.release'
-      );
+    if (!contents.includes(MARKER)) {
+      contents += `
+${MARKER}
+android {
+    signingConfigs {
+        release {
+            storeFile file(RELEASE_STORE_FILE)
+            storePassword RELEASE_STORE_PASSWORD
+            keyAlias RELEASE_KEY_ALIAS
+            keyPassword RELEASE_KEY_PASSWORD
+        }
     }
-
+    buildTypes {
+        release {
+            signingConfig signingConfigs.release
+        }
+    }
+}
+afterEvaluate {
+    def releaseSigning = android.buildTypes.release.signingConfig
+    if (releaseSigning == null || releaseSigning.name != 'release') {
+        throw new GradleException("Build release nie jest podpisany kluczem release (signingConfig: \${releaseSigning?.name}). Sprawdź plugins/withReleaseSigning.js.")
+    }
+}
+`;
+    }
     cfg.modResults.contents = contents;
     return cfg;
   });

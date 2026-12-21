@@ -34,7 +34,6 @@ export type NotificationMatch = {
 export type RegistrationOrderRow = {
   match_id: string;
   player_id: string;
-  is_paid: boolean;
   created_at: string;
 };
 
@@ -122,9 +121,8 @@ export type Comment = {
 export type SessionPlayer = {
   id: string;
   full_name: string;
-  email?: string;
-  phone?: string | null;
   role_id?: number | null;
+  player_status_id?: number | null;
   roles?: NamedRef | null;
   calendar_sync_enabled?: boolean;
 };

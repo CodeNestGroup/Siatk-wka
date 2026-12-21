@@ -1,21 +1,8 @@
-/**
- * Learn more about light and dark modes:
- * https://docs.expo.dev/guides/color-schemes/
- */
-
 import { useCallback, useEffect, useState } from 'react';
 import { DeviceEventEmitter, useColorScheme as useRNColorScheme } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Colors } from '@/constants/theme';
 import { paletteFor, type Palette } from '@/constants/app-theme';
-import { useColorScheme } from '@/hooks/use-color-scheme';
-
-export function useTheme() {
-  const scheme = useColorScheme();
-  const theme = scheme === 'unspecified' ? 'light' : scheme;
-
-  return Colors[theme];
-}
+import { logError } from '@/lib/log';
 
 const THEME_STORAGE_KEY = 'app_theme_mode';
 export type ThemeMode = 'system' | 'light' | 'dark';
@@ -40,7 +27,7 @@ export function useAppTheme(): AppTheme {
         setThemeModeState(saved);
       }
     } catch (e) {
-      console.error('Błąd wczytywania motywu:', e);
+      logError('Błąd wczytywania motywu:', e);
     }
   }, []);
 
@@ -56,7 +43,7 @@ export function useAppTheme(): AppTheme {
       await AsyncStorage.setItem(THEME_STORAGE_KEY, mode);
       DeviceEventEmitter.emit('themeChanged');
     } catch (e) {
-      console.error('Błąd zapisu motywu:', e);
+      logError('Błąd zapisu motywu:', e);
     }
   }, []);
 

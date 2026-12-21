@@ -7,16 +7,16 @@ import Animated, { FadeInDown, LinearTransition } from 'react-native-reanimated'
 
 import { cancelMatchSignUp, fetchMatchView, signUpForMatch, type MatchViewData } from '@/api/api';
 
-import { formatMatchDate, formatTime, isDateInPast } from '@/lib/format';
+import { formatMatchDate, formatTime } from '@/lib/format';
 import { getCurrentPlayer, type Player } from '@/lib/player';
 import { afterSignUp, afterCancel } from '@/services/registrationService';
 import { isMatchInCalendar, addMatchToCalendar, removeMatchFromCalendar, ensureCalendarPermission } from '@/services/calendarService';
 import { useAppTheme } from '@/hooks/use-theme';
 import { useItemBadges } from '@/hooks/use-badges';
-import { unwrapRelation } from '@/lib/relations';
 import { openInGoogleMaps } from '@/lib/maps';
 import { showToast } from '@/lib/toast';
-import { canCancelMatch } from '@/lib/match-rules';
+import { canCancelMatch, cancelDeadline as getCancelDeadline, hasMatchStarted, isMatchFinished } from '@/lib/match-rules';
+import { matchInstant } from '@/lib/matchTime';
 import { radius, space, touch, fontSize, type Palette, fonts, brand } from '@/constants/app-theme';
 import CustomAlert from '@/components/CustomAlert';
 import PressableScale from './ui/PressableScale';
@@ -46,10 +46,10 @@ type Match = {
   status_id: number;
 };
 
-type NestedRole = { name: string } | { name: string }[] | null | undefined;
+// Relacje przychodzą z warstwy API już jako obiekty (src/api/shared.ts: one()).
+type NestedRole = { name: string } | null | undefined;
 type NestedPlayer =
   | { full_name: string; roles?: NestedRole; is_core_roster?: boolean | null; core_order?: number | null }
-  | { full_name: string; roles?: NestedRole; is_core_roster?: boolean | null; core_order?: number | null }[]
   | null
   | undefined;
 
@@ -75,15 +75,14 @@ type Announcement = {
 };
 
 function getPlayerInfo(playersField: NestedPlayer): { name: string; isAdmin: boolean; isCoreRoster: boolean } {
-  const p = unwrapRelation(playersField);
+  const p = playersField;
   if (!p) return { name: 'Nieznany gracz', isAdmin: false, isCoreRoster: false };
-  const role = unwrapRelation(p.roles);
+  const role = p.roles;
   return { name: p.full_name || 'Nieznany gracz', isAdmin: role?.name === 'admin', isCoreRoster: !!p.is_core_roster };
 }
 
 function getAuthorName(playersField: NestedPlayer): string {
-  const p = unwrapRelation(playersField);
-  return p?.full_name || 'Administrator';
+  return playersField?.full_name || 'Administrator';
 }
 
 type Props = {
@@ -115,6 +114,8 @@ export default function MatchView({
   const [actionLoading, setActionLoading] = useState(false);
   const [signUpOk, setSignUpOk] = useState<null | 'main' | 'reserve'>(null);
   const signUpOkTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Blokada podwójnego dotknięcia — stan React (actionLoading) zmienia się dopiero po renderze.
+  const actionBusy = useRef(false);
   useEffect(() => () => { if (signUpOkTimer.current) clearTimeout(signUpOkTimer.current); }, []);
 
   const [page, setPage] = useState(0); // start: Boisko (z listą rezerwy pod spodem)
@@ -156,7 +157,9 @@ export default function MatchView({
   useEffect(() => {
     let cancelled = false;
     if (!match?.id) return;
-    isMatchInCalendar(match.id).then((v) => { if (!cancelled) setInCalendar(v); });
+    isMatchInCalendar(match.id)
+      .then((v) => { if (!cancelled) setInCalendar(v); })
+      .catch(() => undefined);
     return () => { cancelled = true; };
   }, [match?.id]);
 
@@ -316,7 +319,9 @@ export default function MatchView({
   }
 
   const isCancelled = match.status_id === 2;
-  const isFinished = isDateInPast(match.date) || isCancelled;
+  const isFinished = isCancelled || isMatchFinished(match.date, match.time_end, match.time_start);
+  // Po rozpoczęciu meczu nie da się już zapisać (inaczej można było wejść do składu po meczu i głosować w MVP).
+  const hasStarted = hasMatchStarted(match.date, match.time_start);
   // Od 17.12.2026: max_players = ilu gra na boisku (skład), capacity = limit całego meczu (skład + rezerwa).
   const squadSize = match.max_players ?? match.capacity ?? 12;
   const totalLimit = match.capacity != null ? Math.max(match.capacity, squadSize) : null;
@@ -330,7 +335,7 @@ export default function MatchView({
   const myRegistration = registrations.find((r) => String(r.player_id) === String(currentPlayer?.id));
   const isUserInMain = mainList.some((r) => String(r.player_id) === String(currentPlayer?.id));
   const isCancellable = canCancelMatch(match.date, match.time_start);
-  const cancelDeadline = new Date(new Date(`${match.date}T${match.time_start}`).getTime() - 2 * 3600 * 1000);
+  const cancelDeadline = getCancelDeadline(match.date, match.time_start);
   const cancelDeadlineText = Number.isNaN(cancelDeadline.getTime())
     ? ''
     : `${String(cancelDeadline.getDate()).padStart(2, '0')}.${String(cancelDeadline.getMonth() + 1).padStart(2, '0')}, godz. ${String(
@@ -399,19 +404,27 @@ export default function MatchView({
       showAlert('Błąd', 'Nie można zapisać się na odwołany mecz.');
       return;
     }
+    if (hasMatchStarted(match.date, match.time_start)) {
+      showAlert('Zapisy zamknięte', 'Mecz już się rozpoczął — nie można się na niego zapisać.');
+      return;
+    }
     if (noSlots) {
       showAlert('Brak miejsc', 'Wszystkie miejsca na ten mecz (skład i rezerwa) są zajęte.');
       return;
     }
+    if (myRegistration || actionBusy.current) return;
 
+    actionBusy.current = true;
     setActionLoading(true);
     let failed = false;
     try {
       await signUpForMatch(match.id, currentPlayer.id);
     } catch {
       failed = true;
+    } finally {
+      actionBusy.current = false;
+      setActionLoading(false);
     }
-    setActionLoading(false);
 
     if (failed) {
       showAlert('Błąd', 'Nie udało się zapisać na mecz. Spróbuj ponownie.');
@@ -439,15 +452,19 @@ export default function MatchView({
     }
 
     const willPromote = isUserInMain && waitlist.length > 0;
+    if (actionBusy.current) return;
 
+    actionBusy.current = true;
     setActionLoading(true);
     let failed = false;
     try {
       await cancelMatchSignUp(match.id, currentPlayer.id);
     } catch {
       failed = true;
+    } finally {
+      actionBusy.current = false;
+      setActionLoading(false);
     }
-    setActionLoading(false);
 
     if (failed) {
       showAlert('Błąd', 'Nie udało się wypisać z meczu. Spróbuj ponownie.');
@@ -611,7 +628,7 @@ export default function MatchView({
 
           {!isFinished && (
             <>
-              <MatchCountdown c={c} target={new Date(`${match.date}T${match.time_start}`)} />
+              <MatchCountdown c={c} target={matchInstant(match.date, match.time_start)} />
               <View style={styles.lockRow}>
                 <Ionicons name="lock-closed-outline" size={16} color={c.ink3} style={styles.lockIcon} />
                 <Text style={styles.lockInfo}>
@@ -722,6 +739,7 @@ export default function MatchView({
                 isDark={isDark}
                 matchId={String(match.id)}
                 date={match.date}
+                timeStart={match.time_start}
                 timeEnd={match.time_end ?? null}
                 cancelled={isCancelled}
                 squad={mvpSquad.map((r) => ({ id: String(r.player_id), name: getPlayerInfo(r.players).name }))}
@@ -800,6 +818,8 @@ export default function MatchView({
                   ) : (
                     <Text style={styles.lockedText}>Wypis zablokowany (&lt; 2h przed meczem)</Text>
                   )
+                ) : hasStarted ? (
+                  <Text style={styles.lockedText}>Zapisy zamknięte — mecz już się rozpoczął</Text>
                 ) : (
                   <PrimaryButton
                     c={c}

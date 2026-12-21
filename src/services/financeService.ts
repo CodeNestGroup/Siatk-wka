@@ -1,5 +1,6 @@
 import { fetchMyFinanceData, fetchPlayerBalance } from '@/api/api';
 import { computeMyFees, FeeSummary } from '@/lib/finance';
+import { logWarn } from '@/lib/log';
 
 export type MyFinance = { summary: FeeSummary; balance: number };
 
@@ -19,7 +20,7 @@ export async function fetchMyFinance(meId: string, now: Date = new Date()): Prom
       balance: await balancePromise,
     };
   } catch (err: any) {
-    console.warn('Finanse:', err?.message);
+    logWarn('Finanse:', err?.message);
     throw new Error(LOAD_ERROR);
   }
 }

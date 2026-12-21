@@ -1,5 +1,7 @@
 import * as Notifications from 'expo-notifications';
 import { fetchNotificationMatches, type NotificationMatch } from '@/api/api';
+import { matchInstant, warsawToday } from '@/lib/matchTime';
+import { logError, logWarn } from '@/lib/log';
 
 export async function syncMatchNotifications(
   matches: Array<Omit<NotificationMatch, 'isRegistered'> & { isRegistered?: boolean }>
@@ -13,7 +15,8 @@ export async function syncMatchNotifications(
     for (const match of matches) {
       if (match.status_id === 2 || !match.isRegistered) continue;
 
-      const matchDateTime = new Date(`${match.date}T${match.time_start}`);
+      const matchDateTime = matchInstant(match.date, match.time_start);
+      if (Number.isNaN(matchDateTime.getTime())) continue;
       // 24 godziny przed meczem
       const triggerTime = new Date(matchDateTime.getTime() - 24 * 60 * 60 * 1000);
 
@@ -34,7 +37,7 @@ export async function syncMatchNotifications(
       }
     }
   } catch (error) {
-    console.error('Błąd synchronizacji powiadomień:', error);
+    logError('Błąd synchronizacji powiadomień:', error);
   }
 }
 
@@ -45,11 +48,11 @@ export async function syncMatchNotifications(
  */
 export async function resyncNotificationsForPlayer(playerId: string): Promise<void> {
   // od wczoraj — mecze przez północ; przeszłe terminy i tak odpadają w syncMatchNotifications
-  const fromDate = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+  const fromDate = warsawToday(new Date(Date.now() - 24 * 60 * 60 * 1000));
   try {
     const matches = await fetchNotificationMatches(playerId, fromDate);
     await syncMatchNotifications(matches);
   } catch (error) {
-    console.warn('Przypomnienia: nie udało się odświeżyć', error);
+    logWarn('Przypomnienia: nie udało się odświeżyć', error);
   }
 }

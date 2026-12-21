@@ -42,8 +42,8 @@ export default function StatystykiScreen() {
       const data = await fetchSeasonStats(season, meIdRef.current);
       cache.current.set(season.id, data);
       setStats(data);
-    } catch (e: any) {
-      setErrorMsg(e.message || 'Nie udało się wczytać statystyk.');
+    } catch {
+      setErrorMsg('Nie udało się wczytać statystyk.');
     } finally {
       setLoading(false);
     }
@@ -71,8 +71,8 @@ export default function StatystykiScreen() {
       setSelectedId(wybór.id);
       selectedIdRef.current = wybór.id;
       await loadSeason(wybór, force);
-    } catch (e: any) {
-      setErrorMsg(e.message || 'Nie udało się wczytać statystyk.');
+    } catch {
+      setErrorMsg('Nie udało się wczytać statystyk.');
       setLoading(false);
     }
   }, [loadSeason]);

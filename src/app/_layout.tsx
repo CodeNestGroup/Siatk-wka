@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from 'react';
 import { Stack, useRouter } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform, Linking } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -9,10 +10,18 @@ import { useFonts } from 'expo-font';
 import CustomAlert from '@/components/CustomAlert';
 import { useAppTheme } from '@/hooks/use-theme';
 import { fonts } from '@/constants/app-theme';
+import { restoreSession, useSession } from '@/lib/player';
+import { logError } from '@/lib/log';
+
+// Splash zostaje, dopóki nie wiadomo, czy ktoś jest zalogowany (bez mignięcia ekranu logowania).
+SplashScreen.preventAutoHideAsync().catch(() => undefined);
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default function RootLayout() {
   const router = useRouter();
   const { c } = useAppTheme();
+  const { ready, loggedIn } = useSession();
 
   // Czcionki nowego wyglądu (Inter + Instrument Sans). Ładują się w tle: do czasu załadowania
   // tekst używa czcionki systemowej, renderowanie ani nawigacja nie są blokowane.
@@ -45,17 +54,13 @@ export default function RootLayout() {
     onConfirm: () => {},
   });
 
-  // Logika sprawdzania stanu zalogowania (używamy useCallback dla optymalizacji)
-  const checkLoginState = useCallback(async () => {
-    try {
-      const playerId = await AsyncStorage.getItem('current_player_id');
-      const rememberMe = await AsyncStorage.getItem('remember_me_status');
-      router.replace(playerId && rememberMe === 'true' ? '/(tabs)' : '/(auth)');
-    } catch (err) {
-      console.error('Błąd sesji:', err);
-      router.replace('/(auth)');
-    }
-  }, [router]);
+  // Sesja z SecureStore + sprawdzenie konta w bazie. Do tego czasu widać splash.
+  useEffect(() => {
+    restoreSession();
+  }, []);
+  useEffect(() => {
+    if (ready) SplashScreen.hideAsync().catch(() => undefined);
+  }, [ready]);
 
   // Logika uprawnień i optymalizacji baterii (Android specific) z użyciem palety INK/COBALT/CORAL
   const requestPermissionsAndBatteryCheck = useCallback(async () => {
@@ -68,6 +73,8 @@ export default function RootLayout() {
             name: 'Powiadomienia o meczach',
             importance: Notifications.AndroidImportance.MAX,
             vibrationPattern: [0, 250, 250, 250],
+            // Na zablokowanym ekranie bez treści (miejsce i godzina meczu).
+            lockscreenVisibility: Notifications.AndroidNotificationVisibility.PRIVATE,
           });
           
           const hasShownBatteryAlert = await AsyncStorage.getItem('has_shown_battery_alert');
@@ -108,13 +115,11 @@ export default function RootLayout() {
         });
       }
     } catch (err) {
-      console.error('Błąd uprawnień:', err);
+      logError('Uprawnienia powiadomień', err);
     }
   }, []);
 
   useEffect(() => {
-    checkLoginState();
-    
     // Opóźnienie startowe dla lepszego UX przy starcie aplikacji
     const timer = setTimeout(() => {
       requestPermissionsAndBatteryCheck();
@@ -122,9 +127,10 @@ export default function RootLayout() {
 
     // Nasłuchiwanie kliknięć w powiadomienia
     const subscription = Notifications.addNotificationResponseReceivedListener(response => {
-      const data = response.notification.request.content.data as { screen?: string; matchId?: string };
-      if (data?.screen === 'match-detail' && data?.matchId) {
-        router.replace(`/(match)/${data.matchId}` as any);
+      const data = response.notification.request.content.data as { screen?: unknown; matchId?: unknown };
+      // Ekran meczu jest chroniony (Stack.Protected) — bez sesji nawigacja nic nie zrobi.
+      if (data?.screen === 'match-detail' && typeof data.matchId === 'string' && UUID_RE.test(data.matchId)) {
+        router.push(`/(match)/${data.matchId}`);
       }
     });
 
@@ -132,7 +138,9 @@ export default function RootLayout() {
       subscription.remove();
       clearTimeout(timer);
     };
-  }, [checkLoginState, requestPermissionsAndBatteryCheck, router]);
+  }, [requestPermissionsAndBatteryCheck, router]);
+
+  if (!ready) return null;
 
   return (
     // SafeAreaProvider musi być na samej górze drzewa — bez niego useSafeAreaInsets()/SafeAreaView
@@ -148,16 +156,22 @@ export default function RootLayout() {
             contentStyle: { backgroundColor: c.bg },
           }}
         >
-          <Stack.Screen name="(auth)" />
-          <Stack.Screen name="(tabs)" />
-          <Stack.Screen
-            name="(match)"
-            options={{ animation: 'slide_from_right', gestureEnabled: true, gestureDirection: 'horizontal' }}
-          />
-          <Stack.Screen
-            name="(announcement)"
-            options={{ animation: 'slide_from_right', gestureEnabled: true, gestureDirection: 'horizontal' }}
-          />
+          {/* Strażnik sesji: bez logowania dostępny jest tylko (auth) — także z deep linka
+              i z powiadomienia. Po zalogowaniu/wylogowaniu stos sam przechodzi na właściwą grupę. */}
+          <Stack.Protected guard={!loggedIn}>
+            <Stack.Screen name="(auth)" />
+          </Stack.Protected>
+          <Stack.Protected guard={loggedIn}>
+            <Stack.Screen name="(tabs)" />
+            <Stack.Screen
+              name="(match)"
+              options={{ animation: 'slide_from_right', gestureEnabled: true, gestureDirection: 'horizontal' }}
+            />
+            <Stack.Screen
+              name="(announcement)"
+              options={{ animation: 'slide_from_right', gestureEnabled: true, gestureDirection: 'horizontal' }}
+            />
+          </Stack.Protected>
         </Stack>
 
         {/* Globalny komponent CustomAlert widoczny nad całą aplikacją */}

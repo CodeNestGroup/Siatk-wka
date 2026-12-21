@@ -1,5 +1,6 @@
 import { db } from './client';
-import { chunk, one, toApiError } from './errors';
+import { toApiError } from './errors';
+import { one, STAT_PLAYER_COLUMNS, toStatPlayer } from './shared';
 import type { PlayerProfile, PlayerSettings, SessionPlayer } from './types';
 import type { StatPlayer } from '@/lib/stats';
 
@@ -7,7 +8,7 @@ import type { StatPlayer } from '@/lib/stats';
 export async function fetchSessionPlayer(playerId: string): Promise<SessionPlayer | null> {
   const { data, error } = await db
     .from('players')
-    .select('id, full_name, email, phone, role_id, calendar_sync_enabled, roles:role_id ( name )')
+    .select('id, full_name, role_id, player_status_id, calendar_sync_enabled, roles:role_id ( name )')
     .eq('id', playerId)
     .maybeSingle();
   if (error) throw toApiError(error, 'gracz w sesji');
@@ -36,21 +37,14 @@ export async function fetchPlayerProfile(playerId: string): Promise<PlayerProfil
   } as PlayerProfile;
 }
 
-/** Zapisuje przełączniki z Profilu (tylko podane pola). */
+/** Zapisuje przełączniki z Profilu. Do bazy trafiają WYŁĄCZNIE pola z białej listy. */
 export async function updatePlayerSettings(playerId: string, settings: PlayerSettings): Promise<void> {
-  const { error } = await db.from('players').update(settings).eq('id', playerId);
+  const patch: PlayerSettings = {};
+  if (typeof settings.notif_match_reminders === 'boolean') patch.notif_match_reminders = settings.notif_match_reminders;
+  if (typeof settings.calendar_sync_enabled === 'boolean') patch.calendar_sync_enabled = settings.calendar_sync_enabled;
+  if (Object.keys(patch).length === 0) return;
+  const { error } = await db.from('players').update(patch).eq('id', playerId);
   if (error) throw toApiError(error, 'ustawienia gracza');
-}
-
-const STAT_PLAYER_COLUMNS = 'id, full_name, player_status_id, is_core_roster, core_order';
-
-function toStatPlayer(p: any): StatPlayer {
-  return {
-    id: p.id,
-    name: p.full_name?.trim() || 'Zawodnik',
-    active: p.player_status_id === 1,
-    position: p.is_core_roster ? (p.core_order ?? null) : null,
-  };
 }
 
 /** Aktywni zawodnicy (player_status_id = 1) do statystyk. */
@@ -58,18 +52,4 @@ export async function fetchActivePlayers(): Promise<StatPlayer[]> {
   const { data, error } = await db.from('players').select(STAT_PLAYER_COLUMNS).eq('player_status_id', 1).limit(500);
   if (error) throw toApiError(error, 'aktywni zawodnicy');
   return (data ?? []).map(toStatPlayer);
-}
-
-/** Zawodnicy o podanych id (statystyki). Kawałki lecą równolegle. */
-export async function fetchPlayersByIds(ids: string[]): Promise<StatPlayer[]> {
-  if (ids.length === 0) return [];
-  const results = await Promise.all(
-    chunk(ids).map((part) => db.from('players').select(STAT_PLAYER_COLUMNS).in('id', part).limit(500))
-  );
-  const out: StatPlayer[] = [];
-  for (const { data, error } of results) {
-    if (error) throw toApiError(error, 'zawodnicy po id');
-    out.push(...(data ?? []).map(toStatPlayer));
-  }
-  return out;
 }

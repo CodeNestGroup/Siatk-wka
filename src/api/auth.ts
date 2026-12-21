@@ -1,6 +1,7 @@
 import { db } from './client';
 import { toApiError } from './errors';
 import type { ChangePasswordResult, LoginResult } from './types';
+import { normalizeEmail, normalizeInput } from '@/lib/validation';
 
 // Logowanie i konta. Nie używamy Supabase Auth — to zwykły Postgres: hasła są haszowane
 // (bcrypt/pgcrypto) triggerem w bazie, a weryfikację robią funkcje RPC po stronie serwera.
@@ -11,7 +12,7 @@ import type { ChangePasswordResult, LoginResult } from './types';
  */
 export async function verifyLogin(email: string, password: string): Promise<LoginResult> {
   const { data, error } = await db.rpc('verify_login', {
-    p_email: email.trim().toLowerCase(),
+    p_email: normalizeEmail(email),
     p_password: password,
   });
   if (error) throw toApiError(error, 'logowanie');
@@ -45,8 +46,8 @@ export async function checkRegistrationAvailability(
   fullName: string
 ): Promise<{ emailTaken: boolean; nameTaken: boolean }> {
   const [byEmail, byName] = await Promise.all([
-    db.from('players').select('id').eq('email', email).limit(1),
-    db.from('players').select('id').eq('full_name', fullName).limit(1),
+    db.from('players').select('id').eq('email', normalizeEmail(email)).limit(1),
+    db.from('players').select('id').eq('full_name', normalizeInput(fullName)).limit(1),
   ]);
   if (byEmail.error) throw toApiError(byEmail.error, 'rejestracja: sprawdzenie e-maila');
   if (byName.error) throw toApiError(byName.error, 'rejestracja: sprawdzenie nazwy');
@@ -69,9 +70,9 @@ export async function registerPlayer(input: {
   const { data, error } = await db
     .from('players')
     .insert({
-      full_name: input.fullName,
-      email: input.email,
-      phone: input.phone,
+      full_name: normalizeInput(input.fullName),
+      email: normalizeEmail(input.email),
+      phone: input.phone ? normalizeInput(input.phone) : null,
       password: input.password,
     })
     .select('id')

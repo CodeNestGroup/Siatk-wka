@@ -19,6 +19,7 @@ import PressableScale from '@/components/ui/PressableScale';
 import EmptyBox from '@/components/EmptyBox';
 import DateChip from '@/components/ui/DateChip';
 import SegmentButtons from '@/components/ui/SegmentButtons';
+import { logWarn } from '@/lib/log';
 
 type MatchItem = Match & {
   mainCount?: number;
@@ -110,7 +111,7 @@ export default function ScheduleScreen() {
     try {
       await syncMatchNotifications(processedMatches);
     } catch (e) {
-      console.warn('Terminarz: błąd synchronizacji powiadomień', e);
+      logWarn('Terminarz: błąd synchronizacji powiadomień', e);
     }
   }, []);
 

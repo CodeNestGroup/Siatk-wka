@@ -7,10 +7,12 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 // (nowe API wymagałoby przeszukiwania wydarzeń w zakresie dat zamiast odczytu po id).
 import * as Calendar from 'expo-calendar/legacy';
 import { brand } from '@/constants/app-theme';
-import { computeEventDates } from '@/lib/eventTime';
+import { matchRange } from '@/lib/matchTime';
+import { formatPln } from '@/lib/finance';
+import { logError, logWarn } from '@/lib/log';
 
 const CALENDAR_TITLE = 'ESCO VolleyManager';
-const EVENT_MAP_KEY = 'calendar_event_map';
+export const EVENT_MAP_KEY = 'calendar_event_map';
 
 // Kolejka obietnic serializuje odczyt/zapis mapy matchId→eventId, by równoległe dodawanie i usuwanie się nie nadpisywały.
 let mapQueue: Promise<unknown> = Promise.resolve();
@@ -43,7 +45,7 @@ async function writeEventMap(map: Record<string, string>) {
   try {
     await AsyncStorage.setItem(EVENT_MAP_KEY, JSON.stringify(map));
   } catch (e) {
-    console.error('Błąd zapisu mapy wydarzeń kalendarza:', e);
+    logError('Kalendarz: zapis mapy wydarzeń', e);
   }
 }
 
@@ -56,7 +58,7 @@ export async function ensureCalendarPermission(): Promise<boolean> {
     const requested = await Calendar.requestCalendarPermissionsAsync();
     return requested.status === 'granted';
   } catch (e) {
-    console.error('Błąd uprawnień kalendarza:', e);
+    logError('Kalendarz: uprawnienia', e);
     return false;
   }
 }
@@ -118,7 +120,7 @@ async function getOrCreateCalendarId(): Promise<string | null> {
       accessLevel: Calendar.CalendarAccessLevel.OWNER,
     });
   } catch (e) {
-    console.error('Błąd tworzenia kalendarza aplikacji:', e);
+    logError('Kalendarz: tworzenie kalendarza', e);
     return null;
   }
 }
@@ -137,7 +139,8 @@ export async function addMatchToCalendar(match: MatchForCalendar): Promise<boole
 
   try {
     const title = match.title?.trim() || 'Trening Siatkówki';
-    const { start, end } = computeEventDates(match.date, match.time_start, match.time_end);
+    const { start, end } = matchRange(match.date, match.time_start, match.time_end);
+    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return false;
     return await withMapLock(async () => {
       const map = await readEventMap();
       const existingId = map[match.id];
@@ -154,14 +157,14 @@ export async function addMatchToCalendar(match: MatchForCalendar): Promise<boole
         location: match.location,
         startDate: start,
         endDate: end,
-        notes: `${CALENDAR_TITLE} — ${Number(match.price_per_player)} PLN/os.`,
+        notes: `${CALENDAR_TITLE} — ${formatPln(Number(match.price_per_player))}/os.`,
       });
       map[match.id] = eventId;
       await writeEventMap(map);
       return true;
     });
   } catch (e) {
-    console.error('Błąd dodawania meczu do kalendarza:', e);
+    logError('Kalendarz: dodawanie meczu', e);
     return false;
   }
 }
@@ -179,7 +182,7 @@ export async function removeMatchFromCalendar(matchId: string): Promise<void> {
       await Calendar.deleteEventAsync(eventId);
     } catch (e) {
       // Wydarzenie mogło zostać już usunięte ręcznie przez użytkownika w aplikacji kalendarza — to nie jest błąd krytyczny.
-      console.warn('Nie udało się usunąć wydarzenia z kalendarza (mogło już nie istnieć):', e);
+      logWarn('Kalendarz: usuwanie wydarzenia (mogło już nie istnieć)', e);
     } finally {
       delete map[matchId];
       await writeEventMap(map);
@@ -205,7 +208,39 @@ export async function isMatchInCalendar(matchId: string): Promise<boolean> {
       }
     });
   } catch (e) {
-    console.warn('Błąd sprawdzania wydarzenia w kalendarzu:', e);
+    logWarn('Kalendarz: sprawdzanie wydarzenia', e);
     return false;
   }
+}
+
+/**
+ * Wylogowanie: usuwa z kalendarza telefonu wszystkie wydarzenia dodane przez apkę dla tego
+ * gracza i czyści mapę matchId→eventId. Nie prosi o uprawnienia — bez nich tylko czyści mapę.
+ */
+export async function removeAllMatchEvents(): Promise<void> {
+  await withMapLock(async () => {
+    const map = await readEventMap();
+    const ids = Object.values(map);
+    if (ids.length > 0 && Platform.OS !== 'web') {
+      try {
+        const { status } = await Calendar.getCalendarPermissionsAsync();
+        if (status === 'granted') {
+          for (const eventId of ids) {
+            try {
+              await Calendar.deleteEventAsync(eventId);
+            } catch {
+              // wydarzenie usunięte już ręcznie — pomijamy
+            }
+          }
+        }
+      } catch (e) {
+        logWarn('Kalendarz: usuwanie wydarzeń przy wylogowaniu', e);
+      }
+    }
+    try {
+      await AsyncStorage.removeItem(EVENT_MAP_KEY);
+    } catch (e) {
+      logError('Kalendarz: czyszczenie mapy wydarzeń', e);
+    }
+  });
 }

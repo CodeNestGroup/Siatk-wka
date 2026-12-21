@@ -15,11 +15,20 @@ import { Ionicons } from '@expo/vector-icons';
 import Animated, { FadeInDown, LinearTransition, ZoomIn, FadeOut } from 'react-native-reanimated';
 
 
-import { formatMatchDate, formatTime, isDateInPast } from '@/lib/format';
-import { unwrapRelation } from '@/lib/relations';
+import { formatMatchDate, formatTime } from '@/lib/format';
 import { getCategoryMeta } from '@/lib/announcement-category';
 import { getCurrentPlayer, type Player } from '@/lib/player';
-import { fetchComments, addComment, deleteComment, fetchAnnouncementById, type Comment, type AnnouncementDetail } from '@/api/api';
+import {
+  fetchComments,
+  addComment,
+  deleteComment,
+  fetchAnnouncementById,
+  COMMENT_MAX_LENGTH,
+  ApiError,
+  type Comment,
+  type AnnouncementDetail,
+} from '@/api/api';
+import { logWarn } from '@/lib/log';
 import { showToast } from '@/lib/toast';
 import { useAppTheme } from '@/hooks/use-theme';
 import { radius, space, touch, fontSize, type Palette, fonts } from '@/constants/app-theme';
@@ -156,7 +165,7 @@ export default function AnnouncementDetailScreen() {
     if (commentsRes.status === 'fulfilled') {
       setComments(commentsRes.value);
     } else {
-      console.error('Błąd pobierania komentarzy:', commentsRes.reason);
+      logWarn('Komentarze: pobieranie', commentsRes.reason);
     }
 
     setLoading(false);
@@ -186,11 +195,11 @@ export default function AnnouncementDetailScreen() {
     );
   }
 
-  const category = unwrapRelation(announcement.announcements_category);
+  const category = announcement.announcements_category;
   const meta = getCategoryMeta(category?.name);
-  const author = unwrapRelation(announcement.players);
+  const author = announcement.players;
   const authorName = author?.full_name || 'Administrator';
-  const linkedMatch = unwrapRelation(announcement.matches);
+  const linkedMatch = announcement.matches;
 
   const matchIsCancelled = linkedMatch?.status_id === 2;
   const matchWeekday = linkedMatch ? formatMatchDate(linkedMatch.date).weekday : '';
@@ -208,8 +217,8 @@ export default function AnnouncementDetailScreen() {
         showToast('Dodano komentarz.', 'chatbubble-ellipses');
       }
     } catch (e: any) {
-      console.warn('Komentarz: błąd dodawania', e?.message);
-      showAlert('Błąd', 'Nie udało się dodać komentarza.');
+      logWarn('Komentarz: błąd dodawania', e?.message);
+      showAlert('Błąd', e instanceof ApiError && e.code === 'duplicate' ? e.message : 'Nie udało się dodać komentarza.');
     } finally {
       setSending(false);
     }
@@ -222,7 +231,7 @@ export default function AnnouncementDetailScreen() {
       setComments((prev) => prev.filter((cm) => cm.id !== commentId));
       showToast('Usunięto komentarz.', 'trash-outline');
     } catch (e: any) {
-      console.warn('Komentarz: błąd usuwania', e?.message);
+      logWarn('Komentarz: błąd usuwania', e?.message);
       showAlert('Błąd', 'Nie udało się usunąć komentarza.');
     }
   };
@@ -236,7 +245,7 @@ export default function AnnouncementDetailScreen() {
   const renderComment = (cm: Comment) => {
     const isMe = cm.author_id === currentPlayer?.id;
     const commentAuthor = cm.players;
-    const commentRole = commentAuthor ? unwrapRelation(commentAuthor.roles) : undefined;
+    const commentRole = commentAuthor ? commentAuthor.roles : undefined;
     const isCommentAdmin = commentRole?.name === 'admin';
     const kind: 'own' | 'admin' | 'other' = isMe ? 'own' : isCommentAdmin ? 'admin' : 'other';
     const name = commentAuthor?.full_name || 'Użytkownik';
@@ -407,6 +416,7 @@ export default function AnnouncementDetailScreen() {
                 placeholder="Napisz komentarz..."
                 placeholderTextColor={c.ink3}
                 value={draft}
+                maxLength={COMMENT_MAX_LENGTH}
                 onChangeText={setDraft}
                 onFocus={() => setComposerFocused(true)}
                 onBlur={() => setComposerFocused(false)}

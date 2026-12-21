@@ -2,6 +2,16 @@
  * Funkcje do generowania podpisu pod koszulką na boisku oraz etykiety dostępności.
  */
 
+/** Pierwszy znak tak, jak go widzi użytkownik (emoji złożone z kilku kodów w całości). */
+function firstGrapheme(text: string): string {
+  const Seg = (Intl as any).Segmenter;
+  if (typeof Seg === 'function') {
+    const first = new Seg('pl', { granularity: 'grapheme' }).segment(text)[Symbol.iterator]().next();
+    if (!first.done) return first.value.segment;
+  }
+  return Array.from(text)[0] ?? '';
+}
+
 /**
  * Generuje podpis pod koszulkę (Nazwisko I.) z pełnej nazwy.
  * @param fullName - Pełne imię i nazwisko.
@@ -28,8 +38,7 @@ export function courtCaption(fullName: string | null | undefined): string {
 
   // Inicjał to pierwszy znak pierwszego członu
   // Używamy Array.from, aby poprawnie obsługiwać znaki spoza BMP (np. emoji, niektóre znaki diakrytyczne)
-  const firstPartChars = Array.from(parts[0]);
-  const firstChar = firstPartChars[0];
+  const firstChar = firstGrapheme(parts[0]);
 
   // Generujemy inicjał w języku polskim
   const initial = firstChar ? firstChar.toLocaleUpperCase('pl') : '';

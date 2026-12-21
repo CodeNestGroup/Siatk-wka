@@ -3,12 +3,15 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { DeviceEventEmitter } from 'react-native';
 
 import { fetchCreatedStamps } from '@/api/api';
+import { logError } from '@/lib/log';
 
 const SEEN_ANN_KEY = 'seen_announcements_at';
 const SEEN_MATCH_KEY = 'seen_matches_at';
 const OPENED_ANN_KEY = 'opened_announcements';
 const OPENED_MATCH_KEY = 'opened_matches';
 export const BADGES_CHANGED_EVENT = 'badgesChanged';
+/** Klucze AsyncStorage odznak "nowe" — czyszczone przy wylogowaniu. */
+export const BADGE_STORAGE_KEYS = [SEEN_ANN_KEY, SEEN_MATCH_KEY, OPENED_ANN_KEY, OPENED_MATCH_KEY];
 
 async function readSet(key: string): Promise<Set<string>> {
   try {
@@ -26,7 +29,7 @@ async function addToSet(key: string, id: string) {
   try {
     await AsyncStorage.setItem(key, JSON.stringify(Array.from(set)));
   } catch (e) {
-    console.error('Błąd zapisu znacznika otwarcia:', e);
+    logError('Odznaki: zapis znacznika otwarcia', e);
   }
 }
 
@@ -90,7 +93,7 @@ export function useItemBadges(kind: Kind) {
     try {
       await AsyncStorage.setItem(seenKey, new Date().toISOString());
     } catch (e) {
-      console.error('Błąd zapisu znacznika przeczytania:', e);
+      logError('Odznaki: zapis znacznika przeczytania', e);
     }
     DeviceEventEmitter.emit(BADGES_CHANGED_EVENT);
   }, [seenKey, openedKey]);

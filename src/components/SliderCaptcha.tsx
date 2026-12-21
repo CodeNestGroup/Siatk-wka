@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { StyleSheet, type LayoutChangeEvent } from 'react-native';
+import { StyleSheet, type AccessibilityActionEvent, type LayoutChangeEvent } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   useSharedValue,
@@ -78,6 +78,18 @@ export default function SliderCaptcha({ onVerified, c }: Props) {
       }
     });
 
+  // Czytnik ekranu (TalkBack/VoiceOver) nie przeciągnie suwaka — akcja "activate"
+  // (dwukrotne stuknięcie) zalicza go tak samo jak przeciągnięcie do końca.
+  const onAccessibilityAction = useCallback(
+    (e: AccessibilityActionEvent) => {
+      if (e.nativeEvent.actionName !== 'activate' || verified.value) return;
+      translateX.value = withTiming(maxTranslate.value, { duration: 150 });
+      verified.value = true;
+      handleVerified();
+    },
+    [handleVerified, maxTranslate, translateX, verified]
+  );
+
   const handleStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: translateX.value }],
     backgroundColor: interpolateColor(verified.value ? 1 : 0, [0, 1], [c.accent, c.greenInk]),
@@ -100,6 +112,13 @@ export default function SliderCaptcha({ onVerified, c }: Props) {
     <Animated.View
       style={[styles.track, { backgroundColor: c.sunken }, trackAnimatedStyle]}
       onLayout={onLayout}
+      accessible
+      accessibilityRole="button"
+      accessibilityLabel="Potwierdź, że jesteś człowiekiem"
+      accessibilityHint="Stuknij dwukrotnie, aby potwierdzić"
+      accessibilityState={{ checked: iconVerified }}
+      accessibilityActions={[{ name: 'activate', label: 'Potwierdź' }]}
+      onAccessibilityAction={onAccessibilityAction}
     >
       <Animated.View style={[styles.fill, fillStyle]} />
       <Animated.Text style={[styles.label, { color: c.ink2 }, labelStyle]} numberOfLines={2}>

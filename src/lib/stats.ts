@@ -1,6 +1,9 @@
+import { matchRange } from './matchTime';
+
 export type StatMatch = {
   id: string;
   date: string;
+  timeStart?: string | null;
   timeEnd: string | null;
   price: number;
   capacity: number | null;
@@ -73,18 +76,12 @@ export function isCancelled(m: StatMatch): boolean {
   return m.statusId === 2;
 }
 
+/** Czy mecz się zakończył (czas polski; mecz przez północ kończy się następnego dnia). */
 export function isPlayed(m: StatMatch, now: Date): boolean {
-  try {
-    const timePart = (m.timeEnd ?? '21:00').slice(0, 5);
-    const endStr = `${m.date}T${timePart}:00`;
-    const koniec = new Date(endStr);
-    if (isNaN(koniec.getTime())) {
-      return false;
-    }
-    return koniec.getTime() <= now.getTime();
-  } catch {
-    return false;
-  }
+  const timeEnd = m.timeEnd ?? '21:00';
+  const { end } = matchRange(m.date, m.timeStart ?? timeEnd, timeEnd);
+  if (Number.isNaN(end.getTime())) return false;
+  return end.getTime() <= now.getTime();
 }
 
 export function squadOf(

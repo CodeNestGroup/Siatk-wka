@@ -1,3 +1,5 @@
+import { matchInstant } from './matchTime';
+
 import { squadOf, type StatReg } from './stats';
 
 export type FinMatch = {
@@ -44,21 +46,12 @@ export type FeeSummary = {
 };
 
 /**
- * Sprawdza, czy mecz już się rozpoczął.
- * Używa czasu lokalnego. Zła data zwraca false.
+ * Sprawdza, czy mecz już się rozpoczął (czas polski). Zła data zwraca false.
  */
 export function hasStarted(m: FinMatch, now: Date): boolean {
-  try {
-    const timePart = (m.timeStart ?? '00:00').slice(0, 5);
-    const startStr = `${m.date}T${timePart}:00`;
-    const start = new Date(startStr);
-    if (isNaN(start.getTime())) {
-      return false;
-    }
-    return start <= now;
-  } catch {
-    return false;
-  }
+  const start = matchInstant(m.date, m.timeStart ?? '00:00');
+  if (Number.isNaN(start.getTime())) return false;
+  return start.getTime() <= now.getTime();
 }
 
 /**
@@ -179,6 +172,7 @@ export function methodLabel(method: string | null): string {
  * Jeśli liczba jest całkowita, zwraca bez przecinka.
  */
 export function formatPln(n: number): string {
+  if (!Number.isFinite(n)) return '—';
   const rounded = Math.round(n * 100) / 100;
   const isInteger = rounded % 1 === 0;
 

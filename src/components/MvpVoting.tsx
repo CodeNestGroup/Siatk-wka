@@ -6,7 +6,8 @@ import Chip from '@/components/ui/Chip';
 import PrimaryButton from '@/components/ui/PrimaryButton';
 import { fonts, radius } from '@/constants/app-theme';
 import { mvpPhase, canVote, candidatesFor, validateVote, myVoteOf, tally, type MvpVote } from '@/lib/mvp';
-import { fetchMatchVotes, castMvpVote } from '@/api/api';
+import { fetchMatchVotes, castMvpVote, ApiError } from '@/api/api';
+import { isMatchFinished } from '@/lib/match-rules';
 import { courtCaption } from '@/lib/courtCaption';
 import { showToast } from '@/lib/toast';
 
@@ -15,16 +16,17 @@ export default function MvpVoting(props: {
   isDark: boolean;
   matchId: string;
   date: string;
+  timeStart: string;
   timeEnd: string | null;
   cancelled: boolean;
   squad: { id: string; name: string }[];
   meId: string | null;
 }) {
-  const { c, isDark, matchId, date, timeEnd, cancelled, squad, meId } = props;
+  const { c, isDark, matchId, date, timeStart, timeEnd, cancelled, squad, meId } = props;
 
   // Obliczenie fazy głosowania
-  const ended =
-    new Date(`${date}T${(timeEnd ?? '21:00').slice(0, 5)}:00`).getTime() <= Date.now();
+  // Koniec meczu w czasie polskim (mecz przez północ kończy się następnego dnia).
+  const ended = isMatchFinished(date, timeEnd ?? '21:00', timeStart);
   const phase = mvpPhase({ cancelled, ended });
 
   const squadIds = squad.map((s) => s.id);
@@ -50,7 +52,7 @@ export default function MvpVoting(props: {
       const data = await fetchMatchVotes(matchId);
       setVotes(data);
     } catch (e: any) {
-      setError(e.message);
+      setError(e instanceof ApiError ? e.message : 'Nie udało się wczytać głosowania.');
     } finally {
       setLoading(false);
     }
@@ -84,7 +86,7 @@ export default function MvpVoting(props: {
       setEditing(false);
       await load();
     } catch (e: any) {
-      setError(e.message);
+      setError(e instanceof ApiError ? e.message : 'Nie udało się zapisać głosu. Spróbuj ponownie.');
     } finally {
       setSaving(false);
     }

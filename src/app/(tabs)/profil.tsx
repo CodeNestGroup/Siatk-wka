@@ -9,16 +9,17 @@ import {
   ActivityIndicator,
   Platform,
   Modal,
+  Linking,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useSecureScreen } from '@/hooks/use-secure-screen';
 
 import { changePassword, fetchPlayerProfile, updatePlayerSettings, type PlayerProfile } from '@/api/api';
 
 import { validatePassword } from '@/lib/validation';
-import { clearCurrentPlayerCache } from '@/lib/player';
+import { clearCurrentPlayerCache, getSessionPlayerId, logoutPlayer } from '@/lib/player';
+import { logWarn } from '@/lib/log';
 import { ensureCalendarPermission } from '@/services/calendarService';
 import { tapHaptic } from '@/lib/haptics';
 import { useAppTheme, type ThemeMode } from '@/hooks/use-theme';
@@ -95,7 +96,7 @@ function CustomConfirm({
 }
 
 export default function ProfilScreen() {
-  const router = useRouter();
+  useSecureScreen('profil');
   const { isDark, themeMode, setThemeMode, c } = useAppTheme();
   const styles = useMemo(() => getStyles(c), [c]);
 
@@ -139,6 +140,7 @@ export default function ProfilScreen() {
   };
 
   const [logoutConfirmVisible, setLogoutConfirmVisible] = useState(false);
+  const [deleteConfirmVisible, setDeleteConfirmVisible] = useState(false);
 
   useEffect(() => {
     loadPlayerData();
@@ -148,12 +150,9 @@ export default function ProfilScreen() {
   const loadPlayerData = async () => {
     setLoadingUser(true);
     try {
-      const storedPlayerId = await AsyncStorage.getItem('current_player_id');
-
-      if (!storedPlayerId) {
-        router.replace('/(auth)');
-        return;
-      }
+      // Bez sesji tego ekranu nie ma (strażnik w src/app/_layout.tsx).
+      const storedPlayerId = getSessionPlayerId();
+      if (!storedPlayerId) return;
 
       setPlayerId(storedPlayerId);
 
@@ -167,7 +166,7 @@ export default function ProfilScreen() {
 
       setFullName(data.full_name ?? '');
       setEmail(data.email ?? '');
-      setPhone(data.phone ?? 'Brak numeru');
+      setPhone(data.phone ?? '');
 
       const fetchedRole = data.roles?.name || 'user';
       setRoleName(fetchedRole.toUpperCase());
@@ -178,7 +177,7 @@ export default function ProfilScreen() {
       setNotifMatchReminders(data.notif_match_reminders ?? true);
       setCalendarSyncEnabled(data.calendar_sync_enabled ?? false);
     } catch (e) {
-      console.error(e);
+      logWarn('Profil: wczytywanie', e);
     } finally {
       setLoadingUser(false);
     }
@@ -276,25 +275,41 @@ export default function ProfilScreen() {
       showAlert('Sukces', 'Hasło zostało zmienione.');
     } catch (e: any) {
       setChangingPassword(false);
-      console.warn('Zmiana hasła: nieoczekiwany błąd', e?.message);
+      logWarn('Zmiana hasła: nieoczekiwany błąd', e?.message);
       showAlert('Błąd', 'Wystąpił nieoczekiwany błąd.');
     }
   };
 
   const handleLogoutPress = () => setLogoutConfirmVisible(true);
 
+  // Wylogowanie czyści sesję, przypomnienia, wydarzenia kalendarza i znaczniki "nowe";
+  // strażnik w src/app/_layout.tsx sam przełącza na ekran logowania.
   const executeLogout = async () => {
     setLogoutConfirmVisible(false);
-    // Uwaga: tokeny push żyją w osobnej tabeli player_devices (per urządzenie), nie w players —
-    // usuwanie ich przy wylogowaniu wymagałoby najpierw zapisywania tokenu przy logowaniu,
-    // czego ta apka jeszcze nie robi, więc nie ma tu nic do wyczyszczenia.
-    clearCurrentPlayerCache();
-    await AsyncStorage.removeItem('current_player_id');
-    await AsyncStorage.removeItem('remember_me_status');
-    await AsyncStorage.removeItem('current_player_data');
-    await AsyncStorage.removeItem('current_auth_user_id');
+    await logoutPlayer();
+  };
 
-    router.replace('/(auth)');
+  // Usunięcie konta: na razie prośba do administratora (e-mail). Prawdziwe usuwanie
+  // wymaga endpointu na serwerze — apka nie może sama kasować danych w bazie.
+  const executeDeleteRequest = async () => {
+    setDeleteConfirmVisible(false);
+    const adminEmail = process.env.EXPO_PUBLIC_ADMIN_EMAIL?.trim();
+    if (adminEmail) {
+      const subject = encodeURIComponent('Prośba o usunięcie konta — ESCO VolleyManager');
+      const body = encodeURIComponent(
+        `Proszę o usunięcie mojego konta i danych osobowych z aplikacji ESCO VolleyManager.\n\nImię i nazwisko: ${fullName}\nE-mail konta: ${email}`
+      );
+      try {
+        await Linking.openURL(`mailto:${encodeURIComponent(adminEmail)}?subject=${subject}&body=${body}`);
+        return;
+      } catch (e) {
+        logWarn('Usuń konto: brak aplikacji poczty', e);
+      }
+    }
+    showAlert(
+      'Usunięcie konta',
+      'Napisz do administratora klubu z prośbą o usunięcie konta, podając imię i nazwisko oraz e-mail konta. Administrator usunie konto i Twoje dane.'
+    );
   };
 
   if (loadingUser) {
@@ -306,6 +321,7 @@ export default function ProfilScreen() {
   }
 
   const maskedPhone = phone ? phone.replace(/.(?=.{4})/g, '*') : 'Brak numeru';
+  const shownPhone = phone || 'Brak numeru';
   const maskedEmail = email ? email.replace(/(^[\w\.]{2})(.*)(@.*)/, '$1***$3') : '';
 
   return (
@@ -321,6 +337,18 @@ export default function ProfilScreen() {
         destructive
         onCancel={() => setLogoutConfirmVisible(false)}
         onConfirm={executeLogout}
+        c={c}
+      />
+
+      <CustomConfirm
+        visible={deleteConfirmVisible}
+        title="Usunięcie konta"
+        message="Wyślemy do administratora prośbę o usunięcie Twojego konta i danych. Kontynuować?"
+        cancelText="Anuluj"
+        confirmText="Wyślij prośbę"
+        destructive
+        onCancel={() => setDeleteConfirmVisible(false)}
+        onConfirm={executeDeleteRequest}
         c={c}
       />
 
@@ -368,7 +396,7 @@ export default function ProfilScreen() {
             <Text style={styles.label}>Telefon</Text>
             <TextInput
               style={[styles.input, styles.inputReadOnly]}
-              value={showSensitiveData ? phone : maskedPhone}
+              value={showSensitiveData ? shownPhone : maskedPhone}
               editable={false}
             />
           </View>
@@ -405,6 +433,8 @@ export default function ProfilScreen() {
               placeholder="Wpisz obecne hasło"
               placeholderTextColor={c.ink3}
               secureTextEntry
+              autoComplete="current-password"
+              textContentType="password"
               value={oldPassword}
               onChangeText={setOldPassword}
             />
@@ -417,6 +447,8 @@ export default function ProfilScreen() {
               placeholder="Min. 8 znaków, wielka litera, cyfra, znak specjalny"
               placeholderTextColor={c.ink3}
               secureTextEntry
+              autoComplete="new-password"
+              textContentType="newPassword"
               value={newPassword}
               onChangeText={setNewPassword}
             />
@@ -429,6 +461,8 @@ export default function ProfilScreen() {
               placeholder="Powtórz nowe hasło"
               placeholderTextColor={c.ink3}
               secureTextEntry
+              autoComplete="new-password"
+              textContentType="newPassword"
               value={confirmPassword}
               onChangeText={setConfirmPassword}
             />
@@ -469,6 +503,16 @@ export default function ProfilScreen() {
         </View>
 
         <DangerButton label="Wyloguj się" onPress={handleLogoutPress} c={c} style={styles.logoutButton} />
+
+        <PressableScale
+          style={styles.deleteAccountButton}
+          onPress={() => setDeleteConfirmVisible(true)}
+          accessibilityRole="button"
+          accessibilityLabel="Poproś o usunięcie konta"
+        >
+          <Ionicons name="trash-outline" size={16} color={c.redInk} />
+          <Text style={[styles.revealButtonText, { color: c.redInk }]}>Poproś o usunięcie konta</Text>
+        </PressableScale>
       </ScrollView>
     </SafeAreaView>
   );
@@ -546,6 +590,14 @@ const getStyles = (c: Palette) =>
     revealButtonText: { color: c.ink2, fontSize: fontSize.body, fontFamily: fonts.sansMedium },
 
     logoutButton: { marginTop: 4, marginBottom: 8 },
+    deleteAccountButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+      minHeight: touch.min,
+      marginBottom: 16,
+    },
 
     prefRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 56, paddingVertical: 12 },
     prefRowDivider: { borderBottomWidth: 1, borderBottomColor: c.line },

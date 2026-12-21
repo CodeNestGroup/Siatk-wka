@@ -1,5 +1,6 @@
 import { db } from './client';
-import { one, toApiError } from './errors';
+import { toApiError } from './errors';
+import { MATCH_COLUMNS, one, ORDER_COLUMNS, STAT_PLAYER_COLUMNS, toStatPlayer, toStatReg, today } from './shared';
 import type {
   Match,
   MatchAnnouncement,
@@ -18,10 +19,6 @@ import type { StatMatch, StatPlayer, StatReg, StatVote } from '@/lib/stats';
 // Przy zmianie hostingu wystarczy zachować zwracany kształt — można to wtedy zrobić
 // jednym JOIN-em, widokiem w bazie albo kilkoma zapytaniami.
 
-const MATCH_COLUMNS =
-  'id, title, date, time_start, time_end, location, max_players, capacity, price_per_player, status_id, created_at';
-const ORDER_COLUMNS = 'match_id, player_id, is_paid, created_at';
-const utcToday = () => new Date().toISOString().split('T')[0];
 
 /** Oddziela zagnieżdżone zapisy od meczu: { match bez zapisów, zapisy rosnąco po created_at }. */
 function splitRegs(row: any): { match: Match; regs: RegistrationOrderRow[] } {
@@ -118,7 +115,7 @@ export async function fetchMatchView(matchId: string | null): Promise<MatchViewD
       db
         .from('matches')
         .select(MATCH_VIEW_SELECT)
-        .gte('date', utcToday())
+        .gte('date', today())
         .order('date', { ascending: true })
         .order('time_start', { ascending: true })
         .limit(1)
@@ -133,7 +130,7 @@ export async function fetchMatchView(matchId: string | null): Promise<MatchViewD
     db
       .from('matches')
       .select('id')
-      .gte('date', utcToday())
+      .gte('date', today())
       .order('date', { ascending: true })
       .order('time_start', { ascending: true })
       .limit(1)
@@ -193,27 +190,8 @@ export async function fetchMyFinanceData(
   return { myRegs, matches: [...matches.values()], squadRegs };
 }
 
-function toStatReg(r: any): StatReg {
-  return {
-    id: String(r.id),
-    matchId: r.match_id,
-    playerId: r.player_id,
-    createdAt: r.created_at ?? null,
-    isPaid: !!r.is_paid,
-    paidFromCredit: !!r.paid_from_credit,
-  };
-}
 
-function toStatPlayer(p: any): StatPlayer {
-  return {
-    id: p.id,
-    name: p.full_name?.trim() || 'Zawodnik',
-    active: p.player_status_id === 1,
-    position: p.is_core_roster ? (p.core_order ?? null) : null,
-  };
-}
 
-const STAT_PLAYER = 'id, full_name, player_status_id, is_core_roster, core_order';
 
 /**
  * Statystyki sezonu w jednym zapytaniu: mecze sezonu, ich zapisy i głosy MVP
@@ -225,9 +203,9 @@ export async function fetchSeasonData(
   const { data, error } = await db
     .from('matches')
     .select(
-      `id, date, time_end, price_per_player, capacity, max_players, status_id,
-       match_registrations(id, match_id, player_id, created_at, is_paid, paid_from_credit, players:player_id(${STAT_PLAYER})),
-       match_mvp_votes(match_id, voted_for_id, voted:voted_for_id(${STAT_PLAYER}))`
+      `id, date, time_start, time_end, price_per_player, capacity, max_players, status_id,
+       match_registrations(id, match_id, player_id, created_at, is_paid, paid_from_credit, players:player_id(${STAT_PLAYER_COLUMNS})),
+       match_mvp_votes(match_id, voted_for_id, voted:voted_for_id(${STAT_PLAYER_COLUMNS}))`
     )
     .eq('season_id', seasonId)
     .order('date', { ascending: true })
@@ -242,6 +220,7 @@ export async function fetchSeasonData(
     matches.push({
       id: m.id,
       date: m.date,
+      timeStart: m.time_start ?? null,
       timeEnd: m.time_end ?? null,
       price: Number(m.price_per_player) || 0,
       capacity: m.capacity,

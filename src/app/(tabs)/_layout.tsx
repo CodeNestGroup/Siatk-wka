@@ -23,6 +23,7 @@ import { tapHaptic } from '@/lib/haptics';
 import { useAppTheme } from '@/hooks/use-theme';
 import { useBadgeCounts } from '@/hooks/use-badges';
 import { brand, motion, radius, touch, type Palette, fonts } from '@/constants/app-theme';
+import { logError } from '@/lib/log';
 
 const { Navigator } = createMaterialTopTabNavigator();
 
@@ -177,7 +178,7 @@ export default function TabsLayout() {
 
         await resyncNotificationsForPlayer(player.id);
       } catch (error) {
-        console.error('Błąd synchronizacji powiadomień:', error);
+        logError('Błąd synchronizacji powiadomień:', error);
       }
     };
 

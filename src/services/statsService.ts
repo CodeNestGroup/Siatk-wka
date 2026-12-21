@@ -1,5 +1,6 @@
 import { fetchActivePlayers, fetchSeasonData, fetchSeasonRows } from '@/api/api';
 import { computeSeason, isCancelled, isPlayed, StatPlayer, SeasonStats } from '@/lib/stats';
+import { logWarn } from '@/lib/log';
 
 export type StatSeason = {
   id: string;
@@ -29,7 +30,7 @@ export async function fetchSeasons(): Promise<StatSeason[]> {
       };
     });
   } catch (err: any) {
-    console.warn('Statystyki: sezony', err?.message);
+    logWarn('Statystyki: sezony', err?.message);
     throw new Error(LOAD_ERROR);
   }
 }
@@ -72,7 +73,7 @@ export async function fetchSeasonStats(
       now,
     });
   } catch (err: any) {
-    console.warn('Statystyki: sezon', err?.message);
+    logWarn('Statystyki: sezon', err?.message);
     throw new Error(LOAD_ERROR);
   }
 }

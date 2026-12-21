@@ -1,8 +1,12 @@
 import { db } from './client';
-import { ApiError, one, toApiError } from './errors';
+import { ApiError, toApiError } from './errors';
+import { one } from './shared';
 import type { Comment } from './types';
 
 // Komentarze pod ogłoszeniami. Baza pozwala na jeden komentarz na (announcement_id, author_id).
+
+/** Maksymalna długość komentarza (to samo ograniczenie ma pole tekstowe na ekranie). */
+export const COMMENT_MAX_LENGTH = 1000;
 
 const COMMENT_SELECT =
   'id, announcement_id, author_id, content, created_at, players:author_id ( full_name, roles:role_id ( name ) )';
@@ -25,11 +29,11 @@ export async function fetchComments(announcementId: string): Promise<Comment[]> 
 }
 
 /**
- * Dodaje komentarz. Pusty tekst = null (nic nie zapisano).
+ * Dodaje komentarz (przycięty do COMMENT_MAX_LENGTH). Pusty tekst = null (nic nie zapisano).
  * Drugi komentarz tego samego autora rzuca ApiError 'duplicate' z gotowym komunikatem.
  */
 export async function addComment(announcementId: string, authorId: string, content: string): Promise<Comment | null> {
-  const text = content.trim();
+  const text = content.trim().slice(0, COMMENT_MAX_LENGTH);
   if (!text) return null;
   const { data, error } = await db
     .from('announcement_comments')
@@ -39,7 +43,7 @@ export async function addComment(announcementId: string, authorId: string, conte
   if (error || !data) {
     const apiError = toApiError(error, 'dodanie komentarza');
     if (apiError.code === 'duplicate') {
-      throw new ApiError('Możesz dodać tylko jeden komentarz do ogłoszenia.', 'duplicate', error);
+      throw new ApiError('duplicate', 'Możesz dodać tylko jeden komentarz do ogłoszenia.', error);
     }
     throw apiError;
   }

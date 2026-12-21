@@ -4,6 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { tapHaptic } from '@/lib/haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { paletteFor, fonts, fontSize, radius, space, touch, shadow } from '@/constants/app-theme';
+import { logError } from '@/lib/log';
 
 type CustomAlertProps = {
   visible: boolean;
@@ -42,7 +43,7 @@ export default function CustomAlert({
           setThemeMode(savedTheme);
         }
       } catch (e) {
-        console.error('Błąd wczytywania motywu w CustomAlert:', e);
+        logError('Błąd wczytywania motywu w CustomAlert:', e);
       }
     };
     if (visible) {

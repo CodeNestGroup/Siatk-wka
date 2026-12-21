@@ -1,9 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { fonts, fontSize, type Palette } from '@/constants/app-theme';
-import { passwordChecks, isPasswordStrong, PASSWORD_LABELS } from '@/lib/validation';
-
-export { passwordChecks, isPasswordStrong };
+import { passwordChecks, PASSWORD_LABELS } from '@/lib/validation';
 
 export default function PasswordStrength({ c, password }: { c: Palette; password: string }) {
   const checks = passwordChecks(password);

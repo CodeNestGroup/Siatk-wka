@@ -13,6 +13,8 @@ import {
 
 import { formatMatchDate, formatTime } from '@/lib/format';
 import { canCancelMatch, isMatchFinished } from '@/lib/match-rules';
+import { matchInstant } from '@/lib/matchTime';
+import { logWarn } from '@/lib/log';
 import { getCurrentPlayer, type Player } from '@/lib/player';
 import { resyncNotificationsForPlayer } from '@/services/notificationService';
 import { afterCancel } from '@/services/registrationService';
@@ -244,7 +246,7 @@ export default function MojeZapisyScreen() {
       setErrorMsg(null);
       setRegistrations(processed);
     } catch (e: any) {
-      console.warn('Moje zapisy: nieoczekiwany błąd', e?.message);
+      logWarn('Moje zapisy: nieoczekiwany błąd', e?.message);
       setErrorMsg('Wystąpił nieznany błąd');
     } finally {
       setLoading(false);
@@ -324,18 +326,31 @@ export default function MojeZapisyScreen() {
     })
     .sort((a, b) => {
       if (!a.matches || !b.matches) return 0;
-      const timeA = new Date(`${a.matches.date}T${a.matches.time_start}`).getTime();
-      const timeB = new Date(`${b.matches.date}T${b.matches.time_start}`).getTime();
+      const timeA = matchInstant(a.matches.date, a.matches.time_start).getTime();
+      const timeB = matchInstant(b.matches.date, b.matches.time_start).getTime();
       return activeTab === 'active' ? timeA - timeB : timeB - timeA;
     });
 
+  // Zaznaczyć do wypisu można tylko mecz nieodwołany, do którego zostało ponad 2 h.
+  const isCancellableReg = (reg: MyRegistration | undefined): boolean =>
+    !!reg?.matches && reg.matches.status_id !== 2 && canCancelMatch(reg.matches.date, reg.matches.time_start);
+
   const toggleSelectReg = (regId: string) => {
+    // odznaczyć można zawsze, zaznaczyć — tylko mecz, z którego da się wypisać
+    if (!selectedRegIds.includes(regId) && !isCancellableReg(registrations.find((r) => r.id === regId))) {
+      showToast('Z tego meczu nie można się już wypisać (mniej niż 2 h do startu).', 'lock-closed-outline');
+      return;
+    }
     setSelectedRegIds((prev) => (prev.includes(regId) ? prev.filter((id) => id !== regId) : [...prev, regId]));
   };
 
   const handleLongPressCard = (regId: string) => {
     if (activeTab !== 'active') return;
     if (!isSelectionMode) {
+      if (!isCancellableReg(registrations.find((r) => r.id === regId))) {
+        showToast('Z tego meczu nie można się już wypisać (mniej niż 2 h do startu).', 'lock-closed-outline');
+        return;
+      }
       setIsSelectionMode(true);
       setSelectedRegIds([regId]);
     } else {
@@ -383,13 +398,20 @@ export default function MojeZapisyScreen() {
   };
 
   const handleBulkCancel = async () => {
-    if (selectedRegIds.length === 0 || !currentPlayer) return;
+    if (selectedRegIds.length === 0 || !currentPlayer || bulkActionLoading) return;
+    // Reguła 2 h sprawdzana jeszcze raz w chwili wypisu (zaznaczenie mogło być sprzed kilku minut).
+    const allowedIds = selectedRegIds.filter((id) => isCancellableReg(registrations.find((r) => r.id === id)));
+    const skipped = selectedRegIds.length - allowedIds.length;
+    if (allowedIds.length === 0) {
+      showAlert('Błąd', 'Z zaznaczonych meczów nie można się już wypisać (mniej niż 2 godziny do startu).');
+      return;
+    }
     setBulkActionLoading(true);
 
     // usuwamy tylko własne zapisy
     let failed = false;
     try {
-      await cancelRegistrations(selectedRegIds, currentPlayer.id);
+      await cancelRegistrations(allowedIds, currentPlayer.id);
     } catch {
       failed = true;
     }
@@ -409,16 +431,20 @@ export default function MojeZapisyScreen() {
         if (currentPlayer.calendar_sync_enabled) {
           // Zbiorczy wypis może obejmować kilka różnych meczów — usuwamy każde wydarzenie osobno.
           const matchIds = registrations
-            .filter((r) => selectedRegIds.includes(r.id) && r.matches)
+            .filter((r) => allowedIds.includes(r.id) && r.matches)
             .map((r) => r.matches!.id);
           await Promise.all(matchIds.map((id) => removeMatchFromCalendar(id)));
         }
       } catch (e) {
-        console.warn('Wypis zbiorczy: błąd synchronizacji powiadomień/kalendarza', e);
+        logWarn('Wypis zbiorczy: błąd synchronizacji powiadomień/kalendarza', e);
       }
     }
 
-    showToast(`Wypisano Cię z ${selectedRegIds.length} meczów.`, 'exit-outline');
+    showToast(
+      `Wypisano Cię z ${allowedIds.length} meczów.` +
+        (skipped > 0 ? ` Pominięto ${skipped} (mniej niż 2 h do startu).` : ''),
+      'exit-outline'
+    );
 
     setIsSelectionMode(false);
     setSelectedRegIds([]);

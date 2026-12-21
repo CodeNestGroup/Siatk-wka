@@ -7,7 +7,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { fetchAnnouncements, type AnnouncementListItem } from '@/api/api';
 
 import { formatRelativeDate } from '@/lib/format';
-import { unwrapRelation } from '@/lib/relations';
 import { getCategoryMeta } from '@/lib/announcement-category';
 import { useAppTheme } from '@/hooks/use-theme';
 import { useItemBadges } from '@/hooks/use-badges';
@@ -36,9 +35,9 @@ function AnnouncementCard({
   onPress: () => void;
 }) {
   const styles = getCardStyles(c);
-  const category = unwrapRelation(item.announcements_category);
+  const category = item.announcements_category;
   const meta = getCategoryMeta(category?.name);
-  const authorName = unwrapRelation(item.players)?.full_name || 'Administrator';
+  const authorName = item.players?.full_name || 'Administrator';
   const commentCount = item.comment_count;
 
   return (
@@ -146,7 +145,7 @@ export default function AnnouncementsScreen() {
 
   const uniqueCategoriesMap = new Map<number, string>();
   announcements.forEach((a) => {
-    const cat = unwrapRelation(a.announcements_category);
+    const cat = a.announcements_category;
     if (cat) uniqueCategoriesMap.set(cat.id, cat.name);
   });
 
