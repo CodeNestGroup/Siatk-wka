@@ -4,9 +4,12 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { paletteFor, type Palette } from '@/constants/app-theme';
 import { logError } from '@/lib/log';
 
+// Klucz do przechowywania wybranego motywu w pamięci urządzenia.
 const THEME_STORAGE_KEY = 'app_theme_mode';
+// Typy obsługiwanych trybów kolorystycznych aplikacji.
 export type ThemeMode = 'system' | 'light' | 'dark';
 
+// Interfejs obiektu motywu udostępniającego dane i metody zmiany.
 export type AppTheme = {
   isDark: boolean;
   themeMode: ThemeMode;
@@ -14,17 +17,16 @@ export type AppTheme = {
   c: Palette;
 };
 
-// Jedyne źródło prawdy o motywie aplikacji: wartość w pamięci modułu, zapisywana w
-// AsyncStorage('app_theme_mode'). Odczyt z dysku tylko raz na uruchomienie apki, a zmiana
-// motywu od razu odświeża każdy komponent korzystający z useAppTheme().
 let mode: ThemeMode = 'system';
 let loaded = false;
 const listeners = new Set<() => void>();
 
+// Powiadamia subskrybentów o zmianie motywu.
 function emit() {
   listeners.forEach((l) => l());
 }
 
+// Rejestruje słuchacza i inicjalizuje wczytanie zapisanego motywu przy pierwszym wywołaniu.
 function subscribe(listener: () => void) {
   listeners.add(listener);
   if (!loaded) {
@@ -43,8 +45,10 @@ function subscribe(listener: () => void) {
   };
 }
 
+// Zwraca aktualny tryb motywu dla funkcji subscribe.
 const getMode = () => mode;
 
+// Aktualizuje tryb motywu i synchronizuje go z pamięcią urządzenia.
 async function setThemeMode(next: ThemeMode): Promise<void> {
   mode = next;
   emit();
@@ -55,6 +59,7 @@ async function setThemeMode(next: ThemeMode): Promise<void> {
   }
 }
 
+// Hook dostarczający obiekt motywu oparty na stanie globalnym i systemie.
 export function useAppTheme(): AppTheme {
   const systemColorScheme = useRNColorScheme();
   const themeMode = useSyncExternalStore(subscribe, getMode);

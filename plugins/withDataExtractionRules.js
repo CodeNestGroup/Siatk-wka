@@ -1,18 +1,11 @@
-// Config plugin: wyłącza kopię danych apki w chmurze ORAZ przenoszenie ich na nowy telefon.
-//
-// android:allowBackup="false" (app.json) od Androida 12 (targetSdk >= 31) wyłącza tylko kopię
-// w chmurze i adb backup — migracja urządzenie→urządzenie (kreator "Kopiuj dane") dalej
-// przenosi całe dane apki, jeśli nie ma android:dataExtractionRules. Tu wykluczamy wszystko
-// w obu trybach (sesja w SecureStore, AsyncStorage, pliki).
-// Uwaga: expo-secure-store ma w app.json configureAndroidBackup: false — jego własne reguły
-// (tylko SecureStore) nadpisałyby te.
-
 const { withAndroidManifest, withDangerousMod } = require('@expo/config-plugins');
 const fs = require('fs');
 const path = require('path');
 
+// Konfiguracja pluginu Expo do generowania reguł ekstrakcji danych dla Androida.
 const RULES_NAME = 'data_extraction_rules';
 const DOMAINS = ['root', 'file', 'database', 'sharedpref', 'external'];
+// Tworzy plik XML z regułami w odpowiednim katalogu zasobów Androida.
 const excludes = DOMAINS.map((d) => `        <exclude domain="${d}" path="." />`).join('\n');
 
 const RULES_XML = `<?xml version="1.0" encoding="utf-8"?>
@@ -26,9 +19,11 @@ ${excludes}
 </data-extraction-rules>
 `;
 
+// Główna funkcja pluginu modyfikująca konfigurację projektu Android.
 function withDataExtractionRules(config) {
   config = withDangerousMod(config, [
     'android',
+    // Zapisuje plik reguł w katalogu res/xml.
     async (cfg) => {
       const dir = path.join(cfg.modRequest.platformProjectRoot, 'app', 'src', 'main', 'res', 'xml');
       fs.mkdirSync(dir, { recursive: true });
@@ -37,6 +32,7 @@ function withDataExtractionRules(config) {
     },
   ]);
 
+  // Modyfikuje manifest aplikacji, aby powiązać go z wygenerowanym plikiem reguł.
   config = withAndroidManifest(config, (cfg) => {
     const app = cfg.modResults.manifest.application?.[0];
     if (!app) throw new Error('withDataExtractionRules: brak <application> w AndroidManifest.xml');

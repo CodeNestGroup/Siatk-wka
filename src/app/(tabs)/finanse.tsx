@@ -13,6 +13,7 @@ import Card from '@/components/ui/Card';
 import { fonts, radius, space } from '@/constants/app-theme';
 import { useSecureScreen } from '@/hooks/use-secure-screen';
 
+// Ekran finansów gracza z podsumowaniem stanu konta i historią składek.
 export default function FinanseScreen() {
   useSecureScreen('finanse');
   const { c, isDark } = useAppTheme();
@@ -24,6 +25,7 @@ export default function FinanseScreen() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const loadedOnce = useRef(false);
 
+  // Wczytuje dane finansowe oraz listę sezonów z bazy danych.
   const load = useCallback(async () => {
     try {
       const gracz = await getCurrentPlayer();
@@ -32,7 +34,6 @@ export default function FinanseScreen() {
         setLoading(false);
         return;
       }
-      // Finanse i sezony równolegle; błąd sezonów = pusta lista (filtr sezonu po prostu znika).
       const [financeData, lista] = await Promise.all([
         fetchMyFinance(String(gracz.id)),
         fetchSeasons().catch(() => []),
@@ -82,10 +83,12 @@ export default function FinanseScreen() {
 
   if (!data) return null;
 
+  // Filtruje pozycje składek według wybranego sezonu.
   const filteredItems = data.summary.items.filter(
     (item) => seasonFilter === 'all' || item.seasonId === seasonFilter
   );
 
+  // Pobiera unikalne identyfikatory sezonów z historii.
   const availableSeasons = data.summary.items
     .map((item) => item.seasonId)
     .filter((id, index, self): id is string => !!id && self.indexOf(id) === index);
@@ -212,7 +215,6 @@ export default function FinanseScreen() {
             );
           })
         )}
-
 
       </ScrollView>
     </SafeAreaView>

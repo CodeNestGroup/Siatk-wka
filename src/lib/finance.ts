@@ -1,8 +1,7 @@
-import { matchInstant } from './matchTime';
-
 import { squadOf, type StatReg } from './stats';
-import { groupBy } from './match-rules';
+import { groupBy, hasMatchStarted, isCancelledStatus } from './match-rules';
 
+// Definicja typu reprezentującego mecz z perspektywy finansowej.
 export type FinMatch = {
   id: string;
   date: string;
@@ -16,6 +15,7 @@ export type FinMatch = {
   settled: boolean;
 };
 
+// Typ zapisu (rezerwacji) użytkownika na konkretny mecz.
 export type MyReg = {
   id: string;
   matchId: string;
@@ -25,8 +25,10 @@ export type MyReg = {
   method: string | null;
 };
 
+// Stan płatności za udział w meczu.
 export type FeeStatus = 'paid' | 'credit' | 'reported' | 'unpaid';
 
+// Pojedynczy element zestawienia finansowego meczu.
 export type FeeItem = {
   matchId: string;
   date: string;
@@ -38,6 +40,7 @@ export type FeeItem = {
   seasonId: string | null;
 };
 
+// Podsumowanie wszystkich należności i wpłat użytkownika.
 export type FeeSummary = {
   items: FeeItem[];
   dueAmount: number;
@@ -46,18 +49,7 @@ export type FeeSummary = {
   creditAmount: number;
 };
 
-/**
- * Sprawdza, czy mecz już się rozpoczął (czas polski). Zła data zwraca false.
- */
-export function hasStarted(m: FinMatch, now: Date): boolean {
-  const start = matchInstant(m.date, m.timeStart ?? '00:00');
-  if (Number.isNaN(start.getTime())) return false;
-  return start.getTime() <= now.getTime();
-}
-
-/**
- * Określa status składki na podstawie rejestracji gracza.
- */
+// Wyznacza stan płatności na podstawie danych zapisu.
 function feeStatus(r: MyReg): FeeStatus {
   if (r.paidFromCredit) {
     return 'credit';
@@ -71,9 +63,7 @@ function feeStatus(r: MyReg): FeeStatus {
   return 'unpaid';
 }
 
-/**
- * Oblicza podsumowanie składek dla gracza.
- */
+// Oblicza pełne zestawienie finansowe dla zalogowanego użytkownika.
 export function computeMyFees(args: {
   meId: string;
   matches: FinMatch[];
@@ -83,7 +73,6 @@ export function computeMyFees(args: {
 }): FeeSummary {
   const { meId, matches, myRegs, allRegs, now } = args;
 
-  // Mapa rejestracji gracza po matchId dla szybkiego dostępu
   const myRegMap = new Map<string, MyReg>();
   for (const reg of myRegs) {
     myRegMap.set(reg.matchId, reg);
@@ -91,14 +80,13 @@ export function computeMyFees(args: {
 
   const items: FeeItem[] = [];
 
+  // Grupuje zapisy według meczów.
   const regsByMatch = groupBy(allRegs, (r) => r.matchId);
   for (const m of matches) {
-    // Warunki: mecz istnieje, nieodwołany, cena > 0, już się zaczął
-    if (m.statusId === 2 || m.price <= 0 || !hasStarted(m, now)) {
+    if (isCancelledStatus(m.statusId) || m.price <= 0 || !hasMatchStarted(m.date, m.timeStart ?? '00:00', now.getTime())) {
       continue;
     }
 
-    // Sprawdź, czy gracz był w składzie (main)
     const matchRegs = regsByMatch.get(m.id) ?? [];
     const { main } = squadOf(matchRegs, m.maxPlayers);
     const isInSquad = main.some((r) => r.playerId === meId);
@@ -107,12 +95,10 @@ export function computeMyFees(args: {
       continue;
     }
 
-    // Znajdź rejestrację gracza dla tego meczu
     const myReg = myRegMap.get(m.id);
     const status = myReg ? feeStatus(myReg) : 'unpaid';
     const method = myReg?.method ?? null;
 
-    // Tytuł meczu lub domyślny
     const title = m.title?.trim() || 'Mecz';
 
     items.push({
@@ -127,10 +113,9 @@ export function computeMyFees(args: {
     });
   }
 
-  // Sortuj po dacie malejąco
+  // Sortuje pozycje po dacie od najnowszych do najstarszych.
   items.sort((a, b) => b.date.localeCompare(a.date));
 
-  // Oblicz podsumowania
   let dueAmount = 0;
   let dueCount = 0;
   let paidAmount = 0;
@@ -156,9 +141,7 @@ export function computeMyFees(args: {
   };
 }
 
-/**
- * Zwraca etykietę metody płatności.
- */
+// Zwraca czytelny polski opis metody płatności lub pusty ciąg.
 export function methodLabel(method: string | null): string {
   if (!method) return '';
   const lower = method.toLowerCase();
@@ -168,11 +151,7 @@ export function methodLabel(method: string | null): string {
   return '';
 }
 
-/**
- * Formatuje kwotę w PLN.
- * Zaokrągla do 2 miejsc po przecinku.
- * Jeśli liczba jest całkowita, zwraca bez przecinka.
- */
+// Formatuje kwotę w formacie walutowym PLN z obsługą ułamków.
 export function formatPln(n: number): string {
   if (!Number.isFinite(n)) return '—';
   const rounded = Math.round(n * 100) / 100;
@@ -182,7 +161,6 @@ export function formatPln(n: number): string {
     return `${rounded} zł`;
   }
 
-  // Formatuj z przecinkiem jako separatorem dziesiętnym
   const parts = rounded.toFixed(2).split('.');
   return `${parts[0]},${parts[1]} zł`;
 }

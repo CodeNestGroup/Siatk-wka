@@ -11,10 +11,13 @@ import Animated, {
 import { brand, fonts, fontSize, motion, radius, space, touch, type Palette } from '@/constants/app-theme';
 import { tapHaptic } from '@/lib/haptics';
 
+// Definicja stałej easingu dla płynnych animacji przejść.
 const EASING = Easing.bezier(0.2, 0.8, 0.2, 1);
 
+// Typ opcji segmentu z etykietą, kluczem i opcjonalną ikoną.
 export type SegmentOption = { key: string; label: string; icon?: keyof typeof Ionicons.glyphMap };
 
+// Właściwości komponentu SegmentButtons.
 type Props = {
   options: SegmentOption[];
   activeKey: string;
@@ -23,6 +26,7 @@ type Props = {
   role?: 'button' | 'tab';
 };
 
+// Główny komponent renderujący listę przycisków segmentowych.
 export default function SegmentButtons({ options, activeKey, onChange, c, role = 'button' }: Props) {
   return (
     <View
@@ -44,6 +48,7 @@ export default function SegmentButtons({ options, activeKey, onChange, c, role =
   );
 }
 
+// Indywidualny przycisk segmentu z animacjami stanu aktywnego.
 function SegmentButton({
   label,
   icon,
@@ -59,20 +64,21 @@ function SegmentButton({
   c: Palette;
   role: 'button' | 'tab';
 }) {
+  // Wartość współdzielona do sterowania płynnością zmian koloru.
   const progress = useSharedValue(active ? 1 : 0);
 
   useEffect(() => {
     progress.value = withTiming(active ? 1 : 0, { duration: motion.enterMin, easing: EASING });
   }, [active, progress]);
 
-  // Animowany styl segmentu: tło i cień
+  // Oblicza style animowane dla tła i cienia przycisku.
   const animatedStyle = useAnimatedStyle(() => ({
     backgroundColor: interpolateColor(progress.value, [0, 1], [c.sunken, c.card]),
     shadowOpacity: progress.value * 0.1,
     elevation: progress.value,
   }));
 
-  // Animowany kolor tekstu
+  // Oblicza styl animowany dla koloru tekstu w zależności od stanu.
   const textStyle = useAnimatedStyle(() => ({
     color: interpolateColor(progress.value, [0, 1], [c.ink2, c.ink]),
   }));
@@ -91,7 +97,6 @@ function SegmentButton({
       <Animated.View
         style={[
           styles.btn,
-          // Stałe style cienia segmentu
           {
             shadowColor: brand.ticketBase,
             shadowOffset: { width: 0, height: 1 },
@@ -112,18 +117,15 @@ function SegmentButton({
 }
 
 const styles = StyleSheet.create({
-  // Kontener główny: szyna segmentów
   row: {
     flexDirection: 'row',
     gap: 2,
     padding: 3,
     borderRadius: radius.md,
   },
-  // Przycisk zewnętrzny (dotykowy)
   flex: {
     flex: 1,
   },
-  // Animowany widok segmentu
   btn: {
     borderRadius: radius.md - 3,
     minHeight: touch.min,
@@ -131,13 +133,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  // Wiersz zawartości (ikona + tekst)
   contentRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.sm - 2,
   },
-  // Styl tekstu
   text: {
     fontFamily: fonts.sansMedium,
     fontSize: fontSize.button,

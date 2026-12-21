@@ -13,34 +13,25 @@ import { Ionicons } from '@expo/vector-icons';
 import { fonts, fontSize, radius, type Palette } from '@/constants/app-theme';
 import { successHaptic } from '@/lib/haptics';
 
+// Stałe definiujące wymiary i progi dla suwaka CAPTCHA.
 const HANDLE_SIZE = 44;
 const TRACK_HEIGHT = 56;
-// Dociągnięcie do co najmniej tej części toru liczy się jako potwierdzenie — nie trzeba
-// dojechać idealnie do samej krawędzi piksel w piksel.
 const SUCCESS_THRESHOLD = 0.92;
 
+// Typy właściwości wymagane przez komponent SliderCaptcha.
 type Props = {
   onVerified: (verified: boolean) => void;
   c: Palette;
 };
 
-// Zamiennik Cloudflare Turnstile (widget webowy w WebView zawodził na realnych telefonach —
-// zależność od zewnętrznej domeny/klucza witryny i niestabilnego renderowania w WebView).
-// To w pełni natywna, lokalna weryfikacja "przesuń, aby potwierdzić" — bez sieci, bez
-// zewnętrznych usług, więc nie może wywrócić się z powodu problemu po stronie trzeciej.
-// Tak jak honeypot i minimalny czas wypełniania (patrz src/lib/antiBot.ts), to nie jest
-// kryptograficzne zabezpieczenie — podnosi tylko poprzeczkę dla prostych botów wypełniających
-// formularz programowo, bez symulowania gestu przeciągnięcia.
-//
-// Kolorystyka pożyczona wprost z reszty systemu projektowego, żeby nie wyglądało jak wklejony
-// gotowiec: brand.primary (ten sam niebieski co PrimaryButton) w trakcie przeciągania, brand.success
-// (ta sama zieleń co plakietka "OPŁACONE"/"TY") po potwierdzeniu, radius.lg i cień PrimaryButtona.
+// Komponent renderujący interaktywny suwak weryfikacyjny.
 export default function SliderCaptcha({ onVerified, c }: Props) {
   const [trackWidth, setTrackWidth] = useState(0);
   const translateX = useSharedValue(0);
   const verified = useSharedValue(false);
   const maxTranslate = useSharedValue(0);
 
+  // Oblicza dostępną szerokość toru przesuwania po jego zlayoutowaniu.
   const onLayout = useCallback((e: LayoutChangeEvent) => {
     const width = e.nativeEvent.layout.width;
     setTrackWidth(width);
@@ -49,17 +40,15 @@ export default function SliderCaptcha({ onVerified, c }: Props) {
 
   const [iconVerified, setIconVerified] = useState(false);
 
+  // Obsługuje pomyślne potwierdzenie, generując wibrację i stan.
   const handleVerified = useCallback(() => {
     successHaptic();
     setIconVerified(true);
     onVerified(true);
   }, [onVerified]);
 
+  // Konfiguruje gest przesuwania z ograniczeniami ruchu pionowego.
   const pan = Gesture.Pan()
-    // Ekran rejestracji jest w pionowym ScrollView — bez jawnych progów aktywacji poziomy gest
-    // przeciągnięcia bywa "wygrywany" przez scroll strony (albo w ogóle nie aktywuje się przy
-    // przeciąganiu palcem, bo scroll rozpoznaje ruch pierwszy). activeOffsetX aktywuje pan przy
-    // najmniejszym ruchu w poziomie; failOffsetY oddaje gest scrollowi przy ruchu w pionie.
     .activeOffsetX([-5, 5])
     .failOffsetY([-12, 12])
     .onChange((e) => {
@@ -78,8 +67,7 @@ export default function SliderCaptcha({ onVerified, c }: Props) {
       }
     });
 
-  // Czytnik ekranu (TalkBack/VoiceOver) nie przeciągnie suwaka — akcja "activate"
-  // (dwukrotne stuknięcie) zalicza go tak samo jak przeciągnięcie do końca.
+  // Obsługuje akcję dostępności (dwukrotne kliknięcie) do weryfikacji.
   const onAccessibilityAction = useCallback(
     (e: AccessibilityActionEvent) => {
       if (e.nativeEvent.actionName !== 'activate' || verified.value) return;
@@ -90,20 +78,24 @@ export default function SliderCaptcha({ onVerified, c }: Props) {
     [handleVerified, maxTranslate, translateX, verified]
   );
 
+  // Animuje pozycję i kolor uchwytu suwaka na podstawie stanu.
   const handleStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: translateX.value }],
     backgroundColor: interpolateColor(verified.value ? 1 : 0, [0, 1], [c.accent, c.greenInk]),
   }));
 
+  // Animuje szerokość paska wypełniającego tor przesuwania.
   const fillStyle = useAnimatedStyle(() => ({
     width: translateX.value + HANDLE_SIZE / 2,
     backgroundColor: interpolateColor(verified.value ? 1 : 0, [0, 1], [c.tintG, c.tintG]),
   }));
 
+  // Zmniejsza przezroczystość etykiety w miarę przesuwania uchwytu.
   const labelStyle = useAnimatedStyle(() => ({
     opacity: maxTranslate.value > 0 ? 1 - translateX.value / maxTranslate.value : 1,
   }));
 
+  // Utrzymuje stały kolor obramowania toru podczas animacji.
   const trackAnimatedStyle = useAnimatedStyle(() => ({
     borderColor: interpolateColor(verified.value ? 1 : 0, [0, 1], [c.lineStrong, c.lineStrong]),
   }));

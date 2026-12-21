@@ -1,15 +1,10 @@
+// Moduł obsługi uwierzytelniania i rejestracji graczy w Supabase.
 import { db } from './client';
 import { toApiError } from './errors';
 import type { ChangePasswordResult, LoginResult } from './types';
 import { normalizeEmail, normalizeInput } from '@/lib/validation';
 
-// Logowanie i konta. Nie używamy Supabase Auth — to zwykły Postgres: hasła są haszowane
-// (bcrypt/pgcrypto) triggerem w bazie, a weryfikację robią funkcje RPC po stronie serwera.
-
-/**
- * Sprawdza e-mail i hasło. Nigdy nie zwraca hasła ani hasha.
- * Rzuca ApiError tylko przy błędzie połączenia; złe dane = { ok: false }.
- */
+// Weryfikuje dane logowania przez funkcję RPC bazy danych.
 export async function verifyLogin(email: string, password: string): Promise<LoginResult> {
   const { data, error } = await db.rpc('verify_login', {
     p_email: normalizeEmail(email),
@@ -17,13 +12,12 @@ export async function verifyLogin(email: string, password: string): Promise<Logi
   });
   if (error) throw toApiError(error, 'logowanie');
   if (!data || data.error) {
-    // role_id = 3 ("pending") = konto czeka na akceptację admina.
     return { ok: false, reason: data?.error === 'pending' ? 'pending' : 'invalid' };
   }
   return { ok: true, playerId: String(data.id) };
 }
 
-/** Atomowo sprawdza stare hasło i ustawia nowe. Rzuca ApiError przy błędzie połączenia. */
+// Zmienia hasło istniejącego gracza po weryfikacji starego.
 export async function changePassword(
   playerId: string,
   oldPassword: string,
@@ -40,7 +34,7 @@ export async function changePassword(
   return 'ok';
 }
 
-/** Czy e-mail / nazwa są już zajęte (obie kolumny są UNIQUE). Oba sprawdzenia lecą równolegle. */
+// Sprawdza dostępność e-maila i nazwy podczas rejestracji.
 export async function checkRegistrationAvailability(
   email: string,
   fullName: string
@@ -57,10 +51,7 @@ export async function checkRegistrationAvailability(
   };
 }
 
-/**
- * Tworzy konto (domyślnie w roli "pending"). Hasło idzie jawnym tekstem tylko w tym zapytaniu —
- * trigger w bazie zamienia je na hash bcrypt przed zapisem. Zwraca id nowego gracza.
- */
+// Rejestruje nowego gracza w tabeli players i zwraca jego ID.
 export async function registerPlayer(input: {
   fullName: string;
   email: string;

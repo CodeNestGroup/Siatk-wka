@@ -2,8 +2,11 @@ import { View, Text, StyleSheet } from 'react-native';
 import { fonts, fontSize, type Palette } from '@/constants/app-theme';
 import { passwordChecks, PASSWORD_LABELS } from '@/lib/validation';
 
+// Komponent renderuje wizualizację siły hasła na podstawie spełnionych kryteriów.
 export default function PasswordStrength({ c, password }: { c: Palette; password: string }) {
+  // Wywołanie walidatora zwraca tablicę logiczną wskazującą na spełnione kryteria.
   const checks = passwordChecks(password);
+  // Obliczenie liczby spełnionych wymogów do wyświetlenia w etykiecie dostępności.
   const done = checks.filter(Boolean).length;
   return (
     <View
@@ -12,6 +15,7 @@ export default function PasswordStrength({ c, password }: { c: Palette; password
       accessibilityLabel={`Siła hasła: spełnione ${done} z 4 wymagań. Wymagania: ${PASSWORD_LABELS.join(', ')}.`}
     >
       <View style={styles.bars}>
+        {/* Mapowanie tablicy wyników walidacji na paski postępu z odpowiednim kolorem tła. */}
         {checks.map((ok, i) => (
           <View key={i} style={[styles.bar, { backgroundColor: ok ? c.greenInk : c.lineStrong }]} />
         ))}

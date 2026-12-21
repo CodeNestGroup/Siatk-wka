@@ -1,22 +1,23 @@
+// Moduł API do obsługi komentarzy pod ogłoszeniami meczowymi.
 import { db } from './client';
 import { ApiError, toApiError } from './errors';
 import { one } from './shared';
 import type { Comment } from './types';
 
-// Komentarze pod ogłoszeniami. Baza pozwala na jeden komentarz na (announcement_id, author_id).
-
-/** Maksymalna długość komentarza (to samo ograniczenie ma pole tekstowe na ekranie). */
+// Maksymalna długość treści komentarza w znakach.
 export const COMMENT_MAX_LENGTH = 1000;
 
+// Definicja kolumn do pobrania z bazy danych wraz z powiązanymi danymi gracza.
 const COMMENT_SELECT =
   'id, announcement_id, author_id, content, created_at, players:author_id ( full_name, roles:role_id ( name ) )';
 
+// Normalizuje surowe dane z Supabase do typowego obiektu Comment.
 function normalize(c: any): Comment {
   const p = one(c.players) as any;
   return { ...c, players: p ? { ...p, roles: one(p.roles) } : null };
 }
 
-/** Do 200 komentarzy pod ogłoszeniem, od najstarszego. */
+// Pobiera listę komentarzy dla konkretnego ogłoszenia, posortowaną chronologicznie.
 export async function fetchComments(announcementId: string): Promise<Comment[]> {
   const { data, error } = await db
     .from('announcement_comments')
@@ -28,10 +29,7 @@ export async function fetchComments(announcementId: string): Promise<Comment[]> 
   return (data ?? []).map(normalize);
 }
 
-/**
- * Dodaje komentarz (przycięty do COMMENT_MAX_LENGTH). Pusty tekst = null (nic nie zapisano).
- * Drugi komentarz tego samego autora rzuca ApiError 'duplicate' z gotowym komunikatem.
- */
+// Dodaje nowy komentarz po weryfikacji treści i unikalności dla użytkownika.
 export async function addComment(announcementId: string, authorId: string, content: string): Promise<Comment | null> {
   const text = content.trim().slice(0, COMMENT_MAX_LENGTH);
   if (!text) return null;
@@ -50,7 +48,7 @@ export async function addComment(announcementId: string, authorId: string, conte
   return normalize(data);
 }
 
-/** Usuwa komentarz — tylko własny. */
+// Usuwa komentarz tylko jeśli jest on własnością zalogowanego użytkownika.
 export async function deleteComment(commentId: string, authorId: string): Promise<void> {
   const { error } = await db.from('announcement_comments').delete().eq('id', commentId).eq('author_id', authorId);
   if (error) throw toApiError(error, 'usunięcie komentarza');

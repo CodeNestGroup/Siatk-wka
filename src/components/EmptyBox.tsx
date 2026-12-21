@@ -1,7 +1,8 @@
+// Komponent renderuje SVG przedstawiające puste pudełko z liniami perspektywy.
 import Svg, { Path } from 'react-native-svg';
 import type { Palette } from '@/constants/app-theme';
 
-/** Ilustracja stanu pustego (1:1 z makiety). */
+// Główny komponent funkcyjny przyjmujący paletę kolorów jako prop.
 export default function EmptyBox({ c }: { c: Palette }) {
   return (
     <Svg width={150} height={94} viewBox="0 0 372 232" accessibilityElementsHidden>

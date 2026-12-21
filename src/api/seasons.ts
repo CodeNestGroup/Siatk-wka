@@ -1,8 +1,9 @@
+// Pobiera sezony z bazy danych i mapuje je na format API.
 import { db } from './client';
 import { toApiError } from './errors';
 import type { SeasonRow } from './types';
 
-/** Sezony, od najnowszego (do 50). */
+// Pobiera listę sezonów, sortując po dacie rozpoczęcia malejąco.
 export async function fetchSeasonRows(): Promise<SeasonRow[]> {
   const { data, error } = await db
     .from('seasons')

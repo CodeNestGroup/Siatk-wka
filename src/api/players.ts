@@ -1,10 +1,10 @@
 import { db } from './client';
-import { toApiError } from './errors';
+import { ApiError, toApiError } from './errors';
 import { one, STAT_PLAYER_COLUMNS, toStatPlayer } from './shared';
 import type { PlayerProfile, PlayerSettings, SessionPlayer } from './types';
 import type { StatPlayer } from '@/lib/stats';
 
-/** Gracz zapisany w sesji telefonu. null = nie istnieje (np. usunięty). Rzuca ApiError przy błędzie. */
+// Pobiera podstawowe dane gracza dla sesji meczu.
 export async function fetchSessionPlayer(playerId: string): Promise<SessionPlayer | null> {
   const { data, error } = await db
     .from('players')
@@ -16,7 +16,7 @@ export async function fetchSessionPlayer(playerId: string): Promise<SessionPlaye
   return { ...data, roles: one(data.roles as any) } as SessionPlayer;
 }
 
-/** Dane ekranu Profil. Rzuca ApiError (code 'not_found', gdy gracza nie ma). */
+// Pobiera pełny profil zawodnika z rolami i statusem.
 export async function fetchPlayerProfile(playerId: string): Promise<PlayerProfile> {
   const { data, error } = await db
     .from('players')
@@ -37,17 +37,18 @@ export async function fetchPlayerProfile(playerId: string): Promise<PlayerProfil
   } as PlayerProfile;
 }
 
-/** Zapisuje przełączniki z Profilu. Do bazy trafiają WYŁĄCZNIE pola z białej listy. */
+// Aktualizuje ustawienia powiadomień i kalendarza.
 export async function updatePlayerSettings(playerId: string, settings: PlayerSettings): Promise<void> {
   const patch: PlayerSettings = {};
   if (typeof settings.notif_match_reminders === 'boolean') patch.notif_match_reminders = settings.notif_match_reminders;
   if (typeof settings.calendar_sync_enabled === 'boolean') patch.calendar_sync_enabled = settings.calendar_sync_enabled;
   if (Object.keys(patch).length === 0) return;
-  const { error } = await db.from('players').update(patch).eq('id', playerId);
+  const { data, error } = await db.from('players').update(patch).eq('id', playerId).select('id');
   if (error) throw toApiError(error, 'ustawienia gracza');
+  if (!data?.length) throw new ApiError('not_found');
 }
 
-/** Aktywni zawodnicy (player_status_id = 1) do statystyk. */
+// Pobiera listę aktywnych zawodników do statystyk.
 export async function fetchActivePlayers(): Promise<StatPlayer[]> {
   const { data, error } = await db.from('players').select(STAT_PLAYER_COLUMNS).eq('player_status_id', 1).limit(500);
   if (error) throw toApiError(error, 'aktywni zawodnicy');

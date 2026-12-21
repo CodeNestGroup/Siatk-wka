@@ -9,6 +9,7 @@ import CourtBench from './CourtBench';
 
 export type { CourtSeat };
 
+// Komponent wizualizujący rozstaw zawodników na boisku siatkówki.
 export default function CourtRoster(props: {
   c: Palette;
   width: number;
@@ -23,9 +24,7 @@ export default function CourtRoster(props: {
   const { c, width, seats, bench, summary, showCoreLegend, onPress, accessibilityLabel, fx } = props;
   const H = Math.round(width * 1.18);
 
-
-  // Indeks mojego miejsca (0..11); pamiętamy ostatni, żeby po wypisie
-  // wiedzieć, które miejsce się zwolniło.
+  // Wyznaczanie indeksu aktualnego gracza w obecnym składzie.
   const meIdx = seats.findIndex((x) => x.me || x.kind === 'me');
   const curMe = meIdx >= 0 ? meIdx : -1;
   const lastMe = React.useRef(-1);
@@ -33,6 +32,7 @@ export default function CourtRoster(props: {
     if (curMe >= 0) lastMe.current = curMe;
   }, [curMe]);
 
+  // Obliczanie animacji wejścia lub wyjścia zawodnika z boiska.
   const fxFor = (seat: CourtSeat, idx: number): 'drop' | 'pop' | undefined => {
     if (!fx) return undefined;
     if (fx.type === 'in' && (seat.me || seat.kind === 'me')) return 'drop';
@@ -40,21 +40,16 @@ export default function CourtRoster(props: {
     return undefined;
   };
 
-  // Rozmiar koszulki
+  // Ustalenie minimalnej szerokości pojedynczego miejsca na ławce.
   const base = Math.min(46, Math.max(30, width * 0.115));
 
-  // Obliczanie pozycji dla N miejsc
   const N = seats.length;
   const farCount = Math.ceil(N / 2);
   const nearCount = N - farCount;
 
-  // Definicje rzędów dla każdej połowy
+  // Generowanie konfiguracji pozycji dla rezerwowych w tle.
   const getRowsForCount = (count: number) => {
     if (count <= 3) return [{ y: count === 1 ? 22 : 13, inset: count === 1 ? 16 : 18, scale: count === 1 ? 0.85 : 0.82 }];
-    // Dwa rzędy
-    // Poprawka zgodnie ze spec:
-    // górna połowa dwa rzędy [13, 32] -> y=13 (inset 18, scale 0.82), y=32 (inset 14, scale 0.88)
-    // dolna połowa dwa rzędy [58, 80] -> y=58 (inset 10, scale 0.95), y=80 (inset 6, scale 1.0)
     
     if (count === 4) {
       return [
@@ -68,15 +63,13 @@ export default function CourtRoster(props: {
         { y: 32, inset: 14, scale: 0.88 },
       ];
     }
-    // Dla 6 miejsc: 3 i 3
     return [
       { y: 13, inset: 18, scale: 0.82 },
       { y: 32, inset: 14, scale: 0.88 },
     ];
   };
 
-  // Dla dolnej połowy musimy przesunąć Y o 45% (siatka jest na 50%, ale rzędy są przesunięte)
-  // Spec: dolna połowa dwa rzędy [58, 80], jeden rząd [69]
+  // Generowanie konfiguracji pozycji dla zawodników w pierwszym rzędzie.
   const getNearRows = (count: number) => {
     if (count <= 3) return [{ y: count === 1 ? 69 : 58, inset: count === 1 ? 8 : 10, scale: count === 1 ? 0.97 : 0.95 }];
     if (count === 4) {
@@ -100,7 +93,7 @@ export default function CourtRoster(props: {
   const farRows = getRowsForCount(farCount);
   const nearRows = getNearRows(nearCount);
 
-  // Renderowanie etykiety pod koszulką
+  // Rysowanie etykiet z nazwiskami lub informacją o wolnym miejscu.
   const renderLabel = (seat: CourtSeat, slotW: number, centerX: number, centerY: number, jH: number, z: number) => {
     const isFree = seat.kind === 'free';
     const isMe = seat.kind === 'me';
@@ -158,9 +151,9 @@ export default function CourtRoster(props: {
     );
   };
 
+  // Główny render komponentu zawierający boisko i ławkę rezerwowych.
   return (
     <View style={{ width }}>
-      {/* Podsumowanie nad boiskiem */}
       <Text
         style={{
           fontFamily: fonts.sansMedium,
@@ -173,7 +166,6 @@ export default function CourtRoster(props: {
         {summary}
       </Text>
 
-      {/* Glow */}
       <View
         style={{
           position: 'absolute',
@@ -195,7 +187,6 @@ export default function CourtRoster(props: {
         </Svg>
       </View>
 
-      {/* Main Court Area */}
       <Pressable
         onPress={onPress}
         accessibilityRole="button"
@@ -203,7 +194,6 @@ export default function CourtRoster(props: {
         accessibilityHint="Otwiera tabelę zawodników"
         style={{ width, height: H }}
       >
-        {/* Court SVG */}
         <Svg width={width} height={H} viewBox="0 0 300 354">
           <Defs>
             <LinearGradient id="cg" x1="0" y1="0" x2="1" y2="1">
@@ -211,19 +201,14 @@ export default function CourtRoster(props: {
               <Stop offset="1" stopColor={c.courtB} />
             </LinearGradient>
           </Defs>
-          {/* Court Base */}
           <Path d="M45 10 L255 10 L292 330 L8 330 Z" fill={c.courtTop} />
           <Path d="M8 330 L292 330 L292 342 L8 342 Z" fill={c.courtFront} />
-          {/* Court Play Area */}
           <Path d="M62 24 L238 24 L268 316 L32 316 Z" fill="url(#cg)" />
-          {/* Court Lines */}
           <Path d="M62 24 L238 24 L268 316 L32 316 Z" fill="none" stroke="#FFFFFF" strokeWidth={1.4} strokeLinejoin="round" />
-          {/* 3m Lines */}
           <Path d="M53 112 L247 112" fill="none" stroke="#FFFFFF" strokeOpacity={0.45} strokeWidth={1} />
           <Path d="M43 214 L257 214" fill="none" stroke="#FFFFFF" strokeOpacity={0.45} strokeWidth={1} />
         </Svg>
 
-        {/* Net */}
         <View
           pointerEvents="none"
           style={{
@@ -236,9 +221,7 @@ export default function CourtRoster(props: {
           }}
         >
           <Svg width={width} height={H} viewBox="0 0 300 354">
-            {/* Mesh */}
             <Path d="M30 148 L270 148 L270 162 L30 162 Z" fill="#FFFFFF" opacity={0.2} />
-            {/* Vertical Mesh Lines */}
             {Array.from({ length: 20 }).map((_, i) => {
               const x = 36 + i * 12;
               return (
@@ -251,15 +234,12 @@ export default function CourtRoster(props: {
                 />
               );
             })}
-            {/* Top Tape */}
             <Path d="M30 148 L270 148" fill="none" stroke="#FFFFFF" strokeWidth={2} />
-            {/* Posts */}
             <Path d="M30 140 L30 176" fill="none" stroke={c.netPost} strokeWidth={2.2} strokeLinecap="round" />
             <Path d="M270 140 L270 176" fill="none" stroke={c.netPost} strokeWidth={2.2} strokeLinecap="round" />
           </Svg>
         </View>
 
-        {/* Jerseys - Far Side (Upper Half) */}
         {farRows.map((row, rIdx) => {
           const actualCount = farCount <= 3 ? farCount : (rIdx === 0 ? 3 : farCount - 3);
           const slotW = (width * (1 - 2 * row.inset / 100)) / actualCount;
@@ -296,7 +276,6 @@ export default function CourtRoster(props: {
           });
         })}
 
-        {/* Jerseys - Near Side (Lower Half) */}
         {nearRows.map((row, rIdx) => {
           const actualCount = nearCount <= 3 ? nearCount : (rIdx === 0 ? 3 : nearCount - 3);
           const slotW = (width * (1 - 2 * row.inset / 100)) / actualCount;
@@ -334,10 +313,8 @@ export default function CourtRoster(props: {
         })}
       </Pressable>
 
-      {/* ŁAWKA */}
       <CourtBench c={c} width={width} bench={bench} />
 
-      {/* LEGENDA */}
       <View
         style={[
           styles.legend,

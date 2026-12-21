@@ -1,10 +1,11 @@
+// Główny komponent wyświetlający statystyki i kalendarz meczów zalogowanego gracza.
 import { View, Text, StyleSheet, type DimensionValue } from 'react-native';
 import Card from '@/components/ui/Card';
 import { fonts, radius, type Palette } from '@/constants/app-theme';
 import type { MyStats, MatchState } from '@/lib/stats';
 
+// Komponent główny renderujący widok statystyk użytkownika.
 export default function StatsMine({ c, isDark, my, current }: { c: Palette; isDark: boolean; my: MyStats | null; current: boolean }) {
-  // Brak danych zalogowanego gracza
   if (!my) {
     return (
       <View style={styles.emptyContainer}>
@@ -13,7 +14,7 @@ export default function StatsMine({ c, isDark, my, current }: { c: Palette; isDa
     );
   }
 
-  // Helper do renderowania kafelka statystyki
+  // Renderuje pojedynczy kafel ze statystyką (etykieta i wartość).
   const renderTile = (label: string, value: string | number) => (
     <View style={styles.tile}>
       <Text style={[styles.tileLabel, { color: c.ink3 }]}>{label}</Text>
@@ -21,7 +22,7 @@ export default function StatsMine({ c, isDark, my, current }: { c: Palette; isDa
     </View>
   );
 
-  // Helper do renderowania sekcji z dwiema kolumnami
+  // Renderuje wiersz z dwoma parami etykieta-wartość obok siebie.
   const renderRow = (leftLabel: string, leftVal: string | number, rightLabel: string, rightVal: string | number) => (
     <View style={styles.row}>
       <View style={styles.col}>
@@ -35,9 +36,7 @@ export default function StatsMine({ c, isDark, my, current }: { c: Palette; isDa
     </View>
   );
 
-
-
-  // Renderowanie legendy kalendarza
+  // Definiuje mapowanie stanów meczu na czytelne etykiety tekstowe.
   const legendItems: { state: MatchState; label: string }[] = [
     { state: 'in', label: 'obecny' },
     { state: 'out', label: 'nieobecny' },
@@ -45,6 +44,7 @@ export default function StatsMine({ c, isDark, my, current }: { c: Palette; isDa
     { state: 'fut', label: 'zaplanowany' },
   ];
 
+  // Zwraca style kolorystyczne dla danego stanu meczu (kolor tła, tekstu).
   const stateStyle = (s: MatchState): { bg: string; fg: string; border: string; strike: boolean } => {
     if (s === 'in') return { bg: c.accent, fg: c.onAccent, border: c.accent, strike: false };
     if (s === 'out') return { bg: c.lineStrong, fg: c.ink, border: c.lineStrong, strike: false };
@@ -52,7 +52,7 @@ export default function StatsMine({ c, isDark, my, current }: { c: Palette; isDa
     return { bg: 'transparent', fg: c.ink3, border: c.ink3, strike: false };
   };
 
-  // Renderowanie kalendarza
+  // Renderuje kalendarz meczów w formie cykli z legendą statusów.
   const renderCalendar = () => {
     if (my.calendar.length === 0) {
       return <Text style={[styles.emptyText, { color: c.ink3 }]}>Brak meczów w sezonie.</Text>;
@@ -90,7 +90,7 @@ export default function StatsMine({ c, isDark, my, current }: { c: Palette; isDa
     );
   };
 
-  // Renderowanie słupków miesięcznych
+  // Renderuje wykres słupkowy frekwencji miesięcznej dla bieżącego sezonu.
   const renderMonths = () => {
     if (!current || my.months.length === 0) return null;
     const maxTotal = Math.max(1, ...my.months.map(m => m.total));
@@ -121,7 +121,6 @@ export default function StatsMine({ c, isDark, my, current }: { c: Palette; isDa
 
   return (
     <View>
-      {/* Kafelki 2x2 */}
       <Card c={c} isDark={isDark}>
         <View style={styles.grid}>
           {renderTile('Mecze', my.matches)}
@@ -136,7 +135,6 @@ export default function StatsMine({ c, isDark, my, current }: { c: Palette; isDa
         )}
       </Card>
 
-      {/* Seria */}
       <View style={styles.section}>
         <Card c={c} isDark={isDark}>
           {renderRow('Aktualna seria', my.streak, 'Rekord sezonu', my.record)}
@@ -146,10 +144,8 @@ export default function StatsMine({ c, isDark, my, current }: { c: Palette; isDa
         </Card>
       </View>
 
-      {/* Obecność w miesiącach */}
       {renderMonths()}
 
-      {/* Mecze sezonu */}
       <View style={styles.section}>
         <Card c={c} isDark={isDark}>
           <Text style={[styles.header, { color: c.ink }]}>{'Mecze sezonu'}</Text>
@@ -160,6 +156,7 @@ export default function StatsMine({ c, isDark, my, current }: { c: Palette; isDa
   );
 }
 
+// Definicja stylów komponentu za pomocą StyleSheet.create.
 const styles = StyleSheet.create({
   emptyContainer: {
     padding: 24,

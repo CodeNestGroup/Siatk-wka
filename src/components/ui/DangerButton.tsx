@@ -1,3 +1,4 @@
+// Komponent przycisku akcji niebezpiecznej z obsługą stanu ładowania i ikoną.
 import { Text, View, StyleSheet, ActivityIndicator, type StyleProp, type ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import PressableScale from './PressableScale';
@@ -13,6 +14,7 @@ type Props = {
   icon?: keyof typeof Ionicons.glyphMap;
 };
 
+// Renderuje interaktywny element UI do potwierdzania destrukcyjnych operacji.
 export default function DangerButton({
   label,
   onPress,
@@ -22,6 +24,7 @@ export default function DangerButton({
   style,
   icon = 'log-out-outline',
 }: Props) {
+  // Zwraca strukturę przycisku z warunkowym wyświetlaniem ikony lub wskaźnika ładowania.
   return (
     <PressableScale
       onPress={onPress}
@@ -35,6 +38,7 @@ export default function DangerButton({
         style,
       ]}
     >
+      {/* Wyświetla aktywny wskaźnik postępu podczas operacji asynchronicznej. */}
       {loading ? (
         <ActivityIndicator color={c.redInk} />
       ) : (

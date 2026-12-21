@@ -1,5 +1,6 @@
-import { matchRange } from './matchTime';
-import { groupBy, squadSize } from './match-rules';
+// Moduł do obliczania statystyk sezonowych i zarządzania danymi meczowymi.
+import { MONTH_ABBR } from './format';
+import { groupBy, isCancelledStatus, isMatchFinished, splitSquad } from './match-rules';
 
 export type StatMatch = {
   id: string;
@@ -43,6 +44,7 @@ export type RankRow = {
   pct: number | null;
 };
 
+// Definicja stanów kalendarza zawodnika: obecny, nieobecny, odwołany, przyszły.
 export type MatchState = 'in' | 'out' | 'cx' | 'fut';
 
 export type MonthBar = {
@@ -73,54 +75,33 @@ export type SeasonStats = {
   mvpOfSeason: RankRow | null;
 };
 
+// Sprawdza, czy mecz został odwołany na podstawie jego statusu.
 export function isCancelled(m: StatMatch): boolean {
-  return m.statusId === 2;
+  return isCancelledStatus(m.statusId);
 }
 
-/** Czy mecz się zakończył (czas polski; mecz przez północ kończy się następnego dnia). */
+// Czy mecz już się zakończył.
 export function isPlayed(m: StatMatch, now: Date): boolean {
-  const timeEnd = m.timeEnd ?? '21:00';
-  const { end } = matchRange(m.date, m.timeStart ?? timeEnd, timeEnd);
-  if (Number.isNaN(end.getTime())) return false;
-  return end.getTime() <= now.getTime();
+  return isMatchFinished(m.date, m.timeEnd, m.timeStart, now.getTime());
 }
 
+// Dzieli listę zapisów na główny skład i rezerwę zgodnie z limitem miejsc.
 export function squadOf(
   regs: StatReg[],
   maxPlayers: number | null,
 ): { main: StatReg[]; reserve: StatReg[] } {
-  const limit = squadSize(maxPlayers);
   const sorted = [...regs].sort((a, b) => {
-    const aTime = a.createdAt ?? '';
-    const bTime = b.createdAt ?? '';
-    if (a.createdAt === null && b.createdAt === null) {
-      return a.id.localeCompare(b.id);
+    if (a.createdAt !== b.createdAt) {
+      if (a.createdAt === null) return 1;
+      if (b.createdAt === null) return -1;
+      return a.createdAt < b.createdAt ? -1 : 1;
     }
-    if (a.createdAt === null) {
-      return 1;
-    }
-    if (b.createdAt === null) {
-      return -1;
-    }
-    if (aTime < bTime) return -1;
-    if (aTime > bTime) return 1;
     return a.id.localeCompare(b.id);
   });
-
-  const seen = new Set<string>();
-  const unique: StatReg[] = [];
-  for (const reg of sorted) {
-    if (!seen.has(reg.playerId)) {
-      seen.add(reg.playerId);
-      unique.push(reg);
-    }
-  }
-
-  const main = unique.slice(0, limit);
-  const reserve = unique.slice(limit);
-  return { main, reserve };
+  return splitSquad(sorted, maxPlayers, (r) => r.playerId);
 }
 
+// Wyznacza zwycięzców głosowania na MVP, wybierając osoby z największą liczbą głosów.
 function mvpWinners(votes: StatVote[]): Set<string> {
   const counts = new Map<string, number>();
   for (const v of votes) {
@@ -147,6 +128,7 @@ function mvpWinners(votes: StatVote[]): Set<string> {
   return winners;
 }
 
+// Oblicza procentowy udział liczby A względem Z, zwracając null przy zerowym mianowniku.
 export function pct(a: number, z: number): number | null {
   if (z > 0) {
     return Math.round((a / z) * 100);
@@ -154,21 +136,7 @@ export function pct(a: number, z: number): number | null {
   return null;
 }
 
-const MONTHS = [
-  'STY',
-  'LUT',
-  'MAR',
-  'KWI',
-  'MAJ',
-  'CZE',
-  'LIP',
-  'SIE',
-  'WRZ',
-  'PAŹ',
-  'LIS',
-  'GRU',
-];
-
+// Główna funkcja agregująca dane do wygenerowania pełnego raportu statystycznego sezonu.
 export function computeSeason({
   current,
   matches,
@@ -188,7 +156,6 @@ export function computeSeason({
 }): SeasonStats {
   const sortedMatches = [...matches].sort((a, b) => a.date.localeCompare(b.date));
   const playedMatches = sortedMatches.filter((m) => !isCancelled(m) && isPlayed(m, now));
-  // Zapisy i głosy pogrupowane po meczu raz, zamiast filtrowania całej listy dla każdego meczu.
   const regsByMatch = groupBy(regs, (r) => r.matchId);
   const votesByMatch = groupBy(votes, (v) => v.matchId);
   const played = playedMatches.length;
@@ -201,6 +168,7 @@ export function computeSeason({
   const stats = new Map<string, { matches: number; mvp: number; paid: number }>();
   const mvpCounts = new Map<string, number>();
 
+  // Iteruje po rozegranych meczach w celu zebrania podstawowych statystyk zawodników.
   for (const m of playedMatches) {
     const mReqs = regsByMatch.get(m.id) ?? [];
     const mVotes = votesByMatch.get(m.id) ?? [];
@@ -227,6 +195,7 @@ export function computeSeason({
     }
   }
 
+  // Inicjuje mapę pozycji rankingowej dla aktywnych zawodników, jeśli to aktualny sezon.
   const rankingRowsMap = new Map<string, RankRow>();
 
   if (current) {
@@ -245,6 +214,7 @@ export function computeSeason({
     }
   }
 
+  // Uzupełnia ranking o mecze i płatności zawodników.
   for (const [id, s] of stats.entries()) {
     if (!rankingRowsMap.has(id)) {
       const p = playerMap.get(id);
@@ -263,6 +233,7 @@ export function computeSeason({
     row.paid = s.paid;
   }
 
+  // Dodaje liczbę tytułów MVP do odpowiednich rekordów w rankingu.
   for (const [id, count] of mvpCounts.entries()) {
     if (!rankingRowsMap.has(id)) {
       const p = playerMap.get(id);
@@ -282,6 +253,7 @@ export function computeSeason({
 
   const rankingRows = Array.from(rankingRowsMap.values());
 
+  // Sortuje ranking po liczbie meczów, MVP, a następnie alfabetycznie.
   rankingRows.sort((a, b) => {
     if (b.matches !== a.matches) return b.matches - a.matches;
     if (b.mvp !== a.mvp) return b.mvp - a.mvp;
@@ -314,6 +286,7 @@ export function computeSeason({
   }
 
   let my: MyStats | null = null;
+  // Generuje szczegółowe statystyki osobiste dla zalogowanego użytkownika.
   if (meId) {
     const myRow = rankingRows.find((r) => r.id === meId) ?? {
       id: meId,
@@ -342,11 +315,12 @@ export function computeSeason({
       calendar.push({ matchId: m.id, date: m.date, state });
     }
 
+    // Buduje agregację miesięczną liczby rozegranych meczów przez użytkownika i ogółem.
     const monthsMap = new Map<string, { key: string; label: string; mine: number; total: number }>();
     for (const m of playedMatches) {
       const key = m.date.slice(0, 7);
       const monthIdx = parseInt(m.date.slice(5, 7), 10) - 1;
-      const label = MONTHS[monthIdx] ?? '';
+      const label = MONTH_ABBR[monthIdx] ?? '';
       if (!monthsMap.has(key)) {
         monthsMap.set(key, { key, label, mine: 0, total: 0 });
       }
@@ -364,6 +338,7 @@ export function computeSeason({
     let record = 0;
     let currentStreak = 0;
 
+    // Oblicza serię obecności (streak) oraz rekordową serię meczów w kalendarzu.
     const playedStates = calendar.filter((c) => c.state === 'in' || c.state === 'out');
 
     for (const c of playedStates) {
@@ -398,6 +373,7 @@ export function computeSeason({
     };
   }
 
+  // Sumuje opłaty gracza za rozegrane mecze.
   let fees = 0;
   for (const m of playedMatches) {
     const mReqs = regsByMatch.get(m.id) ?? [];

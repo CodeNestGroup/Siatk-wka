@@ -1,7 +1,4 @@
-// Daty i godziny meczów w bazie są zapisane w czasie polskim (bez strefy). Wszystkie reguły
-// czasu (wypis do 2 h przed meczem, koniec meczu, przypomnienia, wydarzenie w kalendarzu)
-// liczymy od chwili w strefie Europe/Warsaw — niezależnie od strefy ustawionej w telefonie.
-
+// Moduł do parsowania i formatowania czasu meczu w strefie Europe/Warsaw.
 const TZ = 'Europe/Warsaw';
 
 let formatter: Intl.DateTimeFormat | null | undefined;
@@ -19,7 +16,7 @@ function getFormatter(): Intl.DateTimeFormat | null {
         second: '2-digit',
       });
     } catch {
-      formatter = null; // brak obsługi stref w silniku JS — liczymy w strefie telefonu
+      formatter = null;
     }
   }
   return formatter;
@@ -35,7 +32,6 @@ function warsawParts(ts: number): Record<string, number> | null {
   return out;
 }
 
-/** Przesunięcie czasu polskiego względem UTC (ms) w chwili `ts`. */
 function warsawOffset(ts: number): number | null {
   const p = warsawParts(ts);
   if (!p) return null;
@@ -46,10 +42,7 @@ function warsawOffset(ts: number): number | null {
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const TIME_RE = /^(\d{2}):(\d{2})(?::(\d{2}))?/;
 
-/**
- * Chwila (Date) odpowiadająca dacie YYYY-MM-DD i godzinie HH:MM[:SS] w czasie polskim.
- * Zły format → Date z NaN (sprawdzaj Number.isNaN(d.getTime())).
- */
+// Konwertuje datę i godzinę na obiekt Date z uwzględnieniem przesunięcia czasowego Warszawy.
 export function matchInstant(date: string, time: string | null | undefined): Date {
   const d = DATE_RE.exec(date ?? '');
   const t = TIME_RE.exec(time ?? '');
@@ -59,12 +52,12 @@ export function matchInstant(date: string, time: string | null | undefined): Dat
   if (mo < 1 || mo > 12 || da < 1 || da > 31 || h > 23 || mi > 59 || s > 59) return new Date(NaN);
   const guess = Date.UTC(y, mo - 1, da, h, mi, s);
   const off1 = warsawOffset(guess);
-  if (off1 == null) return new Date(y, mo - 1, da, h, mi, s); // bez Intl: strefa telefonu
-  const off2 = warsawOffset(guess - off1) ?? off1; // poprawka przy zmianie czasu (DST)
+  if (off1 == null) return new Date(y, mo - 1, da, h, mi, s);
+  const off2 = warsawOffset(guess - off1) ?? off1;
   return new Date(guess - off2);
 }
 
-/** Start i koniec meczu; mecz przez północ (koniec <= start) kończy się następnego dnia. */
+// Oblicza zakres czasu meczu, dodając dobę jeśli koniec jest przed początkiem.
 export function matchRange(date: string, timeStart: string, timeEnd: string | null | undefined): { start: Date; end: Date } {
   const start = matchInstant(date, timeStart);
   const end = matchInstant(date, timeEnd || timeStart);
@@ -74,7 +67,7 @@ export function matchRange(date: string, timeStart: string, timeEnd: string | nu
   return { start, end };
 }
 
-/** Dzisiejsza data YYYY-MM-DD w czasie polskim. */
+// Zwraca aktualną datę w formacie YYYY-MM-DD zgodnie z czasem warszawskim.
 export function warsawToday(now: Date = new Date()): string {
   const p = warsawParts(now.getTime());
   const pad = (n: number) => String(n).padStart(2, '0');
@@ -82,7 +75,7 @@ export function warsawToday(now: Date = new Date()): string {
   return `${p.year}-${pad(p.month)}-${pad(p.day)}`;
 }
 
-/** Chwila jako "DD.MM, godz. HH:MM" w czasie polskim (np. termin wypisu). Zła data → ''. */
+// Formatuje datę i godzinę meczu jako DD.MM, godz. HH:mm dla czasu warszawskiego.
 export function formatWarsawDayTime(d: Date): string {
   const ts = d.getTime();
   if (Number.isNaN(ts)) return '';

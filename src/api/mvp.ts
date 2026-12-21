@@ -1,8 +1,9 @@
+// Moduł API do obsługi głosowania na MVP w meczach.
 import { db } from './client';
 import { toApiError } from './errors';
 import type { MvpVote } from '@/lib/mvp';
 
-/** Głosy MVP jednego meczu. Rzuca ApiError z komunikatem gotowym do pokazania. */
+// Pobiera listę głosów oddanych dla danego meczu z bazy danych.
 export async function fetchMatchVotes(matchId: string): Promise<MvpVote[]> {
   const { data, error } = await db
     .from('match_mvp_votes')
@@ -16,7 +17,7 @@ export async function fetchMatchVotes(matchId: string): Promise<MvpVote[]> {
   }));
 }
 
-/** Oddaje lub zmienia głos gracza w meczu (jeden głos na gracza). */
+// Zapisuje lub aktualizuje głos użytkownika za pomocą upsert.
 export async function castMvpVote(matchId: string, voterId: string, votedForId: string): Promise<void> {
   const { error } = await db
     .from('match_mvp_votes')

@@ -1,16 +1,13 @@
-// Kształty danych zwracanych przez warstwę API. To jest KONTRAKT z ekranami:
-// pola można dodawać, ale nie wolno ich zmieniać ani usuwać przy przenosinach na inny hosting.
-// Nazwy pól odpowiadają kolumnom obecnej bazy (snake_case), bo tak czytają je ekrany.
-
+// Definicje typów TypeScript dla modelu danych aplikacji ESCO VolleyManager.
 export type NamedRef = { name: string };
 
-/** Mecz w pełnej postaci, której używają ekrany (terminarz, widok meczu, ogłoszenie). */
+// Reprezentacja meczu z danymi logistycznymi i statusami.
 export type Match = {
   id: string;
   title: string | null;
-  date: string; // YYYY-MM-DD
-  time_start: string; // HH:MM:SS
-  time_end: string; // HH:MM:SS
+  date: string;
+  time_start: string;
+  time_end: string;
   location: string;
   max_players: number;
   capacity: number | null;
@@ -19,7 +16,7 @@ export type Match = {
   created_at: string;
 };
 
-/** Mecz do planowania przypomnień 24h przed startem. */
+// Skrócony obiekt meczu do wyświetlania w powiadomieniach listy.
 export type NotificationMatch = {
   id: string;
   title: string | null;
@@ -30,14 +27,14 @@ export type NotificationMatch = {
   isRegistered: boolean;
 };
 
-/** Zapis gracza na mecz — minimalna postać do liczenia składu/rezerwy (kolejność = created_at rosnąco). */
+// Zapis gracza na mecz; created_at ustala kolejność składu.
 export type RegistrationOrderRow = {
   match_id: string;
   player_id: string;
   created_at: string;
 };
 
-/** Zapis zalogowanego gracza razem z meczem (ekran Moje zapisy). */
+// Szczegółowe dane o rejestracji użytkownika wraz z informacją o płatności.
 export type MyRegistrationRow = {
   id: string;
   match_id: string;
@@ -47,7 +44,7 @@ export type MyRegistrationRow = {
   matches: Omit<Match, 'created_at'> | null;
 };
 
-/** Uczestnik meczu z danymi gracza (widok meczu). */
+// Pełny skład uczestników meczu z danymi osobowymi zawodników.
 export type MatchParticipant = {
   id: string;
   match_id: string;
@@ -62,7 +59,7 @@ export type MatchParticipant = {
   } | null;
 };
 
-/** Ogłoszenie na liście (zakładka Ogłoszenia). */
+// Pozycja ogłoszenia w liście z podstawowymi metadanymi i licznikiem komentarzy.
 export type AnnouncementListItem = {
   id: string;
   title: string;
@@ -77,7 +74,7 @@ export type AnnouncementListItem = {
   comment_count: number;
 };
 
-/** Pełne ogłoszenie (ekran szczegółów). */
+// Szczegółowe dane ogłoszenia wraz z powiązanym meczem i autorem.
 export type AnnouncementDetail = {
   id: string;
   title: string;
@@ -92,7 +89,7 @@ export type AnnouncementDetail = {
   players: { full_name: string; roles: NamedRef | null } | null;
 };
 
-/** Ogłoszenie przypięte do meczu (widok meczu). */
+// Wersja ogłoszenia specyficzna dla widoku szczegółowego pojedynczego meczu.
 export type MatchAnnouncement = {
   id: string;
   title: string;
@@ -105,9 +102,10 @@ export type MatchAnnouncement = {
   players: { full_name: string } | null;
 };
 
-/** Znacznik "nowej pozycji" do kropek na zakładkach. */
+// Minimalny typ zawierający identyfikator oraz datę utworzenia rekordu.
 export type CreatedStamp = { id: string; created_at: string };
 
+// Reprezentacja komentarza pod ogłoszeniem z danymi autora.
 export type Comment = {
   id: string;
   announcement_id: string;
@@ -117,7 +115,7 @@ export type Comment = {
   players: { full_name: string; roles: NamedRef | null } | null;
 };
 
-/** Gracz w sesji (getCurrentPlayer). */
+// Dane sesji zalogowanego gracza potrzebne do zarządzania profilem.
 export type SessionPlayer = {
   id: string;
   full_name: string;
@@ -127,7 +125,7 @@ export type SessionPlayer = {
   calendar_sync_enabled?: boolean;
 };
 
-/** Dane ekranu Profil. */
+// Pełny profil zawodnika z danymi kontaktowymi i preferencjami powiadomień.
 export type PlayerProfile = {
   id: string;
   full_name: string;
@@ -139,17 +137,21 @@ export type PlayerProfile = {
   player_status: NamedRef | null;
 };
 
+// Typ dla częściowej aktualizacji ustawień powiadamiania użytkownika.
 export type PlayerSettings = Partial<{
   notif_match_reminders: boolean;
   calendar_sync_enabled: boolean;
 }>;
 
+// Unia typów określająca wynik operacji logowania z informacją o błędzie.
 export type LoginResult =
   | { ok: true; playerId: string }
   | { ok: false; reason: 'pending' | 'invalid' };
 
+// Wynik operacji zmiany hasła w formacie prostego ciągu znaków.
 export type ChangePasswordResult = 'ok' | 'wrong_password' | 'failed';
 
+// Sezon z datą rozpoczęcia i zamknięcia.
 export type SeasonRow = {
   id: string;
   name: string | null;
@@ -157,21 +159,19 @@ export type SeasonRow = {
   closedAt: string | null;
 };
 
-// ── Dane ekranów pobierane jednym zapytaniem (embedding) ──────────────────────
-
-/** Terminarz: mecze + zapisy do liczenia składu/rezerwy. */
+// Zestaw danych wymaganych do renderowania pełnego harmonogramu meczów.
 export type ScheduleData = {
   matches: Match[];
   registrations: RegistrationOrderRow[];
 };
 
-/** Moje zapisy: moje zapisy z meczami + kolejność wszystkich zapisów na te mecze. */
+// Dane potrzebne do wyświetlenia listy własnych rejestracji gracza.
 export type MyRegistrationsData = {
   registrations: MyRegistrationRow[];
   order: RegistrationOrderRow[];
 };
 
-/** Widok meczu: mecz, skład, ogłoszenia i czy to najbliższy mecz (ekran Start). */
+// Kompletny kontekst widoku pojedynczego meczu z uczestnikami i ogłoszeniami.
 export type MatchViewData = {
   match: Match;
   participants: MatchParticipant[];

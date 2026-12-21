@@ -13,6 +13,7 @@ import StatsMine from '@/components/stats/StatsMine';
 import StatsSeasons from '@/components/stats/StatsSeasons';
 import { fonts, radius, space } from '@/constants/app-theme';
 
+// Ekran statystyk z podglądem rankingu, moich wyników i historii sezonów.
 export default function StatystykiScreen() {
   const { c, isDark } = useAppTheme();
   const [seasons, setSeasons] = useState<StatSeason[]>([]);
@@ -32,6 +33,7 @@ export default function StatystykiScreen() {
   selectedIdRef.current = selectedId;
   meIdRef.current = meId;
 
+  // Wczytuje dane statystyczne dla wybranego sezonu z użyciem cache'a.
   const loadSeason = useCallback(async (season: StatSeason, force = false) => {
     if (!force && cache.current.has(season.id)) {
       setStats(cache.current.get(season.id)!);
@@ -51,6 +53,7 @@ export default function StatystykiScreen() {
     }
   }, []);
 
+  // Inicjalizuje dane gracza i listę sezonów przy pierwszym uruchomieniu lub odświeżeniu.
   const init = useCallback(async (force: boolean) => {
     try {
       const [gracz, lista] = await Promise.all([getCurrentPlayer(), fetchSeasons(force)]);
@@ -86,6 +89,7 @@ export default function StatystykiScreen() {
     }, [init])
   );
 
+  // Obsługuje ręczne odświeżanie danych, czyści cache i ponownie ładuje statystyki.
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
     cache.current.clear();
@@ -93,6 +97,7 @@ export default function StatystykiScreen() {
     setRefreshing(false);
   }, [init]);
 
+  // Przełącza aktywny sezon i wczytuje dla niego odpowiednie statystyki.
   const onSelectSeason = useCallback((id: string) => {
     setSelectedId(id);
     selectedIdRef.current = id;

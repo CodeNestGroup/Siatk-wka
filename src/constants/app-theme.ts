@@ -1,27 +1,27 @@
+// Definicje stałych tematycznych dla aplikacji ESCO VolleyManager.
 export const brand = {
   primary: '#2442D6',
   primaryPressed: '#1B34B3',
-  accent: '#FFD12A',       // złote pastylki, kropki nowości, akcenty biletu
+  accent: '#FFD12A',
   success: '#15803D',
   danger: '#DC2626',
-  ticketFrom: '#16224A',   // bilet jest granatowy w OBU motywach
+  ticketFrom: '#16224A',
   ticketTo: '#0D1633',
-  ticketBase: '#0D1633',   // kolor tła pod teksturą siatki
+  ticketBase: '#0D1633',
   ticketInk: '#FFFFFF',
   ticketInk2: '#93A9E8',
   ticketLabel: '#7C93FF',
   ticketMuted: '#5D7099',
-  // Gradient i akcenty biletu dopasowane 1:1 do strony esco-volleymanager.vercel.app
-  // (linear-gradient 135deg + poświata niebieska/złota w rogach biletu, jako gradient radialny SVG).
   ticketGradient: ['#0B1120', '#121B33', '#16204A'] as const,
-  ticketAccent: '#FFD23F',   // złote ikony godziny/lokalizacji na bilecie (jak na stronie WWW)
-  ticketPrice: '#00E0A2',    // zielona stawka za mecz (jak na stronie WWW)
+  ticketAccent: '#FFD23F',
+  ticketPrice: '#00E0A2',
   onPrimary: '#FFFFFF',
   reserve: '#8B5CF6',
   you: '#4DB58B',
   youEdge: '#2B7F5E',
 };
 
+// Paleta kolorów ciemnego motywu interfejsu użytkownika.
 export const dark = {
   bg: '#0A0F24', bg2: '#162047', card: '#0A0F24', card2: '#162047',
   ink: '#EEF1FF', ink2: '#B4BDE3', ink3: '#8F99C6',
@@ -58,6 +58,7 @@ export const dark = {
   tooltipFg: '#0E1433',
 };
 
+// Paleta kolorów jasnego motywu interfejsu użytkownika.
 export const light = {
   bg: '#FFFFFF', bg2: '#F7F8FD', card: '#FFFFFF', card2: '#F7F8FD',
   ink: '#0E1433', ink2: '#4A5276', ink3: '#5E6689',
@@ -93,9 +94,12 @@ export const light = {
   tooltipFg: '#FFFFFF',
 };
 
+// Zdefiniowane promienie zaokrąglenia rogów dla różnych elementów UI.
 export const radius = { pill: 999, xs: 8, sm: 10, md: 12, lg: 14, xl: 24, ticket: 24, dot: 3, tag: 6 };
+// Standardowe odstępy i marginesy używane w układzie aplikacji.
 export const space  = { screen: 16, gap: 12, cardPad: 16, rowPad: 12, xs: 4, sm: 8, md: 12, lg: 16, xl: 24 };
 
+// Funkcja generująca konfigurację cieni zależną od motywu.
 export const shadow = (isDark: boolean) => ({
   card:    { shadowColor: '#14205E', shadowOffset: { width: 0, height: 2 }, shadowOpacity: isDark ? 0.3 : 0.06, shadowRadius: 8, elevation: 1 },
   ticket:  { shadowColor: '#060C1C', shadowOffset: { width: 0, height: 14 }, shadowOpacity: 0.5, shadowRadius: 28, elevation: 8 },
@@ -103,12 +107,16 @@ export const shadow = (isDark: boolean) => ({
   sheet:   { shadowColor: '#14205E', shadowOffset: { width: 0, height: 20 }, shadowOpacity: isDark ? 0.6 : 0.22, shadowRadius: 30, elevation: 12 },
 });
 
+// Typ reprezentujący pełną paletę kolorów dostępną w aplikacji.
 export type Palette = typeof dark;
+// Zwraca odpowiednią paletę kolorów na podstawie trybu jasnego lub ciemnego.
 export const paletteFor = (isDark: boolean): Palette => (isDark ? dark : light);
+// Minimalny dopuszczalny rozmiar obszaru dotyku dla elementów interaktywnych.
 export const touch = { min: 44 };
+// Konfiguracja parametrów animacji i przejść między widokami.
 export const motion = { enter: 280, enterMin: 240, enterMax: 320, stagger: 40, maxStaggerItems: 5, switchView: 280, pressScale: 0.98, pressDuration: 120, toast: 250, fade: 150, maxDuration: 1000 };
 
-// Rodziny czcionek (nazwy plików ładowanych przez expo-font w src/app/_layout.tsx).
+// Nazwy czcionek systemowych używanych w komponentach aplikacji.
 export const fonts = {
   sans: 'Inter-Regular',
   sansMedium: 'Inter-Medium',
@@ -119,5 +127,5 @@ export const fonts = {
   displaySemiBold: 'InstrumentSans-SemiBold',
 };
 
-// Rozmiary tekstu (pt) z projektu nowego wyglądu.
+// Standardowe rozmiary czcionek dla różnych typów tekstu w interfejsie.
 export const fontSize = { micro: 11, caption: 12, small: 13, body: 14, button: 15, bodyLg: 16, lead: 17, number: 18, numberLg: 20, title: 29 };

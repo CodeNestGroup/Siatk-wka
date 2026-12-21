@@ -1,7 +1,9 @@
+// Serwis do pobierania i obliczania statystyk sezonowych.
 import { fetchActivePlayers, fetchSeasonData, fetchSeasonRows } from '@/api/api';
 import { computeSeason, isCancelled, isPlayed, StatPlayer, SeasonStats } from '@/lib/stats';
 import { logWarn } from '@/lib/log';
 
+// Typ reprezentujący dane sezonu statystycznego.
 export type StatSeason = {
   id: string;
   name: string;
@@ -10,11 +12,12 @@ export type StatSeason = {
   current: boolean;
 };
 
-// Sezony zmieniają się rzadko, a pytają o nie Finanse i Statystyki — pamięć w module na 5 min.
+// Czas ważności danych sezonów w pamięci podręcznej (5 minut).
 const SEASONS_TTL_MS = 5 * 60 * 1000;
 let seasonsCache: { at: number; data: StatSeason[] } | null = null;
 const LOAD_ERROR = 'Nie udało się wczytać statystyk.';
 
+// Pobiera listę sezonów z cache lub API, ignorując cache przy wymuszeniu.
 export async function fetchSeasons(force = false): Promise<StatSeason[]> {
   if (!force && seasonsCache && Date.now() - seasonsCache.at < SEASONS_TTL_MS) return seasonsCache.data;
   try {
@@ -41,26 +44,23 @@ export async function fetchSeasons(force = false): Promise<StatSeason[]> {
   }
 }
 
+// Oblicza pełne statystyki sezonu na podstawie danych meczowych i graczy.
 export async function fetchSeasonStats(
   season: StatSeason,
   meId: string | null,
   now: Date = new Date(),
 ): Promise<SeasonStats> {
   try {
-    // Mecze sezonu z zapisami, głosami i graczami (jedno zapytanie) oraz aktywni zawodnicy
-    // (tylko sezon bieżący) — równolegle.
     const [seasonData, activePlayers] = await Promise.all([
       fetchSeasonData(season.id),
       season.current ? fetchActivePlayers() : Promise.resolve([] as StatPlayer[]),
     ]);
 
-    // Liczą się tylko rozegrane i nieodwołane mecze — jak wcześniej.
     const matches = seasonData.matches;
     const counted = new Set(matches.filter((m) => !isCancelled(m) && isPlayed(m, now)).map((m) => m.id));
     const regs = seasonData.regs.filter((r) => counted.has(r.matchId));
     const votes = seasonData.votes.filter((v) => counted.has(v.matchId));
 
-    // Gracze: aktywni + ci, którzy występują w liczonych zapisach i głosach.
     const playerMap = new Map<string, StatPlayer>(activePlayers.map((p) => [p.id, p]));
     const known = new Map(seasonData.players.map((p) => [p.id, p]));
     for (const id of [...regs.map((r) => r.playerId), ...votes.map((v) => v.votedForId)]) {
@@ -68,7 +68,6 @@ export async function fetchSeasonStats(
       if (p && !playerMap.has(id)) playerMap.set(id, p);
     }
 
-    // 4. Oblicz statystyki
     return computeSeason({
       current: season.current,
       matches,

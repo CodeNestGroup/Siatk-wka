@@ -1,11 +1,3 @@
-// Sesja gracza — jedyne miejsce, które wie, kto jest zalogowany.
-//
-// - Id gracza w pamięci (zmienna modułu). Przy "Zapamiętaj mnie" także w expo-secure-store
-//   (Android Keystore) — nie w AsyncStorage, więc nie da się go odczytać z kopii danych apki
-//   ani przenieść na inny telefon. Bez "Zapamiętaj mnie" po zamknięciu apki sesji nie ma.
-// - useSession() napędza strażnika tras w src/app/_layout.tsx (Stack.Protected).
-// - Wylogowanie czyści wszystko, co należało do gracza: przypomnienia, wydarzenia kalendarza,
-//   znaczniki "nowe".
 import { useSyncExternalStore } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
@@ -16,56 +8,56 @@ import { removeAllMatchEvents } from '@/services/calendarService';
 import { BADGE_STORAGE_KEYS } from '@/hooks/use-badges';
 import { logError } from './log';
 
+// Klucz do przechowywania ID aktualnego gracza w pamięci bezpiecznej.
 const SESSION_KEY = 'current_player_id';
 
-// Klucze ze starszych wersji apki (sesja w AsyncStorage) — usuwane przy starcie.
+// Klucze sesji ze starszych wersji (AsyncStorage) do usunięcia.
 const LEGACY_KEYS = ['current_player_id', 'remember_me_status', 'current_player_data', 'current_auth_user_id'];
 
-/** role_id = 3 i player_status_id = 3 to konto czekające na akceptację admina. */
+// Identyfikator roli/statusu oznaczający gracza oczekującego na weryfikację lub blokadę.
 const PENDING_ID = 3;
 
+// Alias typu reprezentujący dane aktualnie zalogowanego użytkownika.
 export type Player = SessionPlayer;
 
-// ── Stan sesji + subskrypcja dla Reacta ────────────────────────────────────────
 type SessionState = { ready: boolean; playerId: string | null };
 let state: SessionState = { ready: false, playerId: null };
 const listeners = new Set<() => void>();
 
+// Funkcja aktualizująca stan sesji i powiadamiająca wszystkich obserwatorów o zmianach.
 function setState(next: Partial<SessionState>) {
   state = { ...state, ...next };
   listeners.forEach((l) => l());
 }
 
+// Rejestracja funkcji callback do nasłuchiwania zmian w stanie sesji (pattern observer).
 function subscribe(listener: () => void) {
   listeners.add(listener);
   return () => listeners.delete(listener);
 }
 
-/** { ready, loggedIn } — ready = false do końca restoreSession() przy starcie. */
+// Hook zwracający gotowość sesji i stan zalogowania.
 export function useSession(): { ready: boolean; loggedIn: boolean } {
   const snap = useSyncExternalStore(subscribe, () => state);
   return { ready: snap.ready, loggedIn: snap.playerId != null };
 }
 
-// ── Pamięć danych gracza (RAM, 5 min) ──────────────────────────────────────────
 const PLAYER_CACHE_TTL_MS = 5 * 60 * 1000;
 let cachedPlayer: { player: Player; at: number } | null = null;
 let inFlight: { id: string; promise: Promise<Player | null> } | null = null;
 
-/** Czyści pamięć gracza — po zmianie jego danych (Profil). */
+// Czyści pamięć podręczną gracza oraz anuluje ewentualne trwające żądania sieciowe.
 export function clearCurrentPlayerCache(): void {
   cachedPlayer = null;
   inFlight = null;
 }
 
+// Sprawdza, czy gracz nie został zablokowany lub oczekuje na akceptację administratora.
 function isBlocked(player: Player | null): boolean {
   return !player || player.role_id === PENDING_ID || player.player_status_id === PENDING_ID;
 }
 
-/**
- * Aktualnie zalogowany gracz (z pamięci albo z bazy) albo null.
- * Konto usunięte albo cofnięte do "oczekujących" kończy sesję. Błąd sieci — null, sesja zostaje.
- */
+// Pobiera dane gracza z cache'u lub serwera, chroniąc przed podwójnym ładowaniem.
 export async function getCurrentPlayer(): Promise<Player | null> {
   const id = state.playerId;
   if (!id) {
@@ -75,16 +67,15 @@ export async function getCurrentPlayer(): Promise<Player | null> {
   if (cachedPlayer && cachedPlayer.player.id === id && Date.now() - cachedPlayer.at < PLAYER_CACHE_TTL_MS) {
     return cachedPlayer.player;
   }
-  // Kilka ekranów naraz dzieli jedno zapytanie.
   if (inFlight && inFlight.id === id) return inFlight.promise;
 
+  // Asynchroniczna logika pobierania danych gracza z backendu i walidacji jego statusu.
   const load = async (): Promise<Player | null> => {
     const player = await fetchSessionPlayer(id);
     if (isBlocked(player)) {
       if (state.playerId === id) await logoutPlayer();
       return null;
     }
-    // Zapisz tylko, jeśli w międzyczasie nikt nie wyczyścił pamięci ani nie wylogował.
     if (inFlight === request && state.playerId === id) cachedPlayer = { player: player!, at: Date.now() };
     return player;
   };
@@ -101,17 +92,16 @@ export async function getCurrentPlayer(): Promise<Player | null> {
   }
 }
 
-/** Id zalogowanego gracza bez zapytania do bazy. */
+// Zwraca identyfikator aktualnie zapisanej sesji użytkownika bez ładowania pełnych danych.
 export function getSessionPlayerId(): string | null {
   return state.playerId;
 }
 
-/** Przy starcie apki: odczyt sesji, usunięcie starych kluczy, sprawdzenie konta w bazie. */
+// Przywraca sesję użytkownika z bezpiecznego magazynu lub migruje dane ze starego storage'u.
 export async function restoreSession(): Promise<void> {
   let id: string | null = null;
   try {
     id = await SecureStore.getItemAsync(SESSION_KEY);
-    // Migracja ze starszej wersji: sesja z AsyncStorage przechodzi tylko przy "Zapamiętaj mnie".
     if (!id) {
       const [legacyId, legacyRemember] = await Promise.all([
         AsyncStorage.getItem('current_player_id'),
@@ -127,21 +117,20 @@ export async function restoreSession(): Promise<void> {
     logError('Sesja: odczyt', err);
   }
 
+  // Walidacja pobranego gracza podczas przywracania sesji; usuwa zapis jeśli konto jest zablokowane.
   if (id) {
     try {
-      // Konto usunięte / oczekujące → bez sesji. Brak sieci → wpuszczamy (dane i tak się nie wczytają).
       if (isBlocked(await fetchSessionPlayer(id))) {
         await SecureStore.deleteItemAsync(SESSION_KEY).catch(() => undefined);
         id = null;
       }
     } catch {
-      // brak połączenia — zostawiamy sesję
     }
   }
   setState({ ready: true, playerId: id });
 }
 
-/** Logowanie: sesja w pamięci; przy "Zapamiętaj mnie" także w SecureStore. */
+// Loguje użytkownika do systemu, zapisując jego ID w bezpiecznym magazynie zgodnie z opcją zapamiętania.
 export async function loginPlayer(playerId: string, remember: boolean): Promise<void> {
   clearCurrentPlayerCache();
   try {
@@ -153,7 +142,7 @@ export async function loginPlayer(playerId: string, remember: boolean): Promise<
   setState({ playerId });
 }
 
-/** Wylogowanie: sesja, przypomnienia, wydarzenia kalendarza i znaczniki "nowe". */
+// Wylogowuje użytkownika, czyszcząc sesję, powiadomienia, kalendarz i wszystkie lokalne dane.
 export async function logoutPlayer(): Promise<void> {
   clearCurrentPlayerCache();
   setState({ playerId: null });

@@ -1,3 +1,4 @@
+// Ekran ogłoszenia z komentarzami.
 import { useCallback, useMemo, useState } from 'react';
 import {
   View,
@@ -13,9 +14,9 @@ import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, { FadeInDown, LinearTransition, ZoomIn, FadeOut } from 'react-native-reanimated';
 
-
 import { formatMatchDate, formatTime } from '@/lib/format';
 import { getCategoryMeta } from '@/lib/announcement-category';
+import { isCancelledStatus } from '@/lib/match-rules';
 import { getCurrentPlayer, type Player } from '@/lib/player';
 import {
   fetchComments,
@@ -32,7 +33,9 @@ import { showToast } from '@/lib/toast';
 import { useAppTheme } from '@/hooks/use-theme';
 import { radius, space, touch, fontSize, type Palette, fonts } from '@/constants/app-theme';
 import CustomAlert from '@/components/CustomAlert';
+import { useAlert } from '@/hooks/use-alert';
 import PressableScale from '@/components/ui/PressableScale';
+// Komponent wyświetla szczegóły ogłoszenia z komentarzami.
 import DateChip from '@/components/ui/DateChip';
 import Pill from '@/components/ui/Pill';
 import ToastHost from '@/components/ui/Toast';
@@ -65,20 +68,6 @@ function Avatar({ name, size, c }: { name: string; size: number; c: Palette }) {
   );
 }
 
-
-
-type AlertState = {
-  visible: boolean;
-  title: string;
-  message: string;
-  confirmText?: string;
-  cancelText?: string;
-  onConfirm: () => void;
-  onCancel?: () => void;
-};
-
-const EMPTY_ALERT: AlertState = { visible: false, title: '', message: '', onConfirm: () => {} };
-
 export default function AnnouncementDetailScreen() {
   const { id, fromMatch } = useLocalSearchParams<{ id: string; fromMatch?: string }>();
   const router = useRouter();
@@ -95,43 +84,13 @@ export default function AnnouncementDetailScreen() {
   const [composerFocused, setComposerFocused] = useState(false);
   const [composerHeight, setComposerHeight] = useState(0);
 
-  const [alertState, setAlertState] = useState<AlertState>(EMPTY_ALERT);
+  const { showAlert, showConfirm, alertProps } = useAlert();
 
-  const showAlert = (title: string, message: string, onConfirm?: () => void) => {
-    setAlertState({
-      visible: true,
-      title,
-      message,
-      confirmText: 'OK',
-      onConfirm: () => {
-        setAlertState(EMPTY_ALERT);
-        onConfirm?.();
-      },
-    });
-  };
-
-  const showConfirm = (title: string, message: string, confirmText: string, onConfirm: () => void) => {
-    setAlertState({
-      visible: true,
-      title,
-      message,
-      confirmText,
-      cancelText: 'Anuluj',
-      onConfirm: () => {
-        setAlertState(EMPTY_ALERT);
-        onConfirm();
-      },
-      onCancel: () => setAlertState(EMPTY_ALERT),
-    });
-  };
-
+  // Ładuje dane użytkownika, ogłoszenie oraz listę komentarzy.
   const loadAll = useCallback(async (silent?: boolean) => {
     if (!id) return;
-    // Po zapisie/wypisie z powiązanego meczu (silent=true) nie pokazujemy pełnoekranowego
-    // spinnera — inaczej odmontowywał ToastHost i ucinał toast zanim zdążył się pokazać.
     if (!silent) setLoading(true);
 
-    // Gracz, ogłoszenie i komentarze lecą równolegle.
     const [player, annRes, commentsRes] = await Promise.allSettled([
       getCurrentPlayer(),
       fetchAnnouncementById(id),
@@ -158,6 +117,7 @@ export default function AnnouncementDetailScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
+  // Ładuje dane po wejściu na ekran.
   useFocusEffect(
     useCallback(() => {
       loadAll();
@@ -168,15 +128,7 @@ export default function AnnouncementDetailScreen() {
     return (
       <SafeAreaView style={styles.loadingContainer} edges={['top', 'bottom', 'left', 'right']}>
         <ActivityIndicator size="large" color={c.accent} />
-        <CustomAlert
-          visible={alertState.visible}
-          title={alertState.title}
-          message={alertState.message}
-          confirmText={alertState.confirmText}
-          cancelText={alertState.cancelText}
-          onClose={alertState.onConfirm}
-          onCancel={alertState.onCancel}
-        />
+        <CustomAlert {...alertProps} />
       </SafeAreaView>
     );
   }
@@ -187,11 +139,12 @@ export default function AnnouncementDetailScreen() {
   const authorName = author?.full_name || 'Administrator';
   const linkedMatch = announcement.matches;
 
-  const matchIsCancelled = linkedMatch?.status_id === 2;
+  const matchIsCancelled = isCancelledStatus(linkedMatch?.status_id);
   const matchWeekday = linkedMatch ? formatMatchDate(linkedMatch.date).weekday : '';
 
   const myComment = comments.find((cm) => cm.author_id === currentPlayer?.id);
 
+  // Dodaje nowy komentarz do listy i wyświetla powiadomienie.
   const handleSend = async () => {
     if (!currentPlayer || !draft.trim() || sending) return;
     setSending(true);
@@ -210,6 +163,7 @@ export default function AnnouncementDetailScreen() {
     }
   };
 
+  // Usuwa komentarz z widocznej listy po jego usunięciu w bazie.
   const executeDeleteComment = async (commentId: string) => {
     if (!currentPlayer) return;
     try {
@@ -222,12 +176,14 @@ export default function AnnouncementDetailScreen() {
     }
   };
 
+  // Pyta użytkownika o potwierdzenie przed usuwaniem komentarza.
   const confirmDeleteComment = (cm: Comment) => {
     showConfirm('Usuń komentarz', 'Czy na pewno chcesz usunąć swój komentarz?', 'Usuń', () =>
       executeDeleteComment(cm.id)
     );
   };
 
+  // Renderuje pojedynczy komentarz z informacją o autorze i roli.
   const renderComment = (cm: Comment) => {
     const isMe = cm.author_id === currentPlayer?.id;
     const commentAuthor = cm.players;
@@ -278,15 +234,7 @@ export default function AnnouncementDetailScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom', 'left', 'right']}>
-      <CustomAlert
-        visible={alertState.visible}
-        title={alertState.title}
-        message={alertState.message}
-        confirmText={alertState.confirmText}
-        cancelText={alertState.cancelText}
-        onClose={alertState.onConfirm}
-        onCancel={alertState.onCancel}
-      />
+      <CustomAlert {...alertProps} />
 
       <View style={styles.topBar}>
         <PressableScale onPress={() => router.back()} style={styles.backBtn} accessibilityRole="button" accessibilityLabel="Wróć">
@@ -324,6 +272,7 @@ export default function AnnouncementDetailScreen() {
               <View style={styles.authorRow}>
                 <Avatar name={authorName} size={32} c={c} />
                 <View style={styles.authorTextCol}>
+                  {/* Wyświetla nagłówek artykułu wraz z nazwą kategorii i autorem. */}
                   <Text style={styles.authorName} numberOfLines={1}>
                     {authorName}
                   </Text>
@@ -340,9 +289,6 @@ export default function AnnouncementDetailScreen() {
               <>
                 <PressableScale
                   onPress={() => {
-                    // Ten sam zabieg co w MatchView.renderAnnouncement, w drugą stronę: jeśli to
-                    // mecz, z którego przyszliśmy do tego ogłoszenia, wracamy zamiast pchać nowy
-                    // ekran — zapobiega pętli mecz↔ogłoszenie rosnącej w nieskończoność na stosie.
                     if (fromMatch && linkedMatch.id === fromMatch) {
                       router.back();
                     } else {
@@ -370,6 +316,7 @@ export default function AnnouncementDetailScreen() {
               </>
             )}
 
+            {/* Renderuje sekcję komentarzy lub informację o ich braku. */}
             <Text style={styles.sectionHeading}>Komentarze ({comments.length})</Text>
             {comments.length === 0 ? (
               <Text style={styles.emptyText}>Brak komentarzy — bądź pierwszy.</Text>
@@ -385,6 +332,7 @@ export default function AnnouncementDetailScreen() {
           style={[styles.composerOuter, { backgroundColor: c.card, borderTopColor: c.line }]}
           onLayout={(e) => setComposerHeight(e.nativeEvent.layout.height)}
         >
+          {/* Umożliwia pisanie nowych komentarzy w dolnym panelu. */}
           {myComment ? (
             <View style={[styles.myCommentBar, { backgroundColor: c.tintG }]}>
               <Ionicons name="checkmark-circle-outline" size={18} color={c.greenInk} />
@@ -427,6 +375,7 @@ export default function AnnouncementDetailScreen() {
   );
 }
 
+// Generuje style dla wszystkich elementów interfejsu użytkownika.
 const getStyles = (c: Palette) =>
   StyleSheet.create({
     flexOne: { flex: 1 },
@@ -472,7 +421,6 @@ const getStyles = (c: Palette) =>
     miniTicketTitle: { fontSize: fontSize.bodyLg, fontFamily: fonts.sansMedium, color: c.ink },
     miniTicketTitleCancelled: { textDecorationLine: 'line-through', color: c.ink3 },
     miniTicketMeta: { fontSize: fontSize.small, fontFamily: fonts.sans, color: c.ink3 },
-
 
     sectionHeading: {
       fontSize: fontSize.caption,

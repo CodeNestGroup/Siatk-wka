@@ -15,13 +15,13 @@ type Props = {
   bottom: number;
 };
 
-// Kolejka toastów trzymana w jednym miejscu (ten hook + DeviceEventEmitter) —
-// każdy ekran montuje własny ToastHost we właściwej dla siebie pozycji (nad zakładkami / nad kompozytorem).
+// Główny komponent hosta powiadomień Toast.
 export default function ToastHost({ c, isDark, bottom }: Props) {
   const [toast, setToast] = useState<ToastPayload | null>(null);
   const progress = useSharedValue(1);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // Nasłuchiwanie zdarzeń toast i zarządzanie timerem wygasania.
   useEffect(() => {
     const sub = DeviceEventEmitter.addListener(TOAST_EVENT, (payload: ToastPayload) => {
       if (timerRef.current) clearTimeout(timerRef.current);
@@ -36,6 +36,7 @@ export default function ToastHost({ c, isDark, bottom }: Props) {
     };
   }, [progress]);
 
+  // Obliczanie szerokości paska postępu na podstawie wartości animacji.
   const barStyle = useAnimatedStyle(() => ({
     width: `${progress.value * 100}%`,
   }));
@@ -47,7 +48,6 @@ export default function ToastHost({ c, isDark, bottom }: Props) {
     setToast(null);
   };
 
-  // Kolor akcentu (sukcesu) zależny od motywu
   const accentColor = isDark ? brand.success : dark.greenInk;
 
   return (
@@ -56,20 +56,16 @@ export default function ToastHost({ c, isDark, bottom }: Props) {
       style={[styles.wrap, { bottom, backgroundColor: c.tooltipBg }, shadow(isDark).sheet]}
       key={toast.id}
     >
-      {/* Ikona bez pudełka */}
       <Ionicons name={(toast.icon as any) ?? 'checkmark-circle'} size={20} color={accentColor} />
       
-      {/* Tekst powiadomienia */}
       <Text style={[styles.text, { color: c.tooltipFg }]} numberOfLines={2}>
         {toast.message}
       </Text>
       
-      {/* Przycisk zamykania z ikoną */}
       <PressableScale onPress={close} accessibilityLabel="Zamknij powiadomienie" accessibilityRole="button" style={styles.closeContainer}>
         <Ionicons name="close" size={18} color={c.tooltipFg} />
       </PressableScale>
       
-      {/* Pasek postępu */}
       <View style={styles.barTrack}>
         <Animated.View style={[styles.barFill, { backgroundColor: accentColor }, barStyle]} />
       </View>
@@ -78,7 +74,6 @@ export default function ToastHost({ c, isDark, bottom }: Props) {
 }
 
 const styles = StyleSheet.create({
-  // Główny kontener toastu
   wrap: {
     left: space.lg,
     right: space.lg,
@@ -94,14 +89,12 @@ const styles = StyleSheet.create({
     zIndex: 50,
     position: 'absolute',
   },
-  // Tekst powiadomienia
   text: {
     fontFamily: fonts.sans,
     fontSize: fontSize.bodyLg,
     lineHeight: 22,
     flex: 1,
   },
-  // Kontener przycisku zamykania
   closeContainer: {
     width: touch.min,
     height: touch.min,
@@ -109,7 +102,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderRadius: radius.xs,
   },
-  // Tło paska postępu
   barTrack: {
     position: 'absolute',
     left: 0,
@@ -118,7 +110,6 @@ const styles = StyleSheet.create({
     height: 3,
     backgroundColor: 'transparent',
   },
-  // Wypełnienie paska postępu
   barFill: {
     height: 3,
   },

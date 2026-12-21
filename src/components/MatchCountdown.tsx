@@ -2,22 +2,30 @@ import { useEffect, useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { fonts, fontSize, type Palette } from '@/constants/app-theme';
 
+// Formatuje liczbę na dwa znaki z wiodącym zerem.
 const pad2 = (n: number) => String(n).padStart(2, '0');
 
-/** Odliczanie do meczu (1:1 z makiety): dni/godz./min, a w ostatniej dobie godz./min/sek. */
+// Wyświetla odliczanie do czasu rozpoczęcia meczu.
 export default function MatchCountdown({ c, target }: { c: Palette; target: Date }) {
+  // Inicjalizuje stan aktualnego czasu przy montażu komponentu.
   const [now, setNow] = useState(() => Date.now());
+  // Uruchamia interwał aktualizujący czas co sekundę.
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
   }, []);
 
+  // Oblicza całkowitą liczbę sekund do celu.
   const r = Math.max(0, Math.floor((target.getTime() - now) / 1000));
   if (Number.isNaN(r)) return null;
+  // Przelicza sekundy na dni.
   const d = Math.floor(r / 86400);
+  // Wyznacza pełne godziny z pozostałych sekund.
   const h = Math.floor(r / 3600) % 24;
+  // Wyznacza pełne minuty z reszty sekund.
   const m = Math.floor(r / 60) % 60;
   const s = r % 60;
+  // Buduje listę pól w zależności od wielkości czasu.
   const boxes =
     d > 0
       ? [

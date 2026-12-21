@@ -1,3 +1,4 @@
+// Moduł funkcji formatujących daty i godziny dla interfejsu użytkownika.
 export function formatRelativeDate(dateStr: string): string {
   const date = new Date(dateStr);
   const now = new Date();
@@ -17,17 +18,17 @@ export function formatRelativeDate(dateStr: string): string {
   return date.toLocaleDateString('pl-PL', { day: 'numeric', month: 'short' });
 }
 
+// Stałe z nazwami dni tygodnia w języku polskim.
 const WEEKDAYS = ['Niedziela', 'Poniedziałek', 'Wtorek', 'Środa', 'Czwartek', 'Piątek', 'Sobota'];
+// Stała z pełnymi nazwami miesięcy w języku polskim.
 const MONTHS = [
   'stycznia', 'lutego', 'marca', 'kwietnia', 'maja', 'czerwca',
   'lipca', 'sierpnia', 'września', 'października', 'listopada', 'grudnia',
 ];
 
 export function formatMatchDate(dateStr: string): { weekday: string; day: number; month: string } {
-  // dateStr w formacie YYYY-MM-DD
   const [year, month, day] = dateStr.split('-').map(Number);
   const date = new Date(year, month - 1, day);
-  // zła data → puste wartości domyślne zamiast undefined/NaN
   if (Number.isNaN(date.getTime())) { return { weekday: '', day: 0, month: '' }; }
   return {
     weekday: WEEKDAYS[date.getDay()],
@@ -37,11 +38,11 @@ export function formatMatchDate(dateStr: string): { weekday: string; day: number
 }
 
 export function formatTime(timeStr: string): string {
-  // timeStr w formacie HH:MM:SS -> HH:MM
   return timeStr?.slice(0, 5) ?? '';
 }
 
-const MONTH_ABBR = ['STY', 'LUT', 'MAR', 'KWI', 'MAJ', 'CZE', 'LIP', 'SIE', 'WRZ', 'PAŹ', 'LIS', 'GRU'];
+// Stała ze skróconymi nazwami miesięcy dla widżetów.
+export const MONTH_ABBR = ['STY', 'LUT', 'MAR', 'KWI', 'MAJ', 'CZE', 'LIP', 'SIE', 'WRZ', 'PAŹ', 'LIS', 'GRU'];
 
 export function formatDateChip(dateStr: string): { day: number; monthAbbr: string } {
   const [year, month, day] = dateStr.split('-').map(Number);
@@ -54,7 +55,6 @@ export function formatShortDate(dateStr: string): string {
   return `${day}.${String(month).padStart(2, '0')}`;
 }
 
-/** YYYY-MM-DD → DD.MM.YYYY */
 export function formatDateDots(dateStr: string): string {
   return dateStr.split('-').reverse().join('.');
 }

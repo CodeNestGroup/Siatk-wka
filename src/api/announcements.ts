@@ -1,10 +1,11 @@
+// Moduł do pobierania i przetwarzania danych ogłoszeń z bazy Supabase.
 import { db } from './client';
 import { toApiError } from './errors';
 import { one } from './shared';
 import { logWarn } from '@/lib/log';
 import type { AnnouncementDetail, AnnouncementListItem, CreatedStamp } from './types';
 
-/** 50 ogłoszeń: przypięte pierwsze, potem od najnowszych. Liczba komentarzy liczona w bazie. */
+// Pobiera listę ostatnich ogłoszeń wraz z powiązanymi kategoriami i autorami.
 export async function fetchAnnouncements(): Promise<AnnouncementListItem[]> {
   const { data, error } = await db
     .from('announcements')
@@ -31,7 +32,7 @@ export async function fetchAnnouncements(): Promise<AnnouncementListItem[]> {
   }) as AnnouncementListItem[];
 }
 
-/** Pełne ogłoszenie z kategorią, powiązanym meczem i autorem. Rzuca ApiError ('not_found'). */
+// Pobiera szczegółowe dane pojedynczego ogłoszenia na podstawie jego ID.
 export async function fetchAnnouncementById(id: string): Promise<AnnouncementDetail> {
   const { data, error } = await db
     .from('announcements')
@@ -55,10 +56,7 @@ export async function fetchAnnouncementById(id: string): Promise<AnnouncementDet
   } as AnnouncementDetail;
 }
 
-/**
- * Id i data utworzenia pozycji nowszych niż `since` (kropki "nowe" na zakładkach).
- * Zawsze najwyżej 200 najnowszych. Przy błędzie zwraca pustą listę (kropki to nie dane krytyczne).
- */
+// Pobiera znaczniki czasu nowości dla podanej tabeli od określonego momentu.
 export async function fetchCreatedStamps(kind: 'announcements' | 'matches', since: string | null): Promise<CreatedStamp[]> {
   const base = db.from(kind).select('id, created_at');
   const { data, error } = await (since ? base.gt('created_at', since) : base)

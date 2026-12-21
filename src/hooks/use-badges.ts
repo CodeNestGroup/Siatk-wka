@@ -1,3 +1,4 @@
+// Zarządza licznikami odznak dla ogłoszeń i meczów w pamięci lokalnej.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { DeviceEventEmitter } from 'react-native';
@@ -5,14 +6,16 @@ import { DeviceEventEmitter } from 'react-native';
 import { fetchCreatedStamps } from '@/api/api';
 import { logError } from '@/lib/log';
 
+// Klucze do przechowywania stanu przeglądania i otwierania elementów.
 const SEEN_ANN_KEY = 'seen_announcements_at';
 const SEEN_MATCH_KEY = 'seen_matches_at';
 const OPENED_ANN_KEY = 'opened_announcements';
 const OPENED_MATCH_KEY = 'opened_matches';
 const BADGES_CHANGED_EVENT = 'badgesChanged';
-/** Klucze AsyncStorage odznak "nowe" — czyszczone przy wylogowaniu. */
+// Lista wszystkich kluczy magazynu używanych przez ten moduł.
 export const BADGE_STORAGE_KEYS = [SEEN_ANN_KEY, SEEN_MATCH_KEY, OPENED_ANN_KEY, OPENED_MATCH_KEY];
 
+// Odczytuje tablicę JSON z AsyncStorage jako obiekt Set.
 async function readSet(key: string): Promise<Set<string>> {
   try {
     const raw = await AsyncStorage.getItem(key);
@@ -22,6 +25,7 @@ async function readSet(key: string): Promise<Set<string>> {
   }
 }
 
+// Dodaje identyfikator do zbioru w pamięci lokalnej, jeśli jeszcze nie istnieje.
 async function addToSet(key: string, id: string) {
   const set = await readSet(key);
   if (set.has(id)) return;
@@ -33,39 +37,48 @@ async function addToSet(key: string, id: string) {
   }
 }
 
+// Sprawdza, czy element jest nowy względem ostatniego czasu przeglądania i otwarcia.
 function isNewItem(createdAt: string, seenAt: string | null, id: string, opened: Set<string>): boolean {
   if (opened.has(id)) return false;
   if (!seenAt) return true;
   return new Date(createdAt).getTime() > new Date(seenAt).getTime();
 }
 
+// Typ określający kategorię elementów: ogłoszenia lub mecze.
 type Kind = 'announcements' | 'matches';
 
+// Mapowanie kategorii na odpowiednie klucze magazynu danych.
 const KEYS: Record<Kind, { seen: string; opened: string }> = {
   announcements: { seen: SEEN_ANN_KEY, opened: OPENED_ANN_KEY },
   matches: { seen: SEEN_MATCH_KEY, opened: OPENED_MATCH_KEY },
 };
 
-// Licznik na pastylce zakładki: zawsze aktualny stan seen_*_at, odświeżany na żądanie i po zdarzeniu BADGES_CHANGED_EVENT.
+// Hook zwracający aktualne liczniki nowych odznak i funkcję odświeżania.
 export function useBadgeCounts() {
   const [announcementsCount, setAnnouncementsCount] = useState(0);
   const [matchesCount, setMatchesCount] = useState(0);
 
+  // Oblicza liczbę nowych elementów na podstawie stanu lokalnego i danych z API.
   const refresh = useCallback(async () => {
-    const [seenAnnAt, seenMatchAt, openedAnn, openedMatch] = await Promise.all([
-      AsyncStorage.getItem(SEEN_ANN_KEY),
-      AsyncStorage.getItem(SEEN_MATCH_KEY),
-      readSet(OPENED_ANN_KEY),
-      readSet(OPENED_MATCH_KEY),
-    ]);
-    const [annData, matchData] = await Promise.all([
-      fetchCreatedStamps('announcements', seenAnnAt),
-      fetchCreatedStamps('matches', seenMatchAt),
-    ]);
-    setAnnouncementsCount(annData.filter((a) => isNewItem(a.created_at, seenAnnAt, a.id, openedAnn)).length);
-    setMatchesCount(matchData.filter((m) => isNewItem(m.created_at, seenMatchAt, m.id, openedMatch)).length);
+    try {
+      const [seenAnnAt, seenMatchAt, openedAnn, openedMatch] = await Promise.all([
+        AsyncStorage.getItem(SEEN_ANN_KEY),
+        AsyncStorage.getItem(SEEN_MATCH_KEY),
+        readSet(OPENED_ANN_KEY),
+        readSet(OPENED_MATCH_KEY),
+      ]);
+      const [annData, matchData] = await Promise.all([
+        fetchCreatedStamps('announcements', seenAnnAt),
+        fetchCreatedStamps('matches', seenMatchAt),
+      ]);
+      setAnnouncementsCount(annData.filter((a) => isNewItem(a.created_at, seenAnnAt, a.id, openedAnn)).length);
+      setMatchesCount(matchData.filter((m) => isNewItem(m.created_at, seenMatchAt, m.id, openedMatch)).length);
+    } catch (e) {
+      logError('Odznaki: odświeżenie', e);
+    }
   }, []);
 
+  // Inicjalizuje liczniki przy montowaniu i nasłuchuje zdarzeń zmiany odznak.
   useEffect(() => {
     refresh();
     const sub = DeviceEventEmitter.addListener(BADGES_CHANGED_EVENT, refresh);
@@ -75,16 +88,14 @@ export function useBadgeCounts() {
   return { announcementsCount, matchesCount, refresh };
 }
 
-// Hook dla ekranów list (Ogłoszenia / Terminarz).
-// Kropka pastylki zakładki gaśnie natychmiast po wejściu (seen_*_at = now przy enter()).
-// Kropka pozycji gaśnie dopiero po jej otwarciu — dlatego "nowość" wiersza liczymy względem
-// zamrożonego baseline (seen_*_at sprzed wejścia), a nie względem świeżo zapisanej wartości.
+// Hook zarządzający stanem przeglądania dla konkretnej kategorii elementów.
 export function useItemBadges(kind: Kind) {
   const { seen: seenKey, opened: openedKey } = KEYS[kind];
   const [baselineSeenAt, setBaselineSeenAt] = useState<string | null>(null);
   const [opened, setOpened] = useState<Set<string>>(new Set());
   const initedRef = useRef(false);
 
+  // Przechodzi do widoku elementu, zapisując aktualny czas jako punkt odniesienia.
   const enter = useCallback(async () => {
     const [previousSeenAt, openedSet] = await Promise.all([AsyncStorage.getItem(seenKey), readSet(openedKey)]);
     setBaselineSeenAt(previousSeenAt);
@@ -98,6 +109,7 @@ export function useItemBadges(kind: Kind) {
     DeviceEventEmitter.emit(BADGES_CHANGED_EVENT);
   }, [seenKey, openedKey]);
 
+  // Sprawdza, czy konkretny identyfikator jest nowy względem stanu inicjalnego.
   const isNew = useCallback(
     (id: string, createdAt: string) => {
       if (!initedRef.current) return false;
@@ -106,6 +118,7 @@ export function useItemBadges(kind: Kind) {
     [baselineSeenAt, opened]
   );
 
+  // Oznacza element jako otwarty i aktualizuje liczniki odznak w aplikacji.
   const markOpened = useCallback(
     async (id: string) => {
       setOpened((prev) => {

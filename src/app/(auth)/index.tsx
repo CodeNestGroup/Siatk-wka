@@ -1,3 +1,4 @@
+// Ekrany logowania i rejestracji dla użytkowników aplikacji.
 import { useState } from 'react';
 import {
   View,
@@ -12,18 +13,18 @@ import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { usePreventScreenCapture } from 'expo-screen-capture';
 
-import { verifyLogin } from '@/api/api';
+import { ApiError, verifyLogin } from '@/api/api';
 import { loginPlayer } from '@/lib/player';
 import { useAppTheme } from '@/hooks/use-theme';
 import { Ionicons } from '@expo/vector-icons';
 import { radius, space, touch, fontSize, type Palette, fonts } from '@/constants/app-theme';
 import EscoLogo from '@/components/EscoLogo';
 import CustomAlert from '@/components/CustomAlert';
+import { useAlert } from '@/hooks/use-alert';
 import PressableScale from '@/components/ui/PressableScale';
 import PrimaryButton from '@/components/ui/PrimaryButton';
 
-// Po poprawnym logowaniu sesję zakłada src/lib/player.ts (loginPlayer); strażnik w
-// src/app/_layout.tsx sam przełącza ekran na zakładki.
+// Główny komponent ekranu logowania gracza.
 export default function LoginScreen() {
   const router = useRouter();
   usePreventScreenCapture('login');
@@ -34,52 +35,21 @@ export default function LoginScreen() {
   const [password, setPassword] = useState('');
   const [rememberMe, setRememberMe] = useState(true);
   const [loading, setLoading] = useState(false);
-  // Nie ma samoobsługowego resetu hasła (brak Supabase Auth, więc brak maila resetującego) —
-  // jedyna ścieżka to admin ręcznie ustawiający nowe hasło startowe w bazie.
   const [showForgotHelp, setShowForgotHelp] = useState(false);
 
-  const [alertState, setAlertState] = useState<{
-    visible: boolean;
-    title: string;
-    message: string;
-    type: 'error' | 'success' | 'info';
-    onConfirm: () => void;
-  }>({
-    visible: false,
-    title: '',
-    message: '',
-    type: 'info',
-    onConfirm: () => {},
-  });
+  // Inicjalizacja systemu powiadomień (alert) w aplikacji.
+  const { showAlert, alertProps } = useAlert();
 
-  const showAlert = (
-    title: string,
-    message: string,
-    type: 'error' | 'success' | 'info' = 'error',
-    onCloseCallback?: () => void
-  ) => {
-    setAlertState({
-      visible: true,
-      title,
-      message,
-      type,
-      onConfirm: () => {
-        setAlertState((prev) => ({ ...prev, visible: false }));
-        if (onCloseCallback) onCloseCallback();
-      },
-    });
-  };
-
+  // Obsługa procesu logowania z walidacją i komunikacją z API.
   const handleLogin = async () => {
     if (!email.trim() || !password) {
-      showAlert('Błąd', 'Wypełnij pole e-mail oraz hasło.', 'error');
+      showAlert('Błąd', 'Wypełnij pole e-mail oraz hasło.');
       return;
     }
 
     setLoading(true);
 
     try {
-      // Hasło porównuje baza (bcrypt) — apka dostaje tylko wynik, nigdy hasło ani hash.
       const result = await verifyLogin(email, password);
 
       if (!result.ok) {
@@ -88,33 +58,27 @@ export default function LoginScreen() {
           showAlert(
             'Konto oczekuje na zatwierdzenie',
             'Twoje konto nie zostało jeszcze zatwierdzone przez administratora. Spróbuj ponownie później.',
+            undefined,
             'info'
           );
         } else {
-          showAlert('Błąd logowania', 'Nieprawidłowy e-mail lub hasło.', 'error');
+          showAlert('Błąd logowania', 'Nieprawidłowy e-mail lub hasło.');
         }
         return;
       }
 
-      // Przypomnienia odświeża layout zakładek zaraz po przejściu do (tabs) — tu nie dublujemy zapytań.
       setLoading(false);
       await loginPlayer(result.playerId, rememberMe);
     } catch (err) {
       setLoading(false);
-      showAlert('Błąd', 'Wystąpił nieoczekiwany błąd podczas logowania.', 'error');
+      showAlert('Błąd logowania', err instanceof ApiError ? err.message : 'Wystąpił nieoczekiwany błąd podczas logowania.');
     }
   };
 
+  // Renderowanie widoku UI ekranu logowania.
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom', 'left', 'right']}>
-      <CustomAlert
-        visible={alertState.visible}
-        title={alertState.title}
-        message={alertState.message}
-        type={alertState.type}
-        confirmText="OK"
-        onClose={alertState.onConfirm}
-      />
+      <CustomAlert {...alertProps} />
       <KeyboardAvoidingView
         style={styles.container}
         behavior="height"

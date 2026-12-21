@@ -2,17 +2,17 @@ import { fetchMyFinanceData, fetchPlayerBalance } from '@/api/api';
 import { computeMyFees, FeeSummary } from '@/lib/finance';
 import { logWarn } from '@/lib/log';
 
+// Typ reprezentujący wynik operacji finansowej użytkownika.
 export type MyFinance = { summary: FeeSummary; balance: number };
 
+// Stała zawierająca komunikat błędu wyświetlany przy niepowodzeniu ładowania danych.
 const LOAD_ERROR = 'Nie udało się wczytać finansów.';
 
+// Asynchroniczna funkcja pobierająca saldo i obliczająca podsumowanie opłat dla gracza.
 export async function fetchMyFinance(meId: string, now: Date = new Date()): Promise<MyFinance> {
-  // Saldo nie zależy od reszty — leci równolegle od początku; błąd salda = 0, jak wcześniej.
   const balancePromise = fetchPlayerBalance(meId).catch(() => 0);
 
   try {
-    // Moje zapisy, ich mecze i składy tych meczów — jedno zapytanie. computeMyFees sam pomija
-    // mecze odwołane, darmowe i jeszcze nierozpoczęte.
     const { myRegs, matches, squadRegs: allRegs } = await fetchMyFinanceData(meId);
 
     return {

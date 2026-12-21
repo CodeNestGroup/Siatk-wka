@@ -95,6 +95,7 @@ function CustomConfirm({
   );
 }
 
+// Komponent ekranu profilu z danymi użytkownika i ustawieniami.
 export default function ProfilScreen() {
   useSecureScreen('profil');
   const { themeMode, setThemeMode, c } = useAppTheme();
@@ -124,15 +125,16 @@ export default function ProfilScreen() {
   const [logoutConfirmVisible, setLogoutConfirmVisible] = useState(false);
   const [deleteConfirmVisible, setDeleteConfirmVisible] = useState(false);
 
+  // Efekt uruchamiający ładowanie danych profilu przy starcie.
   useEffect(() => {
     loadPlayerData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Funkcja pobierająca dane użytkownika z bazy danych.
   const loadPlayerData = async () => {
     setLoadingUser(true);
     try {
-      // Bez sesji tego ekranu nie ma (strażnik w src/app/_layout.tsx).
       const storedPlayerId = getSessionPlayerId();
       if (!storedPlayerId) return;
 
@@ -165,6 +167,7 @@ export default function ProfilScreen() {
     }
   };
 
+  // Przełącznik powiadomień o nadchodzących meczach siatkówki.
   const toggleMatchReminders = async () => {
     if (!playerId) return;
     tapHaptic();
@@ -181,8 +184,7 @@ export default function ProfilScreen() {
     }
   };
 
-  // Włączenie synchronizacji od razu prosi o uprawnienia do kalendarza — jeśli użytkownik
-  // odmówi, przełącznik wraca do stanu wyłączonego zamiast później cicho nic nie robić.
+  // Synchronizacja kalendarza z danymi meczów.
   const toggleCalendarSync = async () => {
     if (!playerId) return;
     tapHaptic();
@@ -210,6 +212,7 @@ export default function ProfilScreen() {
     }
   };
 
+  // Funkcja walidująca i zapisująca nowe hasło użytkownika.
   const handleChangePassword = async () => {
     if (!oldPassword.trim() || !newPassword.trim() || !confirmPassword.trim()) {
       showAlert('Błąd', 'Wypełnij wszystkie pola dotyczące hasła.');
@@ -229,7 +232,6 @@ export default function ProfilScreen() {
     setChangingPassword(true);
 
     try {
-      // Weryfikację starego hasła i podmianę robi atomowo baza (RPC change_player_password).
       let result: Awaited<ReturnType<typeof changePassword>>;
       try {
         result = await changePassword(playerId, oldPassword, newPassword);
@@ -262,17 +264,16 @@ export default function ProfilScreen() {
     }
   };
 
+  // Potwierdzenie wylogowania przed zakończeniem sesji.
   const handleLogoutPress = () => setLogoutConfirmVisible(true);
 
-  // Wylogowanie czyści sesję, przypomnienia, wydarzenia kalendarza i znaczniki "nowe";
-  // strażnik w src/app/_layout.tsx sam przełącza na ekran logowania.
+  // Wylogowuje gracza po potwierdzeniu.
   const executeLogout = async () => {
     setLogoutConfirmVisible(false);
     await logoutPlayer();
   };
 
-  // Usunięcie konta: na razie prośba do administratora (e-mail). Prawdziwe usuwanie
-  // wymaga endpointu na serwerze — apka nie może sama kasować danych w bazie.
+  // Wysyła prośbę o usunięcie konta.
   const executeDeleteRequest = async () => {
     setDeleteConfirmVisible(false);
     const adminEmail = process.env.EXPO_PUBLIC_ADMIN_EMAIL?.trim();
@@ -500,6 +501,7 @@ export default function ProfilScreen() {
   );
 }
 
+// Style okna potwierdzenia.
 const confirmStyles = StyleSheet.create({
   overlay: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 },
   alertBox: {
@@ -520,6 +522,7 @@ const confirmStyles = StyleSheet.create({
   primaryButtonText: { fontSize: 15, fontFamily: fonts.sansSemiBold },
 });
 
+// Funkcja generująca style CSS dla głównego układu ekranu profilu.
 const getStyles = (c: Palette) =>
   StyleSheet.create({
     safeArea: { flex: 1, backgroundColor: c.bg },

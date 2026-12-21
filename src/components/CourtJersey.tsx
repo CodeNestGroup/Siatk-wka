@@ -1,18 +1,20 @@
+// Renderuje koszulkę zawodnika na boisku z animacjami wejścia.
 import { useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, Animated, Easing } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { fonts } from '@/constants/app-theme';
 import type { Palette } from '@/constants/app-theme';
 
+// Definiuje strukturę danych dla pojedynczego miejsca (seat) na boisku.
 export type CourtSeat = {
   n: string;
   kind: 'free' | 'pl' | 'me' | 'res';
   me?: boolean;
   label: string;
-  // Podpis „Nazwisko I.” pod koszulką (CourtRoster).
   caption?: string;
 };
 
+// Komponent wyświetlający koszulkę z numerem i etykietą statusu zawodnika.
 export default function CourtJersey(props: {
   c: Palette;
   seat: CourtSeat;
@@ -22,10 +24,8 @@ export default function CourtJersey(props: {
   courtW: number;
   courtH: number;
   fontPx: number;
-  /** stały rozmiar koszulki w px; domyślnie liczony z courtW/courtH */
   jerseyW?: number;
   jerseyH?: number;
-  /** 'drop' = koszulka spada z góry (zapis), 'pop' = zwalnia się miejsce (wypis). */
   fx?: 'drop' | 'pop';
 }) {
   const { c, seat, x, y, z, courtW, courtH, fontPx, fx, jerseyW, jerseyH } = props;
@@ -34,6 +34,7 @@ export default function CourtJersey(props: {
   const left = (x / 100) * courtW - w / 2;
   const top = (y / 100) * courtH - h * 0.9;
 
+  // Inicjuje wartości animacji dla efektów drop i pop w zależności od fx.
   const dropY = useRef(new Animated.Value(fx === 'drop' ? -h * 1.5 : 0)).current;
   const opacity = useRef(new Animated.Value(fx ? 0 : 1)).current;
   const scale = useRef(new Animated.Value(fx === 'pop' ? 0.5 : 1)).current;
@@ -52,6 +53,7 @@ export default function CourtJersey(props: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Oblicza kolory koszulki (wypełnienie i obrys) na podstawie statusu zawodnika.
   const isDark = c.bg === '#0A0F24';
   const isPl = seat.kind === 'pl';
   const isMe = seat.kind === 'me';
@@ -75,6 +77,7 @@ export default function CourtJersey(props: {
   const jerseyStrokeOpacity = isFree ? 0.85 : undefined;
   const jerseyStrokeDasharray = isFree ? '1.6 1.4' : undefined;
 
+  // Określa kolor tekstu numeru w zależności od tła i statusu miejsca.
   const textColor = isPl || isMe
     ? '#0E1433'
     : isFree
@@ -101,7 +104,6 @@ export default function CourtJersey(props: {
       ]}
       pointerEvents="none"
     >
-      {/* (a) Shadow */}
       {!isFree && (
         <View
           style={[
@@ -116,7 +118,6 @@ export default function CourtJersey(props: {
         />
       )}
 
-      {/* (b) Jersey SVG */}
       <Svg width={w} height={h} viewBox="0 0 24 24" style={styles.svg}>
         <Path
           d="M7.5 2.5L3 4.6L1 9L4.6 10.6L5.6 9.4V21.5H18.4V9.4L19.4 10.6L23 9L21 4.6L16.5 2.5C15.7 4.6 14.1 5.5 12 5.5C9.9 5.5 8.3 4.6 7.5 2.5Z"
@@ -129,7 +130,6 @@ export default function CourtJersey(props: {
         />
       </Svg>
 
-      {/* (c) Number */}
       <Text
         style={[
           styles.number,
@@ -144,7 +144,6 @@ export default function CourtJersey(props: {
         {seat.n}
       </Text>
 
-      {/* (d) Ty Tag */}
       {seat.me && (
         <View
           style={[
@@ -174,7 +173,6 @@ export default function CourtJersey(props: {
 
 const styles = StyleSheet.create({
   root: {
-    // Base positioning handled inline
   },
   shadow: {
     position: 'absolute',

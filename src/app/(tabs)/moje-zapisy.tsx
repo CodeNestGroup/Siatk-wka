@@ -12,14 +12,11 @@ import {
 } from '@/api/api';
 
 import { formatDateDots, formatMatchDate, formatTime } from '@/lib/format';
-import { canCancelMatch, groupByMatch, isMatchFinished, squadSize } from '@/lib/match-rules';
+import { canCancelMatch, groupByMatch, isCancelledStatus, isMatchFinished, splitSquad, squadSize } from '@/lib/match-rules';
 import { matchInstant } from '@/lib/matchTime';
 import { logWarn } from '@/lib/log';
 import { getCurrentPlayer, type Player } from '@/lib/player';
-import { resyncNotificationsForPlayer } from '@/services/notificationService';
-import { afterCancel } from '@/services/registrationService';
-import { removeMatchFromCalendar } from '@/services/calendarService';
-import { successHaptic } from '@/lib/haptics';
+import { afterBulkCancel, afterCancel } from '@/services/registrationService';
 import { showToast } from '@/lib/toast';
 import { useAppTheme } from '@/hooks/use-theme';
 import { useAlert } from '@/hooks/use-alert';
@@ -82,7 +79,7 @@ function RegistrationCard({
   const match = reg.matches;
   const title = match.title?.trim() || 'Trening Siatkówki';
   const isWaitlist = reg.registrationStatus === 'waitlist';
-  const isCancelled = match.status_id === 2;
+  const isCancelled = isCancelledStatus(match.status_id);
   const finished = isMatchFinished(match.date, match.time_end, match.time_start);
   const { weekday } = formatMatchDate(match.date);
 
@@ -155,6 +152,7 @@ function RegistrationCard({
   );
 }
 
+// Komponent wyświetlający listę zapisów gracza na mecze.
 export default function MojeZapisyScreen() {
   const router = useRouter();
   const { isDark, c } = useAppTheme();
@@ -179,6 +177,7 @@ export default function MojeZapisyScreen() {
   const { showAlert, alertProps } = useAlert();
   const [confirm, setConfirm] = useState<null | { title: string; message: string; action: () => void }>(null);
 
+  // Funkcja pobierająca dane zapisów i przetwarzająca je dla bieżącego użytkownika.
   const loadData = async () => {
     try {
       const player = await getCurrentPlayer();
@@ -190,7 +189,6 @@ export default function MojeZapisyScreen() {
         return;
       }
 
-      // Moje zapisy, ich mecze i kolejność wszystkich zapisów na te mecze — jedno zapytanie.
       let data: MyRegistrationsData;
       try {
         data = await fetchMyRegistrationsWithOrder(player.id);
@@ -214,9 +212,8 @@ export default function MojeZapisyScreen() {
         if (!match) return reg;
 
         const matchAllRegs = regsByMatch.get(match.id) ?? [];
-        // Pierwsze max_players zapisów to skład główny, reszta to rezerwa (lib/match-rules.ts).
-        const mainList = matchAllRegs.slice(0, squadSize(match.max_players));
-        const isInMain = mainList.some((r) => r.player_id === player.id);
+        const { main } = splitSquad(matchAllRegs, match.max_players, (r) => r.player_id);
+        const isInMain = main.some((r) => r.player_id === player.id);
 
         return {
           ...reg,
@@ -235,6 +232,7 @@ export default function MojeZapisyScreen() {
     }
   };
 
+  // Hook wywoływany po wejściu do ekranu do odświeżania danych.
   useFocusEffect(
     useCallback(() => {
       loadData();
@@ -242,17 +240,18 @@ export default function MojeZapisyScreen() {
     }, [])
   );
 
+  // Obsługa przycisku odświeżenia listy zapisów przy pociąganiu.
   const onRefresh = async () => {
     setRefreshing(true);
     await loadData();
     setRefreshing(false);
   };
 
+  // Funkcja realizująca anulowanie zapisu na pojedynczy mecz.
   const executeCancellation = async (reg: MyRegistration) => {
     if (!currentPlayer) return;
     setCancellingId(reg.id);
 
-    // usuwamy tylko własny zapis
     let failed = false;
     try {
       await cancelRegistrations([reg.id], currentPlayer.id);
@@ -275,9 +274,10 @@ export default function MojeZapisyScreen() {
     await loadData();
   };
 
+  // Funkcja wyświetlająca potwierdzenie przed anulowaniem zapisu.
   const handleCancel = (reg: MyRegistration) => {
     if (reg.matches) {
-      if (reg.matches.status_id === 2) {
+      if (isCancelledStatus(reg.matches.status_id)) {
         showAlert('Błąd', 'Nie można wypisać się z odwołanego meczu.');
         return;
       }
@@ -293,10 +293,12 @@ export default function MojeZapisyScreen() {
     });
   };
 
+  // Przekierowywanie użytkownika do szczegółów wybranego meczu.
   const handlePressMatch = (matchId: string) => {
     router.push(`/(match)/${matchId}?from=moje-zapisy`);
   };
 
+  // Filtracja i sortowanie listy zapisów według aktywności i płatności.
   const filteredRegistrations = registrations
     .filter((reg) => {
       if (!reg.matches) return false;
@@ -313,12 +315,12 @@ export default function MojeZapisyScreen() {
       return activeTab === 'active' ? timeA - timeB : timeB - timeA;
     });
 
-  // Zaznaczyć do wypisu można tylko mecz nieodwołany, do którego zostało ponad 2 h.
+  // Sprawdzenie czy dany zapis można anulować w zależności od czasu do meczu.
   const isCancellableReg = (reg: MyRegistration | undefined): boolean =>
-    !!reg?.matches && reg.matches.status_id !== 2 && canCancelMatch(reg.matches.date, reg.matches.time_start);
+    !!reg?.matches && !isCancelledStatus(reg.matches.status_id) && canCancelMatch(reg.matches.date, reg.matches.time_start);
 
+  // Przełączanie stanu zaznaczenia pojedynczego zapisu na listę.
   const toggleSelectReg = (regId: string) => {
-    // odznaczyć można zawsze, zaznaczyć — tylko mecz, z którego da się wypisać
     if (!selectedRegIds.includes(regId) && !isCancellableReg(registrations.find((r) => r.id === regId))) {
       showToast('Z tego meczu nie można się już wypisać (mniej niż 2 h do startu).', 'lock-closed-outline');
       return;
@@ -326,6 +328,7 @@ export default function MojeZapisyScreen() {
     setSelectedRegIds((prev) => (prev.includes(regId) ? prev.filter((id) => id !== regId) : [...prev, regId]));
   };
 
+  // Obsługa długiego nacisku karty dla włączenia trybu wyboru wielu.
   const handleLongPressCard = (regId: string) => {
     if (activeTab !== 'active') return;
     if (!isSelectionMode) {
@@ -340,6 +343,7 @@ export default function MojeZapisyScreen() {
     }
   };
 
+  // Rozróżnianie akcji kliknięcia między wyborem a przejściem do meczu.
   const handleCardPress = (reg: MyRegistration) => {
     if (isSelectionMode) {
       toggleSelectReg(reg.id);
@@ -348,18 +352,16 @@ export default function MojeZapisyScreen() {
     }
   };
 
+  // Funkcja wybierająca wszystkie dostępne zapisy w wybranym przedziale czasowym.
   const handleRangeSelect = (range: RangeKey) => {
     setSelectedRange(range);
     const now = new Date();
     const idsToSelect: string[] = [];
 
     filteredRegistrations.forEach((reg) => {
-      // Zakresy zaznaczają tylko mecze, z których faktycznie da się jeszcze wypisać:
-      // pomijamy odwołane i te, które wpadły już w okno "mniej niż 2h do startu".
-      if (!reg.matches || reg.matches.status_id === 2) return;
-      if (!canCancelMatch(reg.matches.date, reg.matches.time_start)) return;
+      if (!isCancellableReg(reg)) return;
 
-      const matchDate = new Date(reg.matches.date);
+      const matchDate = matchInstant(reg.matches!.date, reg.matches!.time_start);
       const diffDays = (matchDate.getTime() - now.getTime()) / (1000 * 3600 * 24);
 
       let matchesCriteria = false;
@@ -374,14 +376,15 @@ export default function MojeZapisyScreen() {
     setSelectedRegIds(idsToSelect);
   };
 
+  // Resetowanie stanu zaznaczonych rekordów i zakresu po anulowaniu wyboru.
   const handleDeselectAll = () => {
     setSelectedRange(null);
     setSelectedRegIds([]);
   };
 
+  // Funkcja realizująca masowe anulowanie zapisów dla wybranych meczów.
   const handleBulkCancel = async () => {
     if (selectedRegIds.length === 0 || !currentPlayer || bulkActionLoading) return;
-    // Reguła 2 h sprawdzana jeszcze raz w chwili wypisu (zaznaczenie mogło być sprzed kilku minut).
     const allowedIds = selectedRegIds.filter((id) => isCancellableReg(registrations.find((r) => r.id === id)));
     const skipped = selectedRegIds.length - allowedIds.length;
     if (allowedIds.length === 0) {
@@ -390,7 +393,6 @@ export default function MojeZapisyScreen() {
     }
     setBulkActionLoading(true);
 
-    // usuwamy tylko własne zapisy
     let failed = false;
     try {
       await cancelRegistrations(allowedIds, currentPlayer.id);
@@ -405,28 +407,8 @@ export default function MojeZapisyScreen() {
       return;
     }
 
-    if (currentPlayer) {
-      try {
-        // Przypomnienia w tle (nigdy nie rzucają) — toast nie czeka na bazę.
-        void resyncNotificationsForPlayer(currentPlayer.id);
-        successHaptic();
-
-        // Zawsze (jak przy pojedynczym wypisie): wydarzenie mogło zostać dodane przed wyłączeniem
-        // synchronizacji. Każdy mecz ma osobne wydarzenie.
-        const matchIds = registrations
-          .filter((r) => allowedIds.includes(r.id) && r.matches)
-          .map((r) => r.matches!.id);
-        await Promise.all(matchIds.map((id) => removeMatchFromCalendar(id)));
-      } catch (e) {
-        logWarn('Wypis zbiorczy: błąd synchronizacji powiadomień/kalendarza', e);
-      }
-    }
-
-    showToast(
-      `Wypisano Cię z ${allowedIds.length} meczów.` +
-        (skipped > 0 ? ` Pominięto ${skipped} (mniej niż 2 h do startu).` : ''),
-      'exit-outline'
-    );
+    const matches = registrations.filter((r) => allowedIds.includes(r.id) && r.matches).map((r) => r.matches!);
+    await afterBulkCancel(matches, currentPlayer, skipped);
 
     setIsSelectionMode(false);
     setSelectedRegIds([]);

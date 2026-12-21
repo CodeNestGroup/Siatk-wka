@@ -11,6 +11,7 @@ import { isMatchFinished } from '@/lib/match-rules';
 import { courtCaption } from '@/lib/courtCaption';
 import { showToast } from '@/lib/toast';
 
+// Komponent do głosowania na MVP meczu siatkówki.
 export default function MvpVoting(props: {
   c: any;
   isDark: boolean;
@@ -24,19 +25,17 @@ export default function MvpVoting(props: {
 }) {
   const { c, isDark, matchId, date, timeStart, timeEnd, cancelled, squad, meId } = props;
 
-  // Obliczenie fazy głosowania
-  // Koniec meczu w czasie polskim (mecz przez północ kończy się następnego dnia).
-  const ended = isMatchFinished(date, timeEnd ?? '21:00', timeStart);
+  const ended = isMatchFinished(date, timeEnd, timeStart);
   const phase = mvpPhase({ cancelled, ended });
 
   const squadIds = squad.map((s) => s.id);
 
+  // Pomocnicza funkcja pobierająca nazwę zawodnika po ID ze składu.
   const nameOf = (id: string) => {
     const member = squad.find((s) => s.id === id);
     return member ? member.name : 'Zawodnik';
   };
 
-  // Stan komponentu
   const [votes, setVotes] = useState<MvpVote[]>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -44,7 +43,7 @@ export default function MvpVoting(props: {
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Wczytywanie głosów
+  // Asynchroniczne wczytywanie aktualnych wyników głosowania z API.
   const load = useCallback(async () => {
     if (phase !== 'open') return;
     setLoading(true);
@@ -66,12 +65,11 @@ export default function MvpVoting(props: {
     return null;
   }
 
-  // Dane pomocnicze
   const t = tally(votes);
   const mine = myVoteOf(meId, votes);
   const mayVote = canVote(meId, squadIds, phase);
 
-  // Obsługa wysyłania głosu
+  // Walidacja i wysyłka wybranego głosu do serwera.
   const submit = async () => {
     const err = validateVote(meId, selected ?? '', squadIds, phase);
     if (err) {
@@ -92,7 +90,6 @@ export default function MvpVoting(props: {
     }
   };
 
-  // Widok przed rozpoczęciem głosowania
   if (phase === 'before') {
     return (
       <Card c={c} isDark={isDark} style={styles.card}>
@@ -108,7 +105,6 @@ export default function MvpVoting(props: {
     );
   }
 
-  // Widok otwartego głosowania
   return (
     <Card c={c} isDark={isDark} style={styles.card}>
       <View style={styles.header}>
@@ -122,12 +118,12 @@ export default function MvpVoting(props: {
         </View>
       )}
 
-      {/* Wyniki */}
       <View style={styles.resultsContainer}>
         {t.total === 0 ? (
           <Text style={[styles.text, { color: c.ink2 }]}>Brak głosów.</Text>
         ) : (
           <>
+            {/* Wyświetlanie lidera lub informacji o remisie w wynikach. */}
             {t.uniqueLeader ? (
               <View style={styles.resultRow}>
                 <Ionicons name="star" size={16} color={c.priInk} />
@@ -147,7 +143,6 @@ export default function MvpVoting(props: {
         )}
       </View>
 
-      {/* Głosowanie użytkownika */}
       {mayVote && mine && !editing && (
         <View style={styles.myVoteContainer}>
           <Text style={[styles.myVoteText, { color: c.greenInk }]}>

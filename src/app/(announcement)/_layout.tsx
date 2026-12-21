@@ -1,5 +1,7 @@
+// Konfiguracja nawigacji dla sekcji ogłoszeń.
 import { Stack } from 'expo-router';
 
+// Definicja układu ekranów z ukrytym nagłówkiem i animacjami.
 export default function AnnouncementLayout() {
   return (
     <Stack

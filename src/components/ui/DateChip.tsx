@@ -1,7 +1,9 @@
+// Komponent wyświetlający datę w formie chipa z dniem i miesiącem.
 import { View, Text, StyleSheet } from 'react-native';
 import { formatDateChip } from '@/lib/format';
 import { fonts, fontSize, radius, type Palette } from '@/constants/app-theme';
 
+// Typy propsów komponentu DateChip.
 type Props = {
   date: string;
   width?: number;
@@ -10,7 +12,9 @@ type Props = {
   c: Palette;
 };
 
+// Główny komponent wizualizujący datę meczu.
 export default function DateChip({ date, width = 34, height, dot, c }: Props) {
+  // Formatowanie pełnej daty na dzień i skrót miesiąca.
   const { day, monthAbbr } = formatDateChip(date);
 
   return (
@@ -22,6 +26,7 @@ export default function DateChip({ date, width = 34, height, dot, c }: Props) {
   );
 }
 
+// Definicja stylów dla elementów chipa daty.
 const styles = StyleSheet.create({
   container: {
     alignItems: 'flex-start',

@@ -1,12 +1,9 @@
+// Hook blokujący i odblokowujący przechwytywanie ekranu w zależności od widoczności.
 import { useCallback } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { allowScreenCaptureAsync, preventScreenCaptureAsync } from 'expo-screen-capture';
 
-/**
- * Blokuje zrzuty i nagrywanie ekranu (Android: FLAG_SECURE, także miniatura w przełączniku
- * aplikacji) tylko wtedy, gdy ten ekran jest widoczny. Zakładki są montowane wszystkie naraz
- * (lazy: false), więc zwykłe usePreventScreenCapture zablokowałoby całą aplikację.
- */
+// Konfiguruje ochronę przed zrzutami ekranu podczas aktywności widoku.
 export function useSecureScreen(key: string): void {
   useFocusEffect(
     useCallback(() => {

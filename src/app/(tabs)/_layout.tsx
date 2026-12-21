@@ -1,3 +1,4 @@
+// Układ zakładek z dolnym paskiem nawigacji.
 import { useEffect, useRef, useState } from 'react';
 import { View, StyleSheet, Pressable, LayoutChangeEvent, Text, ScrollView } from 'react-native';
 import { createMaterialTopTabNavigator } from 'expo-router/js-top-tabs';
@@ -27,6 +28,7 @@ import { logError } from '@/lib/log';
 
 const { Navigator } = createMaterialTopTabNavigator();
 
+// Tworzy główny komponent nawigacji z tabami na górze.
 export const MaterialTopTabs = withLayoutContext<
   MaterialTopTabNavigationOptions,
   typeof Navigator,
@@ -54,6 +56,7 @@ type TopTabBarProps = {
   navigation: any;
 };
 
+// Rozpoczyna funkcję renderującą przycisk pojedynczego elementu taba.
 function TabButton({
   routeName,
   isFocused,
@@ -79,7 +82,6 @@ function TabButton({
   const pillStyle = useAnimatedStyle(() => ({
     backgroundColor: interpolateColor(progress.value, [0, 1], ['transparent', c.accent]),
   }));
-
 
   return (
     <Pressable
@@ -118,7 +120,7 @@ function TabButton({
   );
 }
 
-// Pełnoekranowy dolny pasek nawigacyjny do samego dołu ekranu
+// Definiuje pasek dolny z nawigacją i licznikami powiadomień.
 function BottomTabBar({ state, navigation }: TopTabBarProps) {
   const insets = useSafeAreaInsets();
   const { c } = useAppTheme();
@@ -167,8 +169,9 @@ function BottomTabBar({ state, navigation }: TopTabBarProps) {
   );
 }
 
+// Inicjuje synchronizację powiadomień przy starcie aplikacji.
 export default function TabsLayout() {
-  const { isDark, c } = useAppTheme();
+  const { c } = useAppTheme();
 
   useEffect(() => {
     const initializeNotifications = async () => {
@@ -187,7 +190,6 @@ export default function TabsLayout() {
 
   return (
     <MaterialTopTabs
-      key={isDark ? 'dark' : 'light'}
       tabBar={(props: any) => <BottomTabBar {...props} />}
       tabBarPosition="bottom"
       initialRouteName="index"

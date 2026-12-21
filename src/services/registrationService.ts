@@ -1,21 +1,18 @@
-// Wspólne "co się dzieje po zapisie/wypisie z meczu" — wcześniej ta sama sekwencja
-// (odśwież przypomnienia, zwibruj, dodaj/usuń wpis w kalendarzu, pokaż toast) była osobno
-// napisana w widoku meczu, w szczegółach ogłoszenia i w Moich zapisach. Teraz każdy z tych
-// ekranów robi tylko właściwy zapis/usunięcie w match_registrations, a resztę zleca tutaj.
+// Obsługa rejestracji i wypisania z meczów oraz synchronizacja kalendarza.
 import { formatShortDate } from '@/lib/format';
 import { successHaptic } from '@/lib/haptics';
 import { showToast } from '@/lib/toast';
+import { logWarn } from '@/lib/log';
 import type { Player } from '@/lib/player';
 import { resyncNotificationsForPlayer } from './notificationService';
 import { addMatchToCalendar, removeMatchFromCalendar, type MatchForCalendar } from './calendarService';
 
-/** Wykonaj po udanym INSERCIE do match_registrations. */
+// Wyświetla komunikat sukcesu po zapisie na mecz lub listę rezerwową.
 export async function afterSignUp(
   match: MatchForCalendar,
   player: Player,
   opts: { isFull: boolean }
 ): Promise<void> {
-  // Przypomnienia w tle (nigdy nie rzucają) — toast nie czeka na bazę.
   void resyncNotificationsForPlayer(player.id);
   successHaptic();
 
@@ -32,18 +29,15 @@ export async function afterSignUp(
   showToast(message, 'checkmark-circle');
 }
 
-/** Wykonaj po udanym DELETE z match_registrations (pojedynczy wypis). */
+// Wyświetla komunikat sukcesu po usunięciu z meczu.
 export async function afterCancel(
   match: MatchForCalendar,
   player: Player,
   opts: { willPromote: boolean }
 ): Promise<void> {
-  // Przypomnienia w tle (nigdy nie rzucają) — toast nie czeka na bazę.
   void resyncNotificationsForPlayer(player.id);
   successHaptic();
 
-  // Zawsze: wydarzenie mogło zostać dodane, zanim gracz wyłączył synchronizację kalendarza.
-  // Bez zapamiętanego wpisu nic się nie dzieje.
   await removeMatchFromCalendar(match.id);
 
   const dateLbl = formatShortDate(match.date);
@@ -52,4 +46,19 @@ export async function afterCancel(
     : `Wypisano Cię z meczu ${dateLbl}.`;
 
   showToast(message, 'exit-outline');
+}
+
+// Masowo wypisuje gracza z wielu meczów i aktualizuje kalendarz.
+export async function afterBulkCancel(matches: MatchForCalendar[], player: Player, skipped: number): Promise<void> {
+  void resyncNotificationsForPlayer(player.id);
+  successHaptic();
+  try {
+    await Promise.all(matches.map((m) => removeMatchFromCalendar(m.id)));
+  } catch (e) {
+    logWarn('Wypis zbiorczy: kalendarz', e);
+  }
+  showToast(
+    `Wypisano Cię z ${matches.length} meczów.` + (skipped > 0 ? ` Pominięto ${skipped} (mniej niż 2 h do startu).` : ''),
+    'exit-outline'
+  );
 }

@@ -1,6 +1,8 @@
+// Komponent uniwersalnej etykiety (Pill) z dynamicznymi kolorami.
 import { Text, View, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { brand, light, fonts, fontSize, radius, space, type Palette } from '@/constants/app-theme';
 
+// Definicja wariantów wizualnych komponentu Pill.
 export type PillVariant =
   | 'blue'
   | 'amber'
@@ -13,6 +15,7 @@ export type PillVariant =
   | 'solidGold'
   | 'purple';
 
+// Typy parametrów wymaganych i opcjonalnych dla komponentu.
 type Props = {
   label: string;
   variant?: PillVariant;
@@ -20,6 +23,7 @@ type Props = {
   style?: StyleProp<ViewStyle>;
 };
 
+// Mapuje wariant na pary kolorów tła i tekstu.
 function colorsFor(variant: PillVariant, c: Palette): { bg: string; fg: string } {
   switch (variant) {
     case 'blue':
@@ -47,10 +51,12 @@ function colorsFor(variant: PillVariant, c: Palette): { bg: string; fg: string }
   }
 }
 
+// Sprawdza, czy wariant wymaga pełnego wypełnienia tłem.
 function isSolid(variant: PillVariant): boolean {
   return variant.startsWith('solid');
 }
 
+// Renderuje widżet z etykietą, stosując odpowiedni styl.
 export default function Pill({ label, variant = 'neutral', c, style }: Props) {
   const { bg, fg } = colorsFor(variant, c);
   const solid = isSolid(variant);
@@ -65,22 +71,18 @@ export default function Pill({ label, variant = 'neutral', c, style }: Props) {
 }
 
 const styles = StyleSheet.create({
-  // Wspólny styl kontenera
   pill: {
     alignSelf: 'flex-start',
   },
-  // Dodatkowe style dla wariantów solid (wypełniona pigułka)
   pillSolid: {
     borderRadius: radius.pill,
     paddingVertical: space.xs,
     paddingHorizontal: space.md - 2,
   },
-  // Wspólny styl tekstu
   text: {
     fontFamily: fonts.sansSemiBold,
     fontSize: fontSize.body,
   },
-  // Dodatkowe style dla tekstu w wariantach solid
   textSolid: {
     fontSize: fontSize.caption,
   },

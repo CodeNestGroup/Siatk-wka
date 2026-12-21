@@ -1,19 +1,15 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-// SDK 57 wprowadził nowe, klasowe API kalendarza — stare funkcje (requestCalendarPermissionsAsync,
-// createEventAsync, deleteEventAsync...) rzucają wyjątkiem, jeśli zaimportować je z głównego
-// 'expo-calendar'. Zostają one w pełni wspierane, ale trzeba po nie sięgnąć jawnie do .../legacy —
-// robimy to celowo, bo dają prosty, stabilny sposób na "usuń wydarzenie po zapamiętanym id"
-// (nowe API wymagałoby przeszukiwania wydarzeń w zakresie dat zamiast odczytu po id).
 import * as Calendar from 'expo-calendar/legacy';
 import { brand } from '@/constants/app-theme';
 import { matchRange } from '@/lib/matchTime';
 import { formatPln } from '@/lib/finance';
 import { logError, logWarn } from '@/lib/log';
 
+// Stałe konfiguracyjne dla nazwy kalendarza i klucza lokalnego magazynu.
 const CALENDAR_TITLE = 'ESCO VolleyManager';
 const EVENT_MAP_KEY = 'calendar_event_map';
 
-// Kolejka obietnic serializuje odczyt/zapis mapy matchId→eventId, by równoległe dodawanie i usuwanie się nie nadpisywały.
+// Mechanizm kolejki do synchronizacji operacji na mapie wydarzeń.
 let mapQueue: Promise<unknown> = Promise.resolve();
 function withMapLock<T>(fn: () => Promise<T>): Promise<T> {
   const run = mapQueue.then(fn, fn);
@@ -21,16 +17,18 @@ function withMapLock<T>(fn: () => Promise<T>): Promise<T> {
   return run;
 }
 
+// Typ reprezentujący dane meczu wymagane do utworzenia wydarzenia w kalendarzu.
 export type MatchForCalendar = {
   id: string;
   title: string | null;
-  date: string; // YYYY-MM-DD
-  time_start: string; // HH:MM:SS
-  time_end: string; // HH:MM:SS
+  date: string;
+  time_start: string;
+  time_end: string;
   location: string;
   price_per_player: number;
 };
 
+// Czytanie mapy powiązań ID meczu z ID wydarzeń w lokalnym magazynie.
 async function readEventMap(): Promise<Record<string, string>> {
   try {
     const raw = await AsyncStorage.getItem(EVENT_MAP_KEY);
@@ -40,6 +38,7 @@ async function readEventMap(): Promise<Record<string, string>> {
   }
 }
 
+// Zapisywanie aktualnej mapy powiązań do lokalnego magazynu danych.
 async function writeEventMap(map: Record<string, string>) {
   try {
     await AsyncStorage.setItem(EVENT_MAP_KEY, JSON.stringify(map));
@@ -48,7 +47,7 @@ async function writeEventMap(map: Record<string, string>) {
   }
 }
 
-/** Sprawdza aktualne uprawnienia, a jeśli ich brak — dopiero wtedy pyta użytkownika. */
+// Weryfikacja i ewentualne poproszenie o uprawnienia do kalendarza systemowego.
 export async function ensureCalendarPermission(): Promise<boolean> {
   try {
     const current = await Calendar.getCalendarPermissionsAsync();
@@ -61,18 +60,12 @@ export async function ensureCalendarPermission(): Promise<boolean> {
   }
 }
 
+// Tworzenie obiektu źródła dla lokalnego konta kalendarza.
 async function resolveLocalSource(): Promise<Calendar.Source> {
-  // Android: konto "lokalne" telefonu — nie wymaga istniejącego konta Google/Exchange.
-  // Używane tylko jako rezerwa, gdy na telefonie nie ma zapisanego konta Google (patrz niżej).
   return { isLocalAccount: true, name: CALENDAR_TITLE, type: Calendar.SourceType.LOCAL };
 }
 
-/**
- * Android: konto Google w systemowym menedżerze kont ma typ "com.google" — jeśli użytkownik ma
- * takie konto podpięte do telefonu, jego kalendarze faktycznie synchronizują się z serwerami
- * Google (w przeciwieństwie do kalendarza czysto lokalnego, który nigdy nie opuszcza urządzenia).
- * Zwraca id kalendarza głównego tego konta, żeby mecz był widoczny też w aplikacji Google Kalendarz.
- */
+// Wyszukiwanie ID pierwszego dostępnego kalendarza Google na urządzeniu.
 async function findGoogleCalendarId(): Promise<string | null> {
   try {
     const calendars = await Calendar.getCalendarsAsync(Calendar.EntityTypes.EVENT);
@@ -86,11 +79,7 @@ async function findGoogleCalendarId(): Promise<string | null> {
   }
 }
 
-/**
- * Znajduje kalendarz, do którego dodać mecz: na Androidzie najpierw kalendarz Google użytkownika
- * (żeby wydarzenie zsynchronizowało się do jego prawdziwego Google Kalendarza), a dopiero gdy nie
- * ma podpiętego konta Google — dedykowany kalendarz aplikacji, tworzony przy pierwszym użyciu.
- */
+// Pobranie ID istniejącego lub utworzenie nowego kalendarza aplikacji.
 async function getOrCreateCalendarId(): Promise<string | null> {
   try {
     const googleId = await findGoogleCalendarId();
@@ -116,11 +105,7 @@ async function getOrCreateCalendarId(): Promise<string | null> {
   }
 }
 
-/**
- * Dodaje mecz do osobnego kalendarza "ESCO VolleyManager" na telefonie i zapamiętuje
- * id wydarzenia (per mecz) w AsyncStorage, żeby dało się je później usunąć przy wypisaniu.
- * Zwraca `true` tylko gdy wydarzenie faktycznie powstało — wywołujący pokazuje odpowiedni toast.
- */
+// Dodanie meczu do kalendarza systemowego z zabezpieczeniem przed duplikatami.
 export async function addMatchToCalendar(match: MatchForCalendar): Promise<boolean> {
   const granted = await ensureCalendarPermission();
   if (!granted) return false;
@@ -128,6 +113,7 @@ export async function addMatchToCalendar(match: MatchForCalendar): Promise<boole
   const calendarId = await getOrCreateCalendarId();
   if (!calendarId) return false;
 
+  // Obliczenie poprawnych dat rozpoczęcia i zakończenia wydarzenia.
   try {
     const title = match.title?.trim() || 'Trening Siatkówki';
     const { start, end } = matchRange(match.date, match.time_start, match.time_end);
@@ -135,12 +121,12 @@ export async function addMatchToCalendar(match: MatchForCalendar): Promise<boole
     return await withMapLock(async () => {
       const map = await readEventMap();
       const existingId = map[match.id];
+      // Sprawdzenie czy wydarzenie o tym ID już istnieje w systemie.
       if (existingId) {
         try {
           await Calendar.getEventAsync(existingId);
-          return true; // wydarzenie już istnieje — nie tworzymy duplikatu
+          return true;
         } catch {
-          // wydarzenie usunięte ręcznie — tworzymy je od nowa
         }
       }
       const eventId = await Calendar.createEventAsync(calendarId, {
@@ -160,7 +146,7 @@ export async function addMatchToCalendar(match: MatchForCalendar): Promise<boole
   }
 }
 
-/** Usuwa (jeśli istnieje) wydarzenie kalendarza powiązane z danym meczem. Bezpieczne do wywołania zawsze. */
+// Usunięcie meczu z kalendarza systemowego na podstawie jego ID.
 export async function removeMatchFromCalendar(matchId: string): Promise<void> {
   await withMapLock(async () => {
     const map = await readEventMap();
@@ -170,7 +156,6 @@ export async function removeMatchFromCalendar(matchId: string): Promise<void> {
     try {
       await Calendar.deleteEventAsync(eventId);
     } catch (e) {
-      // Wydarzenie mogło zostać już usunięte ręcznie przez użytkownika w aplikacji kalendarza — to nie jest błąd krytyczny.
       logWarn('Kalendarz: usuwanie wydarzenia (mogło już nie istnieć)', e);
     } finally {
       delete map[matchId];
@@ -179,7 +164,7 @@ export async function removeMatchFromCalendar(matchId: string): Promise<void> {
   });
 }
 
-/** Sprawdza, czy mecz ma żywe wydarzenie w kalendarzu; martwy wpis w mapie czyści */
+// Sprawdzenie czy dany mecz jest obecny w kalendarzu systemowym.
 export async function isMatchInCalendar(matchId: string): Promise<boolean> {
   try {
     return await withMapLock(async () => {
@@ -201,10 +186,7 @@ export async function isMatchInCalendar(matchId: string): Promise<boolean> {
   }
 }
 
-/**
- * Wylogowanie: usuwa z kalendarza telefonu wszystkie wydarzenia dodane przez apkę dla tego
- * gracza i czyści mapę matchId→eventId. Nie prosi o uprawnienia — bez nich tylko czyści mapę.
- */
+// Czyszczenie wszystkich wydarzeń i mapy przy wylogowaniu użytkownika.
 export async function removeAllMatchEvents(): Promise<void> {
   await withMapLock(async () => {
     const map = await readEventMap();
@@ -217,7 +199,6 @@ export async function removeAllMatchEvents(): Promise<void> {
             try {
               await Calendar.deleteEventAsync(eventId);
             } catch {
-              // wydarzenie usunięte już ręcznie — pomijamy
             }
           }
         }

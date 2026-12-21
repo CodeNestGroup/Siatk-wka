@@ -1,3 +1,4 @@
+// Komponent wyświetlający listę sezonów oraz podsumowanie wybranego.
 import { View, Text, StyleSheet } from 'react-native';
 import Card from '@/components/ui/Card';
 import PressableScale from '@/components/ui/PressableScale';
@@ -5,11 +6,12 @@ import { fonts, radius, touch, type Palette } from '@/constants/app-theme';
 import type { RankRow } from '@/lib/stats';
 import type { StatSeason } from '@/services/statsService';
 
-// Helper: formatuje datę 'YYYY-MM-DD...' na 'DD.MM.YYYY'
+// Formatuje datę z formatu ISO na DD.MM.RRRR lub zwraca znak zapytania.
 const fmt = (d: string | null): string => (d ? d.slice(8, 10) + '.' + d.slice(5, 7) + '.' + d.slice(0, 4) : '?');
 
+// Główny komponent widoku statystyk sezonów.
 export default function StatsSeasons({ c, isDark, seasons, selectedId, onSelect, summary }: { c: Palette; isDark: boolean; seasons: StatSeason[]; selectedId: string | null; onSelect: (id: string) => void; summary: { played: number; fees: number; leader: RankRow | null; mvpOfSeason: RankRow | null } | null }) {
-  // Renderowanie podsumowania wybranego sezonu
+  // Renderuje kartę z podsumowaniem wybranego sezonu.
   const renderSummary = () => {
     if (!summary || !selectedId) return null;
     const season = seasons.find(s => s.id === selectedId);
@@ -36,7 +38,7 @@ export default function StatsSeasons({ c, isDark, seasons, selectedId, onSelect,
     );
   };
 
-  // Renderowanie listy sezonów
+  // Generuje listę interaktywnych elementów dla każdego sezonu.
   const renderList = () => {
     if (seasons.length === 0) {
       return <Text style={[styles.emptyText, { color: c.ink3 }]}>Brak sezonów.</Text>;
@@ -46,6 +48,7 @@ export default function StatsSeasons({ c, isDark, seasons, selectedId, onSelect,
         {seasons.map(s => {
           const isSelected = selectedId === s.id;
           return (
+            // Tworzy przycisk wyboru sezonu z odpowiednim stanem wizualnym.
             <PressableScale
               key={s.id}
               style={[

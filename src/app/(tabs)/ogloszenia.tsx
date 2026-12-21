@@ -15,12 +15,10 @@ import PressableScale from '@/components/ui/PressableScale';
 import EmptyBox from '@/components/EmptyBox';
 import Chip from '@/components/ui/Chip';
 
-// Tablica ogłoszeń klubu. Karta jest wyłącznie linkiem do (announcement)/[id] — akcje związane
-// z ewentualnym powiązanym meczem (zapis/wypis) żyją tam, nie tutaj, żeby kafelek na liście miał
-// jeden jasny cel dotyku.
-
+// Typ oznaczający listę ogłoszeń pobieranych z API.
 type Announcement = AnnouncementListItem;
 
+// Komponent karty pojedynczego ogłoszenia z metadanymi i akcją kliknięcia.
 function AnnouncementCard({
   item,
   isNew,
@@ -38,6 +36,7 @@ function AnnouncementCard({
   const authorName = item.players?.full_name || 'Administrator';
   const commentCount = item.comment_count;
 
+  // Renderuje interfejs karty z nagłówkiem, treścią i stopką zawierającą autora oraz datę.
   return (
     <PressableScale
       onPress={onPress}
@@ -84,6 +83,7 @@ function AnnouncementCard({
   );
 }
 
+// Główny ekran wyświetlający listę ogłoszeń z obsługą ładowania i odświeżania.
 export default function AnnouncementsScreen() {
   const router = useRouter();
   const { c } = useAppTheme();
@@ -96,8 +96,8 @@ export default function AnnouncementsScreen() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [filter, setFilter] = useState<number | 'all'>('all');
 
+  // Asynchroniczna funkcja pobierająca dane i aktualizująca stan komponentu.
   const loadData = async () => {
-    // Liczba komentarzy liczona po stronie bazy w tym samym zapytaniu (patrz fetchAnnouncements).
     try {
       setAnnouncements(await fetchAnnouncements());
       setErrorMsg(null);
@@ -107,6 +107,7 @@ export default function AnnouncementsScreen() {
     setLoading(false);
   };
 
+  // Efekt uruchamiany przy powrocie na ekran, ładujący dane i oznaczający widoczność.
   useFocusEffect(
     useCallback(() => {
       badges.enter();
@@ -115,23 +116,27 @@ export default function AnnouncementsScreen() {
     }, [])
   );
 
+  // Obsługa gestu odświeżania listy poprzez ponowne pobranie danych.
   const onRefresh = async () => {
     setRefreshing(true);
     await loadData();
     setRefreshing(false);
   };
 
+  // Przechodzi do szczegółów ogłoszenia i oznacza je jako otwarte w statystykach.
   const handleOpen = (item: Announcement) => {
     badges.markOpened(item.id);
     router.push(`/(announcement)/${item.id}`);
   };
 
+  // Buduje mapę unikalnych kategorii dostępnych w aktualnie pobranych ogłoszeniach.
   const uniqueCategoriesMap = new Map<number, string>();
   announcements.forEach((a) => {
     const cat = a.announcements_category;
     if (cat) uniqueCategoriesMap.set(cat.id, cat.name);
   });
 
+  // Mapuje kategorie na ich wizualne warianty (kolory) dla filtrów.
   const categoryVariants = new Map<number, string>();
   uniqueCategoriesMap.forEach((name, id) => categoryVariants.set(id, getCategoryMeta(name).pillVariant));
 
@@ -140,6 +145,7 @@ export default function AnnouncementsScreen() {
     ...Array.from(uniqueCategoriesMap.entries()).map(([id, name]) => ({ key: id, label: name })),
   ];
 
+  // Filtruje listę ogłoszeń zgodnie z wybranym kryterium kategorii.
   const filtered = announcements.filter((a) => (filter === 'all' ? true : a.category_id === filter));
 
   if (loading) {
@@ -208,6 +214,7 @@ export default function AnnouncementsScreen() {
   );
 }
 
+// Funkcja tworząca style głównego ekranu zależne od aktualnego motywu aplikacji.
 const getStyles = (c: Palette) =>
   StyleSheet.create({
     safeArea: { flex: 1, backgroundColor: c.bg },
@@ -242,6 +249,7 @@ const getStyles = (c: Palette) =>
     emptyText: { fontFamily: fonts.sans, fontSize: fontSize.bodyLg, lineHeight: 24, color: c.ink2, textAlign: 'center' },
   });
 
+// Funkcja tworząca style wewnętrzne komponentu karty ogłoszenia.
 const getCardStyles = (c: Palette) =>
   StyleSheet.create({
     wrap: {

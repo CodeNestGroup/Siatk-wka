@@ -2,6 +2,7 @@ import { Text, View, StyleSheet, type StyleProp, type ViewStyle } from 'react-na
 import PressableScale from './PressableScale';
 import { fonts, fontSize, radius, space, touch, type Palette } from '@/constants/app-theme';
 
+// Definicja typów props dla komponentu Chip.
 type Props = {
   label: string;
   active?: boolean;
@@ -11,6 +12,7 @@ type Props = {
   style?: StyleProp<ViewStyle>;
 };
 
+// Komponent przycisku-kafelka z opcjonalną kropką i stanem aktywnym.
 export default function Chip({ label, active, onPress, c, dot, style }: Props) {
   return (
     <PressableScale

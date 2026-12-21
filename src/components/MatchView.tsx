@@ -5,7 +5,7 @@ import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, { FadeInDown, LinearTransition } from 'react-native-reanimated';
 
-import { cancelMatchSignUp, fetchMatchView, signUpForMatch, type MatchViewData } from '@/api/api';
+import { cancelRegistrations, fetchMatchView, signUpForMatch, type MatchViewData } from '@/api/api';
 
 import { formatMatchDate, formatTime } from '@/lib/format';
 import { getCurrentPlayer, type Player } from '@/lib/player';
@@ -17,7 +17,7 @@ import { useItemBadges } from '@/hooks/use-badges';
 import { openInGoogleMaps } from '@/lib/maps';
 import { showToast } from '@/lib/toast';
 import { type PillVariant } from './ui/Pill';
-import { canCancelMatch, cancelDeadline as getCancelDeadline, hasMatchStarted, isMatchFinished, squadSize, totalLimit } from '@/lib/match-rules';
+import { canCancelMatch, cancelDeadline as getCancelDeadline, hasMatchStarted, isCancelledStatus, isMatchFinished, splitSquad, squadSize, totalLimit } from '@/lib/match-rules';
 import { formatWarsawDayTime, matchInstant } from '@/lib/matchTime';
 import { radius, space, touch, fontSize, type Palette, fonts, brand } from '@/constants/app-theme';
 import CustomAlert from '@/components/CustomAlert';
@@ -48,7 +48,6 @@ type Match = {
   status_id: number;
 };
 
-// Relacje przychodzą z warstwy API już jako obiekty (src/api/shared.ts: one()).
 type NestedRole = { name: string } | null | undefined;
 type NestedPlayer =
   | { full_name: string; roles?: NestedRole; is_core_roster?: boolean | null; core_order?: number | null }
@@ -76,6 +75,7 @@ type Announcement = {
   players?: NestedPlayer;
 };
 
+// Pomocnicza funkcja parsująca dane o graczach.
 function getPlayerInfo(playersField: NestedPlayer): { name: string; isAdmin: boolean; isCoreRoster: boolean } {
   const p = playersField;
   if (!p) return { name: 'Nieznany gracz', isAdmin: false, isCoreRoster: false };
@@ -91,10 +91,10 @@ type Props = {
   matchId?: string;
   showBack?: boolean;
   backLabel?: string;
-  // Id ogłoszenia, z którego otwarto ten ekran (jeśli dotyczy) — patrz komentarz w renderAnnouncement.
   originAnnouncementId?: string;
 };
 
+// Komponent prezentujący szczegóły meczu.
 export default function MatchView({
   matchId,
   showBack = false,
@@ -103,11 +103,10 @@ export default function MatchView({
 }: Props) {
   const router = useRouter();
   const { isDark, c } = useAppTheme();
+  // Style zależne od motywu.
   const styles = useMemo(() => getStyles(c, isDark), [c, isDark]);
 
   const [match, setMatch] = useState<Match | null>(null);
-  // Czy to konkretnie NAJBLIŻSZY nadchodzący mecz (a nie dowolny inny) — od tego zależy, czy
-  // bilet dostaje złote akcenty (jak widget "Najbliższe spotkanie" na stronie WWW) czy granatowe.
   const [isNearestMatch, setIsNearestMatch] = useState(false);
   const [registrations, setRegistrations] = useState<Registration[]>([]);
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
@@ -116,11 +115,10 @@ export default function MatchView({
   const [actionLoading, setActionLoading] = useState(false);
   const [signUpOk, setSignUpOk] = useState<null | 'main' | 'reserve'>(null);
   const signUpOkTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // Blokada podwójnego dotknięcia — stan React (actionLoading) zmienia się dopiero po renderze.
   const actionBusy = useRef(false);
   useEffect(() => () => { if (signUpOkTimer.current) clearTimeout(signUpOkTimer.current); }, []);
 
-  const [page, setPage] = useState(0); // start: Boisko (z listą rezerwy pod spodem)
+  const [page, setPage] = useState(0);
   const [pageH, setPageH] = useState<number[]>([0, 0, 0]);
   const [courtFx, setCourtFx] = useState<{ type: 'in' | 'out'; at: number } | null>(null);
   const fxTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -132,7 +130,7 @@ export default function MatchView({
   useEffect(() => () => { if (fxTimer.current) clearTimeout(fxTimer.current); }, []);
   const horizontalScrollRef = useRef<ScrollView>(null);
   const pagerPositioned = useRef(false);
-  const cancelledMatch = match?.status_id === 2;
+  const cancelledMatch = isCancelledStatus(match?.status_id);
   useEffect(() => {
     if (!loading && cancelledMatch) {
       setPage((p) => Math.max(1, p));
@@ -143,14 +141,12 @@ export default function MatchView({
 
   const matchBadges = useItemBadges('matches');
   useEffect(() => {
-    // Wejście w konkretny mecz (z dowolnego miejsca) gasi jego kropkę nowości w Terminarzu.
     if (matchId) matchBadges.markOpened(matchId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [matchId]);
 
   const { showAlert, alertProps } = useAlert();
 
-  // stan wydarzenia w kalendarzu telefonu dla tego meczu
   const [inCalendar, setInCalendar] = useState(false);
   const [calendarBusy, setCalendarBusy] = useState(false);
   useEffect(() => {
@@ -162,12 +158,11 @@ export default function MatchView({
     return () => { cancelled = true; };
   }, [match?.id]);
 
-  // Dialog usuwania meczu z kalendarza lub prośba o uprawnienia
   const [calendarDialog, setCalendarDialog] = useState<null | 'remove' | 'permission'>(null);
   const [confirmLeave, setConfirmLeave] = useState(false);
 
   const handleCalendarPress = async () => {
-    if (!match || calendarBusy || match.status_id === 2) return;
+    if (!match || calendarBusy || isCancelledStatus(match.status_id)) return;
     if (inCalendar) {
       setCalendarDialog('remove');
       return;
@@ -218,11 +213,7 @@ export default function MatchView({
 
   const loadedOnceRef = useRef(false);
   const loadData = useCallback(async (silent?: boolean) => {
-    // Odświeżenie po zapisie/wypisie (silent=true) nie pokazuje pełnoekranowego spinnera —
-    // inaczej podmieniało całe drzewo na <ActivityIndicator>, odmontowując ToastHost i ucinając
-    // dopiero co pokazany toast z podsumowaniem akcji, zanim zdążył się pokazać na 5 sekund.
     if (!silent) setLoading(true);
-    // Mecz, skład i ogłoszenia przychodzą jednym zapytaniem; gracz równolegle (zwykle z pamięci).
     const [player, view] = await Promise.all([
       getCurrentPlayer(),
       fetchMatchView(matchId ?? null).catch((): MatchViewData | null => null),
@@ -239,8 +230,6 @@ export default function MatchView({
     }
 
     setMatch(view.match);
-    // Ekran Start zawsze pokazuje najbliższy mecz; szczegóły z Terminarza/Moich zapisów —
-    // API sprawdza, czy to akurat ten sam mecz.
     setIsNearestMatch(view.isNearest);
     setRegistrations(view.participants);
     setAnnouncements(view.announcements);
@@ -250,6 +239,7 @@ export default function MatchView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [matchId]);
 
+  // Ładowanie danych przy wejściu na ekran.
   useFocusEffect(
     useCallback(() => {
       loadData(loadedOnceRef.current);
@@ -257,7 +247,6 @@ export default function MatchView({
   );
 
   const PAGE_LABELS = ['Boisko', 'Tabela', 'Ogłoszenia'];
-  // Tabela połączona z boiskiem: boisko jest zawsze, także dla meczu odwołanego.
   const minPage = 0;
 
   const goPage = (next: number) => {
@@ -302,18 +291,14 @@ export default function MatchView({
     );
   }
 
-  const isCancelled = match.status_id === 2;
+  const isCancelled = isCancelledStatus(match.status_id);
   const isFinished = isCancelled || isMatchFinished(match.date, match.time_end, match.time_start);
-  // Po rozpoczęciu meczu nie da się już zapisać (inaczej można było wejść do składu po meczu i głosować w MVP).
   const hasStarted = hasMatchStarted(match.date, match.time_start);
-  // max_players = skład na boisku, capacity = limit całego meczu (skład + rezerwa) — lib/match-rules.ts.
   const capacity = squadSize(match.max_players);
   const limitAll = totalLimit(match.max_players, match.capacity);
-  const mainList = registrations.slice(0, capacity);
-  const waitlist = registrations.slice(capacity);
-  const isFull = registrations.length >= capacity;
+  const { main: mainList, reserve: waitlist } = splitSquad(registrations, match.max_players, (r) => String(r.player_id));
+  const isFull = mainList.length >= capacity;
   const noSlots = limitAll != null && registrations.length >= limitAll;
-  // W głosowaniu MVP biorą udział gracze ze składu głównego.
   const mvpSquad = mainList;
   const myRegistration = registrations.find((r) => String(r.player_id) === String(currentPlayer?.id));
   const isUserInMain = mainList.some((r) => String(r.player_id) === String(currentPlayer?.id));
@@ -321,13 +306,9 @@ export default function MatchView({
   const cancelDeadline = getCancelDeadline(match.date, match.time_start);
   const cancelDeadlineText = formatWarsawDayTime(cancelDeadline);
   const title = match.title?.trim() || (matchId ? 'Szczegóły Meczu' : 'Najbliższy Trening');
-  const { weekday } = formatMatchDate(match.date);
+  const { weekday, day: matchDay, month: matchMonth } = formatMatchDate(match.date);
 
-  // Ikony godziny/lokalizacji złote tylko na bilecie najbliższego meczu — reszta zostaje przy
-  // istniejącym jasnoniebieskim akcencie biletu (brand.ticketLabel), tak jak zwykłe wiersze
-  // terminarza na stronie WWW klubu.
   const statusColor = isCancelled ? c.redInk : isFinished ? c.ink3 : c.accent;
-  const { day: matchDay, month: matchMonth } = formatMatchDate(match.date);
   const hasCoreRosterMembers = registrations.some((r) => getPlayerInfo(r.players).isCoreRoster);
 
   const isMeReg = (r: Registration) => String(r.player_id) === String(currentPlayer?.id);
@@ -358,14 +339,11 @@ export default function MatchView({
   const getStatusInfo = (fullLabel: boolean): { label: string; variant: PillVariant } => {
     if (isCancelled) return { label: 'ODWOŁANY', variant: 'red' };
     if (isFinished) return { label: 'ZAKOŃCZONY', variant: 'neutral' };
-    // Złoty tylko dla NAJBLIŻSZEGO meczu (tak jak widget "Najbliższe spotkanie" na stronie WWW
-    // klubu) — każdy kolejny nadchodzący mecz zostaje przy granatowo-niebieskiej plakietce.
     return {
       label: fullLabel ? (isNearestMatch ? 'NAJBLIŻSZY MECZ' : 'NADCHODZĄCY MECZ') : 'NADCHODZĄCY',
       variant: isNearestMatch ? 'solidGold' : 'blue',
     };
   };
-
 
   const handleSignUp = async () => {
     if (!currentPlayer) {
@@ -390,6 +368,7 @@ export default function MatchView({
     setActionLoading(true);
     let failed = false;
     try {
+      // Rejestracja gracza na mecz.
       await signUpForMatch(match.id, currentPlayer.id);
     } catch {
       failed = true;
@@ -413,7 +392,7 @@ export default function MatchView({
   };
 
   const handleCancel = async () => {
-    if (!currentPlayer || !match) return;
+    if (!currentPlayer || !match || !myRegistration) return;
     if (isCancelled) {
       showAlert('Błąd', 'Nie można wypisać się z odwołanego meczu.');
       return;
@@ -430,7 +409,8 @@ export default function MatchView({
     setActionLoading(true);
     let failed = false;
     try {
-      await cancelMatchSignUp(match.id, currentPlayer.id);
+      // Anulowanie zapisów gracza na mecz.
+      await cancelRegistrations([String(myRegistration.id)], currentPlayer.id);
     } catch {
       failed = true;
     } finally {
@@ -451,7 +431,6 @@ export default function MatchView({
   const renderParticipant = (item: Registration, index: number) => {
     const isMe = String(item.player_id) === String(currentPlayer?.id);
     const info = getPlayerInfo(item.players);
-    // "Własny" wygrywa z "admin", jeśli to samo (spójne z regułą kart komentarzy).
     const rowKind: 'own' | 'admin' | 'other' = isMe ? 'own' : info.isAdmin ? 'admin' : 'other';
 
     return (
@@ -463,8 +442,6 @@ export default function MatchView({
       >
         <View style={styles.participantNumberWrap}>
           <Text style={styles.participantNumber}>{index + 1}</Text>
-          {/* Kropka stałego składu — to samo co żółta kropka i legenda "= stały skład" przy
-              liście zawodników na stronie WWW klubu (players.is_core_roster). */}
           {info.isCoreRoster && <View style={styles.coreRosterDot} />}
         </View>
         <View style={styles.participantAvatar}>
@@ -477,7 +454,6 @@ export default function MatchView({
         </View>
         {rowKind === 'own' && <Text style={styles.participantTag}>Ty</Text>}
         {rowKind === 'admin' && <Text style={styles.participantTag}>Admin</Text>}
-        {/* Widoczne dla każdego, tak jak na stronie WWW klubu — status opłat nie jest ukrywany przed zwykłymi graczami. */}
         {item.is_paid ? (
           <Ionicons name="checkmark-circle-outline" size={18} color={c.greenInk} accessibilityLabel={`Opłacone ${Number(match.price_per_player)} PLN`} />
         ) : null}
@@ -496,9 +472,6 @@ export default function MatchView({
       >
         <PressableScale
           onPress={() => {
-            // Jeśli to ogłoszenie, z którego właśnie przyszliśmy na ten mecz, wracamy zamiast
-            // pchać nowy ekran na stos — inaczej odbijanie się mecz↔ogłoszenie tworzy nieskończenie
-            // rosnący stos i wyjście wymaga wielokrotnego cofania.
             if (originAnnouncementId && item.id === originAnnouncementId) {
               router.back();
             } else {
@@ -685,7 +658,6 @@ export default function MatchView({
           onMomentumScrollEnd={handleScrollEnd}
           contentOffset={{ x: page * SCREEN_WIDTH, y: 0 }}
           onLayout={() => {
-            // Tylko pierwszy layout: Android potrafi zignorować contentOffset.
             if (pagerPositioned.current) return;
             pagerPositioned.current = true;
             horizontalScrollRef.current?.scrollTo({ x: page * SCREEN_WIDTH, animated: false });
@@ -852,7 +824,6 @@ const getStyles = (c: Palette, _isDark: boolean) =>
     userStatusRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 },
     userStatusText: { fontFamily: fonts.sansSemiBold, fontSize: fontSize.body },
 
-    // Zastępuje status zapisu, gdy mecz jest odwołany.
     cancelledBanner: {
       flexDirection: 'row',
       alignItems: 'center',

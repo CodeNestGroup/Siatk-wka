@@ -1,28 +1,28 @@
+// Obsługa powiadomień lokalnych oraz importy zależności API i logiki czasu.
 import * as Notifications from 'expo-notifications';
 import { fetchNotificationMatches, type NotificationMatch } from '@/api/api';
 import { matchInstant, warsawToday } from '@/lib/matchTime';
+import { isCancelledStatus } from '@/lib/match-rules';
 import { logError, logWarn } from '@/lib/log';
 
+// Synchronizuje powiadomienia dla podanej listy meczów, usuwając stare plany.
 export async function syncMatchNotifications(
   matches: Array<Omit<NotificationMatch, 'isRegistered'> & { isRegistered?: boolean }>
 ) {
   try {
-    // 1. Anuluj poprzednie zaplanowane powiadomienia, aby uniknąć duplikatów i starych terminów
     await Notifications.cancelAllScheduledNotificationsAsync();
 
-    // 2. Filtrujemy tylko nadchodzące, nieodwołane mecze, na które użytkownik jest zapisany (lub ogólnie wszystkie przyszłe, jeśli wolisz)
-    // Tutaj ustawiamy dla meczów, na które użytkownik jest zapisany: (match.isRegistered && match.status_id !== 2)
     const pending: Promise<string>[] = [];
+    // Iteruje po meczach, pomijając odwołane i niezarejestrowane spotkania.
     for (const match of matches) {
-      if (match.status_id === 2 || !match.isRegistered) continue;
+      if (isCancelledStatus(match.status_id) || !match.isRegistered) continue;
 
       const matchDateTime = matchInstant(match.date, match.time_start);
       if (Number.isNaN(matchDateTime.getTime())) continue;
-      // 24 godziny przed meczem
       const triggerTime = new Date(matchDateTime.getTime() - 24 * 60 * 60 * 1000);
 
-      // Sprawdzamy czy czas powiadomienia jest w przyszłości
       if (triggerTime.getTime() > Date.now()) {
+        // Planuje powiadomienie z przypomnieniem o meczu na dzień wcześniej.
         pending.push(Notifications.scheduleNotificationAsync({
           content: {
             title: "Mecz już jutro!",
@@ -43,13 +43,7 @@ export async function syncMatchNotifications(
   }
 }
 
-/**
- * Odświeża lokalne przypomnienia 24h-przed-meczem dla jednego gracza po każdej zmianie jego
- * zapisów albo przy starcie apki / logowaniu. Jedno miejsce zamiast kopii w kilku ekranach.
- * Nigdy nie rzuca — przypomnienia nie mogą zablokować zapisu, wypisu ani logowania.
- */
 export async function resyncNotificationsForPlayer(playerId: string): Promise<void> {
-  // od wczoraj — mecze przez północ; przeszłe terminy i tak odpadają w syncMatchNotifications
   const fromDate = warsawToday(new Date(Date.now() - 24 * 60 * 60 * 1000));
   try {
     const matches = await fetchNotificationMatches(playerId, fromDate);

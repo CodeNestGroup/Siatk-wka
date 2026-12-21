@@ -1,25 +1,27 @@
-// Wspólne kawałki zapytań i mapowania wierszy używane przez kilka plików src/api/.
+// Udostępnia stałe kolumn zapytań oraz funkcje mapujące dane.
 import type { StatPlayer, StatReg } from '@/lib/stats';
 import { warsawToday } from '@/lib/matchTime';
 
-/** Jawna lista kolumn meczu zamiast select('*') — kontrakt typu Match. */
+// Definiuje listę kolumn dla tabeli meczów.
 export const MATCH_COLUMNS =
   'id, title, date, time_start, time_end, location, max_players, capacity, price_per_player, status_id, created_at';
 
-/** Kolumny zapisu potrzebne do ustalenia składu/rezerwy (kolejność = created_at). */
+// Kolumny zapisu potrzebne do ustalenia kolejności składu.
 export const ORDER_COLUMNS = 'match_id, player_id, created_at';
 
+// Definiuje listę kolumn dla statystyk zawodników.
 export const STAT_PLAYER_COLUMNS = 'id, full_name, player_status_id, is_core_roster, core_order';
 
-/** "Dziś" w czasie polskim (daty meczów w bazie są w czasie polskim). */
+// Zwraca aktualną datę w strefie czasowej Warszawy.
 export const today = (): string => warsawToday();
 
-/** Relacje 1:1 z PostgREST potrafią przyjść jako obiekt albo tablica — API zawsze oddaje obiekt. */
+// Wyodrębnia pierwszy element z tablicy lub null.
 export function one<T>(value: T | T[] | null | undefined): T | null {
   if (Array.isArray(value)) return value[0] ?? null;
   return value ?? null;
 }
 
+// Mapuje surowe dane na obiekt StatPlayer.
 export function toStatPlayer(p: any): StatPlayer {
   return {
     id: p.id,
@@ -29,6 +31,7 @@ export function toStatPlayer(p: any): StatPlayer {
   };
 }
 
+// Mapuje surowe dane na obiekt StatReg.
 export function toStatReg(r: any): StatReg {
   return {
     id: String(r.id),

@@ -1,51 +1,64 @@
-// Wspólne reguły czasu meczów. Godziny z bazy liczymy w czasie polskim (lib/matchTime.ts),
-// więc zmiana strefy czasowej w telefonie nie zmienia terminów.
-// UWAGA: to tylko podpowiedź dla UI — wiążąco reguły musi pilnować serwer.
+// Moduł z funkcjami pomocniczymi do obliczeń czasowych i grupowania danych meczu.
 import { matchInstant, matchRange } from './matchTime';
 
 const CANCEL_LIMIT_MS = 2 * 60 * 60 * 1000;
 
-/** Termin, do którego można się wypisać (2 h przed startem). Zła data → Date z NaN. */
+// Oblicza termin graniczny odwołania zapisu na mecz.
 export function cancelDeadline(matchDateStr: string, matchTimeStartStr: string): Date {
   return new Date(matchInstant(matchDateStr, matchTimeStartStr).getTime() - CANCEL_LIMIT_MS);
 }
 
-/** Czy wciąż można się wypisać: musi zostać więcej niż 2 h do startu meczu. Zła data → false. */
+// Sprawdza, czy można jeszcze anulować zapis przed upływem terminu.
 export function canCancelMatch(matchDateStr: string, matchTimeStartStr: string, now: number = Date.now()): boolean {
   const deadline = cancelDeadline(matchDateStr, matchTimeStartStr).getTime();
   return !Number.isNaN(deadline) && now < deadline;
 }
 
-/** Czy mecz już się zaczął. Zła data → false. */
-export function hasMatchStarted(dateStr: string, timeStartStr: string, now: number = Date.now()): boolean {
+// Weryfikuje, czy mecz już się rozpoczął w podanym momencie czasu.
+export function hasMatchStarted(dateStr: string, timeStartStr: string | null | undefined, now: number = Date.now()): boolean {
   const start = matchInstant(dateStr, timeStartStr).getTime();
   return !Number.isNaN(start) && start <= now;
 }
 
-/** Czy mecz się już zakończył (od godziny końca, z fallbackiem na start; mecz przez północ kończy się następnego dnia). */
-export function isMatchFinished(dateStr: string, timeEndStr: string, timeStartStr: string, now: number = Date.now()): boolean {
-  const start = timeStartStr || timeEndStr || '23:59';
-  const { end } = matchRange(dateStr, start, timeEndStr || start);
-  return !Number.isNaN(end.getTime()) && end.getTime() < now;
+const DEFAULT_DURATION_MS = 2 * 60 * 60 * 1000;
+const CANCELLED_STATUS = 2;
+
+// Sprawdza, czy status meczu oznacza jego odwołanie.
+export function isCancelledStatus(statusId: number | null | undefined): boolean {
+  return statusId === CANCELLED_STATUS;
 }
 
-// ── Skład i limity zapisów ─────────────────────────────────────────────────────
-// max_players = ilu gra na boisku (skład główny), capacity = limit całego meczu (skład + rezerwa).
-// Np. max_players 12, capacity 16 → 12 w składzie, max 4 na ławce rezerwowej, dalej zapisy zamknięte.
-// Kolejność zapisów (created_at) decyduje, kto jest w składzie. W bazie nie ma flagi "rezerwa".
+// Oblicza dokładny czas zakończenia meczu na podstawie danych wejściowych.
+export function matchEnd(dateStr: string, timeStartStr: string | null | undefined, timeEndStr: string | null | undefined): Date {
+  if (timeEndStr) return timeStartStr ? matchRange(dateStr, timeStartStr, timeEndStr).end : matchInstant(dateStr, timeEndStr);
+  const start = matchInstant(dateStr, timeStartStr);
+  return new Date(start.getTime() + DEFAULT_DURATION_MS);
+}
+
+// Określa, czy mecz już się zakończył w bieżącym momencie czasu.
+export function isMatchFinished(
+  dateStr: string,
+  timeEndStr: string | null | undefined,
+  timeStartStr: string | null | undefined,
+  now: number = Date.now()
+): boolean {
+  const end = matchEnd(dateStr, timeStartStr, timeEndStr).getTime();
+  return !Number.isNaN(end) && end <= now;
+}
+
 const DEFAULT_SQUAD_SIZE = 12;
 
-/** Ilu gra w składzie głównym (max_players). */
+// Zwraca dopuszczalny rozmiar składu, używając domyślnego jeśli brak danych.
 export function squadSize(maxPlayers: number | null | undefined): number {
   return maxPlayers != null && maxPlayers > 0 ? maxPlayers : DEFAULT_SQUAD_SIZE;
 }
 
-/** Limit wszystkich zapisów (capacity, nie mniej niż skład). null = brak limitu rezerwy. */
+// Oblicza całkowity limit miejsc na mecz, biorąc pod uwagę pojemność boiska.
 export function totalLimit(maxPlayers: number | null | undefined, capacity: number | null | undefined): number | null {
   return capacity != null ? Math.max(capacity, squadSize(maxPlayers)) : null;
 }
 
-/** Grupuje elementy po kluczu jednym przejściem (kolejność w grupie = kolejność wejścia). */
+// Grupuje listę obiektów według wartości klucza zwróconego przez funkcję.
 export function groupBy<T>(items: T[], key: (item: T) => string): Map<string, T[]> {
   const map = new Map<string, T[]>();
   for (const item of items) {
@@ -57,7 +70,25 @@ export function groupBy<T>(items: T[], key: (item: T) => string): Map<string, T[
   return map;
 }
 
-/** Zapisy pogrupowane po match_id. */
+// Grupa zapisów na mecze według identyfikatora meczu.
 export function groupByMatch<T extends { match_id: string }>(regs: T[]): Map<string, T[]> {
   return groupBy(regs, (r) => r.match_id);
+}
+
+// Podział zapisów na główny skład i rezerwę z uwzględnieniem unikalności zawodników.
+export function splitSquad<T>(
+  regs: T[],
+  maxPlayers: number | null | undefined,
+  playerOf: (reg: T) => string
+): { main: T[]; reserve: T[] } {
+  const seen = new Set<string>();
+  const unique: T[] = [];
+  for (const reg of regs) {
+    const id = playerOf(reg);
+    if (seen.has(id)) continue;
+    seen.add(id);
+    unique.push(reg);
+  }
+  const limit = squadSize(maxPlayers);
+  return { main: unique.slice(0, limit), reserve: unique.slice(limit) };
 }

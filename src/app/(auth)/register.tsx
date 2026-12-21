@@ -20,10 +20,12 @@ import EscoLogo from '@/components/EscoLogo';
 import PasswordStrength from '@/components/PasswordStrength';
 import { isValidEmail, normalizeEmail, normalizeInput, validatePassword, validatePersonName } from '@/lib/validation';
 import CustomAlert from '@/components/CustomAlert';
+import { useAlert } from '@/hooks/use-alert';
 import PressableScale from '@/components/ui/PressableScale';
 import PrimaryButton from '@/components/ui/PrimaryButton';
 import SliderCaptcha from '@/components/SliderCaptcha';
 
+// Ekran rejestracji nowego gracza z walidacją i zabezpieczeniami.
 export default function RegisterScreen() {
   const router = useRouter();
   const { c } = useAppTheme();
@@ -36,94 +38,65 @@ export default function RegisterScreen() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const [alertState, setAlertState] = useState<{
-    visible: boolean;
-    title: string;
-    message: string;
-    type: 'error' | 'success' | 'info';
-    onConfirm: () => void;
-  }>({
-    visible: false,
-    title: '',
-    message: '',
-    type: 'info',
-    onConfirm: () => {},
-  });
-
-  const showAlert = (
-    title: string,
-    message: string,
-    type: 'error' | 'success' | 'info' = 'error',
-    onCloseCallback?: () => void
-  ) => {
-    setAlertState({
-      visible: true,
-      title,
-      message,
-      type,
-      onConfirm: () => {
-        setAlertState((prev) => ({ ...prev, visible: false }));
-        if (onCloseCallback) onCloseCallback();
-      },
-    });
-  };
+  const { showAlert, alertProps } = useAlert();
 
   const human = useHumanCheck();
 
+  // Główna logika rejestracji: walidacja pól, weryfikacja unikalności i zapis do bazy.
   const handleRegister = async () => {
     if (!name.trim() || !email.trim() || !password.trim() || !confirmPassword.trim()) {
-      showAlert('Błąd', 'Wypełnij wszystkie wymagane pola.', 'error');
+      showAlert('Błąd', 'Wypełnij wszystkie wymagane pola.');
       return;
     }
     if (!isValidEmail(email)) {
-      showAlert('Błąd', 'Podaj poprawny adres email.', 'error');
+      showAlert('Błąd', 'Podaj poprawny adres email.');
       return;
     }
 
     const nameError = validatePersonName(name);
     if (nameError) {
-      showAlert('Błąd', nameError, 'error');
+      showAlert('Błąd', nameError);
       return;
     }
 
     if (phone.trim() && !/^\+?[\d -]{6,20}$/.test(normalizeInput(phone))) {
-      showAlert('Błąd', 'Podaj poprawny numer telefonu (same cyfry, opcjonalnie + na początku).', 'error');
+      showAlert('Błąd', 'Podaj poprawny numer telefonu (same cyfry, opcjonalnie + na początku).');
       return;
     }
 
     const passwordError = validatePassword(password);
     if (passwordError) {
-      showAlert('Błąd', passwordError, 'error');
+      showAlert('Błąd', passwordError);
       return;
     }
 
     if (password !== confirmPassword) {
-      showAlert('Błąd', 'Hasła nie są takie same.', 'error');
+      showAlert('Błąd', 'Hasła nie są takie same.');
       return;
     }
 
     if (!human.verifyHuman()) {
-      showAlert('Błąd weryfikacji', 'Nie udało się potwierdzić, że formularz wypełnia człowiek. Spróbuj ponownie.', 'error');
+      showAlert('Błąd weryfikacji', 'Nie udało się potwierdzić, że formularz wypełnia człowiek. Spróbuj ponownie.');
       human.regenerate();
       return;
     }
 
+    // Włączenie stanu ładowania przed rozpoczęciem operacji sieciowych.
     setLoading(true);
 
+    // Normalizacja danych wejściowych użytkownika przed wysłaniem do API.
     const cleanEmail = normalizeEmail(email);
     const cleanName = normalizeInput(name);
     const cleanPhone = normalizeInput(phone);
 
     try {
-      // players.full_name jest UNIQUE w bazie, tak samo jak email — dwóch graczy nie może
-      // nazywać się identycznie, nie tylko mieć tego samego adresu email. Sprawdzamy oba pola
-      // z wyprzedzeniem, żeby dać konkretny komunikat zamiast surowego błędu bazy przy insercie.
       let availability: { emailTaken: boolean; nameTaken: boolean };
+      // Sprawdzenie, czy podany email i nazwa są już zajęte w systemie.
       try {
         availability = await checkRegistrationAvailability(cleanEmail, cleanName);
       } catch {
         setLoading(false);
-        showAlert('Błąd', 'Nie udało się zweryfikować unikalności danych.', 'error');
+        showAlert('Błąd', 'Nie udało się zweryfikować unikalności danych.');
         human.regenerate();
         return;
       }
@@ -133,48 +106,39 @@ export default function RegisterScreen() {
       if (emailTaken || nameTaken) {
         setLoading(false);
         if (emailTaken && nameTaken) {
-          showAlert('Błąd', 'Ten adres email oraz nazwa są już zajęte.', 'error');
+          showAlert('Błąd', 'Ten adres email oraz nazwa są już zajęte.');
         } else if (emailTaken) {
-          showAlert('Błąd', 'Ten adres email jest już zajęty.', 'error');
+          showAlert('Błąd', 'Ten adres email jest już zajęty.');
         } else {
-          showAlert('Błąd', 'Ta nazwa użytkownika jest już zajęta.', 'error');
+          showAlert('Błąd', 'Ta nazwa użytkownika jest już zajęta.');
         }
         human.regenerate();
         return;
       }
 
-      // Nowe konto dostaje domyślnie rolę "pending" — stąd komunikat o oczekiwaniu na admina.
+      // Wywołanie endpointu tworzącego nowe konto użytkownika w bazie danych.
       try {
         await registerPlayer({ fullName: cleanName, email: cleanEmail, phone: cleanPhone || null, password });
       } catch {
         setLoading(false);
-        showAlert('Błąd rejestracji', 'Nie udało się utworzyć konta. Spróbuj ponownie później.', 'error');
+        showAlert('Błąd rejestracji', 'Nie udało się utworzyć konta. Spróbuj ponownie później.');
         human.regenerate();
         return;
       }
 
       setLoading(false);
 
-      showAlert('Rejestracja zakończona sukcesem', 'Twoje konto zostało utworzone i czeka na zatwierdzenie przez administratora.', 'success', () =>
-        router.back()
-      );
+      showAlert('Rejestracja zakończona sukcesem', 'Twoje konto zostało utworzone i czeka na zatwierdzenie przez administratora.', () => router.back(), 'success');
     } catch (err) {
       setLoading(false);
-      showAlert('Błąd', 'Wystąpił nieoczekiwany błąd podczas rejestracji.', 'error');
+      showAlert('Błąd', 'Wystąpił nieoczekiwany błąd podczas rejestracji.');
       human.regenerate();
     }
   };
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom', 'left', 'right']}>
-      <CustomAlert
-        visible={alertState.visible}
-        title={alertState.title}
-        message={alertState.message}
-        type={alertState.type}
-        confirmText="OK"
-        onClose={alertState.onConfirm}
-      />
+      <CustomAlert {...alertProps} />
       <KeyboardAvoidingView
         style={styles.container}
         behavior="height"
@@ -275,14 +239,6 @@ export default function RegisterScreen() {
               />
             </View>
 
-            {/* Honeypot: pole niewidoczne dla człowieka. Boty wypełniające każdy input w drzewie
-                komponentów zwykle je uzupełniają — jeśli tak, traktujemy zgłoszenie jako boty
-                (patrz src/lib/antiBot.ts).
-                WAŻNE: importantForAutofill="no" jest tu krytyczne na Androidzie — bez tego usługa
-                autouzupełniania (np. Google Autofill) potrafi sama wypełnić to pole (np. zapisanym
-                adresem URL), co blokowało rejestrację KAŻDEMU realnemu użytkownikowi (honeypot
-                "wykrywał bota" tam, gdzie było tylko autouzupełnianie telefonu). To osobny
-                mechanizm od importantForAccessibility (ten dotyczy czytników ekranu, nie autofill). */}
             <View style={styles.honeypot} pointerEvents="none">
               <Text nativeID="website">Strona internetowa</Text>
               <TextInput
@@ -354,7 +310,6 @@ const getStyles = (c: Palette) =>
       backgroundColor: c.card,
       color: c.ink,
     },
-    // Poza ekranem i o zerowym rozmiarze — honeypot musi być niewidoczny i niedotykalny dla człowieka.
     honeypot: { position: 'absolute', width: 0, height: 0, overflow: 'hidden', opacity: 0 },
     linkHit: { minHeight: touch.min, justifyContent: 'center' },
     loginRow: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, marginTop: 12 },

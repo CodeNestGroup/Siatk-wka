@@ -1,39 +1,30 @@
-// Config plugin (registrowany w app.json) dopinający realny keystore do buildu release na Androidzie.
-//
-// Domyślnie `expo prebuild` generuje builds release podpisane tym samym publicznie znanym
-// kluczem "debug.keystore", którego hasło ("android") jest identyczne we wszystkich projektach
-// Expo/React Native na świecie — ktokolwiek mógłby więc podpisać złośliwy plik APK tym samym
-// kluczem i podszyć się pod "aktualizację" tej aplikacji. Ponieważ APK ma być dystrybuowany
-// ręcznie przez GitHub Releases (bez weryfikacji przez Google Play), używamy tu prawdziwego,
-// jednorazowo wygenerowanego keystore'a — patrz credentials/release.keystore.
-//
-// android/ jest w całości regenerowany przy każdym `expo prebuild --clean` (CNG), więc ten plugin
-// musi za każdym razem: skopiować plik keystore do android/app/, wstrzyknąć hasła do
-// android/gradle.properties i ustawić signingConfig buildu release w android/app/build.gradle.
-//
-// Gdy brakuje plików keystore, wtyczka przerywa prebuild błędem, a wyjątek robi tylko
-// ALLOW_DEBUG_SIGNING=1 (z ostrzeżeniem).
-
+// Eksportuje funkcję modyfikującą konfigurację Expo dla podpisu release.
 const { withAppBuildGradle, withGradleProperties, withDangerousMod } = require('@expo/config-plugins');
 const fs = require('fs');
 const path = require('path');
 
+// Ścieżki do plików JSON z danymi logowania i samego keystore'a.
 const KEYSTORE_JSON = path.join(__dirname, '..', 'credentials', 'release-keystore.json');
 const KEYSTORE_FILE = path.join(__dirname, '..', 'credentials', 'release.keystore');
 
+// Główna funkcja wtyczki Config Plugins odpowiedzialna za konfigurację podpisu.
 function withReleaseSigning(config) {
+  // Sprawdza istnienie wymaganych plików keystore przed kontynuowaniem procesu.
   if (!fs.existsSync(KEYSTORE_JSON) || !fs.existsSync(KEYSTORE_FILE)) {
     if (process.env.ALLOW_DEBUG_SIGNING === '1') {
       console.warn('UWAGA: Brak plików keystore (credentials/release.keystore lub credentials/release-keystore.json). Build release zostanie podpisany publicznym kluczem debug — nie wolno go publikować!');
       return config;
     }
+    // Gromadzi listę brakujących plików w celu wyświetlenia szczegółowego komunikatu błędu.
     const missing = [];
     if (!fs.existsSync(KEYSTORE_JSON)) missing.push('credentials/release-keystore.json');
     if (!fs.existsSync(KEYSTORE_FILE)) missing.push('credentials/release.keystore');
     throw new Error(`Brak wymaganych plików keystore: ${missing.join(', ')}. Bez nich APK zostałby podpisany publicznym kluczem debug. Przywróć pliki z kopii do folderu credentials/. Jeśli chcesz świadomie zbudować bez klucza, ustaw ALLOW_DEBUG_SIGNING=1.`);
   }
+  // Odczytuje dane logowania (hasła, aliasy) z pliku JSON credentials.
   const creds = JSON.parse(fs.readFileSync(KEYSTORE_JSON, 'utf8'));
 
+  // Kopiuje plik keystore do projektu Android, aby był dostępny dla Gradle.
   config = withDangerousMod(config, [
     'android',
     async (cfg) => {
@@ -43,6 +34,7 @@ function withReleaseSigning(config) {
     },
   ]);
 
+  // Wpisuje hasła i alias do gradle.properties, usuwając stare wpisy.
   config = withGradleProperties(config, (cfg) => {
     const props = cfg.modResults.filter(
       (p) => !(p.type === 'property' && String(p.key).startsWith('RELEASE_'))
@@ -57,11 +49,7 @@ function withReleaseSigning(config) {
     return cfg;
   });
 
-  // Zamiast podmieniać fragmenty szablonu build.gradle wyrażeniami regularnymi (po aktualizacji
-  // Expo/RN szablon się zmienia i podmiana potrafiła po cichu nie zadziałać → release podpisany
-  // kluczem debug), dopisujemy na KOŃCU pliku osobny blok android {}. Gradle stosuje go po bloku
-  // z szablonu, więc nadpisuje signingConfig niezależnie od jego układu. Dodatkowo build przerywa
-  // się błędem, jeśli release mimo to nie byłby podpisany kluczem release.
+  // Modyfikuje build.gradle, dodając sekcje podpisu release tylko raz.
   config = withAppBuildGradle(config, (cfg) => {
     const MARKER = '// withReleaseSigning: podpis release';
     let contents = cfg.modResults.contents;

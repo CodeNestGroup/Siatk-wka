@@ -1,12 +1,10 @@
+// Funkcje do pobierania danych o meczach z bazy Supabase.
 import { db } from './client';
 import { toApiError } from './errors';
 import { one } from './shared';
 import type { NotificationMatch } from './types';
 
-/**
- * Mecze od `fromDate`, na które gracz jest zapisany — wejście do przypomnień.
- * Jedno zapytanie: zapisy gracza złączone z meczami (inner join, filtr daty po stronie bazy).
- */
+// Pobiera listę zarejestrowanych meczów gracza od podanej daty.
 export async function fetchNotificationMatches(playerId: string, fromDate: string): Promise<NotificationMatch[]> {
   const { data, error } = await db
     .from('match_registrations')

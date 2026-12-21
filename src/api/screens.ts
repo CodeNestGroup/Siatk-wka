@@ -1,3 +1,4 @@
+// Zapytania pobierające całe ekrany: dane meczów, zapisów i statystyk z Supabase.
 import { db } from './client';
 import { toApiError } from './errors';
 import { MATCH_COLUMNS, one, ORDER_COLUMNS, STAT_PLAYER_COLUMNS, toStatPlayer, toStatReg, today } from './shared';
@@ -14,19 +15,13 @@ import type {
 import type { FinMatch, MyReg } from '@/lib/finance';
 import type { StatMatch, StatPlayer, StatReg, StatVote } from '@/lib/stats';
 
-// Funkcje "cały ekran w jednym zapytaniu". Baza zwraca powiązane tabele zagnieżdżone
-// (embedding PostgREST), więc ekran czeka na jedną odpowiedź zamiast na kilka po kolei.
-// Przy zmianie hostingu wystarczy zachować zwracany kształt — można to wtedy zrobić
-// jednym JOIN-em, widokiem w bazie albo kilkoma zapytaniami.
-
-
-/** Oddziela zagnieżdżone zapisy od meczu: { match bez zapisów, zapisy rosnąco po created_at }. */
+// Rozdziela wiersz zapytania na obiekt meczu i tablicę jego zapisów.
 function splitRegs(row: any): { match: Match; regs: RegistrationOrderRow[] } {
   const { match_registrations, ...match } = row;
   return { match: match as Match, regs: (match_registrations ?? []) as RegistrationOrderRow[] };
 }
 
-/** Terminarz: mecze od `fromDate` + 50 starszych, każdy z zapisami. Dwa równoległe zapytania. */
+// Pobiera terminarz nadchodzących i zakończonych meczów.
 export async function fetchSchedule(fromDate: string): Promise<ScheduleData> {
   const select = `${MATCH_COLUMNS}, match_registrations(${ORDER_COLUMNS})`;
   const byCreated = { referencedTable: 'match_registrations', ascending: true };
@@ -45,6 +40,7 @@ export async function fetchSchedule(fromDate: string): Promise<ScheduleData> {
 
   const matches: Match[] = [];
   const registrations: RegistrationOrderRow[] = [];
+  // Iteruje po wynikach, rozpakowując każdy wiersz do osobnych kolekcji.
   for (const row of [...(recent.data ?? []), ...(older.data ?? [])]) {
     const { match, regs } = splitRegs(row);
     matches.push(match);
@@ -53,7 +49,7 @@ export async function fetchSchedule(fromDate: string): Promise<ScheduleData> {
   return { matches, registrations };
 }
 
-/** Moje zapisy (300 najnowszych) z meczami i kolejnością wszystkich zapisów — jedno zapytanie. */
+// Pobiera listę zapisów gracza wraz z danymi meczu i kolejnością.
 export async function fetchMyRegistrationsWithOrder(playerId: string): Promise<MyRegistrationsData> {
   const { data, error } = await db
     .from('match_registrations')
@@ -70,6 +66,7 @@ export async function fetchMyRegistrationsWithOrder(playerId: string): Promise<M
 
   const registrations: MyRegistrationRow[] = [];
   const order: RegistrationOrderRow[] = [];
+  // Przetwarza surowe dane, oddzielając rekordy zapisów od kolejności.
   for (const r of (data ?? []) as any[]) {
     const m = one(r.matches) as any;
     if (m) {
@@ -83,12 +80,14 @@ export async function fetchMyRegistrationsWithOrder(playerId: string): Promise<M
   return { registrations, order };
 }
 
+// Definiuje złożony select dla widoku meczu z uczestnikami i ogłoszeniami.
 const MATCH_VIEW_SELECT = `${MATCH_COLUMNS},
   match_registrations(id, match_id, player_id, is_paid, created_at,
     players:player_id(full_name, is_core_roster, core_order, roles:role_id(name))),
   announcements(id, title, content, category_id, is_pinned, author_id, created_at, match_id,
     players:author_id(full_name))`;
 
+// Konwertuje surowy wiersz bazy danych na strukturę MatchViewData.
 function toMatchView(row: any, isNearest: boolean): MatchViewData {
   const { match_registrations, announcements, ...match } = row;
   const participants = ((match_registrations ?? []) as any[]).map((r) => {
@@ -99,7 +98,7 @@ function toMatchView(row: any, isNearest: boolean): MatchViewData {
   return { match: match as Match, participants, announcements: anns, isNearest };
 }
 
-// kolejność zagnieżdżonych list: skład po created_at, ogłoszenia przypięte → najnowsze
+// Dodaje wielopoziomowe sortowanie do zapytania Supabase.
 function withViewOrder<Q extends { order: (...a: any[]) => Q }>(q: Q): Q {
   return q
     .order('created_at', { referencedTable: 'match_registrations', ascending: true })
@@ -107,10 +106,7 @@ function withViewOrder<Q extends { order: (...a: any[]) => Q }>(q: Q): Q {
     .order('created_at', { referencedTable: 'announcements', ascending: false });
 }
 
-/**
- * Widok meczu. Z `matchId` — ten mecz (rzuca ApiError 'not_found', gdy go nie ma).
- * Bez `matchId` (ekran Start) — najbliższy mecz albo null, gdy nic nie zaplanowano.
- */
+// Pobiera szczegóły meczu lub najbliższy nadchodzący, jeśli ID jest puste.
 export async function fetchMatchView(matchId: string | null): Promise<MatchViewData | null> {
   if (!matchId) {
     const { data, error } = await withViewOrder(
@@ -126,7 +122,7 @@ export async function fetchMatchView(matchId: string | null): Promise<MatchViewD
     return data ? toMatchView(data, true) : null;
   }
 
-  // Mecz i "id najbliższego meczu" równolegle.
+  // Równolegle pobiera dane konkretnego meczu i info o najbliższym.
   const [res, nearest] = await Promise.all([
     withViewOrder(db.from('matches').select(MATCH_VIEW_SELECT).eq('id', matchId)).single(),
     db
@@ -142,10 +138,7 @@ export async function fetchMatchView(matchId: string | null): Promise<MatchViewD
   return toMatchView(res.data, nearest.data?.id === matchId);
 }
 
-/**
- * Finanse w jednym zapytaniu: moje zapisy (z płatnościami), ich mecze i wszystkie zapisy
- * na te mecze (do ustalenia, czy byłem w składzie).
- */
+// Pobiera dane finansowe gracza oraz powiązane zapisy drużyny.
 export async function fetchMyFinanceData(
   playerId: string
 ): Promise<{ myRegs: MyReg[]; matches: FinMatch[]; squadRegs: StatReg[] }> {
@@ -164,6 +157,7 @@ export async function fetchMyFinanceData(
   const myRegs: MyReg[] = [];
   const matches = new Map<string, FinMatch>();
   const squadRegs: StatReg[] = [];
+  // Przetwarza surowe dane, budując mapę unikalnych meczów i listy rejestracji.
   for (const r of (data ?? []) as any[]) {
     myRegs.push({
       id: String(r.id),
@@ -192,13 +186,7 @@ export async function fetchMyFinanceData(
   return { myRegs, matches: [...matches.values()], squadRegs };
 }
 
-
-
-
-/**
- * Statystyki sezonu w jednym zapytaniu: mecze sezonu, ich zapisy i głosy MVP
- * oraz gracze występujący w zapisach/głosach (bez osobnego dociągania brakujących).
- */
+// Pobiera kompletne dane statystyczne sezonu: mecze, zapisy, głosy i graczy.
 export async function fetchSeasonData(
   seasonId: string
 ): Promise<{ matches: StatMatch[]; regs: StatReg[]; votes: StatVote[]; players: StatPlayer[] }> {
@@ -218,6 +206,7 @@ export async function fetchSeasonData(
   const regs: StatReg[] = [];
   const votes: StatVote[] = [];
   const players = new Map<string, StatPlayer>();
+  // Iteruje po meczach, agregując statystyki graczy i wyników głosowań.
   for (const m of (data ?? []) as any[]) {
     matches.push({
       id: m.id,

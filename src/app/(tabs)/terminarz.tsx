@@ -6,7 +6,7 @@ import { useRouter, useFocusEffect } from 'expo-router';
 import { fetchSchedule, type Match, type ScheduleData } from '@/api/api';
 
 import { formatMatchDate, formatTime } from '@/lib/format';
-import { groupByMatch, isMatchFinished, squadSize, totalLimit } from '@/lib/match-rules';
+import { groupByMatch, isCancelledStatus, isMatchFinished, splitSquad, squadSize, totalLimit } from '@/lib/match-rules';
 import { getCurrentPlayer, type Player } from '@/lib/player';
 import { warsawToday } from '@/lib/matchTime';
 import { syncMatchNotifications } from '@/services/notificationService';
@@ -33,9 +33,7 @@ type MatchItem = Match & {
 
 type TabType = 'upcoming' | 'past';
 
-// Pełna lista meczów (nadchodzące/zakończone), tylko do przeglądania — zapis/wypis dzieje się
-// dopiero po wejściu w szczegóły (MatchView), stąd ten ekran tylko liczy skład/rezerwę do
-// wyświetlenia i nie ma tu żadnych mutacji match_registrations.
+// Główny ekran terminarza meczów.
 export default function ScheduleScreen() {
   const router = useRouter();
   const { c } = useAppTheme();
@@ -50,12 +48,11 @@ export default function ScheduleScreen() {
 
   const { showAlert, alertProps } = useAlert();
 
+  // Ładuje harmonogram i dane rejestracji z API.
   const loadSchedule = useCallback(async () => {
-    const playerPromise = getCurrentPlayer(); // równolegle z meczami
+    const playerPromise = getCurrentPlayer();
 
-    // mecze od wczoraj wzwyż — wczoraj z powodu meczów przez północ — oraz 50 starszych do zakładki Zakończone
     const fromDate = warsawToday(new Date(Date.now() - 24 * 60 * 60 * 1000));
-    // Mecze razem z zapisami: nadchodzące i zakończone, dwa zapytania równolegle.
     let schedule: ScheduleData;
     try {
       schedule = await fetchSchedule(fromDate);
@@ -73,11 +70,9 @@ export default function ScheduleScreen() {
     const regsByMatch = groupByMatch(registrations);
     const processedMatches: MatchItem[] = matchesData.map((match) => {
       const matchRegs = regsByMatch.get(match.id) ?? [];
-      // Pasek pokazuje zapisy względem limitu całego meczu (skład + rezerwa).
       const capacityLimit = totalLimit(match.max_players, match.capacity) ?? squadSize(match.max_players);
 
-      // Pierwsze max_players zapisów (po created_at) to skład główny, reszta to rezerwa (lib/match-rules.ts).
-      const mainList = matchRegs.slice(0, squadSize(match.max_players));
+      const { main: mainList } = splitSquad(matchRegs, match.max_players, (r) => r.player_id);
       const userReg = player ? matchRegs.find((r) => r.player_id === player.id) : null;
 
       let regStatus: 'main' | 'waitlist' | undefined = undefined;
@@ -99,8 +94,6 @@ export default function ScheduleScreen() {
     setMatches(processedMatches);
     setLoading(false);
 
-    // Terminarz widzi wszystkie mecze na raz, więc to najwygodniejsze miejsce, żeby po każdym
-    // odświeżeniu przeplanować lokalne przypomnienia (24h przed startem) dla zapisanych meczów.
     try {
       await syncMatchNotifications(processedMatches);
     } catch (e) {
@@ -108,6 +101,7 @@ export default function ScheduleScreen() {
     }
   }, [showAlert]);
 
+  // Odświeża dane przy powrocie na ekran.
   useFocusEffect(
     useCallback(() => {
       badges.enter();
@@ -138,6 +132,7 @@ export default function ScheduleScreen() {
       return activeTab === 'upcoming' ? timeA - timeB : timeB - timeA;
     });
 
+  // Wyświetla spinner podczas ładowania.
   if (loading && matches.length === 0) {
     return (
       <SafeAreaView style={styles.loadingContainer} edges={['bottom', 'left', 'right']}>
@@ -146,6 +141,7 @@ export default function ScheduleScreen() {
     );
   }
 
+  // Renderuje listę meczów z nagłówkiem i pustym stanem.
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
       <CustomAlert {...alertProps} />
@@ -181,8 +177,9 @@ export default function ScheduleScreen() {
             </Text>
           </View>
         }
+        // Generuje widok pojedynczego elementu listy meczu.
         renderItem={({ item }) => {
-          const isCancelled = item.status_id === 2;
+          const isCancelled = isCancelledStatus(item.status_id);
           const finished = isMatchFinished(item.date, item.time_end, item.time_start);
           const title = item.title?.trim() || 'Trening Siatkówki';
           const capacityLimit = item.capacityLimit ?? squadSize(item.max_players);

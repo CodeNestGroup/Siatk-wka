@@ -1,9 +1,11 @@
+// Wspólny komponent okna alertu z obsługą typów i haptiki.
 import { View, Text, TouchableOpacity, StyleSheet, Modal } from 'react-native';
 import { tapHaptic } from '@/lib/haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { paletteFor, fonts, fontSize, radius, space, touch, shadow } from '@/constants/app-theme';
 import { useAppTheme } from '@/hooks/use-theme';
 
+// Typy propsów dla konfiguracji widoku alertu.
 type CustomAlertProps = {
   visible: boolean;
   title: string;
@@ -15,6 +17,7 @@ type CustomAlertProps = {
   onCancel?: () => void;
 };
 
+// Renderuje modalne okno dialogowe z tytułem, treścią i przyciskami.
 export default function CustomAlert({
   visible,
   title,
@@ -29,6 +32,7 @@ export default function CustomAlert({
   const styles = getStyles(isDark);
   const isError = type === 'error';
 
+  // Struktura modala z nakładką i kontenerem treści.
   return (
     <Modal
       transparent
@@ -49,6 +53,7 @@ export default function CustomAlert({
           <Text style={styles.title}>{title}</Text>
           <Text style={styles.message}>{message}</Text>
 
+          {/* Warunkowo renderuje przycisk anulowania, jeśli podano tekst i akcję. */}
           <View style={styles.buttonContainer}>
             {cancelText && onCancel && (
               <TouchableOpacity
@@ -63,6 +68,7 @@ export default function CustomAlert({
               </TouchableOpacity>
             )}
 
+            {/* Główny przycisk potwierdzający zamknięcie alertu. */}
             <TouchableOpacity
               style={[
                 styles.button,
@@ -84,6 +90,7 @@ export default function CustomAlert({
   );
 }
 
+// Zwraca dynamiczny zestaw stylów zależny od motywu aplikacji.
 const getStyles = (isDark: boolean) => {
   const c = paletteFor(isDark);
   return StyleSheet.create({

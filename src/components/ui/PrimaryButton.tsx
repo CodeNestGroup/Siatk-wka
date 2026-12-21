@@ -2,6 +2,7 @@ import { Text, StyleSheet, ActivityIndicator, type StyleProp, type ViewStyle } f
 import PressableScale from './PressableScale';
 import { brand, fonts, fontSize, radius, space, type Palette } from '@/constants/app-theme';
 
+// Definicja propów komponentu przycisku.
 type Props = {
   label: string;
   onPress?: () => void;
@@ -11,8 +12,8 @@ type Props = {
   c?: Palette;
 };
 
+// Główny komponent przycisku z obsługą stanu ładowania i wyłączenia.
 export default function PrimaryButton({ label, onPress, disabled, loading, style, c }: Props) {
-  // Ustalanie kolorów na podstawie opcjonalnego propa c lub domyślnego brand
   const backgroundColor = c ? c.accent : brand.primary;
   const textColor = c ? c.onAccent : brand.onPrimary;
 
@@ -33,16 +34,15 @@ export default function PrimaryButton({ label, onPress, disabled, loading, style
   );
 }
 
+// Style dla przycisku, stanu disabled oraz tekstu.
 const styles = StyleSheet.create({
   btn: {
-    // Kształt pigułki
     borderRadius: radius.pill,
     minHeight: 46,
     paddingHorizontal: space.xl - 2,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    // Usunięto PRIMARY_SHADOW, shadow, paddingVertical
   },
   disabled: {
     opacity: 0.4,
@@ -50,6 +50,5 @@ const styles = StyleSheet.create({
   text: {
     fontFamily: fonts.sansSemiBold,
     fontSize: fontSize.button,
-    // Usunięto fontWeight
   },
 });
