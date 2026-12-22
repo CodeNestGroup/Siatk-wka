@@ -1,13 +1,7 @@
 // Układ zakładek z dolnym paskiem nawigacji.
 import { useEffect, useRef, useState } from 'react';
-import { View, StyleSheet, Pressable, LayoutChangeEvent, Text, ScrollView } from 'react-native';
-import { createMaterialTopTabNavigator } from 'expo-router/js-top-tabs';
-import { withLayoutContext } from 'expo-router';
-import { ParamListBase, TabNavigationState, RouteProp } from 'expo-router/react-navigation';
-import {
-  MaterialTopTabNavigationOptions,
-  MaterialTopTabNavigationEventMap,
-} from '@react-navigation/material-top-tabs';
+import { View, StyleSheet, Pressable, LayoutChangeEvent, Text, ScrollView, type ScrollViewInstance } from 'react-native';
+import { TopTabs as MaterialTopTabs, type MaterialTopTabBarProps } from 'expo-router/js-top-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, {
@@ -26,15 +20,8 @@ import { useBadgeCounts } from '@/hooks/use-badges';
 import { motion, radius, touch, type Palette, fonts } from '@/constants/app-theme';
 import { logError } from '@/lib/log';
 
-const { Navigator } = createMaterialTopTabNavigator();
-
-// Tworzy główny komponent nawigacji z tabami na górze.
-export const MaterialTopTabs = withLayoutContext<
-  MaterialTopTabNavigationOptions,
-  typeof Navigator,
-  TabNavigationState<ParamListBase>,
-  MaterialTopTabNavigationEventMap
->(Navigator);
+// Zakładka startowa (SDK 58: zamiast propsa initialRouteName nawigatora).
+export const unstable_settings = { anchor: 'index' };
 
 const EASING = Easing.bezier(0.2, 0.8, 0.2, 1);
 
@@ -51,10 +38,7 @@ const TAB_META: Record<
   finanse: { active: 'wallet', inactive: 'wallet-outline', label: 'Finanse' },
 };
 
-type TopTabBarProps = {
-  state: TabNavigationState<ParamListBase>;
-  navigation: any;
-};
+type TopTabBarProps = Pick<MaterialTopTabBarProps, 'state' | 'emitter' | 'navigateToTab'>;
 
 // Rozpoczyna funkcję renderującą przycisk pojedynczego elementu taba.
 function TabButton({
@@ -121,12 +105,12 @@ function TabButton({
 }
 
 // Definiuje pasek dolny z nawigacją i licznikami powiadomień.
-function BottomTabBar({ state, navigation }: TopTabBarProps) {
+function BottomTabBar({ state, emitter, navigateToTab }: TopTabBarProps) {
   const insets = useSafeAreaInsets();
   const { c } = useAppTheme();
   const { announcementsCount, matchesCount } = useBadgeCounts();
 
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const layouts = useRef<Record<string, { x: number; width: number }>>({});
   const scrollWidth = useRef(0);
   const contentW = useRef(0);
@@ -141,14 +125,15 @@ function BottomTabBar({ state, navigation }: TopTabBarProps) {
   const updateEdges = (x: number) => { const max = contentW.current - scrollWidth.current; const next = { left: x > 4, right: max - x > 4 }; setEdges((p) => (p.left === next.left && p.right === next.right ? p : next)); };
   const scrollBy = (dir: 1 | -1) => { scrollRef.current?.scrollTo({ x: Math.max(0, scrollX.current + dir * scrollWidth.current * 0.7), animated: true }); };
 
-  const handleTabPress = (route: RouteProp<ParamListBase>, isFocused: boolean) => {
-    const event = navigation.emit({
+  // SDK 58: pasek dostaje emitter i navigateToTab (klucz trasy) zamiast obiektu navigation.
+  const handleTabPress = (route: TopTabBarProps['state']['routes'][number], isFocused: boolean) => {
+    const event = emitter.emit({
       type: 'tabPress',
       target: route.key,
       canPreventDefault: true,
     });
     if (!isFocused && !event.defaultPrevented) {
-      navigation.navigate(route.name);
+      navigateToTab(route.key);
     }
   };
 
@@ -190,9 +175,8 @@ export default function TabsLayout() {
 
   return (
     <MaterialTopTabs
-      tabBar={(props: any) => <BottomTabBar {...props} />}
+      tabBar={(props) => <BottomTabBar {...props} />}
       tabBarPosition="bottom"
-      initialRouteName="index"
       screenOptions={{
         swipeEnabled: true,
         animationEnabled: true,

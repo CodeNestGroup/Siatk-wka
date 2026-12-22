@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Dimensions, ActivityIndicator, Linking } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Dimensions, ActivityIndicator, Linking, type ScrollViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -128,7 +128,7 @@ export default function MatchView({
     fxTimer.current = setTimeout(() => setCourtFx(null), 2500);
   };
   useEffect(() => () => { if (fxTimer.current) clearTimeout(fxTimer.current); }, []);
-  const horizontalScrollRef = useRef<ScrollView>(null);
+  const horizontalScrollRef = useRef<ScrollViewInstance>(null);
   const pagerPositioned = useRef(false);
   const cancelledMatch = isCancelledStatus(match?.status_id);
   useEffect(() => {
