@@ -24,6 +24,9 @@ export {
   fetchSchedule,
   fetchMyRegistrationsWithOrder,
   fetchMatchView,
+  prefetchNearestMatchView,
+  takeNearestMatchView,
+  dropNearestMatchViewPrefetch,
   fetchMyFinanceData,
   fetchSeasonData,
 } from './screens';

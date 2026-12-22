@@ -47,6 +47,7 @@ export const MONTH_ABBR = ['STY', 'LUT', 'MAR', 'KWI', 'MAJ', 'CZE', 'LIP', 'SIE
 export function formatDateChip(dateStr: string): { day: number; monthAbbr: string } {
   const [year, month, day] = dateStr.split('-').map(Number);
   const date = new Date(year, month - 1, day);
+  if (Number.isNaN(date.getTime())) return { day: 0, monthAbbr: '' };
   return { day: date.getDate(), monthAbbr: MONTH_ABBR[date.getMonth()] };
 }
 

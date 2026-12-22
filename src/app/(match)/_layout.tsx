@@ -1,17 +1,8 @@
 // Konfiguracja nawigacji dla widoków związanych z meczem.
 import { Stack } from 'expo-router';
+import { DETAIL_STACK_OPTIONS } from '@/constants/navigation';
 
-// Definicja komponentu układu nawigacyjnego Stack.
+// Stos ekranów meczu ze wspólnymi opcjami ekranów szczegółów.
 export default function MatchLayout() {
-  return (
-    <Stack
-      screenOptions={{
-        headerShown: false,
-        animation: 'slide_from_right',
-        gestureEnabled: true,
-        gestureDirection: 'horizontal',
-        animationDuration: 320,
-      }}
-    />
-  );
+  return <Stack screenOptions={DETAIL_STACK_OPTIONS} />;
 }

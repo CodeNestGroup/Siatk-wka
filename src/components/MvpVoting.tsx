@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import Card from '@/components/ui/Card';
 import Chip from '@/components/ui/Chip';
 import PrimaryButton from '@/components/ui/PrimaryButton';
-import { fonts } from '@/constants/app-theme';
+import { fonts, type Palette } from '@/constants/app-theme';
 import { mvpPhase, canVote, candidatesFor, validateVote, myVoteOf, tally, type MvpVote } from '@/lib/mvp';
 import { fetchMatchVotes, castMvpVote, ApiError } from '@/api/api';
 import { isMatchFinished } from '@/lib/match-rules';
@@ -13,7 +13,7 @@ import { showToast } from '@/lib/toast';
 
 // Komponent do głosowania na MVP meczu siatkówki.
 export default function MvpVoting(props: {
-  c: any;
+  c: Palette;
   isDark: boolean;
   matchId: string;
   date: string;

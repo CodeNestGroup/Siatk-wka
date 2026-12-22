@@ -5,9 +5,11 @@ import PressableScale from '@/components/ui/PressableScale';
 import { fonts, radius, touch, type Palette } from '@/constants/app-theme';
 import type { RankRow } from '@/lib/stats';
 import type { StatSeason } from '@/services/statsService';
+import { formatDateDots } from '@/lib/format';
+import { formatPln } from '@/lib/finance';
 
-// Formatuje datę z formatu ISO na DD.MM.RRRR lub zwraca znak zapytania.
-const fmt = (d: string | null): string => (d ? d.slice(8, 10) + '.' + d.slice(5, 7) + '.' + d.slice(0, 4) : '?');
+// Formatuje datę z formatu ISO na DD.MM.RRRR (wspólny formatDateDots) lub zwraca znak zapytania.
+const fmt = (d: string | null): string => (d ? formatDateDots(d.slice(0, 10)) : '?');
 
 // Główny komponent widoku statystyk sezonów.
 export default function StatsSeasons({ c, isDark, seasons, selectedId, onSelect, summary }: { c: Palette; isDark: boolean; seasons: StatSeason[]; selectedId: string | null; onSelect: (id: string) => void; summary: { played: number; fees: number; leader: RankRow | null; mvpOfSeason: RankRow | null } | null }) {
@@ -32,7 +34,7 @@ export default function StatsSeasons({ c, isDark, seasons, selectedId, onSelect,
         </View>
         <View style={styles.summaryRow}>
           <Text style={[styles.label, { color: c.ink3 }]}>Suma składek</Text>
-          <Text style={[styles.value, { color: c.ink }]} numberOfLines={1}>{Math.round(summary.fees)} zł</Text>
+          <Text style={[styles.value, { color: c.ink }]} numberOfLines={1}>{formatPln(summary.fees)}</Text>
         </View>
       </Card>
     );

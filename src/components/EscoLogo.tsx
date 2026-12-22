@@ -41,7 +41,7 @@ export default function EscoLogo({ c, width = 104 }: { c: Palette; width?: numbe
       </Defs>
       <Path d={WORD} fill={c.wordmark} fillRule="evenodd" />
       <G clipPath="url(#escoClip)">
-        <AnimatedRect x={shineX} y={-5} width={26} height={85} fill="url(#escoShine)" skewX={-18} />
+        <AnimatedRect x={shineX} y={-5} width={26} height={85} fill="url(#escoShine)" transform="skewX(-18)" />
       </G>
       <Circle cx={182.81} cy={7.23} r={7.28} fill="#005189" />
       <Circle cx={170.91} cy={19.12} r={7.28} fill="#4DB58B" />

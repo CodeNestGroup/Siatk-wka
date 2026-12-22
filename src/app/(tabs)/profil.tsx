@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -11,6 +11,7 @@ import {
   Linking,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSecureScreen } from '@/hooks/use-secure-screen';
 
@@ -19,7 +20,8 @@ import { changePassword, fetchPlayerProfile, updatePlayerSettings, type PlayerPr
 import { validatePassword } from '@/lib/validation';
 import { clearCurrentPlayerCache, getSessionPlayerId, logoutPlayer } from '@/lib/player';
 import { logWarn } from '@/lib/log';
-import { ensureCalendarPermission } from '@/services/calendarService';
+import { ensureCalendarPermission, isCalendarAutoSyncEnabled, setCalendarAutoSyncEnabled } from '@/services/calendarService';
+import { setMatchReminders } from '@/services/notificationService';
 import { tapHaptic } from '@/lib/haptics';
 import { useAppTheme, type ThemeMode } from '@/hooks/use-theme';
 import { useAlert } from '@/hooks/use-alert';
@@ -125,11 +127,21 @@ export default function ProfilScreen() {
   const [logoutConfirmVisible, setLogoutConfirmVisible] = useState(false);
   const [deleteConfirmVisible, setDeleteConfirmVisible] = useState(false);
 
-  // Efekt uruchamiający ładowanie danych profilu przy starcie.
+  // Ustawienie kalendarza jest zapisane na telefonie, więc wczytuje się od razu i bez sieci.
   useEffect(() => {
-    loadPlayerData();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    isCalendarAutoSyncEnabled().then(setCalendarSyncEnabled);
   }, []);
+
+  // Dane profilu wczytują się przy pierwszym wejściu na kartę, a nie przy starcie aplikacji.
+  const loadedOnce = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (loadedOnce.current) return;
+      loadedOnce.current = true;
+      loadPlayerData();
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [])
+  );
 
   // Funkcja pobierająca dane użytkownika z bazy danych.
   const loadPlayerData = async () => {
@@ -144,6 +156,7 @@ export default function ProfilScreen() {
       try {
         data = await fetchPlayerProfile(storedPlayerId);
       } catch {
+        loadedOnce.current = false;
         showAlert('Błąd', 'Nie udało się pobrać danych profilu.');
         return;
       }
@@ -159,7 +172,6 @@ export default function ProfilScreen() {
       setPlayerStatusName(fetchedStatus);
 
       setNotifMatchReminders(data.notif_match_reminders ?? true);
-      setCalendarSyncEnabled(data.calendar_sync_enabled ?? false);
     } catch (e) {
       logWarn('Profil: wczytywanie', e);
     } finally {
@@ -178,15 +190,15 @@ export default function ProfilScreen() {
     try {
       await updatePlayerSettings(playerId, { notif_match_reminders: newValue });
       clearCurrentPlayerCache();
+      void setMatchReminders({ id: playerId }, newValue);
     } catch {
       showAlert('Błąd', 'Nie udało się zapisać ustawienia powiadomień.');
       setNotifMatchReminders(!newValue);
     }
   };
 
-  // Synchronizacja kalendarza z danymi meczów.
+  // Automatyczne dodawanie meczów do kalendarza przy zapisie (ustawienie tylko na tym telefonie).
   const toggleCalendarSync = async () => {
-    if (!playerId) return;
     tapHaptic();
 
     const newValue = !calendarSyncEnabled;
@@ -204,8 +216,7 @@ export default function ProfilScreen() {
 
     setCalendarSyncEnabled(newValue);
     try {
-      await updatePlayerSettings(playerId, { calendar_sync_enabled: newValue });
-      clearCurrentPlayerCache();
+      await setCalendarAutoSyncEnabled(newValue);
     } catch {
       showAlert('Błąd', 'Nie udało się zapisać ustawienia kalendarza.');
       setCalendarSyncEnabled(!newValue);
@@ -305,7 +316,7 @@ export default function ProfilScreen() {
 
   const maskedPhone = phone ? phone.replace(/.(?=.{4})/g, '*') : 'Brak numeru';
   const shownPhone = phone || 'Brak numeru';
-  const maskedEmail = email ? email.replace(/(^[\w\.]{2})(.*)(@.*)/, '$1***$3') : '';
+  const maskedEmail = email ? email.replace(/^([^@]{0,2})[^@]*(@.*)$/, '$1***$2') : '';
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
@@ -483,6 +494,7 @@ export default function ProfilScreen() {
               accessibilityLabel="Dodawaj mecze do kalendarza"
             />
           </View>
+          <Text style={styles.prefHint}>Zapis na mecz doda go do kalendarza, a wypis usunie.</Text>
         </View>
 
         <DangerButton label="Wyloguj się" onPress={handleLogoutPress} c={c} style={styles.logoutButton} />
@@ -587,4 +599,5 @@ const getStyles = (c: Palette) =>
     prefRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 56, paddingVertical: 12 },
     prefRowDivider: { borderBottomWidth: 1, borderBottomColor: c.line },
     prefLabel: { flex: 1, paddingRight: 12, fontSize: fontSize.bodyLg, lineHeight: 22, fontFamily: fonts.sansMedium, color: c.ink },
+    prefHint: { marginTop: -4, paddingBottom: 8, fontSize: fontSize.small, lineHeight: 18, fontFamily: fonts.sans, color: c.ink3 },
   });

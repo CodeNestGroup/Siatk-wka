@@ -7,7 +7,7 @@ export const MATCH_COLUMNS =
   'id, title, date, time_start, time_end, location, max_players, capacity, price_per_player, status_id, created_at';
 
 // Kolumny zapisu potrzebne do ustalenia kolejności składu.
-export const ORDER_COLUMNS = 'match_id, player_id, created_at';
+export const ORDER_COLUMNS = 'id, match_id, player_id, created_at';
 
 // Definiuje listę kolumn dla statystyk zawodników.
 export const STAT_PLAYER_COLUMNS = 'id, full_name, player_status_id, is_core_roster, core_order';

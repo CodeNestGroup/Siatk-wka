@@ -50,6 +50,12 @@ export async function addComment(announcementId: string, authorId: string, conte
 
 // Usuwa komentarz tylko jeśli jest on własnością zalogowanego użytkownika.
 export async function deleteComment(commentId: string, authorId: string): Promise<void> {
-  const { error } = await db.from('announcement_comments').delete().eq('id', commentId).eq('author_id', authorId);
+  const { data, error } = await db
+    .from('announcement_comments')
+    .delete()
+    .eq('id', commentId)
+    .eq('author_id', authorId)
+    .select('id');
   if (error) throw toApiError(error, 'usunięcie komentarza');
+  if (!data?.length) throw new ApiError('not_found', 'Nie udało się usunąć komentarza — nie istnieje albo brak uprawnień.');
 }

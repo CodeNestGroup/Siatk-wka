@@ -29,6 +29,7 @@ export type NotificationMatch = {
 
 // Zapis gracza na mecz; created_at ustala kolejność składu.
 export type RegistrationOrderRow = {
+  id: string;
   match_id: string;
   player_id: string;
   created_at: string;
@@ -122,7 +123,7 @@ export type SessionPlayer = {
   role_id?: number | null;
   player_status_id?: number | null;
   roles?: NamedRef | null;
-  calendar_sync_enabled?: boolean;
+  notif_match_reminders?: boolean | null;
 };
 
 // Pełny profil zawodnika z danymi kontaktowymi i preferencjami powiadomień.
@@ -132,7 +133,6 @@ export type PlayerProfile = {
   email: string;
   phone: string | null;
   notif_match_reminders: boolean | null;
-  calendar_sync_enabled: boolean | null;
   roles: NamedRef | null;
   player_status: NamedRef | null;
 };
@@ -140,7 +140,6 @@ export type PlayerProfile = {
 // Typ dla częściowej aktualizacji ustawień powiadamiania użytkownika.
 export type PlayerSettings = Partial<{
   notif_match_reminders: boolean;
-  calendar_sync_enabled: boolean;
 }>;
 
 // Unia typów określająca wynik operacji logowania z informacją o błędzie.

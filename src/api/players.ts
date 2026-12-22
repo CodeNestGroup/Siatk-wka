@@ -8,7 +8,7 @@ import type { StatPlayer } from '@/lib/stats';
 export async function fetchSessionPlayer(playerId: string): Promise<SessionPlayer | null> {
   const { data, error } = await db
     .from('players')
-    .select('id, full_name, role_id, player_status_id, calendar_sync_enabled, roles:role_id ( name )')
+    .select('id, full_name, role_id, player_status_id, notif_match_reminders, roles:role_id ( name )')
     .eq('id', playerId)
     .maybeSingle();
   if (error) throw toApiError(error, 'gracz w sesji');
@@ -22,7 +22,7 @@ export async function fetchPlayerProfile(playerId: string): Promise<PlayerProfil
     .from('players')
     .select(
       `
-      id, full_name, email, phone, notif_match_reminders, calendar_sync_enabled,
+      id, full_name, email, phone, notif_match_reminders,
       roles:role_id ( name ),
       player_status:player_status_id ( name )
     `
@@ -37,11 +37,10 @@ export async function fetchPlayerProfile(playerId: string): Promise<PlayerProfil
   } as PlayerProfile;
 }
 
-// Aktualizuje ustawienia powiadomień i kalendarza.
+// Aktualizuje ustawienia powiadomień gracza.
 export async function updatePlayerSettings(playerId: string, settings: PlayerSettings): Promise<void> {
   const patch: PlayerSettings = {};
   if (typeof settings.notif_match_reminders === 'boolean') patch.notif_match_reminders = settings.notif_match_reminders;
-  if (typeof settings.calendar_sync_enabled === 'boolean') patch.calendar_sync_enabled = settings.calendar_sync_enabled;
   if (Object.keys(patch).length === 0) return;
   const { data, error } = await db.from('players').update(patch).eq('id', playerId).select('id');
   if (error) throw toApiError(error, 'ustawienia gracza');

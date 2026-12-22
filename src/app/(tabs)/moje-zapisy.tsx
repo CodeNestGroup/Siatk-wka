@@ -8,14 +8,13 @@ import {
   cancelRegistrations,
   fetchMyRegistrationsWithOrder,
   type MyRegistrationRow,
-  type MyRegistrationsData,
 } from '@/api/api';
 
 import { formatDateDots, formatMatchDate, formatTime } from '@/lib/format';
-import { canCancelMatch, groupByMatch, isCancelledStatus, isMatchFinished, splitSquad, squadSize } from '@/lib/match-rules';
+import { cancelPromotesReserve, canCancelMatch, groupByMatch, isCancelledStatus, isMatchFinished, squadByOrder, squadStatus } from '@/lib/match-rules';
 import { matchInstant } from '@/lib/matchTime';
 import { logWarn } from '@/lib/log';
-import { getCurrentPlayer, type Player } from '@/lib/player';
+import { getCurrentPlayer, getSessionPlayerId, type Player } from '@/lib/player';
 import { afterBulkCancel, afterCancel } from '@/services/registrationService';
 import { showToast } from '@/lib/toast';
 import { useAppTheme } from '@/hooks/use-theme';
@@ -31,8 +30,8 @@ import DangerButton from '@/components/ui/DangerButton';
 import ToastHost from '@/components/ui/Toast';
 
 type MyRegistration = MyRegistrationRow & {
-  registrationStatus?: 'main' | 'waitlist';
-  totalRegisteredCount?: number;
+  registrationStatus?: 'main' | 'reserve';
+  reserveCount?: number;
 };
 
 type TabType = 'active' | 'past';
@@ -78,7 +77,7 @@ function RegistrationCard({
 
   const match = reg.matches;
   const title = match.title?.trim() || 'Trening Siatkówki';
-  const isWaitlist = reg.registrationStatus === 'waitlist';
+  const isWaitlist = reg.registrationStatus === 'reserve';
   const isCancelled = isCancelledStatus(match.status_id);
   const finished = isMatchFinished(match.date, match.time_end, match.time_start);
   const { weekday } = formatMatchDate(match.date);
@@ -180,24 +179,31 @@ export default function MojeZapisyScreen() {
   // Funkcja pobierająca dane zapisów i przetwarzająca je dla bieżącego użytkownika.
   const loadData = async () => {
     try {
-      const player = await getCurrentPlayer();
+      // Gracz i zapisy pobierają się równolegle; bez potwierdzonego gracza dane są odrzucane.
+      const sessionId = getSessionPlayerId();
+      const [player, result] = await Promise.all([
+        getCurrentPlayer(),
+        sessionId
+          ? fetchMyRegistrationsWithOrder(sessionId).then(
+              (data) => ({ ok: true as const, data }),
+              () => ({ ok: false as const })
+            )
+          : Promise.resolve(null),
+      ]);
       setCurrentPlayer(player);
 
-      if (!player) {
+      if (!player || !result || player.id !== sessionId) {
         setRegistrations([]);
         setLoading(false);
         return;
       }
 
-      let data: MyRegistrationsData;
-      try {
-        data = await fetchMyRegistrationsWithOrder(player.id);
-      } catch {
+      if (!result.ok) {
         setErrorMsg('Nie udało się pobrać zapisów. Spróbuj ponownie później.');
         setLoading(false);
         return;
       }
-      const { registrations: userRegs, order: allRegs } = data;
+      const { registrations: userRegs, order: allRegs } = result.data;
 
       if (userRegs.length === 0) {
         setRegistrations([]);
@@ -212,13 +218,17 @@ export default function MojeZapisyScreen() {
         if (!match) return reg;
 
         const matchAllRegs = regsByMatch.get(match.id) ?? [];
-        const { main } = splitSquad(matchAllRegs, match.max_players, (r) => r.player_id);
-        const isInMain = main.some((r) => r.player_id === player.id);
+        const squad = squadByOrder(
+          matchAllRegs,
+          match.max_players,
+          (r) => ({ createdAt: r.created_at, id: String(r.id) }),
+          (r) => r.player_id
+        );
 
         return {
           ...reg,
-          registrationStatus: isInMain ? 'main' : 'waitlist',
-          totalRegisteredCount: matchAllRegs.length,
+          registrationStatus: squadStatus(squad, (r) => r.player_id === player.id) ?? 'reserve',
+          reserveCount: squad.reserve.length,
         };
       });
 
@@ -266,12 +276,13 @@ export default function MojeZapisyScreen() {
       return;
     }
 
-    if (currentPlayer && reg.matches) {
-      const willPromote =
-        reg.registrationStatus === 'main' && (reg.totalRegisteredCount ?? 0) > squadSize(reg.matches.max_players);
+    // Lista odświeża się od razu, równolegle z kalendarzem.
+    const refresh = loadData();
+    if (reg.matches) {
+      const willPromote = cancelPromotesReserve(reg.registrationStatus ?? null, reg.reserveCount ?? 0);
       await afterCancel(reg.matches, currentPlayer, { willPromote });
     }
-    await loadData();
+    await refresh;
   };
 
   // Funkcja wyświetlająca potwierdzenie przed anulowaniem zapisu.
@@ -308,12 +319,9 @@ export default function MojeZapisyScreen() {
       if (paymentFilter === 'unpaid' && reg.is_paid) return false;
       return true;
     })
-    .sort((a, b) => {
-      if (!a.matches || !b.matches) return 0;
-      const timeA = matchInstant(a.matches.date, a.matches.time_start).getTime();
-      const timeB = matchInstant(b.matches.date, b.matches.time_start).getTime();
-      return activeTab === 'active' ? timeA - timeB : timeB - timeA;
-    });
+    .map((reg) => ({ reg, at: matchInstant(reg.matches!.date, reg.matches!.time_start).getTime() }))
+    .sort((a, b) => (activeTab === 'active' ? a.at - b.at : b.at - a.at))
+    .map(({ reg }) => reg);
 
   // Sprawdzenie czy dany zapis można anulować w zależności od czasu do meczu.
   const isCancellableReg = (reg: MyRegistration | undefined): boolean =>
@@ -408,13 +416,14 @@ export default function MojeZapisyScreen() {
     }
 
     const matches = registrations.filter((r) => allowedIds.includes(r.id) && r.matches).map((r) => r.matches!);
-    await afterBulkCancel(matches, currentPlayer, skipped);
-
     setIsSelectionMode(false);
     setSelectedRegIds([]);
     setSelectedRange(null);
 
-    await loadData();
+    // Lista odświeża się od razu, równolegle z kalendarzem.
+    const refresh = loadData();
+    await afterBulkCancel(matches, currentPlayer, skipped);
+    await refresh;
   };
 
   if (loading) {
@@ -525,7 +534,12 @@ export default function MojeZapisyScreen() {
                   key={opt.key}
                   label={opt.label}
                   active={paymentFilter === opt.key}
-                  onPress={() => setPaymentFilter(opt.key)}
+                  onPress={() => {
+                    setPaymentFilter(opt.key);
+                    setIsSelectionMode(false);
+                    setSelectedRegIds([]);
+                    setSelectedRange(null);
+                  }}
                   c={c}
                 />
               ))}
@@ -584,7 +598,6 @@ const getStyles = (c: Palette) =>
     listContent: { paddingHorizontal: space.screen, paddingTop: 12, paddingBottom: 32 },
 
     headerTitle: { fontFamily: fonts.display, fontSize: 32, lineHeight: 35, letterSpacing: -0.64, color: c.ink, paddingHorizontal: 4 },
-    headerSubtitle: { fontFamily: fonts.sans, fontSize: fontSize.small, color: c.ink3, marginTop: 4, marginBottom: 4, paddingHorizontal: 4 },
     segmentWrap: { marginTop: 12, marginBottom: 6 },
     paymentFilterRow: { flexDirection: 'row', gap: 8, marginBottom: 6 },
 

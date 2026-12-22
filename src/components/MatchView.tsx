@@ -5,7 +5,7 @@ import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, { FadeInDown, LinearTransition } from 'react-native-reanimated';
 
-import { cancelRegistrations, fetchMatchView, signUpForMatch, type MatchViewData } from '@/api/api';
+import { cancelRegistrations, fetchMatchView, signUpForMatch, takeNearestMatchView, type Match, type MatchAnnouncement, type MatchParticipant } from '@/api/api';
 
 import { formatMatchDate, formatTime } from '@/lib/format';
 import { getCurrentPlayer, type Player } from '@/lib/player';
@@ -17,7 +17,7 @@ import { useItemBadges } from '@/hooks/use-badges';
 import { openInGoogleMaps } from '@/lib/maps';
 import { showToast } from '@/lib/toast';
 import { type PillVariant } from './ui/Pill';
-import { canCancelMatch, cancelDeadline as getCancelDeadline, hasMatchStarted, isCancelledStatus, isMatchFinished, splitSquad, squadSize, totalLimit } from '@/lib/match-rules';
+import { canCancelMatch, cancelDeadline as getCancelDeadline, hasMatchStarted, isCancelledStatus, isMatchFinished, squadByOrder, squadSize, totalLimit, squadStatus, cancelPromotesReserve } from '@/lib/match-rules';
 import { formatWarsawDayTime, matchInstant } from '@/lib/matchTime';
 import { radius, space, touch, fontSize, type Palette, fonts, brand } from '@/constants/app-theme';
 import CustomAlert from '@/components/CustomAlert';
@@ -35,45 +35,15 @@ import ToastHost from './ui/Toast';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
-type Match = {
-  id: string;
-  title: string | null;
-  date: string;
-  time_start: string;
-  time_end: string;
-  location: string;
-  max_players: number;
-  capacity: number | null;
-  price_per_player: number;
-  status_id: number;
-};
-
 type NestedRole = { name: string } | null | undefined;
 type NestedPlayer =
   | { full_name: string; roles?: NestedRole; is_core_roster?: boolean | null; core_order?: number | null }
   | null
   | undefined;
 
-type Registration = {
-  id: string;
-  match_id: string;
-  player_id: string;
-  is_paid: boolean;
-  created_at: string;
-  players?: NestedPlayer;
-};
-
-type Announcement = {
-  id: string;
-  title: string;
-  content: string;
-  category_id: number | null;
-  is_pinned: boolean;
-  author_id: string;
-  created_at: string;
-  match_id?: string | null;
-  players?: NestedPlayer;
-};
+// Zapis i ogłoszenie w kształcie z API (src/api/types.ts).
+type Registration = MatchParticipant;
+type Announcement = MatchAnnouncement;
 
 // Pomocnicza funkcja parsująca dane o graczach.
 function getPlayerInfo(playersField: NestedPlayer): { name: string; isAdmin: boolean; isCoreRoster: boolean } {
@@ -130,13 +100,13 @@ export default function MatchView({
   useEffect(() => () => { if (fxTimer.current) clearTimeout(fxTimer.current); }, []);
   const horizontalScrollRef = useRef<ScrollViewInstance>(null);
   const pagerPositioned = useRef(false);
-  const cancelledMatch = isCancelledStatus(match?.status_id);
+  const isCancelled = isCancelledStatus(match?.status_id);
   useEffect(() => {
-    if (!loading && cancelledMatch) {
+    if (!loading && isCancelled) {
       setPage((p) => Math.max(1, p));
       requestAnimationFrame(() => horizontalScrollRef.current?.scrollTo({ x: SCREEN_WIDTH, animated: false }));
     }
-  }, [loading, cancelledMatch]);
+  }, [loading, isCancelled]);
   const [footerHeight, setFooterHeight] = useState(0);
 
   const matchBadges = useItemBadges('matches');
@@ -149,20 +119,23 @@ export default function MatchView({
 
   const [inCalendar, setInCalendar] = useState(false);
   const [calendarBusy, setCalendarBusy] = useState(false);
-  useEffect(() => {
-    let cancelled = false;
-    if (!match?.id) return;
-    isMatchInCalendar(match.id)
-      .then((v) => { if (!cancelled) setInCalendar(v); })
+  // Id meczu na ekranie: spóźniony wynik sprawdzenia kalendarza dla innego meczu jest pomijany.
+  const shownMatchIdRef = useRef<string | null>(null);
+  const refreshInCalendar = useCallback((id: string) => {
+    if (shownMatchIdRef.current !== id) setInCalendar(false);
+    shownMatchIdRef.current = id;
+    isMatchInCalendar(id)
+      .then((v) => {
+        if (shownMatchIdRef.current === id) setInCalendar(v);
+      })
       .catch(() => undefined);
-    return () => { cancelled = true; };
-  }, [match?.id]);
+  }, []);
 
   const [calendarDialog, setCalendarDialog] = useState<null | 'remove' | 'permission'>(null);
   const [confirmLeave, setConfirmLeave] = useState(false);
 
   const handleCalendarPress = async () => {
-    if (!match || calendarBusy || isCancelledStatus(match.status_id)) return;
+    if (!match || calendarBusy || isCancelled) return;
     if (inCalendar) {
       setCalendarDialog('remove');
       return;
@@ -204,9 +177,21 @@ export default function MatchView({
     if (!match) return;
     setCalendarBusy(true);
     try {
-      await removeMatchFromCalendar(match.id);
-      setInCalendar(false);
-      showToast('Usunięto mecz z kalendarza');
+      const granted = await ensureCalendarPermission();
+      if (!granted) {
+        setCalendarDialog('permission');
+        return;
+      }
+
+      const result = await removeMatchFromCalendar(match.id);
+      if (result.ok) {
+        setInCalendar(false);
+        showToast('Usunięto mecz z kalendarza');
+      } else if (result.code === 'E_PERMISSION') {
+        setCalendarDialog('permission');
+      } else {
+        showToast(`Nie udało się usunąć z kalendarza (${result.code})`, 'alert-circle');
+      }
     } catch {
       showToast('Nie udało się usunąć z kalendarza', 'alert-circle');
     } finally {
@@ -215,20 +200,44 @@ export default function MatchView({
   };
 
   const loadedOnceRef = useRef(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const loadData = useCallback(async (silent?: boolean) => {
     if (!silent) setLoading(true);
-    const [player, view] = await Promise.all([
+    // Pierwsze wczytanie Startu bierze dane pobrane już przy starcie aplikacji.
+    const viewPromise = matchId
+      ? fetchMatchView(matchId)
+      : loadedOnceRef.current
+        ? fetchMatchView(null)
+        : takeNearestMatchView();
+    const [player, result] = await Promise.all([
       getCurrentPlayer(),
-      fetchMatchView(matchId ?? null).catch((): MatchViewData | null => null),
+      viewPromise.then(
+        (view) => ({ ok: true as const, view }),
+        () => ({ ok: false as const })
+      ),
     ]);
-    setCurrentPlayer(player);
+    // Ciche odświeżenie bez sieci nie „wypisuje” gracza na ekranie.
+    if (player || !loadedOnceRef.current) setCurrentPlayer(player);
 
+    if (!result.ok) {
+      setLoading(false);
+      if (loadedOnceRef.current) {
+        // Ciche odświeżenie bez sieci: zostaje to, co już widać.
+        showToast('Nie udało się odświeżyć meczu. Sprawdź połączenie.', 'alert-circle');
+      } else if (matchId) {
+        showAlert('Błąd', 'Nie udało się pobrać szczegółów meczu.', () => router.back());
+      } else {
+        setLoadFailed(true);
+      }
+      return;
+    }
+    setLoadFailed(false);
+
+    const view = result.view;
     if (!view) {
       setMatch(null);
       setLoading(false);
-      if (matchId) {
-        showAlert('Błąd', 'Nie udało się pobrać szczegółów meczu.', () => router.back());
-      }
+      loadedOnceRef.current = true;
       return;
     }
 
@@ -236,6 +245,7 @@ export default function MatchView({
     setIsNearestMatch(view.isNearest);
     setRegistrations(view.participants);
     setAnnouncements(view.announcements);
+    refreshInCalendar(view.match.id);
 
     setLoading(false);
     loadedOnceRef.current = true;
@@ -289,22 +299,33 @@ export default function MatchView({
     }
     return (
       <SafeAreaView style={styles.loadingContainer} edges={['top', 'left', 'right']}>
-        <Text style={styles.emptyMainText}>Brak nadchodzących meczów w kalendarzu.</Text>
+        <Text style={styles.emptyMainText}>
+          {loadFailed ? 'Nie udało się wczytać meczu. Sprawdź połączenie.' : 'Brak nadchodzących meczów w kalendarzu.'}
+        </Text>
+        {loadFailed && (
+          <PrimaryButton c={c} label="Spróbuj ponownie" onPress={() => loadData()} style={styles.retryButton} />
+        )}
       </SafeAreaView>
     );
   }
 
-  const isCancelled = isCancelledStatus(match.status_id);
   const isFinished = isCancelled || isMatchFinished(match.date, match.time_end, match.time_start);
   const hasStarted = hasMatchStarted(match.date, match.time_start);
   const capacity = squadSize(match.max_players);
   const limitAll = totalLimit(match.max_players, match.capacity);
-  const { main: mainList, reserve: waitlist } = splitSquad(registrations, match.max_players, (r) => String(r.player_id));
+  const { main: mainList, reserve: waitlist } = squadByOrder(
+    registrations,
+    match.max_players,
+    (r) => ({ createdAt: r.created_at, id: String(r.id) }),
+    (r) => String(r.player_id)
+  );
   const isFull = mainList.length >= capacity;
   const noSlots = limitAll != null && registrations.length >= limitAll;
   const mvpSquad = mainList;
-  const myRegistration = registrations.find((r) => String(r.player_id) === String(currentPlayer?.id));
-  const isUserInMain = mainList.some((r) => String(r.player_id) === String(currentPlayer?.id));
+  const myId = currentPlayer ? String(currentPlayer.id) : null;
+  const isMeReg = (r: Registration) => String(r.player_id) === myId;
+  const myRegistration = registrations.find(isMeReg);
+  const myStatus = squadStatus({ main: mainList, reserve: waitlist }, isMeReg);
   const isCancellable = canCancelMatch(match.date, match.time_start);
   const cancelDeadline = getCancelDeadline(match.date, match.time_start);
   const cancelDeadlineText = formatWarsawDayTime(cancelDeadline);
@@ -313,8 +334,6 @@ export default function MatchView({
 
   const statusColor = isCancelled ? c.redInk : isFinished ? c.ink3 : c.accent;
   const hasCoreRosterMembers = registrations.some((r) => getPlayerInfo(r.players).isCoreRoster);
-
-  const isMeReg = (r: Registration) => String(r.player_id) === String(currentPlayer?.id);
   const courtSeats: CourtSeat[] = Array.from({ length: Math.min(capacity, 12) }, (_, k) => {
     const reg = mainList[k];
     const n = String(k + 1);
@@ -389,9 +408,11 @@ export default function MatchView({
     if (signUpOkTimer.current) clearTimeout(signUpOkTimer.current);
     signUpOkTimer.current = setTimeout(() => setSignUpOk(null), 3000);
 
-    await afterSignUp(match, currentPlayer, { isFull });
     triggerCourtFx('in');
     loadData(true);
+    // Kalendarz działa równolegle z odświeżeniem; ikona pokazuje jego wynik.
+    await afterSignUp(match, currentPlayer, { isFull });
+    refreshInCalendar(match.id);
   };
 
   const handleCancel = async () => {
@@ -400,12 +421,12 @@ export default function MatchView({
       showAlert('Błąd', 'Nie można wypisać się z odwołanego meczu.');
       return;
     }
-    if (!isCancellable) {
+    if (!canCancelMatch(match.date, match.time_start)) {
       showAlert('Błąd', 'Nie można wypisać się na mniej niż 2 godziny przed meczem.');
       return;
     }
 
-    const willPromote = isUserInMain && waitlist.length > 0;
+    const willPromote = cancelPromotesReserve(myStatus, waitlist.length);
     if (actionBusy.current) return;
 
     actionBusy.current = true;
@@ -426,13 +447,15 @@ export default function MatchView({
       return;
     }
 
-    await afterCancel(match, currentPlayer, { willPromote });
     triggerCourtFx('out');
     loadData(true);
+    // Kalendarz działa równolegle z odświeżeniem; ikona pokazuje jego wynik.
+    await afterCancel(match, currentPlayer, { willPromote });
+    refreshInCalendar(match.id);
   };
 
   const renderParticipant = (item: Registration, index: number) => {
-    const isMe = String(item.player_id) === String(currentPlayer?.id);
+    const isMe = isMeReg(item);
     const info = getPlayerInfo(item.players);
     const rowKind: 'own' | 'admin' | 'other' = isMe ? 'own' : info.isAdmin ? 'admin' : 'other';
 
@@ -690,7 +713,7 @@ export default function MatchView({
                 timeEnd={match.time_end ?? null}
                 cancelled={isCancelled}
                 squad={mvpSquad.map((r) => ({ id: String(r.player_id), name: getPlayerInfo(r.players).name }))}
-                meId={currentPlayer?.id != null ? String(currentPlayer.id) : null}
+                meId={myId}
               />
             </View>
           </View>
@@ -800,6 +823,7 @@ const getStyles = (c: Palette, _isDark: boolean) =>
       paddingHorizontal: 16,
     },
     emptyMainText: { fontSize: fontSize.bodyLg, color: c.ink2, textAlign: 'center', fontFamily: fonts.sans },
+    retryButton: { marginTop: space.lg, minWidth: 220 },
 
     topBar: {
       flexDirection: 'row',
@@ -811,7 +835,6 @@ const getStyles = (c: Palette, _isDark: boolean) =>
       paddingVertical: 4,
     },
     backBtn: { width: touch.min, height: touch.min, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
-    closeBtn: { width: 48, height: 48, borderRadius: radius.pill, backgroundColor: c.sunken, alignItems: 'center', justifyContent: 'center' },
     topBarTitle: { flex: 1, fontSize: 18, lineHeight: 23, fontFamily: fonts.sansMedium, color: c.ink },
 
     hero: { paddingHorizontal: space.screen + 4, paddingTop: 8 },
@@ -824,8 +847,6 @@ const getStyles = (c: Palette, _isDark: boolean) =>
     heroDateRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 10, marginTop: 8 },
     heroDate: { fontFamily: fonts.displayMedium, fontSize: fontSize.lead, color: c.ink },
     heroTime: { fontFamily: fonts.sans, fontSize: fontSize.button, color: c.ink2 },
-    userStatusRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 },
-    userStatusText: { fontFamily: fonts.sansSemiBold, fontSize: fontSize.body },
 
     cancelledBanner: {
       flexDirection: 'row',
@@ -852,11 +873,7 @@ const getStyles = (c: Palette, _isDark: boolean) =>
     infoNumber: { fontFamily: fonts.display, fontSize: fontSize.number, lineHeight: 21, color: c.ink, marginTop: 1 },
     infoUnit: { fontFamily: fonts.sans, fontSize: fontSize.button, color: c.ink3 },
     infoSub: { fontFamily: fonts.sans, fontSize: fontSize.small, color: c.ink3, marginTop: 3 },
-
-    segmentWrap: { paddingHorizontal: space.screen, marginTop: 14, marginBottom: 12 },
-    segmentRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     segmentFlex: { flex: 1 },
-    expandBtn: { width: touch.min, height: touch.min, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
 
     screenScroll: { paddingBottom: 24 },
     navRow: {
@@ -870,31 +887,11 @@ const getStyles = (c: Palette, _isDark: boolean) =>
       paddingTop: 12,
       paddingBottom: 10,
     },
-    navSide: { width: touch.min, height: touch.min },
-    navSideEnd: { alignItems: 'flex-end' },
-    navBtn: {
-      width: touch.min,
-      height: touch.min,
-      borderRadius: 999,
-      borderWidth: 1,
-      borderColor: c.lineStrong,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    dotsRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-    dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: c.ink3 },
-    dotOn: { width: 26, backgroundColor: c.accent },
     pagerScroll: { flexGrow: 0 },
     pagerContent: { alignItems: 'flex-start' },
     page: { width: SCREEN_WIDTH },
     courtPage: { paddingHorizontal: space.screen + 4, paddingTop: 18, paddingBottom: 16 },
     pageCancelled: { opacity: 0.45 },
-    tableHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: touch.min, marginBottom: 6 },
-    tableHeaderText: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 10 },
-    tableTitle: { fontSize: 17, lineHeight: 22, fontFamily: fonts.sansMedium, color: c.ink },
-    tableCount: { fontSize: 20, lineHeight: 24, fontFamily: fonts.display, color: c.ink },
-    tableCountMuted: { color: c.ink3 },
-    tableReserve: { fontSize: fontSize.caption, fontFamily: fonts.sans, color: c.ink3 },
     pageContent: { paddingHorizontal: space.screen, paddingBottom: 24 },
 
     sectionHeading: {
@@ -993,17 +990,4 @@ const getStyles = (c: Palette, _isDark: boolean) =>
       borderTopColor: c.line,
     },
     lockedText: { fontSize: fontSize.button, color: c.ink2, textAlign: 'center', fontFamily: fonts.sansMedium },
-
-    rosterModalSafeArea: { flex: 1, backgroundColor: c.bg },
-    rosterModalHeader: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingLeft: 20,
-      paddingRight: 12,
-      paddingTop: 14,
-      paddingBottom: 8,
-    },
-    rosterModalTitle: { fontSize: 28, lineHeight: 31, fontFamily: fonts.display, color: c.ink },
-    rosterModalContent: { paddingHorizontal: space.screen, paddingBottom: 24 },
   });

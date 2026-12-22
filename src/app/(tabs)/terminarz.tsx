@@ -6,9 +6,9 @@ import { useRouter, useFocusEffect } from 'expo-router';
 import { fetchSchedule, type Match, type ScheduleData } from '@/api/api';
 
 import { formatMatchDate, formatTime } from '@/lib/format';
-import { groupByMatch, isCancelledStatus, isMatchFinished, splitSquad, squadSize, totalLimit } from '@/lib/match-rules';
+import { groupByMatch, isCancelledStatus, isMatchFinished, squadByOrder, squadSize, squadStatus } from '@/lib/match-rules';
 import { getCurrentPlayer, type Player } from '@/lib/player';
-import { warsawToday } from '@/lib/matchTime';
+import { matchInstant, warsawToday } from '@/lib/matchTime';
 import { syncMatchNotifications } from '@/services/notificationService';
 import { useAppTheme } from '@/hooks/use-theme';
 import { useAlert } from '@/hooks/use-alert';
@@ -25,10 +25,9 @@ import { logWarn } from '@/lib/log';
 
 type MatchItem = Match & {
   mainCount?: number;
-  totalRegistrationsCount?: number;
-  capacityLimit?: number;
+  reserveCount?: number;
   isRegistered?: boolean;
-  registrationStatus?: 'main' | 'waitlist';
+  registrationStatus?: 'main' | 'reserve';
 };
 
 type TabType = 'upcoming' | 'past';
@@ -70,34 +69,34 @@ export default function ScheduleScreen() {
     const regsByMatch = groupByMatch(registrations);
     const processedMatches: MatchItem[] = matchesData.map((match) => {
       const matchRegs = regsByMatch.get(match.id) ?? [];
-      const capacityLimit = totalLimit(match.max_players, match.capacity) ?? squadSize(match.max_players);
+      const squad = squadByOrder(
+        matchRegs,
+        match.max_players,
+        (r) => ({ createdAt: r.created_at, id: String(r.id) }),
+        (r) => r.player_id
+      );
 
-      const { main: mainList } = splitSquad(matchRegs, match.max_players, (r) => r.player_id);
-      const userReg = player ? matchRegs.find((r) => r.player_id === player.id) : null;
-
-      let regStatus: 'main' | 'waitlist' | undefined = undefined;
-      if (userReg) {
-        const isInMain = mainList.some((r) => r.player_id === player?.id);
-        regStatus = isInMain ? 'main' : 'waitlist';
-      }
+      const regStatus = player ? squadStatus(squad, (r) => r.player_id === player.id) : null;
 
       return {
         ...match,
-        mainCount: mainList.length,
-        totalRegistrationsCount: matchRegs.length,
-        capacityLimit,
-        isRegistered: !!userReg,
-        registrationStatus: regStatus,
+        mainCount: squad.main.length,
+        reserveCount: squad.reserve.length,
+        isRegistered: regStatus !== null,
+        registrationStatus: regStatus ?? undefined,
       };
     });
 
     setMatches(processedMatches);
     setLoading(false);
 
-    try {
-      await syncMatchNotifications(processedMatches);
-    } catch (e) {
-      logWarn('Terminarz: błąd synchronizacji powiadomień', e);
+    // Bez gracza (np. chwilowy błąd sieci) nie synchronizujemy: każdy mecz wyglądałby na niezapisany.
+    if (player) {
+      try {
+        await syncMatchNotifications(processedMatches, player);
+      } catch (e) {
+        logWarn('Terminarz: błąd synchronizacji powiadomień', e);
+      }
     }
   }, [showAlert]);
 
@@ -126,11 +125,9 @@ export default function ScheduleScreen() {
       const finished = isMatchFinished(match.date, match.time_end, match.time_start);
       return activeTab === 'upcoming' ? !finished : finished;
     })
-    .sort((a, b) => {
-      const timeA = new Date(`${a.date}T${a.time_start}`).getTime();
-      const timeB = new Date(`${b.date}T${b.time_start}`).getTime();
-      return activeTab === 'upcoming' ? timeA - timeB : timeB - timeA;
-    });
+    .map((match) => ({ match, at: matchInstant(match.date, match.time_start).getTime() }))
+    .sort((a, b) => (activeTab === 'upcoming' ? a.at - b.at : b.at - a.at))
+    .map(({ match }) => match);
 
   // Wyświetla spinner podczas ładowania.
   if (loading && matches.length === 0) {
@@ -182,8 +179,9 @@ export default function ScheduleScreen() {
           const isCancelled = isCancelledStatus(item.status_id);
           const finished = isMatchFinished(item.date, item.time_end, item.time_start);
           const title = item.title?.trim() || 'Trening Siatkówki';
-          const capacityLimit = item.capacityLimit ?? squadSize(item.max_players);
-          const currentSigned = item.totalRegistrationsCount ?? 0;
+          const capacity = squadSize(item.max_players);
+          const mainCount = item.mainCount ?? 0;
+          const reserveCount = item.reserveCount ?? 0;
           const { weekday } = formatMatchDate(item.date);
 
           let statusLabel = 'Nadchodzący';
@@ -197,14 +195,15 @@ export default function ScheduleScreen() {
           }
 
           const isNew = badges.isNew(item.id, item.created_at);
-          const fill = Math.max(0, Math.min(1, capacityLimit > 0 ? currentSigned / capacityLimit : 0));
+          const onReserve = item.registrationStatus === 'reserve';
+          const fill = Math.max(0, Math.min(1, capacity > 0 ? mainCount / capacity : 0));
 
           return (
             <PressableScale
               onPress={() => handlePress(item)}
               style={[styles.rowWrap, isCancelled && styles.rowCancelled]}
               accessibilityRole="button"
-              accessibilityLabel={`${title}, ${statusLabel}, ${currentSigned} z ${capacityLimit} miejsc`}
+              accessibilityLabel={`${title}, ${statusLabel}, skład ${mainCount} z ${capacity}${reserveCount > 0 ? `, rezerwa ${reserveCount}` : ''}`}
             >
               <View style={styles.rowMain}>
                 <DateChip date={item.date} dot={isNew} c={c} />
@@ -223,8 +222,14 @@ export default function ScheduleScreen() {
                     <View style={styles.badgesRow}>
                       {!isCancelled && currentPlayer && item.isRegistered && (
                         <View style={styles.badge}>
-                          <Ionicons name="checkmark-circle-outline" size={16} color={c.greenInk} />
-                          <Text style={[styles.badgeText, { color: c.greenInk }]}>Jesteś w składzie</Text>
+                          <Ionicons
+                            name={onReserve ? 'time-outline' : 'checkmark-circle-outline'}
+                            size={16}
+                            color={onReserve ? c.reserveInk : c.greenInk}
+                          />
+                          <Text style={[styles.badgeText, { color: onReserve ? c.reserveInk : c.greenInk }]}>
+                            {onReserve ? 'Jesteś na rezerwie' : 'Jesteś w składzie'}
+                          </Text>
                         </View>
                       )}
                       {isNew && (
@@ -238,9 +243,9 @@ export default function ScheduleScreen() {
                 </View>
                 <View style={styles.countCol}>
                   <Text style={styles.countValue}>
-                    {currentSigned}/{capacityLimit}
+                    {mainCount}/{capacity}
                   </Text>
-                  <Text style={styles.countLabel}>skład</Text>
+                  <Text style={styles.countLabel}>{reserveCount > 0 ? `skład · rez. ${reserveCount}` : 'skład'}</Text>
                   <View style={styles.bar}>
                     <View style={[styles.barFill, { width: `${Math.round(fill * 100)}%` }]} />
                   </View>

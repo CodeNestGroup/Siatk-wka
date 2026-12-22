@@ -260,7 +260,6 @@ const getCardStyles = (c: Palette) =>
     },
     pillsRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14, rowGap: 6, minHeight: 28, marginBottom: 8 },
     catRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
-    dot: { width: 8, height: 8, borderRadius: 4 },
     catText: {
       fontFamily: fonts.sansSemiBold,
       fontSize: fontSize.caption,

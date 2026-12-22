@@ -25,7 +25,7 @@ export default function RootLayout() {
   const { c } = useAppTheme();
   const { ready, loggedIn } = useSession();
 
-  useFonts({
+  const [fontsLoaded, fontError] = useFonts({
     [fonts.sans]: require('../../assets/fonts/Inter-Regular.ttf'),
     [fonts.sansMedium]: require('../../assets/fonts/Inter-Medium.ttf'),
     [fonts.sansSemiBold]: require('../../assets/fonts/Inter-SemiBold.ttf'),
@@ -34,6 +34,9 @@ export default function RootLayout() {
     [fonts.displayMedium]: require('../../assets/fonts/InstrumentSans-Medium.ttf'),
     [fonts.displaySemiBold]: require('../../assets/fonts/InstrumentSans-SemiBold.ttf'),
   });
+
+  // Splash znika dopiero po czcionkach (albo po błędzie ich wczytania), żeby tekst nie mignął innym krojem.
+  const fontsReady = fontsLoaded || fontError != null;
 
   // Stan do kontrolowania widoczności i treści globalnego okna alertów.
   const [alert, setAlert] = useState<{
@@ -59,8 +62,8 @@ export default function RootLayout() {
     restoreSession();
   }, []);
   useEffect(() => {
-    if (ready) SplashScreen.hideAsync().catch(() => undefined);
-  }, [ready]);
+    if (ready && fontsReady) SplashScreen.hideAsync().catch(() => undefined);
+  }, [ready, fontsReady]);
 
   // Funkcja żądająca uprawnień do powiadomień i sprawdzająca optymalizację baterii.
   const requestPermissionsAndBatteryCheck = useCallback(async () => {
@@ -99,43 +102,52 @@ export default function RootLayout() {
           }
         }
       } else {
-        setAlert({
-          visible: true,
-          title: 'Brak uprawnień',
-          message: 'Włącz powiadomienia w ustawieniach, aby otrzymywać informacje o meczach.',
-          type: 'error',
-          confirmText: 'Ustawienia',
-          cancelText: 'Anuluj',
-          onConfirm: () => {
-            setAlert(prev => ({ ...prev, visible: false }));
-            Linking.openSettings();
-          },
-          onCancel: () => setAlert(prev => ({ ...prev, visible: false }))
-        });
+        // Alert o odmowie tylko raz: powiadomienia można potem włączyć w ustawieniach telefonu.
+        const hasShownDeniedAlert = await AsyncStorage.getItem('has_shown_notif_denied_alert');
+        if (hasShownDeniedAlert !== 'true') {
+          await AsyncStorage.setItem('has_shown_notif_denied_alert', 'true');
+          setAlert({
+            visible: true,
+            title: 'Brak uprawnień',
+            message: 'Włącz powiadomienia w ustawieniach, aby otrzymywać informacje o meczach.',
+            type: 'error',
+            confirmText: 'Ustawienia',
+            cancelText: 'Anuluj',
+            onConfirm: () => {
+              setAlert(prev => ({ ...prev, visible: false }));
+              Linking.openSettings();
+            },
+            onCancel: () => setAlert(prev => ({ ...prev, visible: false }))
+          });
+        }
       }
     } catch (err) {
       logError('Uprawnienia powiadomień', err);
     }
   }, []);
 
-  // Efekt ustawiający nasłuchiwanie na kliknięcia w przychodzące powiadomienia.
+  // Prośba o uprawnienia chwilę po starcie.
   useEffect(() => {
     const timer = setTimeout(() => {
       requestPermissionsAndBatteryCheck();
     }, 1500);
+    return () => clearTimeout(timer);
+  }, [requestPermissionsAndBatteryCheck]);
 
-    const subscription = Notifications.addNotificationResponseReceivedListener(response => {
-      const data = response.notification.request.content.data as { screen?: unknown; matchId?: unknown };
-      if (data?.screen === 'match-detail' && typeof data.matchId === 'string' && UUID_RE.test(data.matchId)) {
-        router.push(`/(match)/${data.matchId}`);
-      }
-    });
-
-    return () => {
-      subscription.remove();
-      clearTimeout(timer);
-    };
-  }, [requestPermissionsAndBatteryCheck, router]);
+  // Dotknięcie przypomnienia otwiera mecz, także gdy aplikacja była zamknięta: odpowiedź czeka na gotową sesję.
+  const lastResponse = Notifications.useLastNotificationResponse();
+  useEffect(() => {
+    if (!ready || !loggedIn || !lastResponse) return;
+    const data = lastResponse.notification.request.content.data as { screen?: unknown; matchId?: unknown };
+    try {
+      Notifications.clearLastNotificationResponse();
+    } catch (err) {
+      logError('Powiadomienie: czyszczenie odpowiedzi', err);
+    }
+    if (data?.screen === 'match-detail' && typeof data.matchId === 'string' && UUID_RE.test(data.matchId)) {
+      router.push(`/(match)/${data.matchId}`);
+    }
+  }, [ready, loggedIn, lastResponse, router]);
 
   if (!ready) return null;
 

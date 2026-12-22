@@ -1,6 +1,6 @@
 // Moduł do obliczania statystyk sezonowych i zarządzania danymi meczowymi.
 import { MONTH_ABBR } from './format';
-import { groupBy, isCancelledStatus, isMatchFinished, splitSquad } from './match-rules';
+import { groupBy, isCancelledStatus, isMatchFinished, squadByOrder } from './match-rules';
 
 export type StatMatch = {
   id: string;
@@ -90,15 +90,7 @@ export function squadOf(
   regs: StatReg[],
   maxPlayers: number | null,
 ): { main: StatReg[]; reserve: StatReg[] } {
-  const sorted = [...regs].sort((a, b) => {
-    if (a.createdAt !== b.createdAt) {
-      if (a.createdAt === null) return 1;
-      if (b.createdAt === null) return -1;
-      return a.createdAt < b.createdAt ? -1 : 1;
-    }
-    return a.id.localeCompare(b.id);
-  });
-  return splitSquad(sorted, maxPlayers, (r) => r.playerId);
+  return squadByOrder(regs, maxPlayers, (r) => r, (r) => r.playerId);
 }
 
 // Wyznacza zwycięzców głosowania na MVP, wybierając osoby z największą liczbą głosów.
@@ -129,7 +121,7 @@ function mvpWinners(votes: StatVote[]): Set<string> {
 }
 
 // Oblicza procentowy udział liczby A względem Z, zwracając null przy zerowym mianowniku.
-export function pct(a: number, z: number): number | null {
+function pct(a: number, z: number): number | null {
   if (z > 0) {
     return Math.round((a / z) * 100);
   }
@@ -165,14 +157,19 @@ export function computeSeason({
     playerMap.set(p.id, p);
   }
 
+  // Główny skład każdego rozegranego meczu, liczony raz.
+  const mainByMatch = new Map<string, StatReg[]>();
+  for (const m of playedMatches) {
+    mainByMatch.set(m.id, squadOf(regsByMatch.get(m.id) ?? [], m.maxPlayers).main);
+  }
+
   const stats = new Map<string, { matches: number; mvp: number; paid: number }>();
   const mvpCounts = new Map<string, number>();
 
   // Iteruje po rozegranych meczach w celu zebrania podstawowych statystyk zawodników.
   for (const m of playedMatches) {
-    const mReqs = regsByMatch.get(m.id) ?? [];
     const mVotes = votesByMatch.get(m.id) ?? [];
-    const { main } = squadOf(mReqs, m.maxPlayers);
+    const main = mainByMatch.get(m.id) ?? [];
     const winners = mvpWinners(mVotes);
 
     for (const reg of main) {
@@ -198,56 +195,42 @@ export function computeSeason({
   // Inicjuje mapę pozycji rankingowej dla aktywnych zawodników, jeśli to aktualny sezon.
   const rankingRowsMap = new Map<string, RankRow>();
 
+  const emptyRow = (id: string, p = playerMap.get(id)): RankRow => ({
+    id,
+    name: p?.name ?? 'Zawodnik',
+    position: p?.position ?? null,
+    matches: 0,
+    mvp: 0,
+    paid: 0,
+    pct: null,
+  });
+  const rowFor = (id: string): RankRow => {
+    let row = rankingRowsMap.get(id);
+    if (!row) {
+      row = emptyRow(id);
+      rankingRowsMap.set(id, row);
+    }
+    return row;
+  };
+
   if (current) {
     for (const p of players) {
       if (p.active) {
-        rankingRowsMap.set(p.id, {
-          id: p.id,
-          name: p.name,
-          position: p.position,
-          matches: 0,
-          mvp: 0,
-          paid: 0,
-          pct: null,
-        });
+        rankingRowsMap.set(p.id, emptyRow(p.id, p));
       }
     }
   }
 
   // Uzupełnia ranking o mecze i płatności zawodników.
   for (const [id, s] of stats.entries()) {
-    if (!rankingRowsMap.has(id)) {
-      const p = playerMap.get(id);
-      rankingRowsMap.set(id, {
-        id,
-        name: p?.name ?? 'Zawodnik',
-        position: p?.position ?? null,
-        matches: 0,
-        mvp: 0,
-        paid: 0,
-        pct: null,
-      });
-    }
-    const row = rankingRowsMap.get(id)!;
+    const row = rowFor(id);
     row.matches = s.matches;
     row.paid = s.paid;
   }
 
   // Dodaje liczbę tytułów MVP do odpowiednich rekordów w rankingu.
   for (const [id, count] of mvpCounts.entries()) {
-    if (!rankingRowsMap.has(id)) {
-      const p = playerMap.get(id);
-      rankingRowsMap.set(id, {
-        id,
-        name: p?.name ?? 'Zawodnik',
-        position: p?.position ?? null,
-        matches: 0,
-        mvp: 0,
-        paid: 0,
-        pct: null,
-      });
-    }
-    const row = rankingRowsMap.get(id)!;
+    const row = rowFor(id);
     row.mvp += count;
   }
 
@@ -288,15 +271,7 @@ export function computeSeason({
   let my: MyStats | null = null;
   // Generuje szczegółowe statystyki osobiste dla zalogowanego użytkownika.
   if (meId) {
-    const myRow = rankingRows.find((r) => r.id === meId) ?? {
-      id: meId,
-      name: playerMap.get(meId)?.name ?? 'Zawodnik',
-      position: playerMap.get(meId)?.position ?? null,
-      matches: 0,
-      mvp: 0,
-      paid: 0,
-      pct: null,
-    };
+    const myRow = rankingRows.find((r) => r.id === meId) ?? emptyRow(meId);
     const place = rankingRows.findIndex((r) => r.id === meId) + 1;
 
     const calendar: { matchId: string; date: string; state: MatchState }[] = [];
@@ -307,8 +282,7 @@ export function computeSeason({
       } else if (!isPlayed(m, now)) {
         state = 'fut';
       } else {
-        const mReqs = regsByMatch.get(m.id) ?? [];
-        const { main } = squadOf(mReqs, m.maxPlayers);
+        const main = mainByMatch.get(m.id) ?? [];
         const isIn = main.some((r) => r.playerId === meId);
         state = isIn ? 'in' : 'out';
       }
@@ -326,8 +300,7 @@ export function computeSeason({
       }
       const bar = monthsMap.get(key)!;
       bar.total += 1;
-      const mReqs = regsByMatch.get(m.id) ?? [];
-      const { main } = squadOf(mReqs, m.maxPlayers);
+      const main = mainByMatch.get(m.id) ?? [];
       if (main.some((r) => r.playerId === meId)) {
         bar.mine += 1;
       }
@@ -376,8 +349,7 @@ export function computeSeason({
   // Sumuje opłaty gracza za rozegrane mecze.
   let fees = 0;
   for (const m of playedMatches) {
-    const mReqs = regsByMatch.get(m.id) ?? [];
-    const { main } = squadOf(mReqs, m.maxPlayers);
+    const main = mainByMatch.get(m.id) ?? [];
     for (const reg of main) {
       if (reg.isPaid || reg.paidFromCredit) {
         fees += m.price;

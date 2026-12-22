@@ -9,6 +9,7 @@ import { logError, logWarn } from '@/lib/log';
 const CALENDAR_TITLE = 'ESCO VolleyManager';
 const EVENT_MAP_KEY = 'calendar_event_map';
 const OWN_CALENDAR_KEY = 'calendar_own_id';
+const AUTO_SYNC_KEY = 'calendar_auto_sync';
 
 // Mechanizm kolejki do synchronizacji operacji na mapie wydarzeń.
 let mapQueue: Promise<unknown> = Promise.resolve();
@@ -29,8 +30,26 @@ export type MatchForCalendar = {
   price_per_player: number;
 };
 
-// Wynik dodania meczu do kalendarza: sukces albo kod błędu do pokazania w komunikacie.
+// Wynik dodania albo usunięcia meczu z kalendarza: sukces albo kod błędu do pokazania w komunikacie.
 export type CalendarAddResult = { ok: true } | { ok: false; code: string };
+// removed: czy wydarzenie było w mapie i zostało usunięte (false: mecz nie był w kalendarzu).
+export type CalendarRemoveResult = { ok: true; removed: boolean } | { ok: false; code: string };
+
+// Czy zapis na mecz ma go sam dodawać do kalendarza (ustawienie tylko na tym telefonie, domyślnie wyłączone).
+export async function isCalendarAutoSyncEnabled(): Promise<boolean> {
+  try {
+    return (await AsyncStorage.getItem(AUTO_SYNC_KEY)) === '1';
+  } catch (e) {
+    logWarn('Kalendarz: odczyt ustawienia', e);
+    return false;
+  }
+}
+
+// Zapisuje ustawienie automatycznego dodawania meczów do kalendarza.
+export async function setCalendarAutoSyncEnabled(enabled: boolean): Promise<void> {
+  if (enabled) await AsyncStorage.setItem(AUTO_SYNC_KEY, '1');
+  else await AsyncStorage.removeItem(AUTO_SYNC_KEY);
+}
 
 // Czytanie mapy powiązań ID meczu z ID wydarzeń w lokalnym magazynie.
 async function readEventMap(): Promise<Record<string, string>> {
@@ -61,6 +80,35 @@ function errorCode(e: unknown, fallback: string): string {
 function isMissingCalendar(e: unknown): boolean {
   const message = (e as { message?: unknown } | null)?.message;
   return /find calendar/i.test(String(message ?? ''));
+}
+
+// Czy błąd oznacza, że wydarzenia już nie ma (usunięte w kalendarzu albo przez system).
+function isEventNotFound(e: unknown): boolean {
+  if (errorCode(e, '') === 'E_EVENT_NOT_FOUND') return true;
+  const message = (e as { message?: unknown } | null)?.message;
+  return /could not be found/i.test(String(message ?? ''));
+}
+
+// Zgoda na kalendarz bez pytania użytkownika.
+async function hasCalendarPermission(): Promise<boolean> {
+  try {
+    return (await Calendar.getCalendarPermissionsAsync()).status === 'granted';
+  } catch (e) {
+    logWarn('Kalendarz: sprawdzanie zgody', e);
+    return false;
+  }
+}
+
+// Stan wydarzenia: jest, nie ma albo nie wiadomo (np. brak zgody lub błąd systemu). Tylko „nie ma” pozwala usunąć wpis z mapy.
+async function eventState(eventId: string): Promise<{ state: 'present' | 'missing' } | { state: 'unknown'; error: unknown }> {
+  try {
+    await Calendar.getEventAsync(eventId);
+    return { state: 'present' };
+  } catch (e) {
+    if (isEventNotFound(e)) return { state: 'missing' };
+    logWarn('Kalendarz: sprawdzanie wydarzenia', e);
+    return { state: 'unknown', error: e };
+  }
 }
 
 // Weryfikacja i ewentualne poproszenie o uprawnienia do kalendarza systemowego.
@@ -202,12 +250,11 @@ export async function addMatchToCalendar(match: MatchForCalendar): Promise<Calen
       const map = await readEventMap();
       const existingId = map[match.id];
       if (existingId) {
-        try {
-          await Calendar.getEventAsync(existingId);
-          return { ok: true };
-        } catch {
-          // Wydarzenie usunięto z kalendarza — dodajemy je ponownie.
-        }
+        const existing = await eventState(existingId);
+        if (existing.state === 'present') return { ok: true };
+        // Nie wiadomo, czy wydarzenie jest: nowe mogłoby być duplikatem, więc zgłaszamy błąd i zostawiamy wpis.
+        if (existing.state === 'unknown') return { ok: false, code: errorCode(existing.error, 'E_UNKNOWN') };
+        // Wydarzenie usunięto z kalendarza — dodajemy je ponownie.
       }
       const eventId = await createEventWithFallback(details);
       map[match.id] = eventId;
@@ -220,39 +267,48 @@ export async function addMatchToCalendar(match: MatchForCalendar): Promise<Calen
   }
 }
 
-// Usunięcie meczu z kalendarza systemowego na podstawie jego ID.
-export async function removeMatchFromCalendar(matchId: string): Promise<void> {
-  await withMapLock(async () => {
-    const map = await readEventMap();
-    const eventId = map[matchId];
-    if (!eventId) return;
+// Usunięcie meczu z kalendarza systemowego. Wpis z mapy znika tylko wtedy, gdy wydarzenia na pewno już nie ma.
+export async function removeMatchFromCalendar(matchId: string): Promise<CalendarRemoveResult> {
+  try {
+    return await withMapLock(async (): Promise<CalendarRemoveResult> => {
+      const map = await readEventMap();
+      const eventId = map[matchId];
+      if (!eventId) return { ok: true, removed: false };
+      // Bez zgody nie da się ani usunąć, ani sprawdzić wydarzenia: wpis zostaje na później.
+      if (!(await hasCalendarPermission())) return { ok: false, code: 'E_PERMISSION' };
 
-    try {
-      await Calendar.deleteEventAsync(eventId);
-    } catch (e) {
-      logWarn('Kalendarz: usuwanie wydarzenia (mogło już nie istnieć)', e);
-    } finally {
+      try {
+        await Calendar.deleteEventAsync(eventId);
+      } catch (e) {
+        const existing = await eventState(eventId);
+        if (existing.state !== 'missing') {
+          logWarn('Kalendarz: usuwanie wydarzenia', e);
+          return { ok: false, code: errorCode(e, 'E_UNKNOWN') };
+        }
+      }
       delete map[matchId];
       await writeEventMap(map);
-    }
-  });
+      return { ok: true, removed: true };
+    });
+  } catch (e) {
+    logError('Kalendarz: usuwanie meczu', e);
+    return { ok: false, code: errorCode(e, 'E_UNKNOWN') };
+  }
 }
 
-// Sprawdzenie czy dany mecz jest obecny w kalendarzu systemowym.
+// Sprawdzenie czy dany mecz jest obecny w kalendarzu systemowym. Przy braku zgody albo błędzie wpis zostaje.
 export async function isMatchInCalendar(matchId: string): Promise<boolean> {
   try {
     return await withMapLock(async () => {
       const map = await readEventMap();
       const eventId = map[matchId];
       if (!eventId) return false;
-      try {
-        await Calendar.getEventAsync(eventId);
-        return true;
-      } catch {
-        delete map[matchId];
-        await writeEventMap(map);
-        return false;
-      }
+      if (!(await hasCalendarPermission())) return true;
+      const existing = await eventState(eventId);
+      if (existing.state !== 'missing') return true;
+      delete map[matchId];
+      await writeEventMap(map);
+      return false;
     });
   } catch (e) {
     logWarn('Kalendarz: sprawdzanie wydarzenia', e);
@@ -282,6 +338,7 @@ export async function removeAllMatchEvents(): Promise<void> {
     }
     try {
       await AsyncStorage.removeItem(EVENT_MAP_KEY);
+      await AsyncStorage.removeItem(AUTO_SYNC_KEY);
     } catch (e) {
       logError('Kalendarz: czyszczenie mapy wydarzeń', e);
     }

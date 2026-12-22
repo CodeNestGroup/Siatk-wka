@@ -9,6 +9,16 @@ import CourtBench from './CourtBench';
 
 export type { CourtSeat };
 
+// Dwa rzędy koszulek (od 4 osób na połowę boiska): w tle i w pierwszym rzędzie.
+const FAR_TWO_ROWS = [
+  { y: 13, inset: 18, scale: 0.82 },
+  { y: 32, inset: 14, scale: 0.88 },
+];
+const NEAR_TWO_ROWS = [
+  { y: 58, inset: 10, scale: 0.95 },
+  { y: 80, inset: 6, scale: 1 },
+];
+
 // Komponent wizualizujący rozstaw zawodników na boisku siatkówki.
 export default function CourtRoster(props: {
   c: Palette;
@@ -47,47 +57,16 @@ export default function CourtRoster(props: {
   const farCount = Math.ceil(N / 2);
   const nearCount = N - farCount;
 
-  // Generowanie konfiguracji pozycji dla rezerwowych w tle.
+  // Pozycje rzędów rezerwowych w tle: do 3 osób jeden rząd, więcej to dwa rzędy.
   const getRowsForCount = (count: number) => {
     if (count <= 3) return [{ y: count === 1 ? 22 : 13, inset: count === 1 ? 16 : 18, scale: count === 1 ? 0.85 : 0.82 }];
-    
-    if (count === 4) {
-      return [
-        { y: 13, inset: 18, scale: 0.82 },
-        { y: 32, inset: 14, scale: 0.88 },
-      ];
-    }
-    if (count === 5) {
-      return [
-        { y: 13, inset: 18, scale: 0.82 },
-        { y: 32, inset: 14, scale: 0.88 },
-      ];
-    }
-    return [
-      { y: 13, inset: 18, scale: 0.82 },
-      { y: 32, inset: 14, scale: 0.88 },
-    ];
+    return FAR_TWO_ROWS;
   };
 
-  // Generowanie konfiguracji pozycji dla zawodników w pierwszym rzędzie.
+  // Pozycje zawodników w pierwszym rzędzie: do 3 osób jeden rząd, więcej to dwa rzędy.
   const getNearRows = (count: number) => {
     if (count <= 3) return [{ y: count === 1 ? 69 : 58, inset: count === 1 ? 8 : 10, scale: count === 1 ? 0.97 : 0.95 }];
-    if (count === 4) {
-      return [
-        { y: 58, inset: 10, scale: 0.95 },
-        { y: 80, inset: 6, scale: 1.0 },
-      ];
-    }
-    if (count === 5) {
-      return [
-        { y: 58, inset: 10, scale: 0.95 },
-        { y: 80, inset: 6, scale: 1.0 },
-      ];
-    }
-    return [
-      { y: 58, inset: 10, scale: 0.95 },
-      { y: 80, inset: 6, scale: 1.0 },
-    ];
+    return NEAR_TWO_ROWS;
   };
 
   const farRows = getRowsForCount(farCount);
@@ -256,7 +235,7 @@ export default function CourtRoster(props: {
             const z = 100 + rIdx * 100 + k;
 
             return (
-              <React.Fragment key={`far-${seatIdx}`}>
+              <React.Fragment key={`far-${seatIdx}-${seat.kind}`}>
                 <CourtJersey
                   c={c}
                   seat={seat}
@@ -292,7 +271,7 @@ export default function CourtRoster(props: {
             const z = 600 + rIdx * 100 + k;
 
             return (
-              <React.Fragment key={`near-${seatIdx}`}>
+              <React.Fragment key={`near-${seatIdx}-${seat.kind}`}>
                 <CourtJersey
                   c={c}
                   seat={seat}

@@ -158,19 +158,23 @@ function BottomTabBar({ state, emitter, navigateToTab }: TopTabBarProps) {
 export default function TabsLayout() {
   const { c } = useAppTheme();
 
+  // Przypomnienia synchronizują się 2 s po starcie, żeby nie konkurować z wczytywaniem ekranu Start.
   useEffect(() => {
     const initializeNotifications = async () => {
       try {
         const player = await getCurrentPlayer();
         if (!player) return;
 
-        await resyncNotificationsForPlayer(player.id);
+        await resyncNotificationsForPlayer(player);
       } catch (error) {
         logError('Błąd synchronizacji powiadomień:', error);
       }
     };
 
-    initializeNotifications();
+    const timer = setTimeout(() => {
+      void initializeNotifications();
+    }, 2000);
+    return () => clearTimeout(timer);
   }, []);
 
   return (
@@ -188,7 +192,7 @@ export default function TabsLayout() {
     >
       <MaterialTopTabs.Screen name="ogloszenia" options={{ title: 'Ogłoszenia' }} />
       <MaterialTopTabs.Screen name="terminarz" options={{ title: 'Terminarz' }} />
-      <MaterialTopTabs.Screen name="index" options={{ title: 'Start' }} />
+      <MaterialTopTabs.Screen name="index" options={{ title: 'Start', swipeEnabled: false }} />
       <MaterialTopTabs.Screen name="moje-zapisy" options={{ title: 'Moje zapisy' }} />
       <MaterialTopTabs.Screen name="statystyki" options={{ title: 'Statystyki' }} />
       <MaterialTopTabs.Screen name="finanse" options={{ title: 'Finanse' }} />

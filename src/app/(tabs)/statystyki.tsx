@@ -38,18 +38,22 @@ export default function StatystykiScreen() {
     if (!force && cache.current.has(season.id)) {
       setStats(cache.current.get(season.id)!);
       setErrorMsg(null);
+      setLoading(false);
       return;
     }
     setLoading(true);
     try {
       const data = await fetchSeasonStats(season, meIdRef.current);
       cache.current.set(season.id, data);
+      // Wynik dla sezonu, który w międzyczasie przestał być wybrany, trafia tylko do pamięci.
+      if (selectedIdRef.current !== season.id) return;
       setStats(data);
       setErrorMsg(null);
     } catch {
+      if (selectedIdRef.current !== season.id) return;
       setErrorMsg('Nie udało się wczytać statystyk.');
     } finally {
-      setLoading(false);
+      if (selectedIdRef.current === season.id) setLoading(false);
     }
   }, []);
 

@@ -29,7 +29,7 @@ export function isCancelledStatus(statusId: number | null | undefined): boolean 
 }
 
 // Oblicza dokładny czas zakończenia meczu na podstawie danych wejściowych.
-export function matchEnd(dateStr: string, timeStartStr: string | null | undefined, timeEndStr: string | null | undefined): Date {
+function matchEnd(dateStr: string, timeStartStr: string | null | undefined, timeEndStr: string | null | undefined): Date {
   if (timeEndStr) return timeStartStr ? matchRange(dateStr, timeStartStr, timeEndStr).end : matchInstant(dateStr, timeEndStr);
   const start = matchInstant(dateStr, timeStartStr);
   return new Date(start.getTime() + DEFAULT_DURATION_MS);
@@ -76,7 +76,7 @@ export function groupByMatch<T extends { match_id: string }>(regs: T[]): Map<str
 }
 
 // Podział zapisów na główny skład i rezerwę z uwzględnieniem unikalności zawodników.
-export function splitSquad<T>(
+function splitSquad<T>(
   regs: T[],
   maxPlayers: number | null | undefined,
   playerOf: (reg: T) => string
@@ -91,4 +91,38 @@ export function splitSquad<T>(
   }
   const limit = squadSize(maxPlayers);
   return { main: unique.slice(0, limit), reserve: unique.slice(limit) };
+}
+
+// Kolejność zapisów: wcześniejszy zapis pierwszy, przy równym czasie decyduje id (tak samo na ekranach i w rozliczeniach).
+export type SignUpOrder = { createdAt: string | null; id: string };
+export function compareSignUps(a: SignUpOrder, b: SignUpOrder): number {
+  if (a.createdAt !== b.createdAt) {
+    if (a.createdAt === null) return 1;
+    if (b.createdAt === null) return -1;
+    return a.createdAt < b.createdAt ? -1 : 1;
+  }
+  return a.id.localeCompare(b.id);
+}
+
+// Skład i rezerwa według kolejności zapisów (sortuje kopię listy).
+export function squadByOrder<T>(
+  regs: T[],
+  maxPlayers: number | null | undefined,
+  orderOf: (reg: T) => SignUpOrder,
+  playerOf: (reg: T) => string
+): { main: T[]; reserve: T[] } {
+  const sorted = [...regs].sort((a, b) => compareSignUps(orderOf(a), orderOf(b)));
+  return splitSquad(sorted, maxPlayers, playerOf);
+}
+
+// Miejsce gracza: w składzie, na rezerwie albo null (niezapisany).
+export function squadStatus<T>(squad: { main: T[]; reserve: T[] }, isMine: (reg: T) => boolean): 'main' | 'reserve' | null {
+  if (squad.main.some(isMine)) return 'main';
+  if (squad.reserve.some(isMine)) return 'reserve';
+  return null;
+}
+
+// Czy wypis gracza ze składu przesunie pierwszą osobę z rezerwy.
+export function cancelPromotesReserve(status: 'main' | 'reserve' | null, reserveCount: number): boolean {
+  return status === 'main' && reserveCount > 0;
 }

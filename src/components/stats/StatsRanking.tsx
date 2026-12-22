@@ -3,7 +3,7 @@ import { View, Text, StyleSheet } from 'react-native';
 
 import Card from '@/components/ui/Card';
 import StatsPodium from './StatsPodium';
-import { fonts, radius } from '@/constants/app-theme';
+import { fonts } from '@/constants/app-theme';
 import type { Palette } from '@/constants/app-theme';
 import type { RankRow } from '@/lib/stats';
 
@@ -82,63 +82,6 @@ export default function StatsRanking({ c, isDark, ranking, played, meId }: { c: 
 }
 
 const styles = StyleSheet.create({
-  podiumContainer: {
-    marginTop: 20,
-  },
-  podiumCard: {
-    paddingTop: 28,
-  },
-  podiumRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: 6,
-  },
-  podiumCol: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-  },
-  trophyIcon: {
-    marginBottom: 4,
-  },
-  medal: {
-    borderRadius: radius.pill,
-    borderWidth: 3,
-    borderColor: '#fff',
-  },
-  medalText: {
-    fontFamily: fonts.sansBold,
-    fontSize: 16,
-  },
-  podiumName: {
-    fontFamily: fonts.sansMedium,
-    fontSize: 13,
-    marginTop: 6,
-    maxWidth: '95%',
-    textAlign: 'center',
-  },
-  podiumStats: {
-    fontFamily: fonts.sans,
-    fontSize: 11,
-    marginBottom: 8,
-  },
-  podiumBar: {
-    width: '88%',
-    borderTopLeftRadius: radius.md,
-    borderTopRightRadius: radius.md,
-    borderTopWidth: 4,
-    backgroundColor: '#fff',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  podiumPlace: {
-    fontFamily: fonts.display,
-    fontSize: 30,
-  },
-  podiumFloor: {
-    height: 1,
-    marginTop: 4,
-  },
   headerText: {
     fontFamily: fonts.sans,
     fontSize: 13,

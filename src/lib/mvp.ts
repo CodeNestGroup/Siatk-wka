@@ -1,6 +1,6 @@
 // Typy głosowania na MVP i jego wyników.
 export type MvpVote = { voterId: string; votedForId: string };
-export type MvpTally = { counts: Record<string, number>; total: number; leaders: string[]; uniqueLeader: string | null; ranking: { id: string; votes: number }[] };
+export type MvpTally = { counts: Record<string, number>; total: number; leaders: string[]; uniqueLeader: string | null };
 export type MvpPhase = 'before' | 'open' | 'none';
 
 // Określa fazę głosowania na podstawie statusu meczu.
@@ -61,7 +61,7 @@ export function myVoteOf(meId: string | null, votes: MvpVote[]): string | null {
   return lastVote ? lastVote.votedForId : null;
 }
 
-// Liczy głosy (jeden na gracza) i układa ranking MVP.
+// Liczy głosy (jeden na gracza) i wyznacza liderów MVP.
 export function tally(votes: MvpVote[]): MvpTally {
   const countMap = new Map<string, number>();
   
@@ -92,5 +92,5 @@ export function tally(votes: MvpVote[]): MvpTally {
 
   const uniqueLeader = leaders.length === 1 ? leaders[0] : null;
 
-  return { counts, total, leaders, uniqueLeader, ranking };
+  return { counts, total, leaders, uniqueLeader };
 }

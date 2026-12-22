@@ -1,14 +1,14 @@
 import { useCallback, useState } from 'react';
 import { StyleSheet, type AccessibilityActionEvent, type LayoutChangeEvent } from 'react-native';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
   withTiming,
   withSpring,
-  runOnJS,
   interpolateColor,
 } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { Ionicons } from '@expo/vector-icons';
 import { fonts, fontSize, radius, type Palette } from '@/constants/app-theme';
 import { successHaptic } from '@/lib/haptics';
@@ -48,24 +48,25 @@ export default function SliderCaptcha({ onVerified, c }: Props) {
   }, [onVerified]);
 
   // Konfiguruje gest przesuwania z ograniczeniami ruchu pionowego.
-  const pan = Gesture.Pan()
-    .activeOffsetX([-5, 5])
-    .failOffsetY([-12, 12])
-    .onChange((e) => {
+  const pan = usePanGesture({
+    activeOffsetX: [-5, 5],
+    failOffsetY: [-12, 12],
+    onUpdate: (e) => {
       if (verified.value) return;
       const next = translateX.value + e.changeX;
       translateX.value = Math.max(0, Math.min(maxTranslate.value, next));
-    })
-    .onEnd(() => {
+    },
+    onDeactivate: () => {
       if (verified.value) return;
       if (maxTranslate.value > 0 && translateX.value >= maxTranslate.value * SUCCESS_THRESHOLD) {
         translateX.value = withTiming(maxTranslate.value, { duration: 150 });
         verified.value = true;
-        runOnJS(handleVerified)();
+        scheduleOnRN(handleVerified);
       } else {
         translateX.value = withSpring(0, { damping: 16 });
       }
-    });
+    },
+  });
 
   // Obsługuje akcję dostępności (dwukrotne kliknięcie) do weryfikacji.
   const onAccessibilityAction = useCallback(

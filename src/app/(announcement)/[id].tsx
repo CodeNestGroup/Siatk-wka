@@ -1,5 +1,5 @@
 // Ekran ogłoszenia z komentarzami.
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -86,9 +86,12 @@ export default function AnnouncementDetailScreen() {
 
   const { showAlert, showConfirm, alertProps } = useAlert();
 
+  const loadedOnceRef = useRef(false);
   // Ładuje dane użytkownika, ogłoszenie oraz listę komentarzy.
-  const loadAll = useCallback(async (silent?: boolean) => {
+  const loadAll = useCallback(async () => {
     if (!id) return;
+    // Pierwsze wczytanie ze spinnerem, każde kolejne po cichu.
+    const silent = loadedOnceRef.current;
     if (!silent) setLoading(true);
 
     const [player, annRes, commentsRes] = await Promise.allSettled([
@@ -97,11 +100,16 @@ export default function AnnouncementDetailScreen() {
       fetchComments(id),
     ]);
 
-    setCurrentPlayer(player.status === 'fulfilled' ? player.value : null);
+    if (player.status === 'fulfilled' && player.value) setCurrentPlayer(player.value);
 
     if (annRes.status === 'rejected') {
       setLoading(false);
-      showAlert('Błąd', 'Nie udało się pobrać ogłoszenia.', () => router.back());
+      if (silent) {
+        // Ciche odświeżenie bez sieci: ogłoszenie zostaje na ekranie.
+        showToast('Nie udało się odświeżyć ogłoszenia. Sprawdź połączenie.', 'alert-circle');
+      } else {
+        showAlert('Błąd', 'Nie udało się pobrać ogłoszenia.', () => router.back());
+      }
       return;
     }
 
@@ -114,6 +122,7 @@ export default function AnnouncementDetailScreen() {
     }
 
     setLoading(false);
+    loadedOnceRef.current = true;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
@@ -405,7 +414,6 @@ const getStyles = (c: Palette) =>
     article: { paddingTop: 4, paddingBottom: 20, borderBottomWidth: 1, borderBottomColor: c.line },
     pillsRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14, rowGap: 6, minHeight: 28 },
     catRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
-    catDot: { width: 8, height: 8, borderRadius: 4 },
     catText: { fontFamily: fonts.sansSemiBold, fontSize: fontSize.caption, letterSpacing: 0.96, textTransform: 'uppercase', color: c.ink2 },
     title: { fontSize: 26, lineHeight: 30, letterSpacing: -0.52, fontFamily: fonts.display, color: c.ink, marginTop: 12 },
     authorRow: { flexDirection: 'row', alignItems: 'center', marginTop: 14 },

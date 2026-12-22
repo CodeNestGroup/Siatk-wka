@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, ScrollView, ActivityIndicator, RefreshControl }
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from 'expo-router';
 import { useAppTheme } from '@/hooks/use-theme';
-import { getCurrentPlayer } from '@/lib/player';
+import { getCurrentPlayer, getSessionPlayerId } from '@/lib/player';
 import { fetchMyFinance, type MyFinance } from '@/services/financeService';
 import { fetchSeasons, type StatSeason } from '@/services/statsService';
 import { formatPln, methodLabel, type FeeStatus } from '@/lib/finance';
@@ -28,16 +28,22 @@ export default function FinanseScreen() {
   // Wczytuje dane finansowe oraz listę sezonów z bazy danych.
   const load = useCallback(async () => {
     try {
-      const gracz = await getCurrentPlayer();
-      if (!gracz?.id) {
+      const sessionId = getSessionPlayerId();
+      if (!sessionId) {
         setErrorMsg('Nie zidentyfikowano zalogowanego gracza.');
         setLoading(false);
         return;
       }
-      const [financeData, lista] = await Promise.all([
-        fetchMyFinance(String(gracz.id)),
+      // Gracz, finanse i sezony pobierają się równolegle; bez potwierdzonego gracza dane są odrzucane.
+      const [gracz, financeData, lista] = await Promise.all([
+        getCurrentPlayer(),
+        fetchMyFinance(sessionId),
         fetchSeasons().catch(() => []),
       ]);
+      if (!gracz?.id || String(gracz.id) !== sessionId) {
+        setErrorMsg('Nie zidentyfikowano zalogowanego gracza.');
+        return;
+      }
       setData(financeData);
       setSeasons(lista);
       setErrorMsg(null);
@@ -105,16 +111,18 @@ export default function FinanseScreen() {
           <Text style={[styles.label, { color: c.ink3 }]}>Mój depozyt</Text>
           <Text
             accessible
-            accessibilityLabel={`Depozyt: ${formatPln(data.balance)}`}
+            accessibilityLabel={data.balance === null ? 'Depozyt: nie udało się wczytać' : `Depozyt: ${formatPln(data.balance)}`}
             style={[
               styles.balance,
-              { color: data.balance < 0 ? c.redInk : c.ink },
+              { color: data.balance !== null && data.balance < 0 ? c.redInk : c.ink },
             ]}
           >
-            {formatPln(data.balance)}
+            {data.balance === null ? '—' : formatPln(data.balance)}
           </Text>
           <Text style={[styles.desc, { color: c.ink3 }]}>
-            Wpłaty z góry, z których pokrywane są składki.
+            {data.balance === null
+              ? 'Nie udało się wczytać depozytu. Pociągnij w dół, aby spróbować ponownie.'
+              : 'Wpłaty z góry, z których pokrywane są składki.'}
           </Text>
         </Card>
 

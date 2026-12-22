@@ -1,10 +1,15 @@
 import { useSyncExternalStore } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
-import * as Notifications from 'expo-notifications';
 
-import { fetchSessionPlayer, type SessionPlayer } from '@/api/api';
+import {
+  dropNearestMatchViewPrefetch,
+  fetchSessionPlayer,
+  prefetchNearestMatchView,
+  type SessionPlayer,
+} from '@/api/api';
 import { removeAllMatchEvents } from '@/services/calendarService';
+import { cancelMatchNotifications, setReminderSession } from '@/services/notificationService';
 import { BADGE_STORAGE_KEYS } from '@/hooks/use-badges';
 import { logError } from './log';
 
@@ -17,6 +22,9 @@ const LEGACY_KEYS = ['current_player_id', 'remember_me_status', 'current_player_
 // Identyfikator roli/statusu oznaczający gracza oczekującego na weryfikację lub blokadę.
 const PENDING_ID = 3;
 
+// Najdłuższe czekanie na sprawdzenie konta przy starcie; potem aplikacja wpuszcza z zapisaną sesją.
+const SESSION_CHECK_TIMEOUT_MS = 4000;
+
 // Alias typu reprezentujący dane aktualnie zalogowanego użytkownika.
 export type Player = SessionPlayer;
 
@@ -27,6 +35,7 @@ const listeners = new Set<() => void>();
 // Funkcja aktualizująca stan sesji i powiadamiająca wszystkich obserwatorów o zmianach.
 function setState(next: Partial<SessionState>) {
   state = { ...state, ...next };
+  setReminderSession(state.playerId);
   listeners.forEach((l) => l());
 }
 
@@ -112,19 +121,42 @@ export async function restoreSession(): Promise<void> {
         await SecureStore.setItemAsync(SESSION_KEY, id);
       }
     }
-    await AsyncStorage.multiRemove(LEGACY_KEYS);
+    // Kasowanie starych kluczy nie musi wstrzymywać startu.
+    AsyncStorage.multiRemove(LEGACY_KEYS).catch((err) => logError('Sesja: stare klucze', err));
   } catch (err) {
     logError('Sesja: odczyt', err);
   }
 
-  // Walidacja pobranego gracza podczas przywracania sesji; usuwa zapis jeśli konto jest zablokowane.
+  // Walidacja gracza z zapisanej sesji; usuwa zapis, jeśli konto jest zablokowane albo usunięte.
   if (id) {
-    try {
-      if (isBlocked(await fetchSessionPlayer(id))) {
+    // Dane Startu nie zależą od gracza, więc pobierają się równolegle ze sprawdzeniem konta.
+    prefetchNearestMatchView();
+    const sessionId = id;
+    // undefined = błąd sieci: zostawiamy sesję, jak dotąd.
+    const check = fetchSessionPlayer(sessionId).catch((): undefined => undefined);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timedOut = new Promise<'timeout'>((resolve) => {
+      timer = setTimeout(() => resolve('timeout'), SESSION_CHECK_TIMEOUT_MS);
+    });
+    const result = await Promise.race([check, timedOut]);
+    clearTimeout(timer);
+
+    if (result === 'timeout') {
+      // Wolna sieć: wpuszczamy z zapisaną sesją, a sprawdzenie kończy się w tle.
+      void check.then((player) => {
+        if (player === undefined || state.playerId !== sessionId) return;
+        if (isBlocked(player)) void logoutPlayer();
+        else if (!cachedPlayer) cachedPlayer = { player: player!, at: Date.now() };
+      });
+    } else if (result !== undefined) {
+      if (isBlocked(result)) {
         await SecureStore.deleteItemAsync(SESSION_KEY).catch(() => undefined);
+        dropNearestMatchViewPrefetch();
         id = null;
+      } else {
+        // Ten sam gracz nie będzie pobierany drugi raz przez pierwszy ekran.
+        cachedPlayer = { player: result!, at: Date.now() };
       }
-    } catch {
     }
   }
   setState({ ready: true, playerId: id });
@@ -145,10 +177,11 @@ export async function loginPlayer(playerId: string, remember: boolean): Promise<
 // Wylogowuje użytkownika, czyszcząc sesję, powiadomienia, kalendarz i wszystkie lokalne dane.
 export async function logoutPlayer(): Promise<void> {
   clearCurrentPlayerCache();
+  dropNearestMatchViewPrefetch();
   setState({ playerId: null });
   await Promise.all([
     SecureStore.deleteItemAsync(SESSION_KEY).catch((e) => logError('Wylogowanie: sesja', e)),
-    Notifications.cancelAllScheduledNotificationsAsync().catch((e) => logError('Wylogowanie: przypomnienia', e)),
+    cancelMatchNotifications(),
     removeAllMatchEvents().catch((e) => logError('Wylogowanie: kalendarz', e)),
     AsyncStorage.multiRemove([...BADGE_STORAGE_KEYS, ...LEGACY_KEYS]).catch((e) => logError('Wylogowanie: dane', e)),
   ]);

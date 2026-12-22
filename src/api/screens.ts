@@ -138,6 +138,32 @@ export async function fetchMatchView(matchId: string | null): Promise<MatchViewD
   return toMatchView(res.data, nearest.data?.id === matchId);
 }
 
+// Dane Startu pobrane z wyprzedzeniem przy przywracaniu sesji: jednorazowe i ważne krótko.
+const PREFETCH_MAX_AGE_MS = 30_000;
+let nearestPrefetch: { promise: Promise<MatchViewData | null>; at: number } | null = null;
+
+// Zaczyna pobierać najbliższy mecz, zanim zamontuje się ekran Start.
+export function prefetchNearestMatchView(): void {
+  const promise = fetchMatchView(null);
+  promise.catch(() => undefined);
+  nearestPrefetch = { promise, at: Date.now() };
+}
+
+// Pierwsze wczytanie Startu bierze dane pobrane z wyprzedzeniem (nieudane pobiera jeszcze raz), kolejne pytają serwer.
+export function takeNearestMatchView(): Promise<MatchViewData | null> {
+  const prefetched = nearestPrefetch;
+  nearestPrefetch = null;
+  if (prefetched && Date.now() - prefetched.at <= PREFETCH_MAX_AGE_MS) {
+    return prefetched.promise.catch(() => fetchMatchView(null));
+  }
+  return fetchMatchView(null);
+}
+
+// Wylogowanie albo zablokowane konto: dane z wyprzedzeniem nie są już potrzebne.
+export function dropNearestMatchViewPrefetch(): void {
+  nearestPrefetch = null;
+}
+
 // Pobiera dane finansowe gracza oraz powiązane zapisy drużyny.
 export async function fetchMyFinanceData(
   playerId: string

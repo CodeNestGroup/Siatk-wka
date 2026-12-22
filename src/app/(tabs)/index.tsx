@@ -1,14 +1,7 @@
-// Plik definiuje ekran startowy aplikacji z widokiem meczu.
-import { useLayoutEffect } from 'react';
-import { useNavigation } from 'expo-router';
+// Plik definiuje ekran startowy aplikacji z widokiem meczu (przesuwanie kart wyłączone w (tabs)/_layout.tsx).
 import MatchView from '@/components/MatchView';
 
-// Komponent ekranu startowego blokujący przewijanie i renderujący MatchView.
+// Komponent ekranu startowego renderujący MatchView.
 export default function StartScreen() {
-  const navigation = useNavigation();
-  useLayoutEffect(() => {
-    navigation.setOptions({ swipeEnabled: false } as never);
-  }, [navigation]);
-
   return <MatchView />;
 }

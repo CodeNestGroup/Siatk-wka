@@ -42,8 +42,15 @@ function warsawOffset(ts: number): number | null {
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const TIME_RE = /^(\d{2}):(\d{2})(?::(\d{2}))?/;
 
-// Konwertuje datę i godzinę na obiekt Date z uwzględnieniem przesunięcia czasowego Warszawy.
+// Ostatnie wyniki matchInstant: listy liczą czas tych samych meczów wiele razy przy każdym renderze.
+const INSTANT_CACHE_MAX = 500;
+const instantCache = new Map<string, number>();
+
+// Konwertuje datę i godzinę na obiekt Date z uwzględnieniem przesunięcia czasowego Warszawy (zawsze nowy obiekt).
 export function matchInstant(date: string, time: string | null | undefined): Date {
+  const key = `${date}|${time ?? ''}`;
+  const hit = instantCache.get(key);
+  if (hit !== undefined) return new Date(hit);
   const d = DATE_RE.exec(date ?? '');
   const t = TIME_RE.exec(time ?? '');
   if (!d || !t) return new Date(NaN);
@@ -54,7 +61,11 @@ export function matchInstant(date: string, time: string | null | undefined): Dat
   const off1 = warsawOffset(guess);
   if (off1 == null) return new Date(y, mo - 1, da, h, mi, s);
   const off2 = warsawOffset(guess - off1) ?? off1;
-  return new Date(guess - off2);
+  const ts = guess - off2;
+  // Najstarszy wpis wypada pierwszy (Map trzyma kolejność dodania).
+  if (instantCache.size >= INSTANT_CACHE_MAX) instantCache.delete(instantCache.keys().next().value as string);
+  instantCache.set(key, ts);
+  return new Date(ts);
 }
 
 // Oblicza zakres czasu meczu, dodając dobę jeśli koniec jest przed początkiem.

@@ -78,11 +78,16 @@ export function useBadgeCounts() {
     }
   }, []);
 
-  // Inicjalizuje liczniki przy montowaniu i nasłuchuje zdarzeń zmiany odznak.
+  // Pierwsze liczenie 1,5 s po starcie (nie konkuruje z ekranem Start); zmiany odznak odświeżają od razu.
   useEffect(() => {
-    refresh();
+    const timer = setTimeout(() => {
+      void refresh();
+    }, 1500);
     const sub = DeviceEventEmitter.addListener(BADGES_CHANGED_EVENT, refresh);
-    return () => sub.remove();
+    return () => {
+      clearTimeout(timer);
+      sub.remove();
+    };
   }, [refresh]);
 
   return { announcementsCount, matchesCount, refresh };
