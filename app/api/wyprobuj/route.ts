@@ -65,7 +65,7 @@ export async function POST(request: Request) {
       const { sendPushToAll } = await import("@/lib/push-server")
       await sendPushToAll({
         title: "Nowa grupa chce wypróbować appkę",
-        body: `${z.grupa}, liczba zawodników: ${z.ile}`,
+        body: `${z.grupa || z.imie}, liczba zawodników: ${z.ile}`,
         url: "/admin/zgloszenia",
         onlyPlayerIds: admini.map((a) => a.id),
       })

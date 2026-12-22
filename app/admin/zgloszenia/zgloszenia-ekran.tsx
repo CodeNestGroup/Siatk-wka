@@ -21,11 +21,11 @@ export function ZgloszeniaEkran({ lista }: { lista: ZgloszenieGrupy[] | null }) 
           {lista.map((z) => (
             <li key={z.id} className="tdoi">
               <span className="tdot">
-                <b>{z.grupa}</b>
+                <b>{z.grupa || "Grupa bez nazwy"}</b>
                 <small style={{ overflowWrap: "anywhere" }}>{z.imie}, {z.email}</small>
                 <small>Zawodnicy: {z.ile}. Wysłano {kiedy(z.od)}</small>
               </span>
-              <a className="b2 sm" href={`mailto:${encodeURIComponent(z.email)}`} aria-label={`Napisz do: ${z.imie}, ${z.grupa}`}>
+              <a className="b2 sm" href={`mailto:${encodeURIComponent(z.email)}`} aria-label={`Napisz do: ${z.imie}${z.grupa ? ", " + z.grupa : ""}`}>
                 <Mail className="i" aria-hidden="true" />Napisz
               </a>
             </li>

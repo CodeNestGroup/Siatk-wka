@@ -6,6 +6,7 @@
  * Eksportuje: typy PolaZgloszenia i BledyZgloszenia, sprawdzZgloszenie(dane).
  * Uwagi: wzorzec e-maila jest ostrzejszy niż MAIL z lib/reguly-hasla.ts, bo to jedyny kontakt do grupy.
  *   Czy domena istnieje, sprawdza dopiero serwer (app/api/wyprobuj).
+ *   Nazwa grupy jest opcjonalna, brak zapisujemy jako pusty tekst (kolumna group_name jest not null).
  * Używany przez: app/wyprobuj/formularz-proby.tsx, app/api/wyprobuj/route.ts.
  */
 export type PolaZgloszenia = { imie: string; email: string; grupa: string; ile: string }
@@ -22,7 +23,7 @@ export function sprawdzZgloszenie(dane: Partial<Record<keyof PolaZgloszenia, unk
   const bledy: BledyZgloszenia = {}
   if (imie.length < 2 || imie.length > 80) bledy.imie = "Wpisz swoje imię."
   if (email.length > 254 || !EMAIL.test(email)) bledy.email = "Wpisz poprawny adres e-mail, np. imie@firma.pl."
-  if (grupa.length < 2 || grupa.length > 80) bledy.grupa = "Wpisz nazwę grupy."
+  if (grupa.length > 80) bledy.grupa = "Nazwa grupy może mieć najwyżej 80 znaków."
   if (ile < 2) bledy.ile = "Wpisz liczbę zawodników od 2 do 999."
   return { imie, email, grupa, ile, bledy }
 }

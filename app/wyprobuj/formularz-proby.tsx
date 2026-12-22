@@ -16,7 +16,7 @@ import { sprawdzZgloszenie, type BledyZgloszenia, type PolaZgloszenia } from "@/
 const POLA: { k: keyof PolaZgloszenia; l: string; atrybuty: InputHTMLAttributes<HTMLInputElement> }[] = [
   { k: "imie", l: "Imię", atrybuty: { autoComplete: "given-name", maxLength: 80 } },
   { k: "email", l: "E-mail", atrybuty: { type: "email", autoComplete: "email", maxLength: 254 } },
-  { k: "grupa", l: "Nazwa grupy", atrybuty: { autoComplete: "off", maxLength: 80 } },
+  { k: "grupa", l: "Nazwa grupy (opcjonalnie)", atrybuty: { required: false, autoComplete: "off", maxLength: 80 } },
   { k: "ile", l: "Liczba zawodników", atrybuty: { inputMode: "numeric", autoComplete: "off", maxLength: 3 } },
 ]
 
@@ -77,7 +77,7 @@ export function FormularzProby() {
         <div className="wy-pole" key={k}>
           <label htmlFor={`wy-${k}`}>{l}</label>
           <input
-            {...atrybuty} id={`wy-${k}`} name={k} value={pola[k]} required
+            required {...atrybuty} id={`wy-${k}`} name={k} value={pola[k]}
             aria-invalid={!!bledy[k]} aria-describedby={bledy[k] ? `wy-${k}-blad` : undefined}
             onChange={(e) => {
               ustawPola({ ...pola, [k]: e.target.value })
