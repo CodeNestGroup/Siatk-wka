@@ -1407,6 +1407,23 @@
 .vm .zrb{flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:6px 4px;border-radius:8px;text-align:left}
 .vm .zrb .trn b{font-size:15px}
 .vm .zl{display:flex;flex-direction:column;border-top:1px solid var(--ln);padding-top:8px}
+/* Przestawianie kolejki: uchwyt, kreska w miejscu upuszczenia i dymek z nazwiskiem przy kursorze */
+.vm .zr-c{gap:4px;user-select:none;-webkit-user-select:none}
+.vm .zr-c .grip{height:44px;padding:0;border:0;border-radius:6px;background:none;touch-action:none}
+.vm .zr-c .zrb{cursor:pointer}
+.vm .zr-c .zrb .i{pointer-events:none}
+.vm .zr-ciag{opacity:.4}
+.vm .zr-c[data-cel]::after{content:"";position:absolute;left:4px;right:4px;height:3px;border-radius:2px;background:var(--ink);pointer-events:none}
+.vm .zr-c[data-cel=przed]::after{top:-2px}
+.vm .zr-c[data-cel=za]::after{bottom:-2px}
+.vm .zsec.oth[data-nad] [role=list],.vm .zsec[data-nad] .zr.emp{border-radius:10px;box-shadow:0 0 0 2px var(--ink)}
+.vm .zr-x{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:10px;color:var(--tx3);transition:color .15s,opacity .15s}
+.vm .zr-x:hover{color:var(--tx)}
+.vm .zr-plus{color:var(--ink)}
+.vm .zr-dymek{position:fixed;left:0;top:0;z-index:90;padding:11px 14px;border-radius:10px;background:var(--ink);color:var(--onink);font-size:15px;font-weight:600;line-height:1.3;white-space:nowrap;pointer-events:none;box-shadow:0 10px 24px rgb(15 20 50/.22)}
+@media (hover:hover){.vm .zr-x:not(.zr-plus){opacity:0}.vm .zr:hover .zr-x,.vm .zr-x:focus-visible{opacity:1}}
+@media (prefers-reduced-motion:no-preference){.vm .zr-ok{animation:zr-ok 1.1s ease-out}}
+@keyframes zr-ok{0%,35%{background:color-mix(in srgb,var(--ok) 18%,var(--sf))}}
 .vm .zr.pr{gap:12px;min-height:60px;border-bottom:1px solid var(--ln);border-radius:0}
 .vm .zr.pr:hover{background:none}
 .vm .prw{font-size:14px;white-space:nowrap}
@@ -1733,7 +1750,6 @@
 .vm .tdo0{display:flex;align-items:center;gap:8px;margin:0;font-size:15px;color:var(--tx2)}
 .vm .tdo0 .i{color:var(--ok)}
 @media (max-width:760px){.vm .tdo{padding:16px;margin-bottom:16px}.vm .tdoi{gap:10px}}
-.vm .zhint{grid-column:1/-1;margin:0 0 4px;font-size:13px;line-height:1.45;max-width:72ch}
 /* Ogłoszenia zawodnika: podpis „Spotkanie odwołane: pn 14.12” — ma rzucać się w oczy na liście i w szczegółach. */
 .vm .oodw{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;height:26px;padding:0 10px;border-radius:999px;background:color-mix(in srgb,var(--bad) 12%,var(--sf));color:var(--bad);font-size:13px;font-weight:600}
 .vm .oodw .i{width:15px;height:15px}

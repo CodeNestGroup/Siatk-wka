@@ -5,7 +5,7 @@
  * bieżącego sezonu i depozytem oraz akcje admina na kontach.
  * Eksportuje: typy ZawodnikAdmina/DaneZawodnikowAdmina/WpisHistorii, pobierzDaneZawodnikowAdmina,
  * pobierzHistorie, zatwierdzKonto, odrzucKonto, ustawAktywnosc, doladujDepozyt, resetujHaslo,
- * zapiszKarte, dodajZawodnika, sprawdzKarte, sprawdzNowego, usunZawodnika.
+ * zapiszKarte, ulozKolejke, dodajZawodnika, sprawdzKarte, sprawdzNowego, usunZawodnika.
  * Używany przez: app/admin/zawodnicy/page.tsx, app/api/admin/zawodnicy/**.
  * Uwagi:
  * - Wywołujący musi wcześniej sprawdzić, że zalogowany jest adminem (guard / obsluzAdmina).
@@ -14,6 +14,8 @@
  * - Kolejka powołań = aktywni z is_core_roster wg core_order: miejsca 1–12 to stały skład, dalej
  *   rezerwa (R1, R2…). Każda zmiana kolejki numeruje core_order od nowa (1..n), żeby nie było dziur.
  *   Dezaktywacja zdejmuje z kolejki (jak w prototypie), przywrócenie wraca do „pozostałych”.
+ *   ulozKolejke zapisuje całą kolejność naraz (przeciąganie na liście) i odmawia, gdy w międzyczasie
+ *   zmienił ją ktoś inny — inaczej drugi admin cofnąłby cudzą zmianę, nie wiedząc o tym.
  * - Statystyki jak w lib/zawodnicy.ts: rozegrany mecz = aktywny sezon, nieodwołany, po godzinie
  *   końca; obecność = miejsce w składzie głównym; MVP = mecze z największą liczbą głosów.
  * - Doładowanie depozytu: +kwota w player_credit_ledger i wpływ w transactions (kategoria
@@ -31,7 +33,7 @@
 import { randomInt } from "node:crypto"
 import type postgres from "postgres"
 import { sql } from "@/lib/db"
-import { BladZapisu, zablokujDepozyty } from "@/lib/mecze"
+import { BladZapisu, czyUuid, zablokujDepozyty } from "@/lib/mecze"
 
 type Tx = postgres.TransactionSql<{}>
 
@@ -166,6 +168,33 @@ async function ustawKolejke(tx: Tx, id: string, cel: Kolejka) {
   else if (cel === "res") nowe.push(id)
   else await tx`update players set is_core_roster = false, core_order = null where id = ${id}`
   await zapiszKolejke(tx, nowe)
+}
+
+/** Cała kolejka po przestawieniu na liście. `przed` = kolejność, którą admin widział na ekranie. */
+export async function ulozKolejke(b: Record<string, unknown>) {
+  const lista = (v: unknown) => {
+    if (!Array.isArray(v) || v.length > 500 || !v.every((x): x is string => typeof x === "string" && czyUuid(x)) || new Set(v).size !== v.length) {
+      throw new BladZapisu(400, "Nieprawidłowa kolejność zawodników.")
+    }
+    return v
+  }
+  const nowe = lista(b.ids), przed = lista(b.przed)
+  await sql.begin(async (tx) => {
+    await tx`select pg_advisory_xact_lock(hashtext('kolejka-powolan'))`
+    // „Aktywny” dokładnie jak na ekranie (pobierzDaneZawodnikowAdmina), inaczej porównanie z `przed` nigdy by się nie zgadzało.
+    const aktywni = await tx<{ id: string; staly: boolean }[]>`
+      select id::text, coalesce(is_core_roster, false) as staly from players
+      where password is not null and player_status_id is distinct from 2 and player_status_id is distinct from 3 and role_id is distinct from 3
+      order by core_order nulls last, core_added_at nulls last, full_name`
+    const teraz = aktywni.filter((z) => z.staly).map((z) => z.id)
+    const znani = new Set(aktywni.map((z) => z.id))
+    if (teraz.join() !== przed.join() || nowe.some((id) => !znani.has(id))) {
+      throw new BladZapisu(409, "Ktoś zmienił skład w międzyczasie. Odśwież stronę i spróbuj ponownie.")
+    }
+    const zdjeci = teraz.filter((id) => !nowe.includes(id))
+    if (zdjeci.length) await tx`update players set is_core_roster = false, core_order = null where id = any(${zdjeci}::uuid[])`
+    await zapiszKolejke(tx, nowe)
+  })
 }
 
 export async function zatwierdzKonto(id: string) {
