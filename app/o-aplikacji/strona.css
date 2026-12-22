@@ -61,7 +61,7 @@
 .os {
   --tusz: #0E1433; --tuszh: #1E2858;
   --zolty: #FFC629; --zoltyh: #FFD65F;
-  /* Niebo: świt (kremowy) → przedpołudnie → południe → złota godzina → popołudnie. Zmierzch jest w .os-proba i .os-cena. */
+  /* Niebo: świt (kremowy) → przedpołudnie → południe → złota godzina → popołudnie. Zmierzch jest w .os-proba. */
   --n0: #FFF6E4; --n1: #EDF4FD; --n2: #DCEAFA; --n3: #C6DEF6; --n4: #FFE8B2; --n5: #FFF6E4; --n6: #EFF3FC;
   --cien: inset 0 0 0 1px rgb(255 255 255 / .9), 0 1px 3px rgb(30 50 110 / .07), 0 30px 60px -28px rgb(40 58 118 / .36);
   --head: 68px;
@@ -846,11 +846,12 @@ html:has(.os) { background: #0e1742; scroll-behavior: smooth; } /* góra otwarci
   .os-pytania-uklad { grid-template-columns: minmax(0, 1fr); gap: 28px; max-width: 900px; margin-inline: auto; }
 }
 
-/* ---------- Zachęta: darmowy miesiąc, niebo ciemnieje ---------- */
+/* ---------- Zachęta: darmowy miesiąc, od popołudnia do nocy ---------- */
+/* Barwy nieba z otwarcia w odwrotnej kolejności. Ostatnia to kolor stopki, więc nie widać granicy. */
 .os-sekcja.os-proba {
   align-items: center; gap: clamp(20px, 3.4svh, 44px); text-align: center; color: #f3f7ff;
-  padding-top: calc(12 * var(--j)); padding-bottom: clamp(56px, 9svh, 130px);
-  background: linear-gradient(var(--n6), #a4c3e8 calc(4 * var(--j)), #5a90ca calc(8 * var(--j)), #3a6fac calc(11.5 * var(--j)), #2f63a6);
+  padding-top: calc(12 * var(--j)); padding-bottom: clamp(96px, 18svh, 280px);
+  background: linear-gradient(var(--n6), #a4c3e8 calc(4 * var(--j)), #5a90ca calc(8 * var(--j)), #3a6fac calc(11.5 * var(--j)), #2f63a6 56%, #1c4182 74%, #132a63 89%, #0e1742);
 }
 .os .os-sekcja.os-proba { scroll-margin-top: calc(var(--head) - 5 * var(--j)); }
 .os-proba-tekst { display: grid; justify-items: center; gap: clamp(16px, 2.4svh, 30px); }
@@ -882,18 +883,7 @@ html:has(.os) { background: #0e1742; scroll-behavior: smooth; } /* góra otwarci
   to { transform: translate(30vw, -46svh) rotate(38deg) scale(.4); }
 }
 
-/* ---------- Oferta: zmierzch ---------- */
-/* Razem z zachętą powyżej ma barwy nieba z otwarcia w odwrotnej kolejności, więc strona kończy się tak, jak się zaczęła. */
-.os-sekcja.os-cena {
-  gap: clamp(40px, 6vw, 100px); padding-top: clamp(56px, 9svh, 130px); padding-bottom: clamp(64px, 9svh, 130px); color: #f3f7ff;
-  background: linear-gradient(#2f63a6, #1c4182 48%, #132a63 80%, #0e1742);
-}
-.os-cena > .os-cena-tekst, .os-cena > .os-zap-obszar { z-index: 3; }
-.os-cena-tekst { display: grid; gap: 20px; font-size: clamp(17px, 1.7svh, 20px); }
-.os .os-cena h2, .os-cena-tekst strong { color: #fff; }
-.os-cena-lista { display: grid; gap: 12px; }
-.os-cena-lista li { position: relative; padding-left: 38px; }
-.os-cena-lista .os-znaczek { position: absolute; left: 0; top: .08em; width: 24px; height: 24px; }
+/* ---------- Gwiazdy i pola formularza (też na /wyprobuj) ---------- */
 .os-gwiazdy { position: absolute; inset: auto 0 0; width: 100%; height: 52%; fill: #fff; }
 .os-gwiazdy g { opacity: .75; }
 
@@ -940,18 +930,6 @@ html:has(.os) { background: #0e1742; scroll-behavior: smooth; } /* góra otwarci
 .os-odbijanka p { position: absolute; right: calc(100% + 14px); bottom: 14px; color: #fff; font-size: 15px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; opacity: 0; }
 .os-odbijanka[data-spadla] p { opacity: 1; transition: opacity .4s 1s; } /* dopiero gdy piłka leży na karcie */
 
-@media (min-width: 961px) and (min-aspect-ratio: 4/5) {
-  .os-sekcja.os-cena {
-    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 560px); /* od krawędzi kontenera, jak logo */
-    align-items: center;
-  }
-  /* Każdy z dwóch członów tytułu zajmuje osobny wiersz także w niskim oknie. */
-  .os-cena h2 .os-slowo { display: block; }
-  .os-zap-obszar { margin-top: 110px; }
-}
-@media (max-width: 960px), (max-aspect-ratio: 4/5) {
-  .os-cena > .os-cena-tekst, .os-cena > .os-zap-obszar { width: 100%; max-width: 820px; margin-inline: auto; }
-}
 @media (max-width: 560px) { .os-zap-obszar { margin-top: 64px; } .os-zap-pola { grid-template-columns: minmax(0, 1fr); } }
 @media (prefers-reduced-motion: no-preference) {
   .os-gwiazdy g { animation: osGwiazdy 5s ease-in-out infinite alternate; }
@@ -962,7 +940,7 @@ html:has(.os) { background: #0e1742; scroll-behavior: smooth; } /* góra otwarci
 
 /* Stopka pozostaje w przepływie strony także po zawinięciu linków. */
 .os-stopka {
-  position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 32px;
+  position: relative; margin-top: -1px; /* przy ułamkowej wysokości sekcji między nimi prześwitywała jasna kreska */ display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 32px;
   padding: 18px var(--pas) 26px; background: #0e1742; color: #b3bfe0; font-size: 14px;
 }
 .os-stopka nav { display: flex; flex-wrap: wrap; column-gap: 24px; }
@@ -976,7 +954,7 @@ html:has(.os) { background: #0e1742; scroll-behavior: smooth; } /* góra otwarci
 /* ---------- Węższe ekrany ---------- */
 @media (max-width: 1100px) { .os-head nav { display: none; } .os-head { grid-template-columns: auto 1fr; } .os-head-akcje { justify-self: end; } }
 
-/* Telefon: zostaje znak ESCO, a „Zaloguj się” i „Zapytaj o cenę” mieszczą się w jednym wierszu.
+/* Telefon: zostaje znak ESCO, a „Zaloguj się” i „Wypróbuj za darmo” mieszczą się w jednym wierszu.
    Pełną nazwę ma aria-label logo. */
 @media (max-width: 640px) {
   .os-head { gap: 8px; padding-inline: 16px; }
@@ -985,10 +963,12 @@ html:has(.os) { background: #0e1742; scroll-behavior: smooth; } /* góra otwarci
   .os .os-head .os-lnk { font-size: 15px; }
   .os .os-head .os-btn-maly { padding-inline: 16px; }
 }
-@media (max-width: 350px) {
-  .os-head { padding-inline: 12px; }
+@media (max-width: 400px) {
+  .os-head { gap: 4px; padding-inline: 12px; }
+  .os-head .os-logo-znak { width: 68px; }
+  .os-head-akcje { gap: 2px; }
   .os .os-head .os-lnk { padding-inline: 4px; font-size: 14px; }
-  .os .os-head .os-btn-maly { padding-inline: 12px; font-size: 14px; }
+  .os .os-head .os-btn-maly { padding-inline: 8px; font-size: 13px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

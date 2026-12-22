@@ -1,6 +1,6 @@
 /**
  * Co to jest: dane strony /o-aplikacji.
- * Eksportuje: NAW_PANEL, PANEL, APLIKACJA, CENA_OD, CZAS_ODPOWIEDZI i PYTANIA.
+ * Eksportuje: NAW_PANEL, PANEL, APLIKACJA i PYTANIA.
  * Robi: przypisuje strefom kliknięcia nazwę ekranu lub odnośnik do kreatora.
  * Używany przez: app/o-aplikacji/page.tsx i pokaz-przewijany.tsx.
  * Uwagi: strefy to procenty zrzutu (public/img/oferta/*.webp) — po nowych zrzutach sprawdzić je od nowa.
@@ -54,11 +54,6 @@ export const APLIKACJA: EkranPokazu[] = [
   { plik: "tel-finanse", tytul: "Finanse", opis: "Każdy widzi, **ile ma zapłacić**." },
   { plik: "tel-statystyki", tytul: "Statystyki", opis: "Ranking i **MVP sezonu**. Jest o co grać." },
 ]
-
-// Kwota w złotych za grupę miesięcznie. Do ustalenia cennika ukrywamy ten wiersz.
-export const CENA_OD: number | null = null
-// Mateusz potwierdzi termin przed publikacją.
-export const CZAS_ODPOWIEDZI = "Odpowiadamy w ciągu 24 godzin"
 
 export const PYTANIA = [
   ["Ile kosztuje dostęp dla grupy?", "Pierwszy miesiąc jest za darmo. Potem cenę ustalamy indywidualnie dla każdej grupy."],

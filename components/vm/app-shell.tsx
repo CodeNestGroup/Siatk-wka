@@ -33,7 +33,7 @@ import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { Siec } from "./siec"
 import { WymusZmianeHasla } from "./wymus-zmiane-hasla"
-import { ArrowRight, BarChart3, CalendarDays, CreditCard, LayoutDashboard, LogOut, Megaphone, Search, Settings2, Trophy, User, Users, Wallet, X, type LucideIcon } from "lucide-react"
+import { ArrowRight, BarChart3, CalendarDays, CreditCard, Inbox, LayoutDashboard, LogOut, Megaphone, Search, Settings2, Trophy, User, Users, Wallet, X, type LucideIcon } from "lucide-react"
 import { EscoLogo } from "./esco-logo"
 import { Awatar, ToastProvider, useBlokadaPrzewijania } from "./ui"
 import { czyAdmin, nazwaGracza, useSesja, type SesjaGracza } from "./use-sesja"
@@ -434,6 +434,12 @@ export function AppShell({
                           <span className="ddd">Profil, hasło i powiadomienia</span>
                         </span>
                       </Link>
+                      {admin ? (
+                        <Link href="/admin/zgloszenia" className="ddi" onClick={() => setMenuKonta(false)}>
+                          <Inbox className="i i18" aria-hidden="true" style={{ color: "var(--tx3)" }} />
+                          <span className="ddl"><span className="ddt">Zgłoszenia grup</span></span>
+                        </Link>
+                      ) : null}
                       <button type="button" className="ddi out" onClick={() => { setMenuKonta(false); if (!graczPodgladu) sesja.wyloguj() }}>
                         <LogOut className="i i18" aria-hidden="true" />
                         <span className="ddl"><span className="ddt">Wyloguj się</span></span>
