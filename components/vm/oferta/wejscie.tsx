@@ -162,8 +162,8 @@ export function Wejscie({ termin }: { termin: string }) {
       <div className="os-hero-napis">
         <canvas ref={pilka} className="os-pilka" aria-hidden="true" />
         <h1 id="h-start">
-          Prowadź drużynę <br className="os-lam-wasko" />w&nbsp;aplikacji. <br />
-          Zapomnij o&nbsp;zeszyciku.
+          Ty organizujesz mecz. <br />
+          Aplikacja robi resztę.
         </h1>
         <p>Aplikacja dla grup siatkarskich.</p>
       </div>
