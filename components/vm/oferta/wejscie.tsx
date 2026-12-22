@@ -172,7 +172,6 @@ export function Wejscie({ termin }: { termin: string }) {
         // Okno wygląda jak czat, więc klika się je w dowolnym miejscu. Kliknięcie przycisku dociera tu samo.
         onClick={() => nastepny.current()}>
         <p>{tekst}</p>
-        <span className="os-okno-nr" aria-hidden="true">Przykład {nr + 1} z {lista.length}</span>
         <button
           type="button" aria-label="Następny przykład" data-wysyla={wysyla || undefined}
           onFocus={e => { wstrzymane.current = e.currentTarget.matches(":focus-visible") }}
