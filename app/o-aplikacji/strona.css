@@ -711,6 +711,21 @@ html:has(.os) { background: #F2F4FB; scroll-behavior: smooth; }
   .os-panel { grid-template-columns: 1fr; }
 }
 
+/* Telefon: zostaje znak ESCO, a „Zaloguj się” i „Zapytaj o cenę” mieszczą się w jednym wierszu.
+   Pełną nazwę ma aria-label logo. */
+@media (max-width: 640px) {
+  .os-head { gap: 8px; padding-inline: 16px; }
+  .os-logo-znak + span, .os-head .os-btn-ikona { display: none; }
+  .os-head-akcje { gap: 4px; white-space: nowrap; }
+  .os .os-head .os-lnk { font-size: 15px; }
+  .os .os-head .os-btn-maly { padding-inline: 16px; }
+}
+@media (max-width: 350px) {
+  .os-head { padding-inline: 12px; }
+  .os .os-head .os-lnk { padding-inline: 4px; font-size: 14px; }
+  .os .os-head .os-btn-maly { padding-inline: 12px; font-size: 14px; }
+}
+
 /* Oferta na /o-aplikacji. Szerokość tła i kolumn kontrolujemy osobno. */
 .os .os-cena {
   gap: clamp(40px, 6vw, 100px);
