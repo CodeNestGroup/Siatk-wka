@@ -174,7 +174,7 @@ export default function MatchView({
         setCalendarDialog('permission');
         return;
       }
-      const ok = await addMatchToCalendar({
+      const result = await addMatchToCalendar({
         id: match.id,
         title: match.title,
         date: match.date,
@@ -183,11 +183,14 @@ export default function MatchView({
         location: match.location,
         price_per_player: match.price_per_player,
       });
-      if (ok) {
+      if (result.ok) {
         setInCalendar(true);
         showToast('Dodano mecz do kalendarza');
+      } else if (result.code === 'E_PERMISSION') {
+        setCalendarDialog('permission');
       } else {
-        showToast('Nie udało się dodać do kalendarza', 'alert-circle');
+        // Kod błędu pozwala ustalić przyczynę na telefonie bez podłączania debuggera.
+        showToast(`Nie udało się dodać do kalendarza (${result.code})`, 'alert-circle');
       }
     } catch {
       showToast('Nie udało się dodać do kalendarza', 'alert-circle');

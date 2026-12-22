@@ -23,7 +23,7 @@ export async function afterSignUp(
 
   if (player.calendar_sync_enabled) {
     const added = await addMatchToCalendar(match);
-    if (added) message += ' Dodano do kalendarza.';
+    message += added.ok ? ' Dodano do kalendarza.' : ' Nie udało się dodać do kalendarza.';
   }
 
   showToast(message, 'checkmark-circle');
