@@ -122,9 +122,10 @@ export function DodawanieZawodnikow({ mecz, ids, nazwy, zawodnicy, onZamknij, on
   )
 }
 
-export function Rozliczenie({ mecz, ids, nazwy, gotowka, dirty, onWplata, onRozlicz }: Lista & {
+export function Rozliczenie({ mecz, ids, nazwy, gotowka, dirty, tylkoWplaty, onWplata, onRozlicz }: Lista & {
   gotowka: string[]
   dirty: boolean
+  tylkoWplaty: boolean // zmienione same wpłaty: da się je zapisać razem z rozliczeniem
   onWplata: (id: string) => void
   onRozlicz: () => void
 }) {
@@ -158,7 +159,7 @@ export function Rozliczenie({ mecz, ids, nazwy, gotowka, dirty, onWplata, onRozl
         <span className="ma-pasek" aria-hidden="true"><i style={{ transform: `scaleX(${sklad.length ? oplacone / sklad.length : 0})` }} /></span>
       </div>
       <p className="mut">Zapłacone {kwota(wplaty)} · Z depozytu {kwota(depozyty)}</p>
-      {otwarty && <p className="mut">{dirty ? "Zapisz zmiany przed rozliczeniem meczu." : "Kliknij zawodnika, żeby potwierdzić lub cofnąć wpłatę."}</p>}
+      {otwarty && <p className="mut">{dirty && !tylkoWplaty ? "Zapisz zmiany przed rozliczeniem meczu." : "Kliknij zawodnika, żeby potwierdzić lub cofnąć wpłatę."}</p>}
       {zgloszone > 0 && <p className="mut">„Zgłasza” znaczy, że zawodnik oznaczył wpłatę jako wysłaną. Sprawdź, czy pieniądze doszły, i dopiero potwierdź.</p>}
       <ul className="ma-lista" aria-label="Wpłaty zawodników">
         {sklad.map((o) => {

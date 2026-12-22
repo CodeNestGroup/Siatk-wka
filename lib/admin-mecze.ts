@@ -5,7 +5,7 @@
  * zawodnicy i hale do wyboru, szablony z ostatnich meczów, a także zapisy: nowe mecze (kreator),
  * zmiany meczu, losowanie drużyn, rozliczenie, odwołanie i usuwanie.
  * Eksportuje: typy DaneMeczowAdmina/MeczAdmina/OsobaMeczu/ZawodnikKreatora/SzablonMeczu/ZmianyMeczu/
- * NowyMecz, pobierzDaneMeczowAdmina(), dodajMecze, zapiszZmianyMeczu, rozliczMecz, odwolajMecze, usunMecze,
+ * NowyMecz, WplatyRozliczenia, sprawdzWplaty, pobierzDaneMeczowAdmina(), dodajMecze, zapiszZmianyMeczu, rozliczMecz, odwolajMecze, usunMecze,
  * zmienNazweHali, zapiszDruzyny.
  * Używany przez: app/admin/mecze/page.tsx, app/api/admin/mecze/**.
  * Uwagi:
@@ -43,6 +43,9 @@
  *   czyta go z tego ogłoszenia.
  * - Rozliczenie jak w starym match-detail.tsx: matches.is_settled + przychód w `transactions`
  *   tylko za gotówkę (opłaceni z depozytu są już policzeni w kasie przy doładowaniu).
+ * - „Zapisz i rozlicz” (zgoda Mateusza 22.12.2026): wpłaty z ekranu i rozliczenie w jednej transakcji, więc
+ *   przy błędzie nie zapisuje się nic. Tylko wpłaty — zmiana składu, składki czy terminu idzie najpierw zwykłym
+ *   zapisem. Odcisk zapisów sprawdzamy też tu, bo rozliczenia nie da się cofnąć w appce.
  * - Tytuł bez wpisu zapisujemy jako datę (tak robił stary formularz — stara appka tego oczekuje);
  *   przy odczycie taki tytuł traktujemy jak pusty.
  * - `nieobecni` = kto zgłosił nieobecność na mecz (match_absences, supabase/nieobecnosci-migration.sql);
@@ -213,10 +216,16 @@ export function sprawdzZmiany(b: Record<string, unknown>): ZmianyMeczu {
   if (!DATA.test(data)) throw new BladZapisu(400, "Podaj datę meczu.")
   return {
     ...sprawdzPola(b), data, osoby: listaId(b.osoby),
-    odciskZapisow: typeof b.odciskZapisow === "string" ? b.odciskZapisow : "",
-    potwierdzonaGotowka: listaId(b.potwierdzonaGotowka), cofnietaGotowka: listaId(b.cofnietaGotowka),
+    ...sprawdzWplaty(b),
   }
 }
+
+/** Wpłaty wysłane razem z rozliczeniem; bez zmian obie listy są puste. */
+export type WplatyRozliczenia = Pick<ZmianyMeczu, "odciskZapisow" | "potwierdzonaGotowka" | "cofnietaGotowka">
+export const sprawdzWplaty = (b: Record<string, unknown>): WplatyRozliczenia => ({
+  odciskZapisow: typeof b.odciskZapisow === "string" ? b.odciskZapisow : "",
+  potwierdzonaGotowka: listaId(b.potwierdzonaGotowka), cofnietaGotowka: listaId(b.cofnietaGotowka),
+})
 
 export function sprawdzNowy(b: Record<string, unknown>): NowyMecz {
   const daty = Array.isArray(b.daty) ? [...new Set(b.daty.filter((d): d is string => typeof d === "string" && DATA.test(d)))] : []
@@ -247,6 +256,14 @@ async function zapisy(tx: Tx, id: string) {
   const ids: string[] = []
   for (const z of w) if (!ids.includes(z.player_id)) ids.push(z.player_id)
   return { wiersze: w, ids }
+}
+
+/** Ustawia wpłaty gotówką podanym osobom: na liście `oplacone` = zapłacone, reszta = cofnięte. Depozytu nie rusza. */
+async function zapiszGotowke(tx: Tx, id: string, osoby: string[], oplacone: string[]) {
+  if (!osoby.length) return
+  await tx`
+    update match_registrations set is_paid = (player_id = any(${oplacone}::uuid[]))
+    where match_id = ${id} and player_id = any(${osoby}::uuid[]) and not coalesce(paid_from_credit, false)`
 }
 
 /** Dopisuje zawodnika na koniec listy meczu; w składzie pobiera dostępny depozyt, jeśli nie przyjęto gotówki. */
@@ -381,11 +398,7 @@ export async function zapiszZmianyMeczu(id: string, z: ZmianyMeczu, idAdmina: st
     // Nowi mają już płatność z dopisz. U pozostałych zmieniamy wyłącznie wskazane wpłaty w składzie.
     if (m.rozpoczety) {
       const zmienione = zostaja.slice(0, z.pojemnosc).filter((pid) => z.potwierdzonaGotowka.includes(pid) || z.cofnietaGotowka.includes(pid))
-      if (zmienione.length) {
-        await tx`
-          update match_registrations set is_paid = (player_id = any(${z.potwierdzonaGotowka}::uuid[]))
-          where match_id = ${id} and player_id = any(${zmienione}::uuid[]) and not coalesce(paid_from_credit, false)`
-      }
+      await zapiszGotowke(tx, id, zmienione, z.potwierdzonaGotowka)
     }
 
     const po = await zapisy(tx, id)
@@ -460,15 +473,25 @@ export async function zapiszDruzyny(id: string, body: Record<string, unknown>) {
   })
 }
 
-/** Rozliczenie: blokuje mecz i księguje gotówkę zebraną za ten mecz jako przychód. */
-export async function rozliczMecz(id: string, admin: { id: string; nazwa: string }) {
+/** Rozliczenie: zapisuje wpłaty z ekranu, blokuje mecz i księguje gotówkę zebraną za ten mecz jako przychód. */
+export async function rozliczMecz(id: string, admin: { id: string; nazwa: string }, w: WplatyRozliczenia) {
   const wynik = await sql.begin(async (tx) => {
     const m = await meczZBlokada(tx, id)
     if (m.odwolany) throw new BladZapisu(409, "Mecz jest odwołany.")
     if (m.rozliczony) throw new BladZapisu(409, "Mecz jest już rozliczony.")
     if (!m.rozpoczety) throw new BladZapisu(409, "Mecz jeszcze się nie zaczął.")
-    const { wiersze, ids } = await zapisy(tx, id)
-    const sklad = ids.slice(0, m.pojemnosc)
+    const przed = await zapisy(tx, id)
+    if (w.odciskZapisow !== odciskZapisow(m, przed.wiersze)) {
+      throw new BladZapisu(409, "Skład lub wpłaty zmieniły się w międzyczasie. Odśwież mecz i sprawdź wpłaty przed rozliczeniem.")
+    }
+    const sklad = przed.ids.slice(0, m.pojemnosc)
+    // Rozliczenia nie da się cofnąć, więc wpłaty, której nie umiemy zapisać, nie pomijamy po cichu.
+    const zmienione = w.potwierdzonaGotowka.concat(w.cofnietaGotowka)
+    if (new Set(zmienione).size !== zmienione.length || zmienione.some((pid) => !sklad.includes(pid) || przed.wiersze.some((x) => x.player_id === pid && x.z_depozytu))) {
+      throw new BladZapisu(400, "Nie można zapisać tych wpłat. Odśwież mecz i spróbuj ponownie.")
+    }
+    await zapiszGotowke(tx, id, zmienione, w.potwierdzonaGotowka)
+    const { wiersze } = zmienione.length ? await zapisy(tx, id) : przed
     const gotowka = sklad.filter((pid) => wiersze.some((w) => w.player_id === pid && w.is_paid && !w.z_depozytu)).length * m.skladka
     await tx`update matches set is_settled = true where id = ${id}`
     const tytul = czystyTytul(m.tytul, m.data) || `Zbiórka na hali (${dataPl(m.data)})`
