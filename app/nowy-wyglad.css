@@ -1157,6 +1157,22 @@
 @keyframes szB{from{opacity:0;transform:scale(.5)}to{opacity:1;transform:none}}
 .vm .leg .szx{width:12px;height:12px;border-radius:3px}
 /* Telefon: statystyki 2×2 zamiast 4 w rzędzie, karty sezonów w dwóch kolumnach, podpisy podium mniejsze */
+/* Wejście Statystyk: raz, przy otwarciu widoku lub zmianie sezonu. */
+@media (prefers-reduced-motion:no-preference){
+.vm .pdb{animation:stBryla .6s cubic-bezier(.2,.8,.2,1) var(--od) backwards}
+.vm .pdk{animation:stKoszulka .45s ease-out calc(var(--od) + 380ms) backwards}
+.vm .podl>div{animation:vmFade .3s calc(var(--od) + 420ms) backwards}
+.vm .st-wejscie .rw{animation:vmEkran .32s cubic-bezier(.2,.8,.2,1) calc(var(--i)*35ms) backwards}
+.vm .st-wejscie .rk-ja{animation:vmEkran .32s cubic-bezier(.2,.8,.2,1) calc(var(--i)*35ms) backwards,stJa 1.1s ease-out 1s}
+.vm .st-wejscie .bar span{transform-origin:left;animation:stPasek .7s cubic-bezier(.2,.8,.2,1) calc(var(--i)*35ms + 150ms) backwards}
+.vm .st-slup{transform-origin:bottom;animation:stSlup .6s cubic-bezier(.2,.8,.2,1) calc(var(--i)*70ms + 100ms) backwards}
+.vm .stsz{animation:vmEkran .32s cubic-bezier(.2,.8,.2,1) calc(var(--i)*60ms) backwards}
+}
+@keyframes stBryla{from{transform:translateY(var(--h))}to{transform:none}}
+@keyframes stKoszulka{from{opacity:0;transform:translateY(-38px)}60%{opacity:1;transform:translateY(3px)}80%{transform:translateY(-4px)}to{opacity:1;transform:none}}
+@keyframes stPasek{from{transform:scaleX(0)}to{transform:none}}
+@keyframes stSlup{from{transform:scaleY(0)}to{transform:none}}
+@keyframes stJa{from{background-color:var(--sk)}35%{background-color:color-mix(in srgb,var(--ink) 24%,var(--sf))}to{background-color:var(--sk)}}
 @media (max-width:620px){.vm .stmy{grid-template-columns:repeat(2,minmax(0,1fr))}
 .vm .stmy dd{font-size:44px !important}
 .vm .stsz{grid-template-columns:repeat(2,minmax(0,1fr))}

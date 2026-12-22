@@ -13,9 +13,11 @@
  * - Wszystkie sezony przychodzą z serwera naraz (lib/statystyki.ts); wybór sezonu tylko filtruje.
  * - Podium liczone jak w prototypie (rzut izometryczny, bryły 2–1–3); brakujące miejsca
  *   (mniej niż 3 osoby z meczami) po prostu się nie rysują.
+ * - Ruch tylko raz, przy wejściu na widok albo zmianie sezonu (stąd key={s.id}): podium wyrasta, paski i słupki rosną,
+ *   liczby w „Moje statystyki” dobiegają do wyniku. Potem ekran stoi, bo jest do czytania. Style .pdb, .pdk, .st-* w nowy-wyglad.css.
  * - „Obecność w miesiącach” tylko dla bieżącego sezonu (jak w prototypie).
  */
-import { useRef, useState } from "react"
+import { useId, useLayoutEffect, useRef, useState } from "react"
 import { Check, ChevronDown, IdCard } from "lucide-react"
 import type { SezonStat, Statystyki, WierszRankingu } from "@/lib/statystyki"
 import { KartaZawodnika, przygotujKarte } from "@/components/vm/karta-zawodnika"
@@ -38,6 +40,7 @@ const r1 = (n: number) => Math.round(n * 10) / 10
 const pp = (x: number, y: number, z: number) => [POX + (x - y) * 0.866 * PS, POY + (x + y) * 0.5 * PS - z * PS]
 const ppoly = (a: number[][]) => "M" + a.map((q) => { const p = pp(q[0], q[1], q[2]); return r1(p[0]) + " " + r1(p[1]) }).join("L") + "Z"
 const PODB = [{ cx: 2.4, cy: 9.6, h: 3 }, { cx: 6, cy: 6, h: 4 }, { cx: 9.6, cy: 2.4, h: 2.2 }] // kolejność brył: 2, 1, 3
+const OPOZNIENIE = [180, 360, 0] // wyrastają od trzeciego miejsca do pierwszego
 const KOSZULKA = "M7.5 2.5L3 4.6L1 9L4.6 10.6L5.6 9.4V21.5H18.4V9.4L19.4 10.6L23 9L21 4.6L16.5 2.5C15.7 4.6 14.1 5.5 12 5.5C9.9 5.5 8.3 4.6 7.5 2.5Z"
 
 function Bryla({ k, w, ja }: { k: number; w: WierszRankingu; ja: boolean }) {
@@ -45,17 +48,44 @@ function Bryla({ k, w, ja }: { k: number; w: WierszRankingu; ja: boolean }) {
   const miejsce = k === 1 ? 1 : k === 0 ? 2 : 3
   const tc = pp(b.cx, b.cy, h), fc = pp(b.cx, y1, h / 2)
   const zloto = miejsce === 1
+  // Przycięcie wzdłuż dolnych krawędzi: bryła wyjeżdża spod podłogi, zamiast się rozciągać.
+  const klip = useId()
+  const [zl, zf, zp] = [pp(x0, y1, 0), pp(x1, y1, 0), pp(x1, y0, 0)]
   return (
-    <g>
-      <path d={ppoly([[x0, y1, 0], [x1, y1, 0], [x1, y1, h], [x0, y1, h]])} className={zloto ? "g1l" : "pl"} />
-      <path d={ppoly([[x1, y0, 0], [x1, y1, 0], [x1, y1, h], [x1, y0, h]])} className={zloto ? "g1r" : "pr"} />
-      <path d={ppoly([[x0, y0, h], [x1, y0, h], [x1, y1, h], [x0, y1, h]])} className={zloto ? "g1t" : "pt"} />
-      <path d={ppoly([[x0 + 0.3, y0 + 0.3, h], [x1 - 0.3, y0 + 0.3, h], [x1 - 0.3, y1 - 0.3, h], [x0 + 0.3, y1 - 0.3, h]])} className="pln" />
-      <text transform={`matrix(0.866 0.5 0 1 ${r1(fc[0])} ${r1(fc[1])})`} x="0" y="15" className={`pdg ${zloto ? "pdg1" : ""}`}>{miejsce}</text>
-      <g className={`bj ${ja ? "me" : "pl"}`} transform={`translate(${r1(tc[0] - 31.2)} ${r1(tc[1] + 6 - 55.9)}) scale(2.6)`}><path className="jb" d={KOSZULKA} /></g>
-      <text x={r1(tc[0])} y={r1(tc[1] - 4)} style={{ fill: "#0E1433", font: "700 19px Inter,system-ui,sans-serif", textAnchor: "middle" }}>{inicjaly(w.nazwa)}</text>
+    <g clipPath={`url(#${klip})`}>
+      <clipPath id={klip}><path d={`M${r1(zl[0] - 1)} -200V${r1(zl[1])}L${r1(zf[0])} ${r1(zf[1] + 1)}L${r1(zp[0] + 1)} ${r1(zp[1])}V-200Z`} /></clipPath>
+      <g className="pdb" style={{ ["--h" as string]: r1(h * PS + 84) + "px", ["--od" as string]: OPOZNIENIE[k] + "ms" }}>
+        <path d={ppoly([[x0, y1, 0], [x1, y1, 0], [x1, y1, h], [x0, y1, h]])} className={zloto ? "g1l" : "pl"} />
+        <path d={ppoly([[x1, y0, 0], [x1, y1, 0], [x1, y1, h], [x1, y0, h]])} className={zloto ? "g1r" : "pr"} />
+        <path d={ppoly([[x0, y0, h], [x1, y0, h], [x1, y1, h], [x0, y1, h]])} className={zloto ? "g1t" : "pt"} />
+        <path d={ppoly([[x0 + 0.3, y0 + 0.3, h], [x1 - 0.3, y0 + 0.3, h], [x1 - 0.3, y1 - 0.3, h], [x0 + 0.3, y1 - 0.3, h]])} className="pln" />
+        <text transform={`matrix(0.866 0.5 0 1 ${r1(fc[0])} ${r1(fc[1])})`} x="0" y="15" className={`pdg ${zloto ? "pdg1" : ""}`}>{miejsce}</text>
+        <g className="pdk">
+          <g className={`bj ${ja ? "me" : "pl"}`} transform={`translate(${r1(tc[0] - 31.2)} ${r1(tc[1] + 6 - 55.9)}) scale(2.6)`}><path className="jb" d={KOSZULKA} /></g>
+          <text x={r1(tc[0])} y={r1(tc[1] - 4)} style={{ fill: "#0E1433", font: "700 19px Inter,system-ui,sans-serif", textAnchor: "middle" }}>{inicjaly(w.nazwa)}</text>
+        </g>
+      </g>
     </g>
   )
+}
+
+/** Liczba, która dobiega do wyniku (pierwsza liczba w tekście: „12”, „75%”, „9/12”). Czytnik dostaje od razu wynik. */
+function Liczba({ tekst }: { tekst: string }) {
+  const el = useRef<HTMLSpanElement>(null)
+  useLayoutEffect(() => {
+    const cel = parseInt(tekst, 10)
+    if (!cel || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
+    const reszta = tekst.slice(String(cel).length), start = performance.now()
+    let klatka = 0
+    const krok = (t: number) => {
+      const u = Math.min(1, Math.max(0, (t - start) / 700))
+      if (el.current) el.current.textContent = Math.round(cel * (1 - (1 - u) ** 3)) + reszta
+      if (u < 1) klatka = requestAnimationFrame(krok)
+    }
+    krok(start)
+    return () => cancelAnimationFrame(klatka)
+  }, [tekst])
+  return <><span className="sr">{tekst}</span><span ref={el} aria-hidden="true">{tekst}</span></>
 }
 
 export function StatystykiEkran({ dane }: { dane: Statystyki }) {
@@ -160,16 +190,16 @@ export function StatystykiEkran({ dane }: { dane: Statystyki }) {
 
       {zakladka === "rank" ? (
         <>
-          <PodiumPelne s={s} ja={ja} otworz={otworz} />
+          <PodiumPelne key={s.id} s={s} ja={ja} otworz={otworz} />
           <div className="card" style={{ marginTop: 20 }}>
-            <div role="table" aria-label="Ranking frekwencji">
+            <div key={s.id} role="table" aria-label="Ranking frekwencji" className="st-wejscie">
               <div role="row" className="lbl rkw">
                 <span role="columnheader" aria-label="Miejsce"><span className="rk-szer">Miejsce</span></span><span role="columnheader">Zawodnik</span><span role="columnheader">Mecze</span><span role="columnheader">Udział</span><span role="columnheader" style={{ textAlign: "right" }}>MVP</span>
               </div>
               {ranking.map((w, k) => {
                 const p = proc(w.mecze, s.rozegrane)
                 return (
-                  <div key={w.id} role="row" className={`rw rkw ${w.id === ja ? "rk-ja" : ""}`}>
+                  <div key={w.id} role="row" className={`rw rkw ${w.id === ja ? "rk-ja" : ""}`} style={{ ["--i" as string]: Math.min(k, 12) }}>
                     <span role="cell" className={`num rk-nr ${k === 0 && w.mecze > 0 ? "gold1" : ""}`}>{k + 1}</span>
                     <span role="cell" style={{ minWidth: 0 }}>
                       <button type="button" className="kz-gracz" onClick={() => otworz(w)} aria-label={`Karta zawodnika — ${w.nazwa}`}>
@@ -196,7 +226,7 @@ export function StatystykiEkran({ dane }: { dane: Statystyki }) {
       {zakladka === "me" ? (
         moj ? (
           <>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 20, alignItems: "stretch" }}>
+            <div key={s.id} style={{ display: "flex", flexWrap: "wrap", gap: 20, alignItems: "stretch" }}>
               <section className="card" aria-label="Moja karta zawodnika" style={{ flex: "2 1 520px", minWidth: 0, padding: 28, display: "flex", flexDirection: "column", gap: 26 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
                   <Awatar nazwa={moj.nazwa} rozmiar="lg" />
@@ -212,7 +242,7 @@ export function StatystykiEkran({ dane }: { dane: Statystyki }) {
                 </button></div>
                 <dl className="stmy">
                   {mojeStaty.map((t) => (
-                    <div key={t.l}><dt className="mut" style={{ fontSize: 14 }}>{t.l}</dt><dd className="num" style={{ margin: "6px 0 0", fontSize: 56, lineHeight: 1, fontWeight: 300 }}>{t.v}</dd></div>
+                    <div key={t.l}><dt className="mut" style={{ fontSize: 14 }}>{t.l}</dt><dd className="num" style={{ margin: "6px 0 0", fontSize: 56, lineHeight: 1, fontWeight: 300 }}><Liczba tekst={t.v} /></dd></div>
                   ))}
                 </dl>
               </section>
@@ -221,10 +251,10 @@ export function StatystykiEkran({ dane }: { dane: Statystyki }) {
                   <h3 id="mies" className="h3">Obecność w miesiącach</h3>
                   {slupki.length ? (
                     <div role="img" aria-label={"Obecność w miesiącach: " + slupki.map((b) => `${b.m} ${b.a} z ${b.z}`).join(", ")} style={{ display: "flex", alignItems: "flex-end", gap: 16, height: 190, marginTop: 20 }}>
-                      {slupki.map((b) => (
+                      {slupki.map((b, i) => (
                         <div key={b.m} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-end", gap: 8, height: "100%" }}>
                           <span className="tn" style={{ fontSize: 13 }}>{b.a}/{b.z}</span>
-                          <span style={{ width: "100%", maxWidth: 44, height: Math.round((b.a / maxZ) * 130), borderRadius: "6px 6px 2px 2px", background: "var(--ink)" }} />
+                          <span className="st-slup" style={{ ["--i" as string]: i, width: "100%", maxWidth: 44, height: Math.round((b.a / maxZ) * 130), borderRadius: "6px 6px 2px 2px", background: "var(--ink)" }} />
                           <span className="mut3" style={{ fontSize: 12 }}>{b.m}</span>
                         </div>
                       ))}
@@ -244,8 +274,8 @@ export function StatystykiEkran({ dane }: { dane: Statystyki }) {
                   </p>
                 </div>
                 <dl className="szrk">
-                  <div><dt>Seria obecności</dt><dd className="num">{seria}</dd></div>
-                  <div><dt>Rekord sezonu</dt><dd className="num">{rekord}</dd></div>
+                  <div><dt>Seria obecności</dt><dd className="num"><Liczba key={s.id} tekst={String(seria)} /></dd></div>
+                  <div><dt>Rekord sezonu</dt><dd className="num"><Liczba key={s.id} tekst={String(rekord)} /></dd></div>
                 </dl>
               </div>
               {s.mecze.length ? (
@@ -275,11 +305,11 @@ export function StatystykiEkran({ dane }: { dane: Statystyki }) {
 
       {zakladka === "sez" ? (
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          {sezony.map((z) => {
+          {sezony.map((z, i) => {
             const lider = z.ranking.find((w) => w.mecze > 0)
             const mvp = [...z.ranking].sort((a, b) => b.mvp - a.mvp || b.mecze - a.mecze)[0]
             return (
-              <div key={z.id} className="card stsz">
+              <div key={z.id} className="card stsz" style={{ ["--i" as string]: Math.min(i, 8) }}>
                 <div>
                   <div style={{ font: "500 18px/1.3 'Instrument Sans',system-ui,sans-serif", display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                     Sezon {z.nazwa}{z.biezacy ? <span className="chip">Bieżący</span> : null}
@@ -332,7 +362,7 @@ function PodiumPelne({ s, ja, otworz }: { s: SezonStat; ja: string; otworz: (w: 
       </div>
       <div className="podl">
         {kolejnosc.map((w, k) => (
-          <div key={k}>
+          <div key={k} style={{ ["--od" as string]: OPOZNIENIE[k] + "ms" }}>
             {w ? (
               <button type="button" onClick={() => otworz(w)} aria-label={`Karta zawodnika — ${nazwa(w)}`}>
                 <span className="pdn">{nazwa(w)}</span>
