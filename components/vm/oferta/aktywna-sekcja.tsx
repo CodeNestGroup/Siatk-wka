@@ -25,7 +25,8 @@ export function AktywnaSekcja() {
       ([wpis]) => naglowek.setAttribute("data-po-hero", String(wpis.intersectionRatio === 0)),
       { rootMargin: `-${naglowek.offsetHeight}px 0px 0px`, threshold: Number.EPSILON },
     )
-    tlo.observe(hero)
+    // Kończymy na haśle, nie na całym hero: pod nim jest białe okno, na którym białe linki by zniknęły.
+    tlo.observe(hero.querySelector(".os-hero-napis") ?? hero)
 
     const stopka = document.querySelector(".os-stopka")
     const pytania = document.getElementById("pytania")

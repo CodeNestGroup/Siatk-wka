@@ -1,6 +1,6 @@
 /*
  * Co to jest: style publicznej strony /o-aplikacji (sprzedażowej, dla organizatorów).
- * Robi: jasny motyw jak w appce, jeden akcent (żółty), sekcje dopasowane do wysokości okna, boisko i bilet w otwarciu,
+ * Robi: jasny motyw jak w appce, jeden akcent (żółty), sekcje dopasowane do wysokości okna, chmury i okno w otwarciu,
  *   ramki laptopa i telefonu z prawdziwymi zrzutami, wejścia sekcji.
  * Używany przez: app/o-aplikacji/page.tsx.
  * Uwagi:
@@ -142,7 +142,7 @@ html:has(.os) { background: #F2F4FB; scroll-behavior: smooth; }
 .os h2 { font: 650 var(--h2)/var(--interlinia) var(--font-vm-display), sans-serif; letter-spacing: -.035em; color: var(--tusz); text-wrap: balance; }
 .os-lead { max-width: 58ch; font-size: 18px; line-height: 1.55; color: var(--t2); text-wrap: pretty; }
 
-/* ---------- Otwarcie: boisko i przykładowy bilet ---------- */
+/* ---------- Otwarcie: piłka nad chmurami i okno z problemami organizatora ---------- */
 /* Przed pomiarem i bez JS granat zapewnia kontrast także nad jasnymi sekcjami. */
 .os-head:not([data-po-hero="true"]) {
   --es2: #fff;
@@ -156,79 +156,132 @@ html:has(.os) { background: #F2F4FB; scroll-behavior: smooth; }
   & :focus-visible { outline-color: #fff; }
 }
 
+/* Wszystko ustawia się względem góry okna (--okno-y), a horyzont wypada tuż pod nią.
+   --e to rozmiar tekstu w oknie, od niego zależą też odstępy. */
 .os-sekcja.os-hero {
-  height: 100svh; padding: var(--head) 40px 0; gap: 0; align-items: center;
-  overflow: clip; color: #fff; background: var(--tusz);
+  --h1: min(7vw, 10.4svh); --pilka: min(15svh, 150px); --e: clamp(16px, 1.78svh, 25px);
+  --okno-y: max(50svh, calc(var(--head) + var(--pilka) + 2 * var(--h1) + 6.6 * var(--e)));
+  --hor: calc(var(--okno-y) + 8.4 * var(--e));
+  isolation: isolate; overflow: clip; padding: 0; gap: 0; color: #fff; background: #17336f;
+  display: grid; grid-template: var(--okno-y) auto 1fr / minmax(0, 1fr); justify-items: center;
+  min-height: max(100svh, calc(var(--okno-y) + 22 * var(--e)));
 }
-/* Zoom uwzględnia wysokość biletu w układzie flex i skaluje razem z nim boczne wiadomości. */
-.os-hero-napis, .os-hero-pokaz { zoom: var(--skala); }
-.os-hero-boisko {
-  position: absolute; inset: auto 0 0; width: 100%; height: 66%;
-  stroke: #fff; stroke-width: 1.5; opacity: .11; pointer-events: none;
+/* Ten sam rozkład barw co w wejscie-scena.ts: widać go, zanim wczytają się chmury, i zostaje, gdy ich nie ma. */
+.os-niebo {
+  --g: calc(var(--hor) - 10.5 * var(--e));
+  position: absolute; inset: 0; z-index: -1; overflow: hidden;
+  background:
+    radial-gradient(ellipse calc(52 * var(--e)) calc(6.4 * var(--e)) at 50% var(--hor), #ffdc92, rgb(255 200 104 / .8) 45%, rgb(255 200 104 / 0)),
+    linear-gradient(#0e1742, #15306c calc(var(--g) * .3), #214c92 calc(var(--g) * .64), #3a6fac calc(var(--hor) - 11 * var(--e)),
+      #6c9dc9 calc(var(--hor) - 7 * var(--e)), #b2ccd8 calc(var(--hor) - 4.2 * var(--e)), #ecdec4 calc(var(--hor) - 2 * var(--e)), #f6cd88 var(--hor));
 }
-.os-hero-boisko path { vector-effect: non-scaling-stroke; }
-.os-hero-napis {
-  position: relative; flex: 1; display: grid; align-content: center;
-  text-align: center; max-width: 1000px;
+/* Chmury przechodzą w tło następnej sekcji. */
+.os-niebo::after {
+  content: ""; position: absolute; inset: auto 0 0; height: calc(9.6 * var(--e));
+  background: linear-gradient(rgb(242 244 251 / 0), rgb(242 244 251 / .16) 38%, rgb(242 244 251 / .55) 68%, var(--bg) 98%);
 }
-.os-hero h1 {
-  font: 700 min(8vw, 11svh, 96px)/.99 var(--font-vm-display), sans-serif;
-  letter-spacing: -.05em; animation: var(--wejscie);
-}
-.os-hero-sam {
-  font-weight: inherit; white-space: nowrap; padding-bottom: .08em;
-  background: linear-gradient(100deg, transparent 0 1%, var(--zolty) 1% 99%, transparent 99%) no-repeat 0 100% / 100% .11em;
-}
-.os-hero-napis p {
-  margin-top: min(5svh, 58px); color: #dce1ef; text-wrap: balance;
-  font-size: clamp(18px, 2.3svh, 24px); animation: var(--wejscie); animation-delay: 80ms;
-}
-.os-hero-akcje { display: flex; align-items: center; justify-content: center; gap: 32px; margin-top: min(3.6svh, 40px); }
-.os-hero-akcje .os-btn { background: var(--zolty); color: var(--tusz); }
-.os-hero-akcje .os-btn:hover { background: #ffd65f; }
-.os-hero-akcje .os-btn-ikona { background: var(--tusz); color: #fff; }
-.os-hero-akcje a:focus-visible { outline-color: #fff; }
-.os-hero-akcje a:last-child {
-  display: inline-flex; gap: 10px; align-items: center; min-height: 48px;
-  font-weight: 600; text-decoration: none;
-}
-.os-hero-akcje a:last-child:hover { text-decoration: underline; text-underline-offset: 5px; }
-.os-hero-akcje a:last-child svg { width: 18px; }
+.os-niebo canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .5s; }
+.os-niebo canvas.gotowe { opacity: 1; }
+.os-niebo img { position: absolute; max-width: none; }
 
-.os-hero-pokaz { position: relative; width: min(100%, 1120px); margin-bottom: -44px; }
-.os-hero-pokaz > span { position: absolute; color: rgb(255 255 255 / .62); font-size: clamp(16px, 2svh, 21px); }
-.os-hero-pytanie { right: 79%; top: 14%; rotate: -5deg; }
-.os-hero-plus { right: 85%; top: 51%; rotate: 6deg; }
-.os-hero-wypis { left: 79%; top: 32%; rotate: 4deg; }
-.os-hero-bilet.vm {
-  width: min(54%, 600px); min-height: 0; margin-inline: auto; background: transparent;
+.os-hero-napis { align-self: end; padding: 0 20px calc(2.1 * var(--e)); text-align: center; }
+.os-pilka { display: block; width: calc(var(--pilka) * 1.1); height: calc(var(--pilka) * 1.1); margin: 0 auto calc(var(--pilka) * .1); opacity: 0; transition: opacity .5s; }
+.os-pilka:is(.gotowe, .os-pilka-obraz) { opacity: 1; }
+.os-hero h1 {
+  font: 650 var(--h1)/.97 var(--font-vm-display), sans-serif; letter-spacing: -.047em;
+  text-shadow: 0 .02em .35em rgb(14 23 64 / .22); animation: var(--wejscie);
+}
+.os-lam-wasko { display: none; }
+.os-hero-napis p {
+  max-width: 36em; margin: calc(1.35 * var(--e)) auto 0; font-size: calc(1.12 * var(--e)); line-height: 1.45;
+  text-wrap: balance; text-shadow: 0 0 1.2em rgb(14 23 64 / .45); animation: var(--wejscie); animation-delay: 80ms;
+}
+
+/* Hasło gaśnie, zanim wjedzie pod przezroczysty nagłówek z białymi linkami. */
+@supports (animation-timeline: scroll()) {
+  .os-hero-napis { animation: osNapisGasnie linear both; animation-timeline: scroll(root); animation-range: 0 42svh; }
+}
+@keyframes osNapisGasnie { to { opacity: 0; } }
+
+/* Okno wygląda jak pole do pisania, ale ma stały rozmiar: zdania wpisują się same (wejscie.tsx). */
+.os-okno {
+  position: relative; z-index: 1; align-self: start; display: flex; flex-direction: column; justify-content: space-between;
+  width: min(100% - 32px, 50em); min-height: 8.9em; padding: 1.4em 1.1em 1em 1.55em; font-size: var(--e);
+  border-radius: 1.75em; background: linear-gradient(#fff 35%, #e9f0fd);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / .9), 0 .1em .2em rgb(30 50 110 / .08), 0 1.8em 3.6em -1.2em rgb(40 50 90 / .45);
   animation: var(--wejscie); animation-delay: 160ms;
 }
-.os-hero-bilet .hcard.bilet { grid-template-columns: minmax(0, 1fr); text-align: left; }
-.os-hero-bilet .tkc { padding: clamp(22px, 3svh, 38px) 7% 44px; gap: clamp(16px, 2.2svh, 28px); }
-.os-hero-bilet .tkc .tkh { margin-top: 6px; font-size: clamp(32px, 4svh, 42px); }
-.os-hero-bilet .tk-termin { margin-top: 7px; }
-.os-hero-bilet .tk-dane { padding-block: clamp(14px, 2svh, 22px); }
-.os-hero-bilet .tk-dane dd { font-size: clamp(21px, 2.6svh, 27px); }
+.os-okno p { min-height: 1.45em; font-size: 1.16em; line-height: 1.45; letter-spacing: -.008em; color: #5a6488; }
+.os-okno p::after {
+  content: ""; display: inline-block; width: 2px; height: 1.1em; margin-left: 2px; vertical-align: -.18em;
+  background: currentColor; animation: osKursorMiga 1.05s steps(1) infinite;
+}
+@keyframes osKursorMiga { 50% { opacity: 0; } }
+.os-okno button {
+  align-self: flex-end; display: grid; place-items: center; width: max(44px, 2.6em); height: max(44px, 2.6em); padding: 0;
+  border: 0; border-radius: 50%; background: var(--zolty); color: var(--tusz); font: inherit; cursor: pointer; transition: transform .14s, background .16s;
+}
+.os-okno button:hover { background: #ffd65f; }
+.os-okno button[data-wysyla] { transform: scale(.8); }
+.os-okno button:focus-visible { outline: 3px solid #2340d8; border-radius: 50%; }
+.os-okno button svg { width: 1.2em; height: 1.2em; stroke-width: 2.2; }
 
-@supports (animation-timeline: scroll()) {
-  /* Wiadomości lecą do środka biletu, z dala od dolnej krawędzi przyciętego hero. */
-  .os-hero-pytanie { --lot-x: 290px; --lot-y: 54px; --od: 0svh; }
-  .os-hero-plus { --lot-x: 320px; --lot-y: -40px; --od: 6svh; }
-  .os-hero-wypis { --lot-x: -290px; --lot-y: 12px; --od: 12svh; }
-  .os-hero-pokaz > span {
-    z-index: 1;
-    animation: osDoBiletu linear both;
-    animation-timeline: scroll(root);
-    animation-range: var(--od) calc(var(--od) + 32svh);
+/* Karty wysuwają się spod okna. Miejsce na nie jest stałe, więc nic nie skacze. */
+.os-wynik {
+  position: relative; z-index: 1; align-self: start; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .7em;
+  width: min(100% - 32px, 62em); margin-top: 1.1em; font-size: var(--e); color: var(--tusz);
+}
+.os-wynik li {
+  display: flex; align-items: center; gap: .8em; min-height: 4.5em; padding: .7em .9em; border-radius: 1.25em;
+  background: rgb(255 255 255 / .94); box-shadow: 0 1em 2.2em -1em rgb(60 38 24 / .5);
+  opacity: 0; visibility: hidden; transform: translateY(-1.3em) scale(.96);
+}
+.os-wynik[data-karty="widoczne"] li {
+  opacity: 1; visibility: visible; transform: none;
+  transition: opacity .25s var(--po), transform .6s cubic-bezier(.25, 1.35, .45, 1) var(--po), visibility 0s var(--po);
+}
+.os-wynik[data-karty="znikaja"] li { transform: translateY(.5em); transition: opacity .22s, transform .22s, visibility 0s .22s; }
+.os-wynik p { min-width: 0; line-height: 1.32; }
+.os-wynik b { display: block; font-weight: 600; font-size: .96em; letter-spacing: -.01em; }
+.os-wynik p span { display: block; font-size: .86em; color: var(--t2); }
+.os-wynik :is(img, svg) { flex: none; width: 2.6em; height: 2.6em; }
+.os-wynik img { border-radius: .65em; }
+.os-znaczek { fill: var(--zolty); }
+.os-znaczek path { fill: none; stroke: var(--tusz); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.os-koszulka { overflow: visible; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+.os-koszulka .os-lamowki { fill: none; stroke-width: 5; }
+.os-koszulka text { font: 750 37px var(--font-vm-sans), sans-serif; stroke: none; }
+.os-koszulka-wolna { color: #8e9ccb; fill: none; stroke-width: 3; stroke-dasharray: 7 6; }
+.os-koszulka-wolna text { fill: #7684b3; }
+.os-koszulka-nowa { color: #b07a00; fill: var(--zolty); }
+.os-koszulka-nowa text { fill: #213578; }
+.os-koszulka-dlug { color: #d8432f; fill: #fff0ed; }
+.os-koszulka-dlug text { fill: #a92a18; }
+.os-tylko-czytnik { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Pionowe okno i telefon: hasło w czterech wierszach, karty jedna pod drugą. */
+@media (max-aspect-ratio: 4/5) {
+  .os-sekcja.os-hero {
+    --h1: min(11.8vw, 7.6svh); --pilka: min(31vw, 12svh); --e: clamp(16px, 2.7vw, 28px);
+    --okno-y: max(44svh, calc(var(--head) + var(--pilka) + 4 * var(--h1) + 8 * var(--e)));
+    min-height: max(100svh, calc(var(--okno-y) + 32 * var(--e)));
   }
-  .os-hero-napis:not(:focus-within) { animation: osNakladkaGasnie linear both; animation-timeline: scroll(root); animation-range: 0 55svh; }
+  .os-lam-wasko { display: inline; }
+  .os-hero-napis p { max-width: 24em; }
+  .os-okno { width: min(100% - 48px, 37em); min-height: 9.6em; }
+  .os-wynik { width: min(100% - 48px, 30em); grid-template-columns: none; gap: .55em; padding-bottom: 3em; }
+  .os-wynik li { min-height: 4.1em; }
 }
-@keyframes osDoBiletu {
-  12% { opacity: 1; }
-  to { transform: translate(var(--lot-x), var(--lot-y)) scale(.35); opacity: 0; }
+@media (max-width: 600px) {
+  .os-hero-napis { padding-inline: 12px; }
+  .os-okno { width: calc(100% - 24px); min-height: 9.2em; padding: 1.15em .9em .8em 1.2em; border-radius: 1.5em; }
+  .os-wynik { width: calc(100% - 24px); }
+  .os-wynik li { min-height: 3.9em; padding: .55em .8em; }
 }
-@keyframes osNakladkaGasnie { to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .os-hero :is(h1, p, .os-hero-napis, .os-okno), .os-okno p::after { animation: none; }
+  .os-wynik[data-karty] li, .os-niebo canvas, .os-pilka, .os-okno button { transition: none; }
+}
 
 /* ---------- Zawodnik: najbliższy mecz ESCO ---------- */
 /* Cały pokaz rośnie razem z boiskiem, powiadomieniami i podpisami. */
@@ -656,7 +709,6 @@ html:has(.os) { background: #F2F4FB; scroll-behavior: smooth; }
 @media (max-width: 960px) {
   .os-sekcja { min-height: 0; padding-top: calc(var(--head) + 40px); padding-bottom: 64px; }
   .os-panel { grid-template-columns: 1fr; }
-  .os-hero { min-height: 100svh; }
 }
 
 /* Oferta na /o-aplikacji. Szerokość tła i kolumn kontrolujemy osobno. */
