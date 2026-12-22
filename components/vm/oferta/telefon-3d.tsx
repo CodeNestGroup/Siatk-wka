@@ -9,6 +9,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
+import { WERSJA_ZRZUTOW } from "@/components/vm/oferta/ekrany-oferty"
 import { Telefon } from "@/components/vm/oferta/telefon"
 import type { utworzScene } from "@/components/vm/oferta/telefon-3d-scena"
 
@@ -117,7 +118,7 @@ export function Telefon3D({ ekrany }: { ekrany: Ekran[] }) {
           import("@/components/vm/oferta/telefon-3d-scena"),
           Promise.all(ekrany.map(async e => {
             const obraz = new Image()
-            obraz.src = `/img/oferta/${e.plik}.webp`
+            obraz.src = `/img/oferta/${e.plik}.webp${WERSJA_ZRZUTOW}`
             await obraz.decode()
             return obraz
           })),
@@ -212,7 +213,7 @@ export function Telefon3D({ ekrany }: { ekrany: Ekran[] }) {
         <canvas ref={ref} aria-hidden="true"
           style={{ position: "absolute", inset: 0, width: "100%", height: "100%", opacity: gotowy ? 1 : 0 }} />
         {!gotowy && <Telefon>
-          <img src={`/img/oferta/${ekrany[akt].plik}.webp`} alt="" width={1080} height={2196}
+          <img src={`/img/oferta/${ekrany[akt].plik}.webp${WERSJA_ZRZUTOW}`} alt="" width={1080} height={2196}
             loading="lazy" decoding="async" className="os-model-zrzut" />
         </Telefon>}
         <span className="os-model-obloki os-tyl"><Oblok nr={1} /></span>
