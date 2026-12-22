@@ -11,10 +11,12 @@
  * i ich dwa rzędy (rzedyBoiska), więc przy 12 wychodzi dawne 3+3 | 3+3, a przy 3 miejscach są 3 koszulki.
  * Wcześniej boisko było tylko przy 12 miejscach, a inne mecze dostawały zwykłą listę (prośba Mateusza: zawsze boisko).
  * Zwykła lista zostaje dla meczu odwołanego.
+ * Na pulpicie drużyna wbiega na boisko i gra piłką (gra-na-boisku.tsx); w podglądzie na /o-aplikacji nie.
  */
 import { memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { CircleCheck, CircleX, Plus, X } from "lucide-react"
 import type { MeczPulpitu, ZawodnikWSkladzie } from "@/lib/mecze"
+import { GraNaBoisku } from "./gra-na-boisku"
 import { Koszulka, WzorKoszulki } from "./koszulka"
 import { zl } from "./mecz-format"
 import { inicjaly } from "./use-sesja"
@@ -93,7 +95,7 @@ function Boisko({ mecz, podpisy, trwa, onZapis, podglad }: Props & { podpisy: Po
     <>
       <Parkiet
         sklad={mecz.sklad} rezerwa={mecz.rezerwa} pojemnosc={mecz.pojemnosc} podpisy={podpisy}
-        wzor={wzor} moznaZapisac={moznaZapisac} onPokaz={podglad ? undefined : setWybrane}
+        wzor={wzor} moznaZapisac={moznaZapisac} onPokaz={podglad ? undefined : setWybrane} gra={!podglad}
       />
       {wybrane !== null && (
         <OknoMiejsca
@@ -213,9 +215,10 @@ type ParkietProps = Pick<MeczPulpitu, "sklad" | "rezerwa" | "pojemnosc"> & {
   wzor: string
   moznaZapisac: boolean
   onPokaz?: (i: number) => void
+  gra: boolean // wbieganie drużyny i piłka w grze (gra-na-boisku.tsx)
 }
 
-const Parkiet = memo(function Parkiet({ sklad, rezerwa, pojemnosc, podpisy, wzor, moznaZapisac, onPokaz }: ParkietProps) {
+const Parkiet = memo(function Parkiet({ sklad, rezerwa, pojemnosc, podpisy, wzor, moznaZapisac, onPokaz, gra }: ParkietProps) {
   const scena = useRuchSkladu(sklad, rezerwa)
 
   function miejsce(i: number) {
@@ -254,7 +257,7 @@ const Parkiet = memo(function Parkiet({ sklad, rezerwa, pojemnosc, podpisy, wzor
   return (
     <div className="bo-zespol" ref={scena}>
       <WzorKoszulki id={wzor} />
-      <div className="bo-scena" role="group" aria-label={`Zajęte miejsca: ${sklad.length} z ${pojemnosc}. Numery według kolejności zapisów.`}>
+      <div className={gra ? "bo-scena bo-wejscie" : "bo-scena"} role="group" aria-label={`Zajęte miejsca: ${sklad.length} z ${pojemnosc}. Numery według kolejności zapisów.`}>
         {rzedyBoiska(pojemnosc).map((ile, r, rzedy) => {
           const poczatek = rzedy.slice(0, r).reduce((a, b) => a + b, 0)
           // Pusty rząd też renderujemy — pozycje rzędów w CSS idą po :nth-child.
@@ -265,6 +268,7 @@ const Parkiet = memo(function Parkiet({ sklad, rezerwa, pojemnosc, podpisy, wzor
           )
         })}
         <div className="bo-parkiet" aria-hidden="true" />
+        {gra && <GraNaBoisku sklad={sklad} />}
       </div>
       {rezerwa.length > 0 && (
         <ol className="bo-lawka" aria-label={`Rezerwowi: ${rezerwa.length}`}>

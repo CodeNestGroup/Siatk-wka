@@ -68,10 +68,8 @@
     <path d="M85 115H635M68 239H652M53 347H667" stroke-width="2.2"/>
     <path d="M65 115H85M635 115H655M28 347H53M667 347H692" stroke-width="2" stroke-dasharray="4.5 4"/>
   </g>
-  <!-- Siatka i jej cień na parkiecie. -->
+  <!-- Siatka bez odbicia na parkiecie (prośba Mateusza). -->
   <g transform="translate(40 183)">
-    <path d="M39 55Q320 60 601 55L605 62Q320 67 35 62Z" fill="url(#oczka)" opacity=".15"/>
-    <path d="M35 62Q320 67 605 62" fill="none" stroke="#112253" stroke-width="3" opacity=".12"/>
     <path d="M39 22Q320 28 601 22V45Q320 51 39 45Z" fill="#eef5ff" opacity=".28"/>
     <path d="M39 22Q320 28 601 22V45Q320 51 39 45Z" fill="url(#oczka)" opacity=".84"/>
     <path d="M39 23Q320 29 601 23" stroke="#1e327c" stroke-opacity=".38" stroke-width="6" fill="none"/>

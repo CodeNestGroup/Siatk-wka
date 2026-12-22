@@ -677,7 +677,7 @@
 .vm .bo-scena { position: relative; z-index: 1; height: clamp(350px, 61cqi, 425px); }
 .vm .bo-parkiet {
   position: absolute; inset: 0; pointer-events: none;
-  background: url("/img/parkiet.svg?v=4") center / 100% 100% no-repeat;
+  background: url("/img/parkiet.svg?v=5") center / 100% 100% no-repeat;
   transform-origin: center bottom;
 }
 .vm .bo-scena::before {
@@ -740,6 +740,25 @@
   from { opacity: 0; transform: translateY(-20px) scale(.8); }
   55% { transform: translateY(2px) scale(1.06,.94); }
   78% { transform: translateY(-3px); }
+}
+/* Gra na boisku (gra-na-boisku.tsx): zapisani wbiegają rzędami, potem podają piłkę. Ruszają się koszulka i podpis,
+   nie przycisk — jego położenie mierzy useRuchSkladu. Klasę .bo-wejscie po wejściu zdejmuje JS. */
+.vm .bo-pilka, .vm .bo-pcien { position: absolute; left: 0; top: 0; z-index: 5; opacity: 0; pointer-events: none; }
+.vm .bo-pilka { --sr: clamp(16px, 3.2cqi, 20px); width: var(--sr); height: var(--sr); margin: calc(var(--sr) * -1) 0 0 calc(var(--sr) / -2); transition: opacity .18s; }
+.vm .bo-pilka svg { display: block; width: 100%; height: 100%; }
+.vm .bo-pcien { width: 16px; height: 6px; margin: -3px 0 0 -8px; border-radius: 50%; background: var(--bo-cien); z-index: 4; }
+@media (prefers-reduced-motion: no-preference) {
+  .vm .bo-wejscie .bo-miejsce[data-id] .bo-koszulka { animation: boWbiega .5s cubic-bezier(.2,.8,.2,1) calc(var(--czas) * 2 + var(--kol, 0ms)) backwards; }
+  .vm .bo-wejscie .bo-miejsce[data-id] :is(.bo-podpis, .bo-ty) { animation: vmFade .25s calc(var(--czas) * 2 + var(--kol, 0ms) + 220ms) backwards; }
+  .vm .bo-wejscie .bo-miejsce:nth-child(2) { --kol: 50ms; }
+  .vm .bo-wejscie .bo-miejsce:nth-child(3) { --kol: 100ms; }
+  .vm .bo-wejscie .bo-miejsce:nth-child(n+4) { --kol: 140ms; }
+  .vm .bo-wejscie .bo-rzad:nth-child(-n+2) { --skad: -46px; }
+}
+@keyframes boWbiega {
+  from { opacity: 0; transform: translate(-34px, var(--skad, 46px)) scale(.8); }
+  70% { opacity: 1; transform: translateY(-5px) scale(1.04); }
+  to { opacity: 1; transform: none; }
 }
 .vm .bo-wolne .bo-koszulka {
   color: color-mix(in srgb, var(--bo-wolne) 70%, transparent);
