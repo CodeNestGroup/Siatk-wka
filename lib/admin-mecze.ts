@@ -358,7 +358,7 @@ export async function zapiszZmianyMeczu(id: string, z: ZmianyMeczu, idAdmina: st
       if (wypadaGotowka.length) {
         const n = await tx<{ nazwa: string }[]>`
           select coalesce(nullif(trim(full_name), ''), email, 'Zawodnik') as nazwa from players where id = any(${wypadaGotowka}::uuid[]) order by 1`
-        throw new BladZapisu(409, `Wpłata gotówką jest już potwierdzona: ${n.map((x) => x.nazwa).join(", ")}. Najpierw cofnij wpłatę i zapisz, potem zmień skład.`)
+        throw new BladZapisu(409, `Wpłata jest już potwierdzona: ${n.map((x) => x.nazwa).join(", ")}. Najpierw cofnij wpłatę i zapisz, potem zmień skład.`)
       }
     }
     await zablokujDepozyty(tx, nowi.concat(awansujacy))

@@ -5,6 +5,7 @@
  * Eksportuje: SkladAdmina, DodawanieZawodnikow, Rozliczenie.
  * Używany przez: mecze-admina-ekran.tsx.
  * Uwagi: zmieniamy tylko szkic. Wpłaty z depozytu ustala serwer przy zapisie.
+ * W kodzie „gotowka” = każda wpłata potwierdzona przez admina (też BLIK i przelew), na ekranie „Zapłacone”.
  * W rozliczeniu klika się cały wiersz zawodnika; wpłaty z depozytu są tylko do wglądu.
  */
 import { useEffect, useRef, useState } from "react"
@@ -137,7 +138,7 @@ export function Rozliczenie({ mecz, ids, nazwy, gotowka, dirty, onWplata, onRozl
   if (mecz.status === "up") return (
     <div className="ma-sklad">
       <h3 className="h3">Przewidywane składki · {kwota(sklad.length)}</h3>
-      <p className="mut">Skład główny ({sklad.length}) × {kwota(1)}. Wpłaty gotówką potwierdzisz po rozpoczęciu meczu.</p>
+      <p className="mut">Skład główny ({sklad.length}) × {kwota(1)}. Wpłaty potwierdzisz po rozpoczęciu meczu.</p>
     </div>
   )
   const otwarty = mecz.status === "due"
@@ -156,13 +157,13 @@ export function Rozliczenie({ mecz, ids, nazwy, gotowka, dirty, onWplata, onRozl
           <strong data-brak={brakuje > 0} role="status">{brakuje ? `Brakuje ${zl(brakuje)} zł` : mecz.skladka ? "Wszystko zebrane" : "Bez składki"}</strong></p>
         <span className="ma-pasek" aria-hidden="true"><i style={{ transform: `scaleX(${sklad.length ? oplacone / sklad.length : 0})` }} /></span>
       </div>
-      <p className="mut">Gotówka {kwota(wplaty)} · Depozyty {kwota(depozyty)}</p>
-      {otwarty && <p className="mut">{dirty ? "Zapisz zmiany przed rozliczeniem meczu." : "Kliknij zawodnika, żeby potwierdzić lub cofnąć wpłatę gotówką."}</p>}
+      <p className="mut">Zapłacone {kwota(wplaty)} · Z depozytu {kwota(depozyty)}</p>
+      {otwarty && <p className="mut">{dirty ? "Zapisz zmiany przed rozliczeniem meczu." : "Kliknij zawodnika, żeby potwierdzić lub cofnąć wpłatę."}</p>}
       {zgloszone > 0 && <p className="mut">„Zgłasza” znaczy, że zawodnik oznaczył wpłatę jako wysłaną. Sprawdź, czy pieniądze doszły, i dopiero potwierdź.</p>}
       <ul className="ma-lista" aria-label="Wpłaty zawodników">
         {sklad.map((o) => {
           const zap = o.zDepozytu || gotowka.includes(o.id)
-          const status = o.zDepozytu ? "Depozyt" : zap ? "Gotówka" : o.zgloszenie ? "Zgłasza: " + opisZgloszenia(o.zgloszenie) : "Brak wpłaty"
+          const status = o.zDepozytu ? "Depozyt" : zap ? "Zapłacone" : o.zgloszenie ? "Zgłasza: " + opisZgloszenia(o.zgloszenie) : "Brak wpłaty"
           const tresc = <>
             <span className="ma-ptaszek" aria-hidden="true">{zap && <Check className="i" />}</span>
             <span className="ma-nazwa">{o.nazwa}</span>
@@ -170,7 +171,7 @@ export function Rozliczenie({ mecz, ids, nazwy, gotowka, dirty, onWplata, onRozl
           </>
           return <li key={o.id}>
             {otwarty && !o.zDepozytu
-              ? <button type="button" className="ma-wplata" data-zap={zap} aria-pressed={zap} aria-label={"Wpłata gotówką — " + o.nazwa + (o.zgloszenie && !zap ? ", " + status : "")} onClick={() => onWplata(o.id)}>{tresc}</button>
+              ? <button type="button" className="ma-wplata" data-zap={zap} aria-pressed={zap} aria-label={"Wpłata — " + o.nazwa + (o.zgloszenie && !zap ? ", " + status : "")} onClick={() => onWplata(o.id)}>{tresc}</button>
               : <span className="ma-wplata" data-zap={zap}>{tresc}</span>}
           </li>
         })}
