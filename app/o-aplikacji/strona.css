@@ -119,7 +119,19 @@ html:has(.os) { background: #0e1742; scroll-behavior: smooth; } /* góra otwarci
   -webkit-mask: linear-gradient(#000 74%, transparent); mask: linear-gradient(#000 74%, transparent);
 }
 /* Mgiełka jest osobno, żeby menu było czytelne także tam, gdzie rozmycie nie działa. */
-.os-head::after { background: linear-gradient(rgb(255 255 255 / .74), rgb(255 255 255 / .6) 70%, rgb(255 255 255 / 0)); }
+.os-head::after {
+  background-color: rgb(255 255 255 / .7); transition: opacity .25s, background-color .25s;
+  -webkit-mask: linear-gradient(#000 60%, transparent); mask: linear-gradient(#000 60%, transparent);
+}
+/* Nad granatowymi sekcjami mgiełka i napisy zamieniają się kolorami (data-ciemno z aktywna-sekcja.tsx). */
+.os-head[data-po-hero="true"][data-ciemno] {
+  --es2: #fff;
+  &::after { background-color: rgb(30 66 128 / .66); }
+  & :is(.os-logo, nav a, .os-lnk) { color: #fff; }
+  & .os-btn { color: #fff; background: rgb(255 255 255 / .16); }
+  & :is(nav a, .os-btn):hover { color: #fff; background: rgb(255 255 255 / .24); }
+  & :focus-visible { outline-color: #fff; }
+}
 .os-head[data-po-hero="true"]::before, .os-head[data-po-hero="true"]::after { opacity: 1; }
 .os-logo { display: inline-flex; align-items: center; gap: 12px; min-height: 44px; color: var(--tusz); text-decoration: none; font: 600 17px/1 var(--font-vm-display), sans-serif; letter-spacing: -.01em; }
 .os-logo-znak { display: block; width: 84px; }
@@ -136,13 +148,13 @@ html:has(.os) { background: #0e1742; scroll-behavior: smooth; } /* góra otwarci
 }
 .os-head nav a[aria-current="true"]::after { transform: scaleX(1); opacity: 1; }
 
-/* Piłka toczy się w dół prawej krawędzi okna i pokazuje, ile strony już za Tobą. */
+/* Piłka toczy się w dół lewej krawędzi okna i pokazuje, ile strony już za Tobą. Z prawej zasłaniałby ją pasek przewijania. */
 .os-postep { display: none; }
 @media (prefers-reduced-motion: no-preference) {
   @supports (animation-timeline: scroll()) {
     .os-postep {
       --p: clamp(16px, 3.1vw, 26px); --tor: calc(100svh - var(--head) - 28px);
-      display: block; position: fixed; top: calc(var(--head) + 12px); right: calc(var(--p) / 2 + clamp(0px, 1.2vw - 6px, 14px)); width: 3px; height: var(--tor);
+      display: block; position: fixed; top: calc(var(--head) + 12px); left: calc(var(--p) / 2 + clamp(0px, 1.2vw - 6px, 14px)); width: 3px; height: var(--tor);
       border-radius: 3px; background: rgb(112 132 186 / .34); pointer-events: none; opacity: 0; transition: opacity .3s;
     }
     .os-head[data-po-hero="true"] .os-postep { opacity: 1; }
@@ -156,7 +168,7 @@ html:has(.os) { background: #0e1742; scroll-behavior: smooth; } /* góra otwarci
 }
 @keyframes osTor { from { transform: scaleY(0); } }
 @keyframes osToczy { to { transform: translateY(calc(var(--tor) - var(--p))); } }
-@keyframes osObrot { to { transform: rotate(1800deg); } }
+@keyframes osObrot { to { transform: rotate(-1800deg); } }
 
 /* ---------- Sekcje ---------- */
 .os-sekcja {
@@ -452,14 +464,15 @@ html:has(.os) { background: #0e1742; scroll-behavior: smooth; } /* góra otwarci
 .os-panel-funkcje i::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--zolty); transform-origin: top; }
 .os-panel-funkcje button:not([aria-pressed="true"]) i::before { opacity: 0; }
 
-.os-panel-zrzut { position: absolute; inset: 0; width: 100%; height: 100%; transition: opacity 320ms ease; }
-.os-panel-zrzut[aria-hidden="true"] { opacity: 0; }
+.os-panel-zrzut { position: absolute; inset: 0; width: 100%; height: 100%; transition: opacity 320ms ease, visibility 0s; }
+/* visibility zwalnia pamięć: przeglądarka nie trzyma rozpakowanych zrzutów, których nie widać. */
+.os-panel-zrzut[aria-hidden="true"] { opacity: 0; visibility: hidden; transition-delay: 0s, 320ms; }
 .os-strefy { position: absolute; inset: 0; z-index: 6; }
 .os-strefa {
-  position: absolute; padding: 0; border: 0; border-radius: 6px; background: transparent;
-  box-shadow: inset 0 0 0 1px #0e143333; cursor: pointer;
+  position: absolute; padding: 0; border: 0; border-radius: 6px; background: transparent; cursor: pointer; transition: background-color .15s;
 }
-.os-strefa[aria-current], .os-strefa:hover { background: #ffc6291a; box-shadow: inset 0 0 0 2px var(--zolty); }
+/* Bez ramek, bo appka ich nie ma. Otwartą zakładkę wyróżnia sam zrzut. */
+.os-strefa:hover { background: rgb(36 66 214 / .07); }
 .os .os-panel :focus-visible { outline: 3px solid var(--tusz); outline-offset: 2px; }
 .os .os-strefa:focus-visible { outline-offset: -3px; box-shadow: inset 0 0 0 5px var(--zolty); }
 .os-krok { display: none; }
@@ -622,7 +635,9 @@ html:has(.os) { background: #0e1742; scroll-behavior: smooth; } /* góra otwarci
   0%, 50%, 100% { --os-film-skala: 1.06; transform: translate(0%, 0%) scale(1.06); }
   81%, 89% { --os-film-skala: 1.15; transform: translate(-7.5%, -7.5%) scale(1.15); }
 }
-.os-film-warstwa > div { position: absolute; inset: 0; opacity: 0; }
+/* Rozpakowane są tylko trzy sceny: poprzednia, obecna i następna. Pięć zrzutów 3200 px zajęłoby ponad 100 MB. */
+.os-film-warstwa > div { position: absolute; inset: 0; opacity: 0; visibility: hidden; }
+.os-film-warstwa > :is(.aktualny, .poprzedni, .nastepny) { visibility: visible; }
 .os-film-warstwa img { width: 100%; height: 100%; }
 /* Tło za oknem „Nowy mecz” przygaszamy na błękitno. Okno ma 70% szerokości zrzutu, a pionowy margines sceny
    jest procentem wysokości (padding liczy się od szerokości kadru 16:10). */

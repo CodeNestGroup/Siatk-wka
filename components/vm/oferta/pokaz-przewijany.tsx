@@ -76,7 +76,7 @@ export function PokazPrzewijany({
                   key={e.plik}
                   src={`/img/oferta/${e.plik}-1600.webp`}
                   srcSet={`/img/oferta/${e.plik}-1600.webp 1600w, /img/oferta/${e.plik}.webp?v=2 3200w`}
-                  sizes="(max-width: 960px) 80vw, 760px"
+                  sizes="(max-width: 960px) 92vw, 900px"
                   alt={aktywny === e ? `${podpis}: ${e.tytul}` : ""}
                   aria-hidden={aktywny !== e}
                   width={1600}
