@@ -11,6 +11,7 @@
  * Uwagi:
  * - Publikacja i zapis zmian idą przez okno potwierdzenia z listą zmian (OknoPotwierdzenia z ekranu
  *   Mecze); przejście do innego ogłoszenia z niezapisanymi zmianami pyta o ich odrzucenie.
+ * - Do 900 px widać albo listę, albo ogłoszenie (`szczegoly`); „Lista ogłoszeń” wraca w to samo miejsce listy.
  * - Przełącznik push domyślnie włączony dla nowego ogłoszenia, przy edycji wyłączony (decyzja Mateusza).
  * - Przypięte może być jedno ogłoszenie — okno potwierdzenia mówi, które zostanie odpięte.
  * - Po zapisie API odsyła świeże dane; router.refresh() odświeża liczniki w AppShell.
@@ -19,7 +20,7 @@
  */
 import { useRef, useState } from "react"
 import { useRouter } from "next/navigation"
-import { ChevronRight, Pencil, Pin, Plus, Search, Trash2 } from "lucide-react"
+import { ChevronLeft, ChevronRight, Pencil, Pin, Plus, Search, Trash2 } from "lucide-react"
 import { PrzyciskGlowny, useToast } from "@/components/vm/ui"
 import { MON, WDS, fmtD, krotkieMiejsce } from "@/components/vm/mecz-format"
 import type { DaneOgloszenAdmina, MeczDoOgloszenia, OgloszenieAdmina } from "@/lib/admin-ogloszenia"
@@ -33,7 +34,7 @@ const CATC: Record<KodKategorii, string> = { imp: "#EF4444", gen: "var(--ink)", 
 const KOLEJNOSC: KodKategorii[] = ["imp", "cancel", "inv", "gen"]
 
 type Szkic = { t: string; kat: number | null; body: string; mecz: string; pin: boolean; push: boolean }
-type Okno = { k: "pub" } | { k: "del" } | { k: "cdel"; id: string } | { k: "discard"; dalej: string; wyjscie?: boolean }
+type Okno = { k: "pub" } | { k: "del" } | { k: "cdel"; id: string } | { k: "discard"; dalej: string; doListy: boolean }
 const POLA: [keyof Szkic, string][] = [["t", "tytuł"], ["kat", "kategoria"], ["body", "treść"], ["mecz", "mecz"], ["pin", "przypięcie"]]
 
 const lokalnie = (iso: string) => {
@@ -51,11 +52,14 @@ export function OgloszeniaAdminaEkran({ poczatkowe, og }: { poczatkowe: DaneOglo
   const [afo, setAfo] = useState(false)
   const [q, setQ] = useState("")
   const [sel, setSel] = useState<string>(() => (poczatkowe.ogloszenia.some((a) => a.id === og) ? og : poczatkowe.ogloszenia[0]?.id ?? "new"))
+  const [szczegoly, setSzczegoly] = useState(sel !== "new" && sel === og)
   const [edit, setEdit] = useState(false)
   const [draft, setDraft] = useState<Szkic | null>(null)
   const [dlg, setDlg] = useState<Okno | null>(null)
   const [zajety, setZajety] = useState(false)
   const prawa = useRef<HTMLDivElement>(null)
+  const nowe = useRef<HTMLButtonElement>(null)
+  const powrot = useRef<{ y: number; przycisk: HTMLButtonElement } | null>(null)
 
   const katGen = dane.kategorie.find((k) => k.kod === "gen")?.id ?? dane.kategorie[0]?.id ?? null
   const kodKat = (id: number | null) => dane.kategorie.find((k) => k.id === id)?.kod ?? "gen"
@@ -71,19 +75,47 @@ export function OgloszeniaAdminaEkran({ poczatkowe, og }: { poczatkowe: DaneOglo
   const ustaw = (p: Partial<Szkic>) => setDraft({ ...aC, ...p })
   const mecz = (id: string) => dane.mecze.find((m) => m.id === id) ?? null
   const ml = (id: string) => { const m = mecz(id); return m ? mdl(m.data) + (m.tytul ? ", " + m.tytul : "") + (m.odwolany ? " (odwołany)" : "") : "Bez meczu" }
-  const przewin = () => requestAnimationFrame(() => { if (window.matchMedia("(max-width: 1180px)").matches) prawa.current?.scrollIntoView({ behavior: "smooth", block: "start" }) })
 
   // ───── Nawigacja (z pytaniem o niezapisane zmiany) ─────
-  function przejdz(dalej: string) {
-    if (dalej === "new") { setSel("new"); setEdit(true); setDraft(pusty()) } else { setSel(dalej); setEdit(false); setDraft(null) }
-    przewin()
+  function pokazSzczegoly() {
+    setSzczegoly(true)
+    requestAnimationFrame(() => {
+      if (window.matchMedia("(max-width: 900px)").matches) {
+        window.scrollTo(0, 0)
+        prawa.current?.querySelector<HTMLElement>("h2")?.focus({ preventScroll: true })
+      } else if (window.matchMedia("(max-width: 1180px)").matches) {
+        prawa.current?.scrollIntoView({ block: "start" })
+      }
+    })
   }
-  const wybierz = (id: string) => (dirty ? setDlg({ k: "discard", dalej: id }) : przejdz(id))
-  const nowe = () => (dirty ? setDlg({ k: "discard", dalej: "new" }) : przejdz("new"))
-  function wyjdz() {
+  function wrocDoListy() {
+    setSzczegoly(false)
+    requestAnimationFrame(() => {
+      if (!window.matchMedia("(max-width: 900px)").matches) return
+      const cel = powrot.current
+      window.scrollTo(0, cel?.y ?? 0)
+      if (cel?.przycisk.isConnected) cel.przycisk.focus({ preventScroll: true })
+      else nowe.current?.focus()
+    })
+  }
+  function przejdz(dalej: string, doListy = false) {
+    setSel(dalej)
+    setEdit(dalej === "new")
+    setDraft(null)
+    if (doListy) wrocDoListy()
+    else pokazSzczegoly()
+  }
+  function sprawdzSzkic(dalej: string, doListy: boolean) {
+    if (dirty || aC.push !== baza.push) setDlg({ k: "discard", dalej, doListy })
+    else przejdz(dalej, doListy)
+  }
+  function wybierz(dalej: string, przycisk: HTMLButtonElement) {
+    powrot.current = { y: window.scrollY, przycisk }
+    sprawdzSzkic(dalej, false)
+  }
+  function wyjdz(doListy: boolean) {
     const dalej = sel === "new" ? dane.ogloszenia[0]?.id ?? "new" : sel
-    if (dirty) setDlg({ k: "discard", dalej, wyjscie: true })
-    else przejdz(dalej)
+    sprawdzSzkic(dalej, doListy)
   }
 
   // ───── Lista ─────
@@ -141,7 +173,7 @@ export function OgloszeniaAdminaEkran({ poczatkowe, og }: { poczatkowe: DaneOglo
     if (dlg.k === "discard") {
       return {
         kicker: "Ogłoszenia", tytul: "Odrzucić niezapisane zmiany?", linie: ["Zmiany w edytowanym ogłoszeniu nie zostały opublikowane."],
-        nie: "Wróć do edycji", tak: "Odrzuć zmiany", niebezpieczne: true, onTak: () => { setDlg(null); przejdz(dlg.dalej) },
+        nie: "Wróć do edycji", tak: "Odrzuć zmiany", niebezpieczne: true, onTak: () => { setDlg(null); przejdz(dlg.dalej, dlg.doListy) },
       }
     }
     if (dlg.k === "del") {
@@ -152,7 +184,7 @@ export function OgloszeniaAdminaEkran({ poczatkowe, og }: { poczatkowe: DaneOglo
         linie: ["„" + aS.tytul + "”", n ? `Usunięte zostaną też komentarze (${n}).` : "Ogłoszenie nie ma komentarzy.", "Tej operacji nie można cofnąć."],
         nie: "Zostaw", tak: "Usuń ogłoszenie", niebezpieczne: true,
         onTak: () => wyslij(`/api/admin/ogloszenia/${aS.id}`, "DELETE", undefined, (_j, d) => {
-          setDlg(null); const nast = d.ogloszenia[0]?.id ?? "new"; setSel(nast); setEdit(nast === "new"); setDraft(nast === "new" ? pusty() : null)
+          setDlg(null); przejdz(d.ogloszenia[0]?.id ?? "new", true)
           pokaz("ok", "Ogłoszenie zostało usunięte.")
         }),
       }
@@ -176,9 +208,9 @@ export function OgloszeniaAdminaEkran({ poczatkowe, og }: { poczatkowe: DaneOglo
       uwaga: aC.push ? "Powiadomienie push dostaną wszyscy aktywni zawodnicy." : "Bez powiadomienia push.",
       nie: "Wróć do edycji", tak: "Opublikuj",
       onTak: () => aS
-        ? wyslij(`/api/admin/ogloszenia/${aS.id}`, "PATCH", body, () => { setDlg(null); setEdit(false); setDraft(null); pokaz("ok", "Zapisano zmiany w ogłoszeniu.") })
+        ? wyslij(`/api/admin/ogloszenia/${aS.id}`, "PATCH", body, () => { setDlg(null); przejdz(aS.id); pokaz("ok", "Zapisano zmiany w ogłoszeniu.") })
         : wyslij("/api/admin/ogloszenia", "POST", body, (j) => {
-          setDlg(null); setSel(String(j.id)); setEdit(false); setDraft(null); setKat("all"); setQ("")
+          setDlg(null); przejdz(String(j.id)); setKat("all"); setQ("")
           pokaz("ok", "Ogłoszenie zostało opublikowane" + (aC.push ? ". Zawodnicy dostali powiadomienie." : "."))
         }),
     }
@@ -195,9 +227,9 @@ export function OgloszeniaAdminaEkran({ poczatkowe, og }: { poczatkowe: DaneOglo
   return (
     <>
       <h1 className="sr">Panel admina: Ogłoszenia</h1>
-      <div className="ck2">
+      <div className={`ck2 ${szczegoly ? "ma-szczegoly" : "oa-lista"}`}>
         <section className="card lc" aria-labelledby="oh">
-          <div className="lch"><h2 id="oh" className="h2">Ogłoszenia</h2><span className="sp" /><button type="button" className={`b2 ${sel === "new" ? "on" : ""}`} onClick={nowe}><Plus className="i i18" aria-hidden="true" />Nowe ogłoszenie</button></div>
+          <div className="lch"><h2 id="oh" className="h2">Ogłoszenia</h2><span className="sp" /><button ref={nowe} type="button" className={`b2 ${sel === "new" ? "on" : ""}`} onClick={(e) => wybierz("new", e.currentTarget)}><Plus className="i i18" aria-hidden="true" />Nowe ogłoszenie</button></div>
           <div className="lcf">
             <div className={`ofl ${afo ? "open" : ""}`}>
               <button type="button" className="oflb" aria-expanded={afo} aria-controls="afo" aria-label={`Kategoria ogłoszeń: ${biezacy.l}. ${afo ? "Zwiń" : "Rozwiń"} listę`} onClick={() => setAfo((v) => !v)}>
@@ -228,7 +260,7 @@ export function OgloszeniaAdminaEkran({ poczatkowe, og }: { poczatkowe: DaneOglo
               const { d } = lokalnie(a.kiedy), n = a.komentarze.length, on = a.id === sel
               return (
                 <div role="listitem" className="mli" key={a.id}>
-                  <button type="button" className={`mrw ${on ? "on" : ""}`} aria-current={on ? "true" : undefined} onClick={() => wybierz(a.id)}>
+                  <button type="button" className={`mrw ${on ? "on" : ""}`} aria-current={on ? "true" : undefined} onClick={(e) => wybierz(a.id, e.currentTarget)}>
                     <span className="mdn"><span className="num">{d.getDate()}</span><span className="mdw">{WDS[d.getDay()]}<br />{MON[d.getMonth()]}</span></span>
                     <span className="mtt"><b>{a.tytul}</b><small><span className="ofld" style={{ background: CATC[a.kod] }} aria-hidden="true" />{CATL[a.kod]}, {n ? n + " " + plural(n, "komentarz", "komentarze", "komentarzy") : "bez komentarzy"}</small></span>
                     {a.przypiete ? <span className="bd bd-pin"><Pin className="i" aria-hidden="true" /> Przypięte</span> : null}
@@ -242,12 +274,15 @@ export function OgloszeniaAdminaEkran({ poczatkowe, og }: { poczatkowe: DaneOglo
 
         <div className="rc" ref={prawa}>
           <section className="card ed" aria-labelledby="aeh">
+            <button type="button" className="lk ma-wroc" onClick={() => wyjdz(true)}>
+              <ChevronLeft className="i" aria-hidden="true" /> Lista ogłoszeń
+            </button>
             <div className="edh">
-              <h2 id="aeh" className="h2 sm">{aS ? "Szczegóły ogłoszenia" : "Nowe ogłoszenie"}</h2>
+              <h2 id="aeh" className="h2 sm" tabIndex={-1}>{aS ? "Szczegóły ogłoszenia" : "Nowe ogłoszenie"}</h2>
               <span className="sst"><span className="ofld" style={{ background: CATC[kodC] }} aria-hidden="true" />{CATL[kodC]}</span>
               {aEditing && aS ? <span className="edc">Edycja</span> : null}
               <span className="sp" />
-              {!aEditing ? <button type="button" className="b2" onClick={() => { setEdit(true); setDraft(aS ? szkicZ(aS) : null) }}><Pencil className="i i18" aria-hidden="true" /> Edytuj</button> : null}
+              {!aEditing ? <button type="button" className="b2" onClick={() => { setEdit(true); setDraft(aS ? szkicZ(aS) : null); pokazSzczegoly() }}><Pencil className="i i18" aria-hidden="true" /> Edytuj</button> : null}
               {aEditing && aS ? <span className="mut3 edd">{dirty ? "Zmienione: " + zmienione.map((z) => z[1]).join(", ") : "Bez zmian"}</span> : null}
             </div>
 
@@ -307,7 +342,7 @@ export function OgloszeniaAdminaEkran({ poczatkowe, og }: { poczatkowe: DaneOglo
                 {aS ? <button type="button" className="b2 dng" onClick={() => setDlg({ k: "del" })}>Usuń ogłoszenie</button> : null}
                 <span className="sp" />
                 <button type="button" className="b2" disabled={!dirty} onClick={() => setDraft(aS ? szkicZ(aS) : pusty())}>Resetuj</button>
-                <button type="button" className="b2" onClick={wyjdz}>Wyjdź</button>
+                <button type="button" className="b2" onClick={() => wyjdz(!aS)}>Wyjdź</button>
                 <PrzyciskGlowny disabled={!(dirty && aC.t.trim() && aC.body.trim() && aC.kat !== null)} onClick={() => setDlg({ k: "pub" })}>{aS ? "Zapisz zmiany" : "Opublikuj"}</PrzyciskGlowny>
               </div>
             ) : null}
