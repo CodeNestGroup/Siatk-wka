@@ -61,7 +61,7 @@ export function PokazZapisu({ przyklad }: { przyklad: Przyklad }) {
     sklad: awans + ". Na telefonie czeka powiadomienie.",
   }
   return (
-    <div className="os-demo">
+    <div className="os-demo" data-wejdz="karta">
       <div className="os-demo-opis">
         <p>Przykładowy mecz</p>
         <h3>Wypróbuj, jak to działa</h3>
@@ -71,7 +71,7 @@ export function PokazZapisu({ przyklad }: { przyklad: Przyklad }) {
           <b>Skład {mecz.sklad.length}/{mecz.pojemnosc} · Rezerwa {mecz.rezerwa.length}</b>
           <p>{instrukcja[krok]}</p>
         </div>
-        <button type="button" className="os-btn" onClick={() =>
+        <button type="button" className="os-btn os-btn-zolty" onClick={() =>
           ustawKrok(krok === "start" ? "rezerwa" : krok === "rezerwa" ? "sklad" : "start")
         }>
           {krok === "start" ? "Zapisz się" : krok === "rezerwa" ? "Ktoś zwalnia miejsce" : "Od nowa"}
@@ -81,18 +81,21 @@ export function PokazZapisu({ przyklad }: { przyklad: Przyklad }) {
       <div className="os-demo-boisko vm" inert>
         <SkladBoisko mecz={mecz} podglad />
       </div>
-      <Telefon>
-        <div className="of-blok">
-          <img className="of-tapeta" src="/img/oferta/hala-rozmyta.webp" alt=""
-            width={960} height={540} loading="lazy" decoding="async" />
-          <p className="of-blok-godz">16:30</p>
-          <p className="of-blok-data">{przyklad.opis}</p>
-          <ul className="of-blok-lista" aria-label="Przykładowe powiadomienia">
-            {krok === "sklad" && <Powiadomienie tytul={awans} tresc="Zwolniło się miejsce. Do zobaczenia na boisku!" />}
-            <Powiadomienie tytul="Nowy mecz w harmonogramie" tresc={`${mecz.miejsce} · ${mecz.start}–${mecz.koniec}`} />
-          </ul>
-        </div>
-      </Telefon>
+      <div className="os-demo-telefon">
+        <Telefon>
+          <div className="of-blok">
+            {/* eslint-disable-next-line @next/next/no-img-element -- tapeta z tych samych chmur co strona */}
+            <img className="of-tapeta" src="/img/oferta/niebo/pasmo-2-m.webp" alt=""
+              width={1000} height={205} loading="lazy" decoding="async" />
+            <p className="of-blok-godz">16:30</p>
+            <p className="of-blok-data">{przyklad.opis}</p>
+            <ul className="of-blok-lista" aria-label="Przykładowe powiadomienia">
+              {krok === "sklad" && <Powiadomienie tytul={awans} tresc="Zwolniło się miejsce. Do zobaczenia na boisku!" />}
+              <Powiadomienie tytul="Nowy mecz w harmonogramie" tresc={`${mecz.miejsce} · ${mecz.start}–${mecz.koniec}`} />
+            </ul>
+          </div>
+        </Telefon>
+      </div>
     </div>
   )
 }

@@ -1,0 +1,153 @@
+/*
+ * Co to jest: style sceny „zeszyt zmienia się w aplikację” na /o-aplikacji.
+ * Robi: układ kartki i listy (jednostka: em kartki, --k = jedna kratka zeszytu) oraz ruch sterowany przewijaniem.
+ * Używany przez: components/vm/oferta/zeszyt.tsx.
+ * Uwagi:
+ * - Stan bez animacji to stan końcowy: gotowa lista na białej karcie, a kartka z zeszytu wystaje spod niej.
+ * - Przypięcie i animacje włącza dopiero blok na końcu (obsługa view-timeline i zgoda na ruch).
+ * - Postęp 0–100% liczy się od chwili przypięcia sceny do jej puszczenia (zakres „contain”).
+ * - Na wysokim oknie scena jest niższa od okna (--scena) i staje na jego środku. Inaczej między sekcjami
+ *   byłaby pustka. O tę samą różnicę (--luz) trzeba zwęzić oś czasu i przesunąć kotwice.
+ */
+.os-sekcja.os-zeszyt {
+  /* Kartka mieści się pod nagłówkiem, dwuwierszowym tytułem i przełącznikiem. */
+  --em: clamp(11.6px, min((100vw - 32px) / 28.6, (100svh - var(--head) - 2.1 * var(--h2-baza) - 215px) / 34.5), 26px);
+  --k: calc(28em / 30);
+  display: block; padding: 0; background: linear-gradient(var(--n0), #fffcf6 40%, #f8fbff 66%, var(--n1)); /* przez biel, bo krem z błękitem daje szarość */
+}
+.os .os-z-scena { z-index: 3; } /* kartka nad chmurami z granicy sekcji */
+.os-z-scena {
+  position: relative; display: grid; align-content: center; justify-items: center; gap: clamp(26px, 4svh, 64px);
+  min-height: 100svh; padding: calc(var(--head) + 9 * var(--j)) 16px clamp(40px, 6svh, 90px);
+}
+.os-z-napis { position: relative; display: grid; justify-items: center; gap: var(--rytm); text-align: center; }
+.os-z-przelacznik { display: none; }
+.os-z-kotwica { position: absolute; left: 0; width: 1px; height: 1px; pointer-events: none; }
+
+.os-z-kartka { position: relative; width: 28em; height: 33.87em; font-size: var(--em); color: var(--tusz); }
+.os-z-papier, .os-z-karta { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* Cień kartki to zwykły box-shadow pod obrazem. drop-shadow na tak dużym obrazie zacinał pierwszy wjazd. */
+.os-z-papier { transform: translate(-1.6em, .7em) rotate(-5deg); }
+.os-z-papier::before { content: ""; position: absolute; inset: 1em .7em .5em; border-radius: .4em; box-shadow: 0 1.5em 2.6em rgb(40 55 110 / .34); }
+.os-z-papier img { position: relative; display: block; width: 100%; height: 100%; max-width: none; }
+.os-z-karta { border-radius: 1.75em; background: linear-gradient(#fff 40%, #f1f6fe); box-shadow: var(--cien); }
+
+.os-z-para { position: absolute; left: 0; right: 0; }
+.os-z-glowa { top: calc(1.7 * var(--k)); height: calc(5 * var(--k)); }
+.os-z-lista { position: absolute; inset: calc(7.2 * var(--k)) 0 auto; }
+.os-z-lista .os-z-para { position: relative; height: calc(4 * var(--k)); }
+.os-z-stopka { top: calc(31.6 * var(--k)); height: calc(3.6 * var(--k)); }
+
+/* Gotowa lista: te same karty i koszulki co pod oknem w otwarciu. */
+.os-z-czysto { position: absolute; inset: 0; display: flex; align-items: center; gap: .9em; margin-inline: 1.6em; }
+.os-z-lista .os-z-czysto { border-top: 1px solid #e3e9f6; }
+.os-z-czysto p { flex: 1; min-width: 0; line-height: 1.3; }
+.os-z-czysto p b { display: block; font-weight: 600; font-size: 1.12em; letter-spacing: -.012em; }
+.os-z-czysto p span { display: block; font-size: 1em; color: var(--t2); }
+.os-z-czysto > svg { flex: none; width: 2.7em; height: 2.7em; }
+.os-z-glowa .os-z-czysto p:first-child b { font: 650 1.75em/1.15 var(--font-vm-display), sans-serif; letter-spacing: -.035em; }
+.os-z-glowa .os-z-czysto p span { font-size: 1.02em; }
+.os-z-czysto .os-z-licznik { flex: none; text-align: right; font-variant-numeric: tabular-nums; }
+.os-z-czysto .os-z-licznik b { font: 650 1.75em/1.15 var(--font-vm-display), sans-serif; letter-spacing: -.035em; }
+.os-z-stan { flex: none; font-size: .94em; font-weight: 600; color: var(--t2); font-variant-numeric: tabular-nums; }
+.os-z-stan .os-znaczek { display: block; width: 1.75em; height: 1.75em; }
+.os-z-stan .os-z-dlug { color: #a92a18; font-size: 1.1em; }
+.os-z-stopka .os-z-czysto { border-top: 1px solid #e3e9f6; }
+.os-z-pasek { flex: 1.1; height: .7em; border-radius: 1em; background: #dfe7f6; overflow: hidden; }
+.os-z-pasek i { display: block; height: 100%; border-radius: inherit; background: var(--zolty); transform-origin: left; transform: scaleX(.9167); }
+
+/* Pismo: każdy wiersz trochę krzywo, poprawki czerwonym długopisem. */
+.os-z-pismo {
+  position: absolute; inset: 0; display: flex; align-items: flex-end; gap: .55em; padding: 0 .4em .62em calc(4.6 * var(--k) / 1);
+  font: 600 1em/1 var(--font-pismo), cursive; color: #2b3f9e; white-space: nowrap; opacity: 0;
+}
+.os-z-pismo > *, .os-z-lista .os-z-pismo { font-size: 1em; }
+.os-z-lista .os-z-pismo, .os-z-stopka .os-z-pismo { font-size: 2.15em; padding: 0 .2em .28em calc(4.7 * var(--k) / 2.15); }
+.os-z-glowa .os-z-pismo { font-size: 2.15em; padding: 0 .3em .18em calc(4.4 * var(--k) / 2.15); justify-content: space-between; }
+.os-z-tytul { position: relative; font-size: 1.36em; }
+.os-z-hala { font-size: .74em; transform: rotate(-3deg); padding-right: 1.3em; }
+.os-z-pismo em { position: absolute; left: calc(2 * var(--k) / 2.15); font-style: normal; font-size: .84em; opacity: .75; }
+.os-z-para:nth-child(3n+1) .os-z-pismo { rotate: -.9deg; }
+.os-z-para:nth-child(3n+2) .os-z-pismo { rotate: .7deg; translate: .12em 0; }
+.os-z-para:nth-child(4n) .os-z-pismo { rotate: -.3deg; translate: -.08em .04em; }
+.os-z-skreslony, .os-z-obwod { position: relative; }
+.os-z-obwod { margin-left: .3em; }
+.os-z-dopisek { color: #cf3a28; display: inline-block; transform: rotate(-4deg); }
+.os-z-policz { transform: rotate(-3deg); }
+.os-z-kreska { position: absolute; overflow: visible; fill: none; stroke: #cf3a28; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.os-z-kreska path { stroke-dasharray: 1; stroke-dashoffset: 0; }
+.os-z-podkresl { left: -2%; bottom: -.36em; width: 104%; height: .42em; stroke: #2b3f9e; stroke-width: 1.3; }
+.os-z-skresl { left: -8%; top: 28%; width: 116%; height: 52%; }
+.os-z-kolko { left: -11%; top: -30%; width: 124%; height: 162%; stroke-width: 1.5; }
+
+/* Szerokie okno: napis z lewej, kartka z prawej. */
+@media (min-width: 961px) and (min-aspect-ratio: 4/5) {
+  .os-sekcja.os-zeszyt { --em: clamp(12px, min((100svh - var(--head) - 64px) / 35, 40vw / 28), 24px * var(--skala)); }
+  .os-z-scena { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6vw; padding: calc(var(--head) + 24px) var(--pas) 32px; }
+  .os-z-napis { justify-items: start; text-align: left; }
+  .os-z-wejazd { margin-right: 3vw; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) and (animation-range: contain 0% contain 100%) {
+    .os-sekcja.os-zeszyt {
+      --droga: clamp(950px, 130svh, 1700px);
+      --scena: min(100svh, calc(33.9 * var(--em) + 460px)); --luz: calc((100svh - var(--scena)) / 2);
+      height: calc(var(--scena) + var(--droga)); view-timeline: --zeszyt block; view-timeline-inset: var(--luz);
+    }
+    .os-z-scena { position: sticky; top: var(--luz); height: var(--scena); min-height: 0; padding-block: max(16px, calc(var(--head) + 16px - var(--luz))) 20px; }
+    #w-zeszycie { top: calc(.28 * var(--droga) - var(--luz)); }
+    #w-aplikacji { top: calc(.86 * var(--droga) - var(--luz)); }
+    .os .os-sekcja.os-zeszyt { scroll-margin-top: var(--luz); }
+    .os .os-z-kotwica[id] { scroll-margin-top: 0; }
+
+    /* Przełącznik pokazuje, co teraz widać, a kliknięcie przewija do drugiego stanu. */
+    .os-z-przelacznik {
+      position: relative; display: grid; grid-template-columns: 1fr 1fr; margin-top: 6px; padding: 5px;
+      border-radius: 999px; background: rgb(255 255 255 / .72); box-shadow: 0 0 0 1px rgb(120 145 200 / .22);
+    }
+    .os-z-przelacznik::before {
+      content: ""; position: absolute; inset: 5px 50% 5px 5px; border-radius: 999px; background: var(--zolty);
+      animation: osZPrzelacz linear both; animation-timeline: --zeszyt; animation-range: contain 40% contain 54%;
+    }
+    .os-z-przelacznik a {
+      position: relative; display: grid; place-items: center; min-height: 44px; padding: 0 22px; border-radius: 999px;
+      font-size: 16px; font-weight: 600; color: var(--tusz); text-decoration: none; white-space: nowrap;
+    }
+
+    /* Kartka wjeżdża krzywo i prostuje się, gdy staje się listą. */
+    .os-z-wejazd { animation: osZWjazd linear both; animation-timeline: --zeszyt; animation-range: entry 45% contain 0%; }
+    .os-z-kartka { animation: osZProstuj ease-in-out both; animation-timeline: --zeszyt; animation-range: contain 30% contain 62%; }
+    .os-z-papier { transform: none; animation: osZZnika linear both; animation-timeline: --zeszyt; animation-range: contain 36% contain 60%; }
+    .os-z-karta { animation: osZPojawia linear both; animation-timeline: --zeszyt; animation-range: contain 34% contain 52%; }
+    .os-z-pismo {
+      animation: osZPismo linear both; animation-timeline: --zeszyt;
+      animation-range: contain calc(33% + var(--i) * 3.2%) contain calc(43% + var(--i) * 3.2%);
+    }
+    .os-z-czysto {
+      animation: osZCzysto cubic-bezier(.2, .9, .3, 1) both; animation-timeline: --zeszyt;
+      animation-range: contain calc(38% + var(--i) * 3.2%) contain calc(52% + var(--i) * 3.2%);
+    }
+    .os-z-pasek i { animation: osZPasek ease-out both; animation-timeline: --zeszyt; animation-range: contain 66% contain 84%; }
+
+    /* Najpierw poprawki: skreślenie, dopisek, kółko, wykrzykniki. */
+    .os-z-kreska path { animation: osZRysuj linear both; animation-timeline: --zeszyt; }
+    .os-z-podkresl path { animation-range: entry 80% contain 0%; }
+    .os-z-skresl path { animation-range: contain 3% contain 10%; }
+    .os-z-kolko path { animation-range: contain 14% contain 21%; }
+    .os-z-dopisek { animation: osZDopisz linear both; animation-timeline: --zeszyt; }
+    .os-z-igor { animation-range: contain 9% contain 14%; }
+    .os-z-napisac { animation-range: contain 19% contain 23%; }
+    .os-z-policz { animation-range: contain 22% contain 26%; }
+  }
+}
+@keyframes osZPrzelacz { to { transform: translateX(100%); } }
+@keyframes osZWjazd { from { transform: translateY(16svh) rotate(-4deg); } }
+@keyframes osZProstuj { from { transform: rotate(-3deg); } to { transform: none; } }
+@keyframes osZZnika { to { opacity: 0; } }
+@keyframes osZPojawia { from { opacity: 0; } }
+@keyframes osZPismo { from { opacity: 1; filter: blur(0); } to { opacity: 0; filter: blur(5px); } }
+@keyframes osZCzysto { from { opacity: 0; transform: translateY(.9em) scale(.97); } }
+@keyframes osZPasek { from { transform: scaleX(0); } }
+@keyframes osZRysuj { from { stroke-dashoffset: 1; } }
+@keyframes osZDopisz { from { clip-path: inset(-30% 100% -30% 0); } to { clip-path: inset(-30% -12% -30% 0); } }

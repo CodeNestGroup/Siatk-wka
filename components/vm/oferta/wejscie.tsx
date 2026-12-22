@@ -13,8 +13,8 @@
  */
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { ArrowUp } from "lucide-react"
-import { KROJ, LAMOWKI } from "@/components/vm/koszulka"
 import { uruchomScene, type Scena } from "./wejscie-scena"
+import { koszulka, ZNACZEK } from "./znaki"
 
 type Karta = { znak: ReactNode; tytul: string; opis: string }
 type Przyklad = { problem: string; karty: Karta[]; odstep: number }
@@ -23,20 +23,6 @@ const IKONA = (
   // eslint-disable-next-line @next/next/no-img-element -- ikona appki z manifestu
   <img src="/icons/icon-192.png" alt="" width={42} height={42} decoding="async" />
 )
-const ZNACZEK = (
-  <svg className="os-znaczek" viewBox="0 0 24 24" aria-hidden="true">
-    <circle cx="12" cy="12" r="12" /><path d="M7.2 12.5l3.2 3.2 6.4-7" />
-  </svg>
-)
-function koszulka(numer: number, stan: "wolna" | "nowa" | "dlug") {
-  return (
-    <svg className={`os-koszulka os-koszulka-${stan}`} viewBox="0 0 100 94" aria-hidden="true">
-      <path d={KROJ} />
-      {stan !== "wolna" && <path className="os-lamowki" d={LAMOWKI} />}
-      <text x="50" y="66" textAnchor="middle">{numer}</text>
-    </svg>
-  )
-}
 
 function przyklady(termin: string): Przyklad[] {
   const nowyMecz = "Nowy mecz w harmonogramie"

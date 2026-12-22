@@ -3,7 +3,7 @@
 /**
  * Co to jest: obserwacja sekcji strony /o-aplikacji przy natywnym przewijaniu.
  * Eksportuje: AktywnaSekcja. Używany przez: app/o-aplikacji/page.tsx.
- * Robi: oznacza aktywny link, przełącza tło nagłówka i uruchamia wejścia sekcji.
+ * Robi: oznacza aktywny link, przełącza tło nagłówka i pokazuje elementy [data-wejdz], gdy wjadą na ekran.
  * Uwagi: na czas pokazu wymusza jasny motyw, bo bilet korzysta ze stylów aplikacji.
  */
 import { useEffect } from "react"
@@ -72,18 +72,21 @@ export function AktywnaSekcja() {
     obserwujLinie()
     window.addEventListener("resize", obserwujLinie)
 
-    // Obserwator wyłącznie uruchamia animację. Bez jego sygnału tekst pozostaje widoczny.
+    // Treść chowamy dopiero tutaj (data-os-ruch na html), więc bez JS i przy „ogranicz ruch” jest od razu widoczna.
     const wejscia = new IntersectionObserver((wpisy) => {
       for (const wpis of wpisy) {
         if (!wpis.isIntersecting) continue
         wpis.target.setAttribute("data-widac", "")
         wejscia.unobserve(wpis.target)
       }
-    })
+    }, { rootMargin: "0px 0px -9% 0px" })
     if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      for (const sekcja of sekcje) {
-        if (sekcja !== hero && !sekcja.hasAttribute("data-widac")) wejscia.observe(sekcja)
+      for (const el of document.querySelectorAll(".os [data-wejdz]:not([data-widac])")) {
+        // To, co już widać albo jest wyżej (np. po odświeżeniu w połowie strony), zostaje bez animacji.
+        if (el.getBoundingClientRect().top < window.innerHeight) el.setAttribute("data-widac", "juz")
+        else wejscia.observe(el)
       }
+      html.dataset.osRuch = ""
     }
 
     return () => {
@@ -94,6 +97,7 @@ export function AktywnaSekcja() {
       tlo.disconnect()
       wejscia.disconnect()
       naglowek.removeAttribute("data-po-hero")
+      delete html.dataset.osRuch
       if (motyw === undefined) delete html.dataset.motyw
       else html.dataset.motyw = motyw
     }
