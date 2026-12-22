@@ -2030,6 +2030,8 @@ html[data-motyw]:has(.glog), html[data-motyw]:has(.glog) body { background: #0A1
 .vm .pa:is(.b2, .lk):is(.pa-trwa, .pa-blad):disabled { color: var(--tx); }
 .vm .pa:is(.pa-trwa, .pa-ok) { justify-content: center; }
 .vm .pa.pa-st:is(.pa-trwa, .pa-ok) { justify-content: space-between; }
+.vm .tgl-ok.tgl-wyp, .vm .tgl-ok.tgl-wyp:disabled { background: var(--tx2); border-color: var(--tx2); color: var(--sf); }
+.vm .tgl-drzwi { overflow: visible; stroke-width: 2; }
 .vm .pa.pa-ok:disabled { background: var(--ok); border-color: var(--ok); color: var(--onink); opacity: 1; cursor: default; transition: none; }
 .vm .pa.pa-ok:disabled .bw { background: rgba(255, 255, 255, .2); color: inherit; }
 .vm .pa.pa-ok:disabled .i { color: inherit; transform: none; }
@@ -2040,6 +2042,8 @@ html[data-motyw]:has(.glog), html[data-motyw]:has(.glog) body { background: #0A1
 .vm .pa-zap { display: inline-flex; align-items: center; gap: 6px; }
 @media (prefers-reduced-motion: no-preference) {
   .vm .pa.pa-ok:not(.lk), .vm .tgl-ok { animation: tglPop .45s cubic-bezier(.3, 1.6, .5, 1), paFala .7s .08s ease-out; }
+  .vm .tgl-ok.tgl-wyp { animation: tglZgas .4s ease-out; }
+  .vm .tgl-strz { animation: tglWyjscie .55s .1s cubic-bezier(.2, .8, .2, 1) backwards; }
   .vm .pa.pa-blad { animation: paBlad .4s ease-in-out; }
   .vm .pa-trwa .pa-kosz { animation: paKosz .5s ease-in-out infinite; }
   .vm .pa-trwa .pa-pokrywka { animation: paOtworz .22s ease-out both; }
@@ -2047,6 +2051,8 @@ html[data-motyw]:has(.glog), html[data-motyw]:has(.glog) body { background: #0A1
   .vm .pa-zap { animation: tglPop .45s cubic-bezier(.3, 1.6, .5, 1); }
   .vm .znika { animation: paZnika .45s .3s ease-in both; }
 }
+@keyframes tglZgas { 0% { transform: none; } 45% { transform: scale(.94); } 100% { transform: none; } }
+@keyframes tglWyjscie { from { opacity: 0; transform: translateX(-9px); } 70% { opacity: 1; transform: translateX(3px); } to { transform: none; } }
 @keyframes paFala { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 55%, transparent); } to { box-shadow: 0 0 0 12px transparent; } }
 @keyframes paBlad { 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
 @keyframes paKosz { 25% { transform: rotate(-5deg); } 75% { transform: rotate(5deg); } }

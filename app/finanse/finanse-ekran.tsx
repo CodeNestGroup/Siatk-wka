@@ -367,8 +367,8 @@ export function FinanseEkran({ poczatkowe, dzisSerwera, poczatkowoZaplac }: { po
               setDane(j)
               otworzPlatnosc(null)
               const id = wybrana.idMeczu
-              toast("ok", `Zgłoszenie wpłaty ${zl(wybrana.kwota)} zostało przekazane administratorowi.`, {
-                cofnij: () => { void zglos(id, null).then((d) => { zmieniona.current = { id, cofnieta: true }; setDane(d); toast("info", "Zgłoszenie wpłaty zostało cofnięte.") }).catch((e: Error) => toast("err", e.message)) },
+              toast("ok", `Zgłoszono wpłatę ${zl(wybrana.kwota)}.`, {
+                cofnij: () => { void zglos(id, null).then((d) => { zmieniona.current = { id, cofnieta: true }; setDane(d); toast("info", "Cofnięto zgłoszenie wpłaty.") }).catch((e: Error) => toast("err", e.message)) },
               })
             } catch (e) {
               toast("err", e instanceof Error ? e.message : "Nie udało się zapisać zgłoszenia wpłaty.")

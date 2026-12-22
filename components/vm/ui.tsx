@@ -6,7 +6,7 @@
  * Co to jest: komponenty React dla elementów, które mają więcej niż samą klasę CSS
  * (zachowanie, dostępność, powtarzalny układ). Proste elementy — karta, przycisk drugorzędny,
  * chip, odznaka statusu — to po prostu klasy z app/nowy-wyglad.css (`card`, `b2`, `chip`, `bd bd-in`…).
- * Eksportuje: zamknijPoAnimacji, TrescZapisano, slowoZapisu, Awatar, PrzyciskGlowny, Przelacznik, Segmenty, Okno, ToastProvider, useToast,
+ * Eksportuje: zamknijPoAnimacji, TrescZapisano, slowoZapisu, klasaZapisu, Awatar, PrzyciskGlowny, Przelacznik, Segmenty, Okno, ToastProvider, useToast,
  * useBlokadaPrzewijania.
  * Używany przez: components/vm/app-shell.tsx, nowe ekrany.
  * Uwagi: komponenty działają tylko wewnątrz elementu z klasą `vm` (daje go AppShell), bo tam
@@ -18,13 +18,20 @@ import { ArrowRight, Check, CircleCheck, Info, X, type LucideIcon } from "lucide
 import { inicjaly } from "./use-sesja"
 
 /**
- * Treść przycisku zapisu tuż po udanym zapisie albo wypisie: zielony, rysowany ptaszek (.tgl-ok w nowy-wyglad.css).
+ * Treść przycisku zapisu tuż po udanym zapisie albo wypisie. Zapis: zielony, rysowany ptaszek (.tgl-ok).
+ * Wypis: szary, strzałka wychodzi przez drzwi (.tgl-wyp) — z tym samym ptaszkiem wyglądał jak zapis.
  * Potwierdzenie ma być na przycisku, który ktoś właśnie kliknął — sam dymek na dole łatwo przeoczyć.
  */
+export const klasaZapisu = (z: { wypis?: boolean }) => (z.wypis ? "tgl-ok tgl-wyp" : "tgl-ok")
 export const slowoZapisu = (z: { rezerwa: boolean; wypis?: boolean }) => (z.wypis ? "Wypisano" : z.rezerwa ? "Na rezerwie" : "Zapisano")
 
 export function TrescZapisano({ zapis }: { zapis: { rezerwa: boolean; wypis?: boolean } }) {
-  return <><Check className="i i18 tgl-chk" strokeWidth={3} aria-hidden="true" /><span>{slowoZapisu(zapis)}</span></>
+  return <>{zapis.wypis ? (
+    <svg className="i i18 tgl-drzwi" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+      <path className="tgl-strz" d="M9 12h12M16 7l5 5-5 5" />
+    </svg>
+  ) : <Check className="i i18 tgl-chk" strokeWidth={3} aria-hidden="true" />}<span>{slowoZapisu(zapis)}</span></>
 }
 
 // ───────── Blokada przewijania strony pod oknem/nakładką ─────────
