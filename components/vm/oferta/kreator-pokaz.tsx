@@ -10,6 +10,7 @@
 import { Pause, Play, RotateCcw } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { KartkiMeczow } from "@/components/vm/kartki-meczow";
+import { WERSJA_ZRZUTOW } from "@/components/vm/oferta/ekrany-oferty";
 import type { MeczPulpitu, ZawodnikWSkladzie } from "@/lib/mecze";
 
 const SCENY = [
@@ -134,8 +135,8 @@ export function KreatorPokaz() {
               style={{ "--margines": `${k.margines}%` } as CSSProperties}
             >
               <img
-                src={`/img/oferta/kreator-${k.plik}-1600.webp`}
-                srcSet={`/img/oferta/kreator-${k.plik}-1600.webp 1600w, /img/oferta/kreator-${k.plik}.webp 3200w`}
+                src={`/img/oferta/kreator-${k.plik}-1600.webp${WERSJA_ZRZUTOW}`}
+                srcSet={`/img/oferta/kreator-${k.plik}-1600.webp${WERSJA_ZRZUTOW} 1600w, /img/oferta/kreator-${k.plik}.webp${WERSJA_ZRZUTOW} 3200w`}
                 sizes="(max-width: 760px) 135vw, 1200px"
                 alt={n === scena ? `Kreator meczu — ${k.tytul}` : ""}
                 width={1600} height={1000} loading="lazy" decoding="async"

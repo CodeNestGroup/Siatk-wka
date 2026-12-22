@@ -12,7 +12,7 @@
 "use client"
 
 import { useEffect, useRef, useState, type CSSProperties } from "react"
-import { NAW_PANEL, PANEL } from "@/components/vm/oferta/ekrany-oferty"
+import { NAW_PANEL, PANEL, WERSJA_ZRZUTOW } from "@/components/vm/oferta/ekrany-oferty"
 import { Obloki } from "@/components/vm/oferta/chmury"
 import { Laptop, type EkranPokazu } from "@/components/vm/oferta/pokaz-ekranow"
 import { Slowa } from "@/components/vm/oferta/slowa"
@@ -71,8 +71,8 @@ export function PokazPrzewijany({
                 // eslint-disable-next-line @next/next/no-img-element -- gotowe zrzuty WebP
                 <img
                   key={e.plik}
-                  src={`/img/oferta/${e.plik}-1600.webp`}
-                  srcSet={`/img/oferta/${e.plik}-1600.webp 1600w, /img/oferta/${e.plik}.webp?v=2 3200w`}
+                  src={`/img/oferta/${e.plik}-1600.webp${WERSJA_ZRZUTOW}`}
+                  srcSet={`/img/oferta/${e.plik}-1600.webp${WERSJA_ZRZUTOW} 1600w, /img/oferta/${e.plik}.webp${WERSJA_ZRZUTOW} 3200w`}
                   sizes="(max-width: 960px) 92vw, 900px"
                   alt={aktywny === e ? `${podpis}: ${e.tytul}` : ""}
                   aria-hidden={aktywny !== e}

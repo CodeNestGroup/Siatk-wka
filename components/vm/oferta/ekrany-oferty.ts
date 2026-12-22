@@ -1,28 +1,32 @@
 /**
  * Co to jest: dane strony /o-aplikacji.
- * Eksportuje: NAW_PANEL, PANEL, APLIKACJA i PYTANIA.
+ * Eksportuje: NAW_PANEL, PANEL, APLIKACJA, PYTANIA i WERSJA_ZRZUTOW.
  * Robi: przypisuje strefom kliknięcia nazwę ekranu lub odnośnik do kreatora.
- * Używany przez: app/o-aplikacji/page.tsx i pokaz-przewijany.tsx.
+ * Używany przez: app/o-aplikacji/page.tsx, pokaz-przewijany.tsx, kreator-pokaz.tsx i telefon-3d.tsx.
  * Uwagi: strefy to procenty zrzutu (public/img/oferta/*.webp) — po nowych zrzutach sprawdzić je od nowa.
+ *   Zrzuty pokazują zmyślone osoby i kwoty, spójne między ekranami (22.12.2026).
  */
 import { GODZ_WYPISU } from "@/lib/wypisy"
 import type { EkranPokazu, Strefa } from "@/components/vm/oferta/pokaz-ekranow"
 
+// Podbij po każdej podmianie zrzutów: public/sw.js trzyma obrazy w pamięci i pod starym adresem pokazywałby stare.
+export const WERSJA_ZRZUTOW = "?v=3"
+
 // Górny pasek nawigacji panelu.
 export const NAW_PANEL: Strefa[] = [
-  { do: "panel-pulpit", l: 30.4, t: 1.6, w: 5.4, h: 7.4, etykieta: "Pulpit" },
-  { do: "panel-mecze", l: 35.8, t: 1.6, w: 5.6, h: 7.4, etykieta: "Mecze" },
-  { do: "panel-zawodnicy", l: 41.4, t: 1.6, w: 8.15, h: 7.4, etykieta: "Zawodnicy" },
-  { do: "panel-ogloszenia", l: 49.55, t: 1.6, w: 8.2, h: 7.4, etykieta: "Ogłoszenia" },
-  { do: "panel-finanse", l: 57.75, t: 1.6, w: 6, h: 7.4, etykieta: "Finanse" },
-  { do: "panel-sezon", l: 63.75, t: 1.6, w: 5.95, h: 7.4, etykieta: "Sezon" },
+  { do: "panel-pulpit", l: 30.65, t: 1.6, w: 4.4, h: 7.4, etykieta: "Pulpit" },
+  { do: "panel-mecze", l: 35.05, t: 1.6, w: 7, h: 7.4, etykieta: "Mecze" },
+  { do: "panel-zawodnicy", l: 42.05, t: 1.6, w: 9.45, h: 7.4, etykieta: "Zawodnicy" },
+  { do: "panel-ogloszenia", l: 51.5, t: 1.6, w: 7.5, h: 7.4, etykieta: "Ogłoszenia" },
+  { do: "panel-finanse", l: 59, t: 1.6, w: 5.6, h: 7.4, etykieta: "Finanse" },
+  { do: "panel-sezon", l: 64.6, t: 1.6, w: 4.75, h: 7.4, etykieta: "Sezon" },
 ]
 
 // Tylko ekrany z opisem mają przycisk na liście funkcji.
 export const PANEL: EkranPokazu[] = [
   {
     plik: "panel-mecze", tytul: "Skład i rezerwa", opis: "Wiesz, **kto zagra**, zanim zapytasz.",
-    strefy: [{ do: "#kreator", l: 84.5, t: 13.3, w: 13, h: 7.1, etykieta: "Nowy mecz" }],
+    strefy: [{ do: "#kreator", l: 84.5, t: 13.4, w: 13, h: 7, etykieta: "Nowy mecz" }],
   },
   {
     plik: "panel-zawodnicy", tytul: "Zawodnicy", opis: "Ty decydujesz, **kto dołącza**.",
@@ -36,10 +40,12 @@ export const PANEL: EkranPokazu[] = [
   {
     plik: "panel-pulpit", tytul: "Pulpit", opis: "",
     strefy: [
-      { do: "panel-mecze", l: 5.4, t: 65.1, w: 13.3, h: 7, etykieta: "Edytuj mecz" },
-      { do: "panel-ogloszenia", l: 3.2, t: 82.5, w: 21.9, h: 17.5, etykieta: "Najnowsze ogłoszenie" },
-      { do: "panel-finanse", l: 51, t: 82.5, w: 21.9, h: 17.5, etykieta: "Stan kasy" },
-      { do: "panel-sezon", l: 74.9, t: 82.5, w: 21.9, h: 17.5, etykieta: "Karta sezonu" },
+      { do: "panel-finanse", l: 4.4, t: 33.2, w: 46.5, h: 10, etykieta: "Potwierdź zgłoszoną wpłatę" },
+      { do: "panel-mecze", l: 56.1, t: 59.2, w: 26.6, h: 7, etykieta: "Zarządzaj składem" },
+      { do: "panel-mecze", l: 3.1, t: 72, w: 22.5, h: 22.8, etykieta: "Kolejne mecze" },
+      { do: "panel-finanse", l: 26.9, t: 72, w: 22.5, h: 22.8, etykieta: "Stan kasy" },
+      { do: "panel-ogloszenia", l: 50.6, t: 72, w: 22.5, h: 22.8, etykieta: "Najnowsze ogłoszenie" },
+      { do: "panel-sezon", l: 74.4, t: 72, w: 22.5, h: 22.8, etykieta: "Karta sezonu" },
     ],
   },
   {
