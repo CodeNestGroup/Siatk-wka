@@ -14,6 +14,8 @@
  *   najbliższy taki dzień tygodnia.
  * - „Stały skład” = zawodnicy z players.is_core_roster wg core_order (pierwsze `limit` miejsc to
  *   skład, reszta rezerwa); „Niestandardowy” pozwala dobrać osoby i ułożyć kolejność przeciąganiem.
+ * - Ostrzeżenie o zajętej hali w kroku Termin stoi poza polami: na telefonie przewijają się same pola,
+ *   więc zostaje widoczne nad stopką.
  * - Kreator nie potwierdza gotówki. Przy tworzeniu meczu składkę może pokryć depozyt.
  * - Każdy termin to osobny mecz z tym samym składem (zapis w lib/admin-mecze.ts, dodajMecze).
  * - „Popraw nazwę hali” w kroku Miejsce zmienia nazwę wybranej hali we wszystkich meczach
@@ -88,6 +90,13 @@ export function KreatorMeczu({ w, setW, dane, zajety, onAnuluj, onDodaj, onZmien
   const fr = FREQ.find((x) => x.id === f.freq) ?? FREQ[0]
   const zajete = zajeteDaty(dane.mecze, f)
   const konflikt = dates.some((d) => zajete.has(d))
+  // Po pojawieniu się ostrzeżenia pole z fokusem może wypaść poza niższy obszar przewijania.
+  useEffect(() => {
+    if (w.step !== 2 || !konflikt || !window.matchMedia("(max-width: 900px)").matches) return
+    const pole = document.activeElement
+    if (pole?.closest(".ma-termin .wzb")) pole.scrollIntoView({ block: "nearest" })
+  }, [w.step, konflikt])
+
   // Przeliczamy całą serię od nowa, także przy powtarzaniu co miesiąc.
   const propozycja = konflikt ? Array.from({ length: 52 }, (_, i) => addDays(f.data, 7 * (i + 1)))
     .find((data) => wDates({ ...f, data }).every((d) => !zajete.has(d))) : undefined
@@ -123,7 +132,7 @@ export function KreatorMeczu({ w, setW, dane, zajety, onAnuluj, onDodaj, onZmien
     <div className="fl">
       <span>{nD === 1 ? "Jedno spotkanie: " + dfull(dates[0]) : `${nD} ${plural(nD, "spotkanie", "spotkania", "spotkań")}, ${fr.l.toLowerCase()}, do ${dfull(dates[nD - 1])}`}</span>
       <div className="pills" aria-label="Terminy">{dates.map((d) => <span className="chip" data-zajety={zajete.has(d)} key={d}>{mdl(d)}</span>)}</div>
-      {ostrzezenie}
+      {w.step === 5 && ostrzezenie}
     </div>
   )
   const czestosc = <Segmenty etykieta="Powtarzanie" opcje={FREQ.map((x) => ({ id: x.id, l: x.l }))} wartosc={f.freq} onZmiana={(id) => wf({ freq: id, count: id === "one" ? f.count : String(Math.max(2, parseInt(f.count, 10) || 4)) }, true)} />
@@ -140,11 +149,11 @@ export function KreatorMeczu({ w, setW, dane, zajety, onAnuluj, onDodaj, onZmien
   }
 
   return (
-    <section className="ed ma-kreator" aria-label="Kreator meczu" inert={zajety}>
-      <ol ref={kroki} data-krok={w.step + " z 5 · " + STEPS[w.step - 1]} className="stp" aria-label="Kroki kreatora">
+    <section className={`ed ma-kreator${w.step === 2 ? " ma-termin" : ""}`} aria-label="Kreator meczu" inert={zajety}>
+      <ol ref={kroki} data-krok={`${w.step} z ${STEPS.length} · ${STEPS[w.step - 1]}`} className="stp" aria-label="Kroki kreatora">
         {STEPS.map((l, k) => (
           <li key={l} className={`sti ${w.step === k + 1 ? "on" : k + 1 < w.step ? "dn" : ""}`}>
-            <button type="button" className="stb" aria-label={l} disabled={k + 1 > w.max} aria-current={w.step === k + 1 ? "step" : undefined} onClick={() => { if (k + 1 <= w.max) ws({ step: k + 1 }) }}>
+            <button type="button" className="stb" aria-label={`Krok ${k + 1} z ${STEPS.length} · ${l}`} disabled={k + 1 > w.max} aria-current={w.step === k + 1 ? "step" : undefined} onClick={() => { if (k + 1 <= w.max) ws({ step: k + 1 }) }}>
               <span className="stn">{k + 1}</span><span className="stl">{l}</span>
             </button>
           </li>
@@ -187,6 +196,8 @@ export function KreatorMeczu({ w, setW, dane, zajety, onAnuluj, onDodaj, onZmien
           {listaTerminow}
         </div>
       ) : null}
+
+      {w.step === 2 && ostrzezenie}
 
       {w.step === 3 ? (
         <div className="wzb">

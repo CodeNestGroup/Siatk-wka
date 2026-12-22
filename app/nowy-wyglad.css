@@ -300,7 +300,7 @@
 .vm .ddl { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
 .vm .ddt { font-size: 15px; font-weight: 500; line-height: 1.3; }
 .vm .ddd { font-size: 13px; line-height: 1.35; color: var(--tx2); }
-.vm .ddh { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px 12px; margin-bottom: 4px; border-bottom: 1px solid var(--ln); }
+.vm .ddh { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px 12px; margin-bottom: 4px; border-bottom: 1px solid var(--ln); overflow-wrap: anywhere; }
 .vm .ddh + .ddi::before { display: none; }
 .vm .ddi.out, .vm .ddi.out .ddt { color: var(--bad); }
 .vm .ddi.out:hover, .vm .ddi.out:focus-visible { background: color-mix(in srgb, var(--bad) 9%, transparent); }
@@ -460,6 +460,20 @@
   .vm .hnav { gap: 24px; }
 }
 
+@media (900px < width <= 1280px) {
+  .vm .hdri { padding-inline: 20px; gap: 16px; }
+  .vm .hnav { gap: 16px; }
+  .vm .hdri .brand { gap: 8px; }
+  .vm .hdri .brlogo { width: 64px; }
+  .vm .hdri .brtx { font-size: 11px; letter-spacing: .14em; }
+  .vm .hr { gap: 4px; }
+}
+
+@media (900px < width <= 1060px), (max-width: 480px) {
+  .vm .hdri .brsep, .vm .hdri .brtx { display: none; }
+  .vm .nl { font-size: 14px; gap: 4px; }
+}
+
 @media (max-width: 900px) {
   .vm .hdri { height: 64px; padding: 0 16px; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; }
   .vm .hsp { height: calc(65px + env(safe-area-inset-top)); }
@@ -491,6 +505,12 @@
   .vm .gh1 { font-size: 32px; }
   .vm .stage.gst { min-height: 0; padding: 12px; }
   .vm.gosc .vmt { bottom: calc(16px + env(safe-area-inset-bottom)); }
+}
+
+@media (max-width: 380px) {
+  .vm .hdri { padding-inline: 10px; gap: 4px; }
+  .vm .hr { gap: 2px; }
+  .vm .hdri .brlogo { width: 52px; }
 }
 
 @media (max-width: 360px) {
@@ -1160,8 +1180,8 @@
   .vm .hcr{border-left:0;border-top:1px solid var(--ln)}
   .vm .wg{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
-/* Na telefonie przełącznik zostaje (jedyne wejście do panelu admina), tylko mniejszy. */
-@media (max-width:900px){
+/* Przełącznik zostaje (jedyne wejście do panelu admina), tylko mniejszy. */
+@media (max-width:1060px){
   .vm .hseg{padding:2px}
   .vm .hseg .sg{height:28px;padding:0 9px;font-size:12px}
 }
@@ -1476,6 +1496,9 @@
 .vm a.tdl:hover .olk{color:var(--ink)}
 .vm .owd{width:min(640px,100%);padding:32px;display:flex;flex-direction:column;gap:20px}
 @media (max-width:1180px){.vm .fnr{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:900px){
+  .vm .wplata .b2{min-height:44px}
+}
 @media (max-width:760px){.vm .kp{padding:6px 20px}
 .vm .otr{grid-template-columns:80px minmax(0,1fr) 96px}
 .vm .otr>:nth-child(3),.vm .otr>:nth-child(4){display:none}
@@ -1484,7 +1507,12 @@
 .vm .owd .pkov{display:none}}
 @media (max-width:520px){.vm .zst.z4>div{padding:14px 12px}
 .vm .zst.z4>div:nth-child(odd){padding-left:0}
-.vm .kp .zst .kv{font-size:22px}}
+.vm .kp .zst .kv{font-size:22px}
+.vm .tdr.wplata{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 8px}
+.vm .wplata .b2{padding-inline:8px}
+.vm .wplata .dot,.vm .wplata .trn{grid-row:1/3}
+.vm .wplata .trn :is(b,small){white-space:normal;overflow-wrap:anywhere}
+.vm .wplata .tn{justify-self:end}}
 
 /* ───── Sezon w panelu admina (/admin/sezon) ───── */
 .vm .sz2{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:24px;align-items:start}
@@ -2139,7 +2167,7 @@ html[data-motyw="dark"], html[data-motyw="dark"] body { background: #121A3A; col
 .vm .ma-grid .on .ma-licznik { color:var(--ink); }
 .vm .ma-grid .rc { position:sticky; top:108px; max-height:calc(100dvh - 124px); overflow:auto; }
 .vm .ma-grid .ed { gap:20px; }
-.vm .ma-grid .ma-wroc { display:none; }
+.vm .ck2 .ma-wroc { display:none; }
 .vm .ma-header { align-items:flex-start; }
 .vm .ma-header > div { flex:1 1 270px; overflow-wrap:anywhere; }
 .vm .ma-header p, .vm .ma-sklad p, .vm .ma-dodaj p { margin:0; font-size:14px; line-height:1.55; }
@@ -2200,12 +2228,22 @@ html[data-motyw="dark"], html[data-motyw="dark"] body { background: #121A3A; col
 }
 @media (max-width:900px) {
   .vm .ma-grid { grid-template-columns:minmax(0,1fr); }
-  .vm .ma-grid.ma-terminarz .rc, .vm .ma-grid.ma-szczegoly .lc, .vm .ma-top.ma-szczegoly { display:none; }
+  .vm .ck2:is(.ma-terminarz,.oa-lista) .rc, .vm .ck2.ma-szczegoly .lc, .vm .ma-top.ma-szczegoly { display:none; }
   .vm .ma-grid .rc { position:static; overflow:visible; max-height:none; }
-  .vm .ma-grid .ma-wroc { display:inline-flex; align-self:flex-start; align-items:center; }
+  .vm .ck2 .ma-wroc { display:inline-flex; align-self:flex-start; align-items:center; }
+  .vm .ck2:not(.ma-grid) .ma-wroc { min-height:44px; margin-block:-10px; }
   .vm .ma-grid .edft { position:sticky; bottom:calc(65px + env(safe-area-inset-bottom)); }
-  .vm .ma-kreator .stb { flex-direction:column; }
-  .vm .ma-kreator .stl { font-size:12px; overflow-wrap:anywhere; }
+  .vm .ma-kreator .stp { gap:0 5px; }
+  .vm .ma-kreator .stb { height:24px; padding:0; }
+  .vm .ma-kreator .stl, .vm .ma-kreator .stn { display:none; }
+  .vm .ma-kreator .stp:after { content:"Krok " attr(data-krok); grid-column:1/-1; font-weight:550; }
+  /* Przewijają się tylko pola, żeby konflikt i stopka miały własne miejsce. */
+  .vm .dlg:has(.ma-termin), .vm .dlg > div:has(> .ma-termin) { display:flex; flex-direction:column; min-height:0; }
+  .vm .ma-termin { min-height:0; gap:12px; }
+  .vm .ma-termin .wzb { min-height:96px; overflow:auto; margin:-4px; padding:4px; scroll-padding:4px; }
+  .vm .ma-termin .ma-konflikt { flex:none; max-height:30dvh; overflow:auto; padding:10px 12px; line-height:1.35; overflow-wrap:anywhere; }
+  .vm .ma-termin .ma-konflikt .lk { white-space:normal; text-align:left; }
+  .vm .ma-termin .edft { position:static; }
 }
 @media (max-width:600px) {
   .vm .ma-grid .ed { padding:18px 16px; gap:16px; }
@@ -2218,10 +2256,6 @@ html[data-motyw="dark"], html[data-motyw="dark"] body { background: #121A3A; col
   .vm .ma-kwoty span { font-size:12px; padding:10px 8px; }
   .vm .ma-kwoty b { font-size:17px; }
   .vm .ma-osoba .ib, .vm .ma-osoba .chip.pay { min-height:40px; min-width:40px; }
-  .vm .ma-kreator .stp { gap:5px; }
-  .vm .ma-kreator .stb { align-items:center; }
-  .vm .ma-kreator .stl { display:none; }
-  .vm .ma-kreator .stp:after { content:"Krok " attr(data-krok); grid-column:1/-1; margin-top:8px; font-weight:550; }
   .vm .ma-kreator .edft { gap:6px; padding-bottom:16px; }
   .vm .ma-kreator .edsh .cb.rt { flex-basis:100%; }
   .vm .ma-kreator .pop.rt { width:100%; }

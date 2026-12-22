@@ -153,7 +153,7 @@ export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinanso
         kicker: "Do załatwienia", tytul: "Oznaczyć składkę jako zapłaconą?",
         linie: [`${u.nazwa}, mecz ${dataPelna(u.data)}, ${kw(u.kwota)}.`],
         uwaga: u.rozliczony ? `Mecz jest już rozliczony, więc ${kw(u.kwota)} trafi do kasy jako nowy wpływ.` : "Kwota trafi do kasy przy rozliczeniu meczu.",
-        nie: "Anuluj", tak: "Zapłacone",
+        nie: "Anuluj", tak: "Oznacz wpłatę",
         onTak: () => wyslij("/api/admin/finanse/zaplacone", "POST", { idMeczu: u.idMeczu, idGracza: u.idGracza }, (j) => {
           setDlg(null)
           pokaz("ok", `${u.nazwa}: składka opłacona.` + (Number(j.wplyw) > 0 ? ` Do kasy wpłynęło ${kw(Number(j.wplyw))}.` : ""))
@@ -225,11 +225,11 @@ export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinanso
                 </div>
               ))}
               {dane.zalegle.map((u) => (
-                <div className="tdr" key={u.idMeczu + u.idGracza}>
+                <div className="tdr wplata" key={u.idMeczu + u.idGracza}>
                   <span className="dot wait" />
                   <span className="trn"><b>{u.nazwa}</b><small>Składka za mecz {fmtD(u.data)}</small></span>
                   <span className="tn">{kw(u.kwota)}</span>
-                  <button type="button" className="b2 sm" onClick={() => setDlg({ k: "paid", idMeczu: u.idMeczu, idGracza: u.idGracza })}>Zapłacone</button>
+                  <button type="button" className="b2 sm" aria-label={`Oznacz wpłatę: ${u.nazwa}, ${kw(u.kwota)}, mecz ${fmtD(u.data)}`} onClick={() => setDlg({ k: "paid", idMeczu: u.idMeczu, idGracza: u.idGracza })}>Oznacz wpłatę</button>
                 </div>
               ))}
             </div>
