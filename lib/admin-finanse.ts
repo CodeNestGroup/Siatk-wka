@@ -3,7 +3,7 @@
  *
  * Co to jest: zapytania SQL do ekranu Finanse admina: operacje kasowe (tabela `transactions`),
  * mecze do rozliczenia, zaległe składki, depozyty zawodników i lista osób do pola „Kto zbierał/płacił”.
- * Eksportuje: typy KodKategorii/Operacja/DaneFinansowAdmina/PolaOperacji, pobierzDaneFinansowAdmina(),
+ * Eksportuje: typy KodKategorii/Operacja/MiesiacHali/DaneFinansowAdmina/PolaOperacji, pobierzDaneFinansowAdmina(),
  * sprawdzOperacje(body), dodajOperacje, zmienOperacje, usunOperacje, oznaczZaplacone, przypomnijOZaleglych.
  * Używany przez: app/admin/finanse/page.tsx, app/api/admin/finanse/**.
  * Uwagi:
@@ -20,6 +20,9 @@
  *   „Składka: …” (kategoria mecz), bo rozliczenie zaksięgowało wcześniej tylko zebraną wtedy gotówkę.
  * - Jeden przelew za kilka meczów: wszystkie składki oznaczamy w jednej transakcji (całość albo nic). Każdy mecz ma
  *   osobny wpis w kasie na tych samych zasadach, co przy pojedynczej wpłacie.
+ * - Hala i składki (`miesiace`): halę płacimy zbiorczo za miesiąc, więc koszt to wydatki z kategorii „hala” z datą
+ *   w tym miesiącu, a składki liczymy z MECZÓW miesiąca (nie z wpływów w kasie): wpływ ma datę rozliczenia, często
+ *   z innego miesiąca, a składka z depozytu w ogóle nie tworzy wpływu. To tylko porównanie, niczego nie księguje.
  * - Mecze i składy z pobierzDaneMeczowAdmina, żeby skład/rezerwa/status liczyły się jak na ekranie Mecze.
  * - „Kto zbierał/płacił”: od migracji supabase/kto-placil-po-id.sql zapisujemy id gracza
  *   (transactions.collected_by_player_id) i — jako zapas — jego nazwę w collected_by. Wyświetlamy aktualną
@@ -41,12 +44,15 @@ const KODY = ["mecz", "hala", "sprzet", "sponsor", "depozyt", "inne"] as const
 export type KodKategorii = (typeof KODY)[number]
 
 export type Operacja = { id: string; data: string /* RRRR-MM-DD */; tytul: string; kwota: number /* ze znakiem */; kat: KodKategorii; kto: string; idKto: string | null }
+/** Hala i składki jednego miesiąca; `hala` null = nie wpisano kosztu, `przed` = mecze jeszcze nierozegrane. */
+export type MiesiacHali = { m: string /* RRRR-MM */; hala: number | null; mecze: number; przed: number; zebrane: number; doZebrania: number }
 export type DaneFinansowAdmina = {
   operacje: Operacja[] // od najnowszej
   doRozliczenia: { id: string; data: string; niezaplacone: number; zebrane: number }[]
   zalegle: { idMeczu: string; idGracza: string; nazwa: string; data: string; kwota: number; rozliczony: boolean; zgloszenie: ZgloszenieWplaty | null }[] // zgłoszone wpłaty na początku
   depozyty: { id: string; nazwa: string; saldo: number }[]
   osoby: { id: string; nazwa: string; admin: boolean }[]
+  miesiace: MiesiacHali[] // od najnowszego, do bieżącego włącznie
   dzis: string
 }
 export type PolaOperacji = { typ: "in" | "out"; tytul: string; kwota: number; data: string; kat: KodKategorii; kto: string | null; idKto: string | null }
@@ -81,6 +87,24 @@ export async function pobierzDaneFinansowAdmina(): Promise<DaneFinansowAdmina> {
     if (m.status === "due") doRozliczenia.push({ id: m.id, data: m.data, niezaplacone: nie.length, zebrane: sklad.filter((o) => o.zaplacone && !o.zDepozytu).length * m.skladka })
     for (const o of nie) zalegle.push({ idMeczu: m.id, idGracza: o.id, nazwa: o.nazwa, data: m.data, kwota: m.skladka, rozliczony: m.status === "done", zgloszenie: o.zgloszenie })
   }
+  const dzis = dzisWarszawa()
+  const mies = new Map<string, MiesiacHali>()
+  const miesiac = (data: string) => {
+    const m = data.slice(0, 7), w = mies.get(m) ?? { m, hala: null, mecze: 0, przed: 0, zebrane: 0, doZebrania: 0 }
+    mies.set(m, w)
+    return w
+  }
+  for (const m of mecze) {
+    if (m.status === "cancel") continue
+    if (m.status === "up") { miesiac(m.data).przed++; continue }
+    const w = miesiac(m.data), sklad = m.osoby.slice(0, m.pojemnosc), oplacone = sklad.filter((o) => o.zaplacone).length
+    w.mecze++
+    w.zebrane += oplacone * m.skladka
+    w.doZebrania += (sklad.length - oplacone) * m.skladka
+  }
+  for (const o of ops) if (o.kat === "hala" && o.data) { const w = miesiac(o.data); w.hala = (w.hala ?? 0) - o.kwota }
+  const gr = (n: number) => Math.round(n * 100) / 100
+
   doRozliczenia.sort((a, b) => (a.data < b.data ? -1 : 1))
   // Najpierw zgłoszone przez zawodników: tu wystarczy sprawdzić wpływ i potwierdzić.
   zalegle.sort((a, b) => Number(!!b.zgloszenie) - Number(!!a.zgloszenie) || (a.data < b.data ? -1 : a.data > b.data ? 1 : a.nazwa.localeCompare(b.nazwa, "pl")))
@@ -91,7 +115,10 @@ export async function pobierzDaneFinansowAdmina(): Promise<DaneFinansowAdmina> {
     zalegle,
     depozyty,
     osoby,
-    dzis: dzisWarszawa(),
+    miesiace: [...mies.values()].filter((w) => w.m <= dzis.slice(0, 7) && (w.mecze || w.hala !== null))
+      .map((w) => ({ ...w, hala: w.hala === null ? null : gr(w.hala), zebrane: gr(w.zebrane), doZebrania: gr(w.doZebrania) }))
+      .sort((a, b) => (a.m < b.m ? 1 : -1)),
+    dzis,
   }
 }
 
