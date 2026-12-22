@@ -2,7 +2,7 @@
   "expo": {
     "name": "ESCO VolleyManager",
     "slug": "escovolleymanager",
-    "version": "2.2.6",
+    "version": "2.2.7",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "escovolleymanager",
@@ -14,7 +14,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.bartoszbrudny.escovolleymanager",
-      "versionCode": 15,
+      "versionCode": 16,
       "allowBackup": false,
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW",
