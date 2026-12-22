@@ -163,16 +163,18 @@ export function Wejscie({ termin }: { termin: string }) {
         <canvas ref={pilka} className="os-pilka" aria-hidden="true" />
         <h1 id="h-start">
           Prowadź drużynę <br className="os-lam-wasko" />w&nbsp;aplikacji. <br />
-          Zapomnij <br className="os-lam-wasko" />o&nbsp;zeszyciku.
+          Zapomnij o&nbsp;zeszyciku.
         </h1>
         <p>Aplikacja pilnuje meczów, składu i&nbsp;finansów. Ty&nbsp;decydujesz.</p>
       </div>
 
-      <div ref={okno} className="os-okno" role="group" aria-label="Przykład: problem w grupie" {...podKursorem}>
+      <div ref={okno} className="os-okno" role="group" aria-label="Przykład: problem w grupie" {...podKursorem}
+        // Okno wygląda jak czat, więc klika się je w dowolnym miejscu. Kliknięcie przycisku dociera tu samo.
+        onClick={() => nastepny.current()}>
         <p>{tekst}</p>
+        <span className="os-okno-nr" aria-hidden="true">Przykład {nr + 1} z {lista.length}</span>
         <button
           type="button" aria-label="Następny przykład" data-wysyla={wysyla || undefined}
-          onClick={() => nastepny.current()}
           onFocus={e => { wstrzymane.current = e.currentTarget.matches(":focus-visible") }}
           onBlur={() => { wstrzymane.current = false }}
         >

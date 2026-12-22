@@ -68,7 +68,7 @@
   /* Powyżej Full HD kadry rosną z wysokością do proporcji 16:9.
      Szeroki monitor nie powiększa ich po osiągnięciu tej samej wysokości. */
   --skala: max(1, tan(atan2(min(100vw, 177.77778svh), 1920px)));
-  --h2-baza: clamp(34px, min(8.4vw, 6.2svh), 74px);
+  --h2-baza: clamp(31px, min(7.4vw, 5.4svh), 64px);
   --h2: calc(var(--h2-baza) * var(--skala));
   --interlinia: 1.04;
   --rytm: clamp(10px, 1.5svh, 22px);
@@ -111,14 +111,21 @@ html:has(.os) { background: #0e1742; scroll-behavior: smooth; } /* góra otwarci
   position: fixed; inset: 0 0 auto; z-index: 50;
   display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 24px;
   height: var(--head); padding: 0 var(--pas);
-  background: rgb(255 255 255 / .97); /* bez rozmycia tła: kosztowało przy każdym przewinięciu, a było prawie niewidoczne */
-  transition: background-color .25s;
 }
+/* Przezroczysty nagłówek: niebo widać na wylot, a treść rozmywa się pod nim, zamiast mieszać się z menu. */
+.os-head::before, .os-head::after { content: ""; position: absolute; inset: 0 0 -14px; z-index: -1; pointer-events: none; opacity: 0; transition: opacity .25s; }
+.os-head::before {
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  -webkit-mask: linear-gradient(#000 74%, transparent); mask: linear-gradient(#000 74%, transparent);
+}
+/* Mgiełka jest osobno, żeby menu było czytelne także tam, gdzie rozmycie nie działa. */
+.os-head::after { background: linear-gradient(rgb(255 255 255 / .74), rgb(255 255 255 / .6) 70%, rgb(255 255 255 / 0)); }
+.os-head[data-po-hero="true"]::before, .os-head[data-po-hero="true"]::after { opacity: 1; }
 .os-logo { display: inline-flex; align-items: center; gap: 12px; min-height: 44px; color: var(--tusz); text-decoration: none; font: 600 17px/1 var(--font-vm-display), sans-serif; letter-spacing: -.01em; }
 .os-logo-znak { display: block; width: 84px; }
 .os-logo-znak + span { padding-left: 12px; border-left: 1px solid var(--ln); }
 .os-head nav { display: flex; justify-content: center; gap: 4px; }
-.os-head nav a { position: relative; display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 999px; font-size: 15px; font-weight: 500; color: var(--t2); text-decoration: none; transition: color .18s, background-color .18s; }
+.os-head nav a { position: relative; display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 999px; font-size: 15px; font-weight: 500; color: #2a3260; text-decoration: none; transition: color .18s, background-color .18s; }
 .os-head nav a:hover { color: var(--tusz); background: rgba(14, 20, 51, .05); }
 .os-head-akcje { display: flex; align-items: center; gap: 8px; }
 
@@ -129,27 +136,27 @@ html:has(.os) { background: #0e1742; scroll-behavior: smooth; } /* góra otwarci
 }
 .os-head nav a[aria-current="true"]::after { transform: scaleX(1); opacity: 1; }
 
-/* Piłka toczy się po dolnej krawędzi nagłówka i pokazuje, ile strony już za Tobą. */
+/* Piłka toczy się w dół prawej krawędzi okna i pokazuje, ile strony już za Tobą. */
 .os-postep { display: none; }
 @media (prefers-reduced-motion: no-preference) {
   @supports (animation-timeline: scroll()) {
     .os-postep {
-      --p: 24px; --tor: calc(100vw - var(--p)); display: block; position: absolute; inset: auto 0 0; height: 2px; pointer-events: none;
-      opacity: 0; transition: opacity .3s;
+      --p: clamp(16px, 3.1vw, 26px); --tor: calc(100svh - var(--head) - 28px);
+      display: block; position: fixed; top: calc(var(--head) + 12px); right: calc(var(--p) / 2 + clamp(0px, 1.2vw - 6px, 14px)); width: 3px; height: var(--tor);
+      border-radius: 3px; background: rgb(112 132 186 / .34); pointer-events: none; opacity: 0; transition: opacity .3s;
     }
     .os-head[data-po-hero="true"] .os-postep { opacity: 1; }
     .os-postep::before {
-      content: ""; position: absolute; inset: 0; background: var(--zolty); transform-origin: left;
+      content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--zolty); transform-origin: top;
       animation: osTor linear both; animation-timeline: scroll(root);
     }
-    .os-postep span { position: absolute; left: 0; bottom: calc(-.5 * var(--p) + 1px); width: var(--p); height: var(--p); animation: osToczy linear both; animation-timeline: scroll(root); }
+    .os-postep span { position: absolute; top: 0; left: calc(1.5px - var(--p) / 2); width: var(--p); height: var(--p); animation: osToczy linear both; animation-timeline: scroll(root); }
     .os-postep img { display: block; width: 100%; height: 100%; animation: osObrot linear both; animation-timeline: scroll(root); filter: drop-shadow(0 2px 3px rgb(20 35 90 / .35)); }
   }
 }
-@keyframes osTor { from { transform: scaleX(0); } }
-@keyframes osToczy { to { transform: translateX(var(--tor)); } }
-/* Tyle obrotów, ile wynika z drogi i obwodu, żeby piłka się toczyła, a nie ślizgała. */
-@keyframes osObrot { to { transform: rotate(calc(360deg * tan(atan2(100vw - 24px, 75.4px)))); } }
+@keyframes osTor { from { transform: scaleY(0); } }
+@keyframes osToczy { to { transform: translateY(calc(var(--tor) - var(--p))); } }
+@keyframes osObrot { to { transform: rotate(1800deg); } }
 
 /* ---------- Sekcje ---------- */
 .os-sekcja {
@@ -162,7 +169,7 @@ html:has(.os) { background: #0e1742; scroll-behavior: smooth; } /* góra otwarci
 /* Treść leży nad obłokami z tła, ale pod chmurami z granicy sekcji. */
 :where(.os-sekcja:not(.os-hero) > :not(.os-obloki)) { position: relative; z-index: 1; }
 .os-sekcja-gora { display: grid; gap: var(--rytm); max-width: 760px; }
-.os h2 { font: 650 var(--h2)/var(--interlinia) var(--font-vm-display), sans-serif; letter-spacing: -.042em; color: var(--tusz); text-wrap: balance; }
+.os h2 { font: 550 var(--h2)/var(--interlinia) var(--font-vm-display), sans-serif; letter-spacing: -.034em; color: var(--tusz); text-wrap: balance; }
 /* Kolor ciemniejszy niż --t2, bo pod tekstem przepływają obłoki. */
 .os-lead { max-width: 46ch; font-size: clamp(17px, 1.75svh, 22px); line-height: 1.5; color: #2f3862; text-wrap: pretty; }
 
@@ -183,17 +190,17 @@ html:has(.os) { background: #0e1742; scroll-behavior: smooth; } /* góra otwarci
 /* Wszystko ustawia się względem góry okna (--okno-y), a horyzont wypada tuż pod nią.
    --e to rozmiar tekstu w oknie, od niego zależą też odstępy. */
 .os-sekcja.os-hero {
-  --h1: min(7vw, 10.4svh); --pilka: min(15svh, 150px); --e: clamp(16px, 1.78svh, 25px);
+  --h1: min(4.4vw, 7svh); --pilka: min(10.5svh, 116px); --e: clamp(16px, 1.78svh, 25px);
   --okno-y: max(50svh, calc(var(--head) + var(--pilka) + 2 * var(--h1) + 6.6 * var(--e)));
   --hor: calc(var(--okno-y) + 8.4 * var(--e));
-  isolation: isolate; overflow: clip; padding: 0; gap: 0; color: #fff; background: #17336f;
+  overflow: clip; padding: 0; gap: 0; color: #fff; background: #17336f;
   display: grid; grid-template: var(--okno-y) auto 1fr / minmax(0, 1fr); justify-items: center;
   min-height: max(100svh, calc(var(--okno-y) + 22 * var(--e)));
 }
 /* Ten sam rozkład barw co w wejscie-scena.ts: widać go, zanim wczytają się chmury, i zostaje, gdy ich nie ma. */
 .os-niebo {
   --g: calc(var(--hor) - 10.5 * var(--e));
-  position: absolute; inset: 0; z-index: -1; overflow: hidden;
+  position: absolute; inset: 0; z-index: 0; overflow: hidden;
   background:
     radial-gradient(ellipse calc(52 * var(--e)) calc(6.4 * var(--e)) at 50% var(--hor), #ffdc92, rgb(255 200 104 / .8) 45%, rgb(255 200 104 / 0)),
     linear-gradient(#0e1742, #15306c calc(var(--g) * .3), #214c92 calc(var(--g) * .64), #3a6fac calc(var(--hor) - 11 * var(--e)),
@@ -212,37 +219,40 @@ html:has(.os) { background: #0e1742; scroll-behavior: smooth; } /* góra otwarci
 .os-pilka { display: block; width: calc(var(--pilka) * 1.1); height: calc(var(--pilka) * 1.1); margin: 0 auto calc(var(--pilka) * .1); opacity: 0; transition: opacity .5s; }
 .os-pilka:is(.gotowe, .os-pilka-obraz) { opacity: 1; }
 .os-hero h1 {
-  font: 650 var(--h1)/.97 var(--font-vm-display), sans-serif; letter-spacing: -.047em;
-  text-shadow: 0 .02em .35em rgb(14 23 64 / .22); animation: var(--wejscie);
+  font: 500 var(--h1)/1.06 var(--font-vm-display), sans-serif; letter-spacing: -.032em; /* lekko: biel na granacie i tak wygląda grubiej */
+  text-shadow: 0 .02em .5em rgb(14 23 64 / .16); animation: var(--wejscie);
 }
 .os-lam-wasko { display: none; }
 .os-hero-napis p {
-  max-width: 36em; margin: calc(1.35 * var(--e)) auto 0; font-size: calc(1.12 * var(--e)); line-height: 1.45;
+  max-width: 36em; margin: calc(1.35 * var(--e)) auto 0; font-size: calc(1.08 * var(--e)); line-height: 1.45;
   text-wrap: balance; text-shadow: 0 0 1.2em rgb(14 23 64 / .45); animation: var(--wejscie); animation-delay: 80ms;
 }
 
 /* Hasło gaśnie, zanim wjedzie pod przezroczysty nagłówek z białymi linkami. */
 @supports (animation-timeline: scroll()) {
-  .os-hero-napis { animation: osNapisGasnie linear both; animation-timeline: scroll(root); animation-range: 0 42svh; }
+  .os-hero-napis { animation: osNapisGasnie linear both; animation-timeline: scroll(root); animation-range: 0 20svh; } /* znika, zanim wjedzie pod przezroczysty nagłówek */
 }
 @keyframes osNapisGasnie { to { opacity: 0; } }
 
+/* Treść otwarcia leży nad chmurami z granicy sekcji (z-index 2). Dlatego .os-hero nie ma własnej warstwy (isolation). */
+.os-hero > :is(.os-hero-napis, .os-okno, .os-wynik) { position: relative; z-index: 3; }
 /* Okno wygląda jak pole do pisania, ale ma stały rozmiar: zdania wpisują się same (wejscie.tsx). */
 .os-okno {
-  position: relative; z-index: 1; align-self: start; display: flex; flex-direction: column; justify-content: space-between;
-  width: min(100% - 32px, 50em); min-height: 8.9em; padding: 1.4em 1.1em 1em 1.55em; font-size: var(--e);
+  align-self: start; cursor: pointer; display: flex; flex-direction: column; justify-content: space-between;
+  width: min(100% - 32px, 45em); min-height: 7.8em; padding: 1.2em .85em .8em 1.4em; font-size: var(--e);
   border-radius: 1.75em; background: linear-gradient(#fff 35%, #e9f0fd);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / .9), 0 .1em .2em rgb(30 50 110 / .08), 0 1.8em 3.6em -1.2em rgb(40 50 90 / .45);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / .9), 0 .1em .2em rgb(30 50 110 / .06), 0 1.4em 3em -1.2em rgb(40 50 90 / .32);
   animation: var(--wejscie); animation-delay: 160ms;
 }
-.os-okno p { min-height: 1.45em; font-size: 1.16em; line-height: 1.45; letter-spacing: -.008em; color: #5a6488; }
+.os-okno p { min-height: 1.45em; font-size: 1.06em; line-height: 1.45; letter-spacing: -.008em; color: #5a6488; }
 .os-okno p::after {
   content: ""; display: inline-block; width: 2px; height: 1.1em; margin-left: 2px; vertical-align: -.18em;
   background: currentColor; animation: osKursorMiga 1.05s steps(1) infinite;
 }
+.os-okno-nr { position: absolute; left: calc(1.4 * var(--e)); bottom: calc(1.3 * var(--e)); font-size: max(13px, .82em); font-weight: 500; color: #5a6488; font-variant-numeric: tabular-nums; }
 @keyframes osKursorMiga { 50% { opacity: 0; } }
 .os-okno button {
-  align-self: flex-end; display: grid; place-items: center; width: max(44px, 2.6em); height: max(44px, 2.6em); padding: 0;
+  align-self: flex-end; display: grid; place-items: center; width: 44px; height: 44px; padding: 0;
   border: 0; border-radius: 50%; background: var(--zolty); color: var(--tusz); font: inherit; cursor: pointer; transition: transform .14s, background .16s;
 }
 .os-okno button:hover { background: #ffd65f; }
@@ -252,12 +262,12 @@ html:has(.os) { background: #0e1742; scroll-behavior: smooth; } /* góra otwarci
 
 /* Karty wysuwają się spod okna. Miejsce na nie jest stałe, więc nic nie skacze. */
 .os-wynik {
-  position: relative; z-index: 1; align-self: start; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .7em;
-  width: min(100% - 32px, 62em); margin-top: 1.1em; font-size: var(--e); color: var(--tusz);
+  align-self: start; display: grid; grid-template-columns: repeat(3, auto); justify-content: center; gap: .6em;
+  width: min(100% - 32px, 72em); margin-top: 1em; font-size: calc(.86 * var(--e)); color: var(--tusz);
 }
 .os-wynik li {
-  display: flex; align-items: center; gap: .8em; min-height: 4.5em; padding: .7em .9em; border-radius: 1.25em;
-  background: rgb(255 255 255 / .94); box-shadow: 0 1em 2.2em -1em rgb(60 38 24 / .5);
+  display: flex; align-items: center; gap: .7em; min-height: 3.5em; padding: .45em 1.3em .45em .6em; border-radius: 1.75em;
+  background: rgb(255 255 255 / .94); box-shadow: 0 .8em 1.8em -1em rgb(60 38 24 / .36);
   opacity: 0; visibility: hidden; transform: translateY(-1.3em) scale(.96);
 }
 .os-wynik[data-karty="widoczne"] li {
@@ -266,10 +276,10 @@ html:has(.os) { background: #0e1742; scroll-behavior: smooth; } /* góra otwarci
 }
 .os-wynik[data-karty="znikaja"] li { transform: translateY(.5em); transition: opacity .22s, transform .22s, visibility 0s .22s; }
 .os-wynik p { min-width: 0; line-height: 1.32; }
-.os-wynik b { display: block; font-weight: 600; font-size: .96em; letter-spacing: -.01em; }
-.os-wynik p span { display: block; font-size: .86em; color: var(--t2); }
-.os-wynik :is(img, svg) { flex: none; width: 2.6em; height: 2.6em; }
-.os-wynik img { border-radius: .65em; }
+.os-wynik b { display: block; font-weight: 550; font-size: .98em; letter-spacing: -.01em; }
+.os-wynik p span { display: block; font-size: .92em; color: var(--t2); }
+.os-wynik :is(img, svg) { flex: none; width: 2.3em; height: 2.3em; }
+.os-wynik img { border-radius: 50%; }
 .os-znaczek { fill: var(--zolty); }
 .os-znaczek path { fill: none; stroke: var(--tusz); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .os-koszulka { overflow: visible; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
@@ -285,24 +295,23 @@ html:has(.os) { background: #0e1742; scroll-behavior: smooth; } /* góra otwarci
 .os-koszulka-dlug text { fill: #a92a18; }
 .os-tylko-czytnik { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-/* Pionowe okno i telefon: hasło w czterech wierszach, karty jedna pod drugą. */
+/* Pionowe okno i telefon: karty jedna pod drugą. */
 @media (max-aspect-ratio: 4/5) {
   .os-sekcja.os-hero {
-    --h1: min(11.8vw, 7.6svh); --pilka: min(31vw, 12svh); --e: clamp(16px, 2.7vw, 28px);
-    --okno-y: max(44svh, calc(var(--head) + var(--pilka) + 4 * var(--h1) + 8 * var(--e)));
+    --h1: min(6.6vw, 68px); --pilka: min(22vw, 9.5svh, 132px); --e: clamp(16px, 2.3vw, 23px);
+    --okno-y: max(44svh, calc(var(--head) + var(--pilka) + 3 * var(--h1) + 8.5 * var(--e)));
     min-height: max(100svh, calc(var(--okno-y) + 32 * var(--e)));
   }
-  .os-lam-wasko { display: inline; }
   .os-hero-napis p { max-width: 24em; }
-  .os-okno { width: min(100% - 48px, 37em); min-height: 9.6em; }
-  .os-wynik { width: min(100% - 48px, 30em); grid-template-columns: none; gap: .55em; padding-bottom: 3em; }
-  .os-wynik li { min-height: 4.1em; }
+  .os-okno { width: min(100% - 48px, 37em); min-height: 8em; }
+  .os-wynik { width: min(100% - 80px, 25em); grid-template-columns: none; justify-content: stretch; gap: .5em; padding-bottom: 3em; }
 }
 @media (max-width: 600px) {
+  .os-sekcja.os-hero { --h1: min(9.4vw, 6svh); }
+  .os-lam-wasko { display: inline; }
   .os-hero-napis { padding-inline: 12px; }
-  .os-okno { width: calc(100% - 24px); min-height: 9.2em; padding: 1.15em .9em .8em 1.2em; border-radius: 1.5em; }
-  .os-wynik { width: calc(100% - 24px); }
-  .os-wynik li { min-height: 3.9em; padding: .55em .8em; }
+  .os-okno { width: calc(100% - 24px); min-height: 8.2em; padding: 1.05em .8em .75em 1.2em; border-radius: 1.5em; }
+  .os-okno-nr { left: calc(1.2 * var(--e)); }
 }
 @media (prefers-reduced-motion: reduce) {
   .os-hero :is(h1, p, .os-hero-napis, .os-okno), .os-okno p::after { animation: none; }
@@ -380,7 +389,7 @@ html:has(.os) { background: #0e1742; scroll-behavior: smooth; } /* góra otwarci
 .os-demo .of-tel { width: 100%; min-width: 240px; box-shadow: inset 0 0 0 1.5px #343A4D, 0 34px 60px -34px rgb(20 40 100 / .6); }
 .os-demo-opis > p:first-child { color: var(--t2); font-weight: 600; font-size: 15px; }
 .os-demo h3 {
-  margin: 8px 0 22px; font: 650 calc(.74 * var(--h2))/var(--interlinia) var(--font-vm-display), sans-serif; letter-spacing: -.04em; text-wrap: balance;
+  margin: 8px 0 22px; font: 550 calc(.74 * var(--h2))/var(--interlinia) var(--font-vm-display), sans-serif; letter-spacing: -.04em; text-wrap: balance;
 }
 .os-demo-opis strong { font-size: 19px; }
 .os-demo-opis [role="status"] { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--ln); }
@@ -680,27 +689,31 @@ html:has(.os) { background: #0e1742; scroll-behavior: smooth; } /* góra otwarci
   .os-film-dol ol { order: 3; width: 100%; }
 }
 
-/* Jasna paleta VolleyManagera. Pierwszy stycznia 2027 wypada w piątek. */
-.os-film-miesiac {
-  position: absolute; inset: 0; display: grid; grid-template-rows: auto 1fr; gap: 2cqw; padding: 3cqw 4cqw;
-  background: #f2f4fb; color: var(--tusz); animation: osFilmZnikanie .32s ease reverse both;
+/* Finał: prawdziwy widok „Najbliższe mecze” z appki. Rysuje się w stałym rozmiarze i skaluje do kadru. */
+.os-film-final { position: absolute; inset: 0; overflow: hidden; background: #f2f4fb; animation: osFilmZnikanie .32s ease reverse both; }
+.os-film-final > .vm {
+  --szer: 760px; position: absolute; left: 50%; top: 50%; width: var(--szer); min-height: 0; background: none;
+  transform: translate(-50%, -50%) scale(tan(atan2(100cqw, var(--szer) + 60px)));
 }
-.os-film-data { display: flex; align-items: center; justify-content: space-between; color: var(--t2); font-size: 1.8cqw; }
-.os-film-data h3 { font: 650 3.5cqw/1.2 var(--font-vm-display), sans-serif; color: var(--tusz); letter-spacing: -.03em; }
-.os-film-siatka {
-  display: grid; grid-template-columns: repeat(7, 1fr); grid-template-rows: 3cqw repeat(5, 1fr);
-  gap: .55cqw; font-size: 2cqw; font-weight: 600; font-variant-numeric: tabular-nums;
-}
-.os-film-siatka > span { font-size: 1.65cqw; color: var(--t2); }
-.os-film-siatka > div { position: relative; border-radius: 1cqw; background: white; border: 1px solid #e2e6f3; padding-top: .75cqw; isolation: isolate; }
-.os-film-siatka > div:first-of-type { grid-column: 5; }
-.os-film-siatka strong {
-  position: absolute; inset: 0; z-index: -1; display: grid; align-items: end; padding-bottom: 1cqw;
-  background: var(--zolty); border-radius: inherit; font-size: 1.55cqw; animation: osFilmTermin .3s var(--wjazd) both;
+.os-film-final .card { padding: 0; overflow: hidden; text-align: left; }
+.os-film-final .tmh { padding-bottom: 14px; border: 0; }
+.os-film-final .mk-k { animation: osFilmTermin .45s var(--wjazd) both; animation-delay: calc(320ms + var(--nr, 0) * 200ms); }
+.os-film-final .mk-k:nth-child(2) { --nr: 1; }
+.os-film-final .mk-k:nth-child(3) { --nr: 2; }
+.os-film-final .mk-k:nth-child(4) { --nr: 3; }
+.os-film-final .mk-wiecej { display: none; }
+@media (max-width: 760px) {
+  .os-film-final > .vm { --szer: 440px; }
+  .os-film-final .tmh { padding: 10px 14px 8px; }
+  .os-film-final .mk { padding: 0 12px 12px; }
+  .os-film-final :is(.seg, .mk-tyt, .mk-ile, .mk-akcja) { display: none; }
+  .os-film-final .mk-pas { padding: 4px; margin-bottom: 7px; }
+  .os-film-final .mk-dzien { font-size: 38px; }
+  .os-film-final :is(.mk-wd, .mk-godz, .mk-st) { margin-top: 2px; }
 }
 @keyframes osFilmTermin { from { opacity: 0; transform: scale(.84); } to { opacity: 1; transform: scale(1); } }
 .os-film-pokaz:not([data-gra]) * { animation-play-state: paused; }
-/* Także ręczny pokaz bez IntersectionObserver musi od razu odsłonić kalendarz. */
+/* Także ręczny pokaz bez IntersectionObserver musi od razu odsłonić finał. */
 .os-film-pokaz[data-spokoj] * { animation: none; }
 .os-film-pokaz[data-spokoj] .os-film-warstwa { transform: none; }
 @media (prefers-reduced-motion: reduce) {

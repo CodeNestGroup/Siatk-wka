@@ -161,7 +161,7 @@ export default async function OAplikacji() {
         <Wejscie termin={terminWejscia(przyklad.data, teraz)} />
         <Chmury uklad="swit" />
 
-        <Zeszyt />
+        <Zeszyt data={przyklad.opis} />
 
         <section id="zawodnik" tabIndex={-1} className="os-sekcja os-zawodnik" data-sekcja aria-labelledby="h-zawodnik">
           <Obloki uklad="zawodnik" />

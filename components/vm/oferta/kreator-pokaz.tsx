@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Co to jest: pokaz tworzenia serii meczów z finałem w kalendarzu.
+ * Co to jest: pokaz tworzenia serii meczów. W finale prawdziwy widok „Najbliższe mecze” z appki.
  * Eksportuje: KreatorPokaz — pięć scen, podpis i sterowanie odtwarzaniem.
  * Używany przez: app/o-aplikacji/page.tsx w sekcji #kreator.
  * Uwagi: współrzędne przycisków to procenty zrzutu. Pokazujemy wersje 1600×1000 (oryginały 3200 px leżą obok),
@@ -9,6 +9,8 @@
  */
 import { Pause, Play, RotateCcw } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { KartkiMeczow } from "@/components/vm/kartki-meczow";
+import type { MeczPulpitu, ZawodnikWSkladzie } from "@/lib/mecze";
 
 const SCENY = [
   {
@@ -33,37 +35,38 @@ const SCENY = [
   },
 ];
 const FINAL = SCENY.length;
-const WIDOKI = [...SCENY.map(s => s.tytul), "Kalendarz"];
+const WIDOKI = [...SCENY.map(s => s.tytul), "Mecze"];
 
-// Zrzut „Termin” pokazuje cztery piątki od 8 stycznia 2027, 19.00–21.00.
-const PIATKI = [8, 15, 22, 29];
+// Zrzut „Termin” pokazuje cztery piątki od 8 stycznia 2027, 19.00–21.00. Skład jest pełny, bo dodał go kreator.
+const SKLAD: ZawodnikWSkladzie[] = Array.from({ length: 12 }, (_, i) => ({
+  id: String(i), nazwa: `Zawodnik ${i + 1}`, ja: i === 0, zaplacone: false, wyslane: false, druzyna: null,
+}));
+const MECZE: MeczPulpitu[] = ["2027-01-08", "2027-01-15", "2027-01-22", "2027-01-29"].map(data => ({
+  id: data, data, start: "19:00", koniec: "21:00", tytul: "Trening siatkówki", miejsce: "Hala Sportowa ESCO Jaworze",
+  skladka: 25, pojemnosc: 12, sklad: SKLAD, rezerwa: [], moj: "sklad", odwolany: false, rozliczony: false, nieobecny: false,
+  poczatekIso: data, rozpoczety: false, wypisZamkniety: false, wypisDoMs: 0,
+}));
+const nic = () => {};
 
-function Kalendarz({ zakoncz }: { zakoncz: () => void }) {
+/** Ten sam komponent, który zawodnik widzi w appce po dodaniu serii. Tylko do oglądania (inert). */
+function Najblizsze({ zakoncz }: { zakoncz: () => void }) {
   return (
-    <div className="os-film-miesiac">
-      <div className="os-film-data">
-        <h3>Styczeń 2027</h3>
-        <span>Hala Sportowa ESCO Jaworze</span>
-      </div>
-      <div className="os-film-siatka">
-        {["Pon", "Wt", "Śr", "Czw", "Pt", "Sob", "Niedz"].map(d => <span key={d}>{d}</span>)}
-        {Array.from({ length: 31 }, (_, i) => {
-          const dzien = i + 1;
-          const mecz = PIATKI.indexOf(dzien);
-          return (
-            <div key={dzien}>
-              <time dateTime={`2027-01-${String(dzien).padStart(2, "0")}`}>{dzien}</time>
-              {mecz >= 0 && (
-                <strong
-                  style={{ animationDelay: `${320 + mecz * 180}ms` }}
-                  onAnimationEnd={mecz === PIATKI.length - 1 ? zakoncz : undefined}
-                >
-                  19:00–21:00
-                </strong>
-              )}
+    <div className="os-film-final" role="img" aria-label="Najbliższe mecze w aplikacji: 8, 15, 22 i 29 stycznia, 19:00–21:00">
+      <div className="vm" inert
+        onAnimationEnd={e => { if ((e.target as Element).matches(".mk-k:last-child")) zakoncz(); }}>
+        <div className="card">
+          <div className="tmh bez-kreski">
+            <div className="tmh-gora">
+              <h3 className="h2" style={{ fontSize: 28 }}>Najbliższe mecze</h3>
+              <div className="seg"><span className="sg on">Najbliższe</span><span className="sg">Terminarz</span></div>
             </div>
-          );
-        })}
+          </div>
+          <KartkiMeczow
+            mecze={MECZE} dzis="2027-01-04" zakonczony={() => false} odznaka={() => ["Zapisany", "bd-in", "ok"]}
+            akcja={() => <button type="button" className="tgl sm tgl-out">Wypisz się</button>}
+            onOtworz={nic} onTerminarz={nic}
+          />
+        </div>
       </div>
     </div>
   );
@@ -80,7 +83,7 @@ export function KreatorPokaz() {
   const [{ scena, poprzednia, wersja }, ustawWidok] = useState({ scena: 0, poprzednia: -1, wersja: 0 });
 
   useEffect(() => {
-    // Bez obserwatora wszystkie kroki, w tym kalendarz, są dostępne ręcznie.
+    // Bez obserwatora wszystkie kroki, w tym finał, są dostępne ręcznie.
     if (typeof IntersectionObserver !== "function") {
       ustawSpokoj(true);
       return;
@@ -145,11 +148,11 @@ export function KreatorPokaz() {
             </span>
           )}
         </div>
-        {!s && <Kalendarz zakoncz={() => ustawKoniec(true)} />}
+        {!s && <Najblizsze zakoncz={() => ustawKoniec(true)} />}
       </div>
 
       <p className="os-film-krok" aria-live="polite" aria-atomic="true">
-        {s ? s.opis : dodano ? <strong>Dodano 4 mecze.</strong> : <>Mecze pojawiają się <strong>w kalendarzu</strong>.</>}
+        {s ? s.opis : dodano ? <strong>Dodano 4 mecze.</strong> : <>Mecze pojawiają się <strong>u każdego zawodnika</strong>.</>}
       </p>
       <div className="os-film-dol">
         {!spokoj && scena === FINAL && <span aria-hidden="true" />}
