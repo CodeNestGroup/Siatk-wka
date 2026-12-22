@@ -1627,9 +1627,9 @@
 .vm .tmh-gora{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px 20px}
 .vm .tmh.bez-kreski{border-bottom:0}
 .vm .mk{padding:0 24px 24px}
-.vm .mk-lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:16px;margin:0;padding:0;list-style:none}
+.vm .mk-lista{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin:0;padding:0;list-style:none}
 .vm .mk-k{position:relative;display:flex;flex-direction:column;align-items:center;min-width:0;padding:0 14px 14px;border:1px solid var(--ln2);border-radius:12px;overflow:hidden;text-align:center;transition:border-color .15s}
-.vm .mk-k:not(.mk-brak):hover{border-color:var(--ink)}
+.vm .mk-k:hover{border-color:var(--ink)}
 .vm .mk-pas{align-self:stretch;margin:0 -14px 14px;padding:8px;background:var(--ink);color:var(--onink);font-size:14px;font-weight:600}
 .vm .mk-dzien{font:500 54px/1 var(--vm-display);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .vm .mk-wd{margin-top:4px;font-size:14px;color:var(--tx2)}
@@ -1645,10 +1645,8 @@
 /* Przycisk na dole kartki, nad niewidocznym przyciskiem szczegółów (.tmo); „Zapisz się na rezerwę” może się złamać */
 .vm .mk-akcja{position:relative;z-index:2;align-self:stretch;margin-top:auto;padding-top:14px}
 .vm .mk-akcja .tgl.sm{height:auto;min-height:44px;padding:6px 8px;line-height:1.2;white-space:normal}
-.vm .mk-odw .mk-pas,.vm .mk-brak .mk-pas{background:var(--sk);color:var(--tx2)}
+.vm .mk-odw .mk-pas{background:var(--sk);color:var(--tx2)}
 .vm .mk-odw .mk-dzien,.vm .mk-odw .mk-godz{color:var(--tx3);text-decoration:line-through;text-decoration-thickness:2px}
-.vm .mk-brak{border-style:dashed;color:var(--tx3)}
-.vm .mk-nic{margin:auto;padding:14px 0;font-size:15px}
 .vm .mk-pusto{margin:0;padding:8px 0}
 .vm .mk-wiecej{margin-top:20px}
 @media (max-width:760px){

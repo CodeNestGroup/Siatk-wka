@@ -5,7 +5,7 @@
  *
  * Co to jest: zakładka „Mecze” z prototypu: karta „Najbliższy mecz” (tytuł, data, odliczanie, hala
  * z linkiem do map, składka, liczba miejsc i kalendarz) z zapisem z boiska i skrótem do drużyn
- * oraz mecze w dwóch widokach: „Najbliższe” (domyślny: kartki na miesiąc do przodu,
+ * oraz mecze w dwóch widokach: „Najbliższe” (domyślny: cztery najbliższe mecze na kartkach,
  * components/vm/kartki-meczow.tsx) i „Terminarz”
  * z zakładkami Kolejne / Rozegrane / Odwołane i wyborem okresu.
  * Eksportuje: PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty?, nieobecnosci?, glosyMvp? }),
@@ -81,11 +81,11 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
     setZakresOtwarty(false)
     try { localStorage.setItem(KLUCZ_WIDOKU, w) } catch { /* tryb prywatny — wybór działa do odświeżenia */ }
   }
-  // Przejście z kartek po dalsze mecze: domyślny miesiąc pokazałby to samo, więc od razu szerszy okres.
+  // Przejście z kartek po dalsze mecze: domyślny miesiąc mógłby ich nie objąć, więc od razu szerszy okres.
   // Bez zapisu w localStorage — to jednorazowe zajrzenie, a nie zmiana ulubionego widoku.
-  function pokazTerminarz(saDalsze: boolean) {
+  function pokazTerminarz() {
     setRodzaj("next")
-    if (saDalsze) setZakres("year")
+    setZakres("year")
     setWidok("terminarz")
     window.setTimeout(() => document.getElementById("widok-terminarz")?.focus(), 0)
   }
@@ -112,7 +112,6 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
   }, [roznica])
 
   const DZIS = dzisWarszawa(teraz)
-  const ZA_MIESIAC = addM(DZIS, 1)
   const otwartyMecz = otwarty ? mecze.find((m) => m.id === otwarty) ?? null : null
   const najblizszy = useMemo(() => mecze.find((m) => !m.odwolany && new Date(m.poczatekIso).getTime() > teraz) ?? null, [mecze, teraz])
   const wToku = useMemo(() => mecze.find((m) => !m.odwolany && new Date(m.poczatekIso).getTime() <= teraz && teraz < koniecMeczuMs(m)) ?? null, [mecze, teraz])
@@ -286,13 +285,12 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
             </div>
             {zglosNieobecnosc}
           </div> : <div className="tbar">
-            <span className="mut3">Do {Number(ZA_MIESIAC.slice(8))} {MONG[Number(ZA_MIESIAC.slice(5, 7)) - 1]}</span>
             {zglosNieobecnosc}
           </div>}
         </div>
         {widok === "kartki" ? (
           <KartkiMeczow
-            mecze={mecze} dzis={DZIS} doDnia={ZA_MIESIAC} zakonczony={czyZakonczony} odznaka={(m) => odznakaMeczu(m, czyPrzeszly(m), trwaTeraz(m))}
+            mecze={mecze} dzis={DZIS} zakonczony={czyZakonczony} odznaka={(m) => odznakaMeczu(m, czyPrzeszly(m), trwaTeraz(m))}
             akcja={(m) => <AkcjaMeczu m={m} przeszly={czyPrzeszly(m)} trwa={trwa === m.id} ok={zapisano?.id === m.id ? zapisano : null} onPrzelacz={() => void przelacz(m)} />}
             onOtworz={otworz} onTerminarz={pokazTerminarz}
           />
