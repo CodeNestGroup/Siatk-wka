@@ -1,7 +1,7 @@
 /**
  * Co to jest: małe znaki powtarzane na stronie /o-aplikacji — koszulka z numerem i żółty znaczek „gotowe”.
  * Eksportuje: koszulka(numer, stan), ZNACZEK.
- * Używany przez: wejscie.tsx (karty pod oknem) i zeszyt.tsx (lista po przepisaniu).
+ * Używany przez: wejscie.tsx (karty pod oknem).
  * Uwagi: krój jest ten sam co na boisku w appce (components/vm/koszulka.tsx), kolory stanów są w strona.css.
  */
 import { KROJ, LAMOWKI } from "@/components/vm/koszulka"

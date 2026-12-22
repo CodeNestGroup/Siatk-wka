@@ -6,13 +6,15 @@
  * - Bez JS: postęp liczy przeglądarka (view-timeline w ./zeszyt.css). Bez obsługi i przy „ogranicz ruch” scena
  *   nie jest przypięta i od razu widać gotową listę leżącą na kartce.
  * - Osoby i kwoty są te same co w otwarciu (wejscie.tsx): 12 miejsc po 25 zł, Tomek nie zapłacił, Igor wchodzi za Marka.
+ * - Lista wygląda jak zakładka „Rozliczenie” w panelu organizatora (app/admin/mecze/sklad-admina.tsx): te same awatary,
+ *   statusy wpłat i podsumowanie. Style są osobne, bo wszystko skaluje się tu razem z kartką.
  * - Pismo jest ozdobą i czytnik go pomija. Czyta zwykłą listę.
  */
 import type { CSSProperties, ReactNode } from "react"
 import { Caveat } from "next/font/google"
 import { Obloki } from "./chmury"
 import { Slowa } from "./slowa"
-import { koszulka, ZNACZEK } from "./znaki"
+import { Awatar } from "@/components/vm/ui"
 import "./zeszyt.css"
 
 // Pismo wczytuje się tylko na tej stronie i dopiero, gdy jest potrzebne.
@@ -28,11 +30,11 @@ function Kreska({ klasa, d, wys }: { klasa: string; d: string; wys: number }) {
   )
 }
 
-type Wiersz = { pismo: ReactNode; znak: ReactNode; imie: string; opis: string; stan: ReactNode }
+type Wiersz = { pismo: ReactNode; nazwa: string; opis?: string; wplata: "Gotówka" | "Depozyt" | "Brak wpłaty" | null }
 
 const WIERSZE: Wiersz[] = [
-  { pismo: <>Kuba <span>✓ 25 zł</span></>, znak: koszulka(4, "gra"), imie: "Kuba", opis: "Opłacone", stan: ZNACZEK },
-  { pismo: <>Ania <span>✓ 25</span></>, znak: koszulka(8, "gra"), imie: "Ania", opis: "Opłacone", stan: ZNACZEK },
+  { pismo: <>Kuba <span>✓ 25 zł</span></>, nazwa: "Kuba Mazur", wplata: "Gotówka" },
+  { pismo: <>Ania <span>✓ 25</span></>, nazwa: "Ania Dudek", wplata: "Depozyt" },
   {
     pismo: (
       <>
@@ -43,7 +45,7 @@ const WIERSZE: Wiersz[] = [
         <span className="os-z-dopisek os-z-igor">Igor???</span>
       </>
     ),
-    znak: koszulka(12, "nowa"), imie: "Igor", opis: "Wszedł z rezerwy za Marka", stan: ZNACZEK,
+    nazwa: "Igor Sowa", opis: "Z rezerwy za Marka", wplata: "Gotówka",
   },
   {
     pismo: (
@@ -55,18 +57,19 @@ const WIERSZE: Wiersz[] = [
         </span>
       </>
     ),
-    znak: koszulka(9, "dlug"), imie: "Tomek", opis: "Przypomnienie wysłane", stan: <b className="os-z-dlug">25 zł</b>,
+    nazwa: "Tomek Wrona", wplata: "Brak wpłaty",
   },
-  { pismo: <>Ola <span>✓ chyba</span></>, znak: koszulka(2, "gra"), imie: "Ola", opis: "Opłacone", stan: ZNACZEK },
+  { pismo: <>Ola <span>✓ chyba</span></>, nazwa: "Ola Baran", wplata: "Gotówka" },
   {
     pismo: <>Paweł <span className="os-z-dopisek os-z-napisac">napisać!!</span></>,
-    znak: koszulka("R", "wolna"), imie: "Paweł", opis: "Pierwszy na rezerwie", stan: "Rezerwa",
+    nazwa: "Paweł Górski", opis: "Pierwszy na rezerwie", wplata: null,
   },
 ]
 
 const nr = (i: number) => ({ "--i": i }) as CSSProperties
 
-export function Zeszyt() {
+/** data: dzień przykładowego meczu, np. „Piątek, 8 stycznia”. */
+export function Zeszyt({ data }: { data: string }) {
   return (
     <section
       id="zeszyt" tabIndex={-1} className={`os-sekcja os-zeszyt ${pismo.variable}`} data-sekcja aria-labelledby="h-zeszyt"
@@ -101,19 +104,20 @@ export function Zeszyt() {
                 <span className="os-z-hala">tam gdzie zawsze</span>
               </p>
               <div className="os-z-czysto">
-                <p><b>Piątek, 18:00</b><span>Hala Parkowa</span></p>
-                <p className="os-z-licznik"><b>12/12</b><span>w&nbsp;składzie</span></p>
+                <p><em>{data}</em><b>Trening siatkówki</b><span>18:00–20:00 · Hala Parkowa · 25&nbsp;zł/os.</span></p>
+                <p className="os-z-licznik"><span>Wpłaty</span><b>11/12</b></p>
               </div>
             </div>
 
             <ol className="os-z-lista">
               {WIERSZE.map((w, i) => (
-                <li key={w.imie} className="os-z-para" style={nr(i + 1)}>
+                <li key={w.nazwa} className="os-z-para" style={nr(i + 1)}>
                   <p className="os-z-pismo" aria-hidden="true"><em>{i + 1}.</em>{w.pismo}</p>
                   <div className="os-z-czysto">
-                    {w.znak}
-                    <p><b>{w.imie}</b><span>{w.opis}</span></p>
-                    <span className="os-z-stan">{w.stan}</span>
+                    <i className="os-z-nr" data-rezerwa={w.wplata ? undefined : ""}>{w.wplata ? i + 1 : "R1"}</i>
+                    <Awatar nazwa={w.nazwa} />
+                    <p><b>{w.nazwa}</b>{w.opis && <span>{w.opis}</span>}</p>
+                    <span className="os-z-stan" data-stan={w.wplata ?? "Rezerwa"}>{w.wplata ?? "Rezerwa"}</span>
                   </div>
                 </li>
               ))}
@@ -124,8 +128,9 @@ export function Zeszyt() {
                 razem 250? 275? <span className="os-z-dopisek os-z-policz">policzyć!</span>
               </p>
               <div className="os-z-czysto">
-                <p><b>275 zł w&nbsp;kasie</b><span>z&nbsp;300 zł za mecz</span></p>
-                <span className="os-z-pasek"><i /></span>
+                <p><span>Gotówka</span><b>200 zł</b></p>
+                <p><span>Depozyty</span><b>75 zł</b></p>
+                <p className="os-z-brak"><span>Brakuje</span><b>25 zł</b></p>
               </div>
             </div>
           </div>
