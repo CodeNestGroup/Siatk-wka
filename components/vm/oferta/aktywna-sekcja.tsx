@@ -42,7 +42,7 @@ export function AktywnaSekcja() {
         }
         naglowek!.toggleAttribute("data-ciemno", naCiemnym.size > 0)
       }, { rootMargin: `-${y}px 0px ${y + 1 - document.documentElement.clientHeight}px 0px` })
-      for (const el of document.querySelectorAll("#kreator, #cena, .os-stopka")) ciemne.observe(el)
+      for (const el of document.querySelectorAll("#kreator, #proba, #cena, .os-stopka")) ciemne.observe(el)
     }
     obserwujCiemne()
     window.addEventListener("resize", obserwujCiemne)

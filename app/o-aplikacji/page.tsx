@@ -9,6 +9,7 @@
  * - Otwarcie (#start) to komponent Wejscie: hasło i okno, w którym same wpisują się problemy organizatora.
  * - Cała strona to jedno niebo od świtu do zmierzchu. Zmianę koloru między sekcjami zasłaniają pasma <Chmury>.
  * - data-wejdz oznacza elementy, które wchodzą przy przewijaniu (AktywnaSekcja).
+ * - #proba to zachęta: pierwszy miesiąc za darmo (decyzja Mateusza 2026-12-22). To samo mówią #cena, pytania i treść zgłoszenia.
  * - Style w ./strona.css (klasy os-*; .of-* to klocki pokazu zapisu i ramka telefonu).
  */
 import type { CSSProperties } from "react"
@@ -27,6 +28,7 @@ import { PokazPrzewijany } from "@/components/vm/oferta/pokaz-przewijany"
 import { Telefon3D } from "@/components/vm/oferta/telefon-3d"
 import { KreatorPokaz } from "@/components/vm/oferta/kreator-pokaz"
 import { Slowa } from "@/components/vm/oferta/slowa"
+import { Proba } from "@/components/vm/oferta/proba"
 import { Wejscie } from "@/components/vm/oferta/wejscie"
 import { Chmury, Gwiazdy, Obloki } from "@/components/vm/oferta/chmury"
 import { Zapytanie } from "@/components/vm/oferta/zapytanie"
@@ -210,11 +212,13 @@ export default async function OAplikacji() {
         </section>
         <Chmury uklad="zmierzch" />
 
+        <Proba />
+
         <section id="cena" className="os-sekcja os-cena" data-sekcja aria-labelledby="h-cena">
           <Gwiazdy />
           <div className="os-cena-tekst">
             <Slowa id="h-cena" tekst="Policzymy to dla Twojej grupy." />
-            <p data-wejdz="">Przygotujemy <strong>indywidualną wycenę</strong>. Co obejmuje oferta?</p>
+            <p data-wejdz=""><strong>Pierwszy miesiąc za darmo</strong>, potem indywidualna cena. Co&nbsp;dostajesz?</p>
             <ul className="os-cena-lista">
               {OFERTA.map(([co, dalej], i) => (
                 <li key={co} data-wejdz="" style={{ "--i": i + 1 } as CSSProperties}>{ZNACZEK}<strong>{co}</strong> {dalej}</li>

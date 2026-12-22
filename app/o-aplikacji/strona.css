@@ -61,7 +61,7 @@
 .os {
   --tusz: #0E1433; --tuszh: #1E2858;
   --zolty: #FFC629; --zoltyh: #FFD65F;
-  /* Niebo: świt (kremowy) → przedpołudnie → południe → złota godzina → popołudnie. Zmierzch jest w .os-cena. */
+  /* Niebo: świt (kremowy) → przedpołudnie → południe → złota godzina → popołudnie. Zmierzch jest w .os-proba i .os-cena. */
   --n0: #FFF6E4; --n1: #EDF4FD; --n2: #DCEAFA; --n3: #C6DEF6; --n4: #FFE8B2; --n5: #FFF6E4; --n6: #EFF3FC;
   --cien: inset 0 0 0 1px rgb(255 255 255 / .9), 0 1px 3px rgb(30 50 110 / .07), 0 30px 60px -28px rgb(40 58 118 / .36);
   --head: 68px;
@@ -846,13 +846,48 @@ html:has(.os) { background: #0e1742; scroll-behavior: smooth; } /* góra otwarci
   .os-pytania-uklad { grid-template-columns: minmax(0, 1fr); gap: 28px; max-width: 900px; margin-inline: auto; }
 }
 
-/* ---------- Oferta: zmierzch ---------- */
-/* Od góry te same barwy co niebo w otwarciu, tylko w odwrotnej kolejności, więc strona kończy się tak, jak się zaczęła. */
-.os-sekcja.os-cena {
-  gap: clamp(40px, 6vw, 100px); padding-top: calc(13 * var(--j)); padding-bottom: clamp(64px, 9svh, 130px); color: #f3f7ff;
-  background: linear-gradient(var(--n6), #a4c3e8 calc(4 * var(--j)), #5a90ca calc(8 * var(--j)), #3a6fac calc(11.5 * var(--j)), #2b5da1 38%, #1c4182 62%, #132a63 84%, #0e1742);
+/* ---------- Zachęta: darmowy miesiąc, niebo ciemnieje ---------- */
+.os-sekcja.os-proba {
+  align-items: center; gap: clamp(20px, 3.4svh, 44px); text-align: center; color: #f3f7ff;
+  padding-top: calc(12 * var(--j)); padding-bottom: clamp(56px, 9svh, 130px);
+  background: linear-gradient(var(--n6), #a4c3e8 calc(4 * var(--j)), #5a90ca calc(8 * var(--j)), #3a6fac calc(11.5 * var(--j)), #2f63a6);
 }
-.os .os-sekcja.os-cena { scroll-margin-top: calc(var(--head) - 6 * var(--j)); }
+.os .os-sekcja.os-proba { scroll-margin-top: calc(var(--head) - 5 * var(--j)); }
+.os-proba-tekst { display: grid; justify-items: center; gap: clamp(16px, 2.4svh, 30px); }
+.os .os-proba > .os-proba-tekst { z-index: 3; }
+.os .os-proba h2 { max-width: 13em; font-size: calc(var(--h2) * 1.12); color: #fff; }
+.os-proba-tekst p { max-width: 34em; font-size: clamp(17px, 1.9svh, 23px); line-height: 1.45; text-wrap: balance; }
+.os-proba-tekst strong { color: #fff; }
+.os-proba .os-btn-ikona { background: var(--tusz); color: #fff; }
+.os .os-proba .os-btn:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+/* Kartka jest pod pasmem chmur z granicy (z-index 1 i 2), więc odlatując, znika za nimi. */
+.os-proba-kartka { width: 10em; font-size: clamp(13px, 1.9svh, 24px); transform: rotate(-7deg); }
+.os-proba-kartka img { display: block; width: 100%; height: auto; }
+.os-proba-kartka p {
+  position: absolute; inset: 1.1em .4em auto 2.3em; display: grid; gap: .34em; text-align: left;
+  font: 600 1.28em/1.1 var(--font-pismo), cursive; color: #2b3f9e; white-space: nowrap;
+}
+.os-proba-kartka b { font-size: 1.12em; font-weight: 600; }
+.os-proba-kartka i { font-style: normal; }
+.os-proba-kartka em { font-style: normal; color: #cf3a28; }
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .os-proba { view-timeline: --proba block; }
+    .os-proba-kartka { animation: osOdlot cubic-bezier(.5, 0, .8, .6) both; animation-timeline: --proba; animation-range: cover 80svh cover 114svh; } /* w svh, bo sekcja ma różną wysokość względem okna */
+  }
+}
+@keyframes osOdlot {
+  from { transform: rotate(-7deg); }
+  45% { transform: translate(9vw, -7svh) rotate(9deg) scale(.86); }
+  to { transform: translate(30vw, -46svh) rotate(38deg) scale(.4); }
+}
+
+/* ---------- Oferta: zmierzch ---------- */
+/* Razem z zachętą powyżej ma barwy nieba z otwarcia w odwrotnej kolejności, więc strona kończy się tak, jak się zaczęła. */
+.os-sekcja.os-cena {
+  gap: clamp(40px, 6vw, 100px); padding-top: clamp(56px, 9svh, 130px); padding-bottom: clamp(64px, 9svh, 130px); color: #f3f7ff;
+  background: linear-gradient(#2f63a6, #1c4182 48%, #132a63 80%, #0e1742);
+}
 .os-cena > .os-cena-tekst, .os-cena > .os-zap-obszar { z-index: 3; }
 .os-cena-tekst { display: grid; gap: 20px; font-size: clamp(17px, 1.7svh, 20px); }
 .os .os-cena h2, .os-cena-tekst strong { color: #fff; }
