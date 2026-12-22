@@ -2255,6 +2255,9 @@ html[data-motyw]:has(.glog), html[data-motyw]:has(.glog) body { background: #0A1
   .vm .ma-tabs button { font-size:13px; }
   .vm .ma-grid .edft { margin:0 -16px -18px; padding:12px 16px; gap:8px; }
   .vm .ma-grid .edft .mut3 { flex-basis:100%; }
+  /* „Cofnij / Tylko zapisz / Zapisz i rozlicz” w jednym rzędzie, żeby pasek nie zasłaniał listy wpłat. */
+  .vm .ma-rozl .sp, .vm .ma-rozl .bw { display:none; }
+  .vm .ma-rozl :is(.b1,.b2) { flex:1 1 auto; justify-content:center; height:44px; padding-inline:10px; }
   .vm .ma-osoba .ib { min-height:40px; min-width:40px; }
   .vm .ma-kreator .edft { gap:6px; padding-bottom:16px; }
   .vm .ma-kreator .edsh .cb.rt { flex-basis:100%; }

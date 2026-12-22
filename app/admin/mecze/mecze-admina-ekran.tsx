@@ -16,6 +16,8 @@
  * - Szkic zachowuje odcisk z chwili otwarcia. Po konflikcie admin może sprawdzić swoje
  *   zmiany przed odrzuceniem szkicu i ponownym wczytaniem meczu.
  * - Wysyłamy tylko zmienione decyzje o gotówce, bo samo dopisanie osoby nie oznacza wpłaty.
+ * - „Zapisz i rozlicz”: gdy zmieniły się tylko wpłaty, jedno okno zapisuje je razem z rozliczeniem.
+ *   Okno wypisuje nazwiska bez wpłaty, bo rozliczenia nie da się cofnąć.
  * - Na telefonie szczegóły zastępują listę, a powrót odtwarza pozycję przewijania.
  * - Losowanie i przypięcia dotyczą zapisanego składu, więc są dostępne poza edycją.
  * - Odwołanie / usunięcie (prośba Mateusza, żeby było wiadomo, gdzie klikać): ikonki po najechaniu na mecz
@@ -69,7 +71,7 @@ function opisWiersza(m: MeczAdmina) {
 }
 
 type Szkic = { id: string; odciskZapisow: string; pola: PolaMeczu; osoby: string[]; gotowka: string[] }
-type Okno = { k: "mconflict"; blad: string } | { k: "wypisz"; id: string } | { k: "msettle" | "mcancel" | "mdelete" | "mreview" | "mdiscard" | "bcancel" | "bdelete" | "wdiscard"; ids?: string[]; next?: string | null; powrot?: boolean; kreator?: boolean }
+type Okno = { k: "mconflict"; blad: string; rozliczenie: boolean } | { k: "wypisz"; id: string } | { k: "msettle" | "mcancel" | "mdelete" | "mreview" | "mdiscard" | "bcancel" | "bdelete" | "wdiscard"; ids?: string[]; next?: string | null; powrot?: boolean; kreator?: boolean }
 
 const mlabel = (m: MeczAdmina) => m.tytul || WD[new Date(m.data + "T12:00:00").getDay()] + " " + fmtD(m.data)
 const powodTxt = (m: MeczAdmina) => m.powod ?? ""
@@ -189,6 +191,8 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
   }
   const df = m0 && draft?.id === m0.id ? mDiff(m0, draft) : null
   const dirty = !!df?.rows.length
+  // Rozliczyć od razu można tylko same wpłaty; skład, składkę i termin najpierw zapisuje zwykły zapis.
+  const tylkoWplaty = m0?.status === "due" && df?.fields.length === 1 && df.fields[0] === "płatności"
 
   // ───── Akcje ─────
   async function wyslij(url: string, method: string, body: unknown, ok: (j: Record<string, unknown>) => void) {
@@ -196,8 +200,9 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
     try {
       const r = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
       const j = await r.json().catch(() => ({}))
-      if (method === "PATCH" && r.status === 409) {
-        setDlg({ k: "mconflict", blad: j.blad || "Dane meczu zmieniły się w międzyczasie." })
+      const rozliczenie = url.endsWith("/rozlicz")
+      if ((method === "PATCH" || rozliczenie) && r.status === 409) {
+        setDlg({ k: "mconflict", blad: j.blad || "Dane meczu zmieniły się w międzyczasie.", rozliczenie })
         return
       }
       if (!r.ok) { pokaz("err", j.blad || "Nie udało się zapisać zmian."); return }
@@ -312,9 +317,10 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
       }
       case "mconflict":
         return {
-          kicker, tytul: "Nie zapisano zmian", linie: [dlg.blad], uwaga: "Odświeżenie zastąpi niezapisane zmiany aktualnymi danymi meczu.",
-          nie: "Wróć do szkicu", tak: "Odśwież mecz",
-          onTak: () => window.location.assign(`/admin/mecze?mecz=${m0.id}&edycja=1&filtr=${mf}`),
+          kicker, tytul: dlg.rozliczenie ? "Nie rozliczono meczu" : "Nie zapisano zmian", linie: [dlg.blad],
+          uwaga: dirty ? "Odświeżenie zastąpi niezapisane zmiany aktualnymi danymi meczu." : undefined,
+          nie: dirty ? "Wróć do szkicu" : "Zamknij", tak: "Odśwież mecz",
+          onTak: () => window.location.assign(`/admin/mecze?mecz=${m0.id}${dlg.rozliczenie ? "" : "&edycja=1"}&filtr=${mf}`),
         }
       case "mreview": {
         const df = mDiff(m0, cur)
@@ -340,16 +346,20 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
           onTak: () => { zamknijEdycje(); if (dlg.kreator) setKreatorStan(nowyKreator(dane)); else if (dlg.next) otworz(dlg.next); else if (dlg.powrot) powrot() },
         }
       case "msettle": {
-        const paid = sklad.filter((o) => o.zaplacone), dep = paid.filter((o) => o.zDepozytu).length, un = sklad.length - paid.length
-        const gotowka = (paid.length - dep) * m0.skladka
+        const dep = sklad.filter((o) => o.zDepozytu).length, zGotowki = sklad.filter((o) => !o.zDepozytu && cur.gotowka.includes(o.id)).length
+        const bez = m0.skladka > 0 ? sklad.filter((o) => !o.zDepozytu && !cur.gotowka.includes(o.id)) : []
         return {
-          kicker, tytul: `Rozliczyć mecz ${fmtD(m0.data)}?`,
+          kicker, tytul: `${dirty ? "Zapisać wpłaty i rozliczyć" : "Rozliczyć"} mecz ${fmtD(m0.data)}?`,
+          diff: dirty ? df?.rows : undefined,
           linie: [
-            `Wpływ do kasy: ${zlote(gotowka)} (zapłaciło ${paid.length} z ${sklad.length} ${plural(sklad.length, "osoby", "osób", "osób")}${dep ? `, w tym ${dep} z depozytu` : ""}).`,
-            un ? `Zaległe składki (${un}, razem ${zlote(un * m0.skladka)}) zostaną w Finansach, w sekcji Do załatwienia.` : "Wszyscy zapłacili.",
+            `Wpływ do kasy: ${zlote(zGotowki * m0.skladka)} (zapłaciło ${zGotowki + dep} z ${sklad.length} ${plural(sklad.length, "osoby", "osób", "osób")}${dep ? `, w tym ${dep} z depozytu` : ""}).`,
+            bez.length ? `Bez wpłaty (${bez.length}): ${bez.map((o) => o.nazwa).join(", ")}. Zaległe ${zlote(bez.length * m0.skladka)} zostanie w Finansach, w sekcji Do załatwienia.`
+              : m0.skladka > 0 ? "Wszyscy zapłacili." : "Mecz był bez składki.",
           ],
-          uwaga: "Po rozliczeniu danych meczu nie można już zmieniać.", nie: "Zostaw", tak: "Rozlicz mecz",
-          onTak: () => wyslij(`/api/admin/mecze/${m0.id}/rozlicz`, "POST", {}, (j) => {
+          uwaga: "Po rozliczeniu danych meczu nie można już zmieniać.", nie: "Zostaw", tak: dirty ? "Zapisz i rozlicz" : "Rozlicz mecz",
+          onTak: () => wyslij(`/api/admin/mecze/${m0.id}/rozlicz`, "POST", {
+            odciskZapisow: cur.odciskZapisow, potwierdzonaGotowka: df?.potwierdzonaGotowka ?? [], cofnietaGotowka: df?.cofnietaGotowka ?? [],
+          }, (j) => {
             zamknijEdycje(); setMf("past"); setChk([]); setZakladka("Rozliczenie"); pokaz("ok", `Mecz ${fmtD(m0.data)} został rozliczony. Do kasy wpłynęło ${zlote(Number(j.wplyw) || 0)}.`)
           }),
         }
@@ -546,20 +556,23 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
                             pokaz("ok", akcja === "opublikuj" ? "Zawodnicy widzą już opublikowane drużyny." : "Wyczyszczono drużyny i przypięcia.")
                           })} />
                   )}
-                  {aktywna === "Rozliczenie" && <Rozliczenie mecz={m0} ids={cur.osoby} nazwy={nazwy} gotowka={cur.gotowka} dirty={dirty}
+                  {aktywna === "Rozliczenie" && <Rozliczenie mecz={m0} ids={cur.osoby} nazwy={nazwy} gotowka={cur.gotowka} dirty={dirty} tylkoWplaty={tylkoWplaty}
                     onWplata={(id) => zmienSzkic({ gotowka: cur.gotowka.includes(id) ? cur.gotowka.filter((x) => x !== id) : [...cur.gotowka, id] })}
                     onRozlicz={() => setDlg({ k: "msettle" })} />}
                 </>
               )}
               {(medit || dirty) && (
-                <div className="edft">
+                <div className={"edft" + (tylkoWplaty && aktywna === "Rozliczenie" ? " ma-rozl" : "")}>
                   {dirty && df && <span className="mut3" role="status">Niezapisane zmiany · {df.fields.join(", ")}</span>}
                   <span className="sp" />
                   {dirty && <button type="button" className="b2 sm" onClick={() => setDraft(null)}>Cofnij</button>}
                   {medit && <button type="button" className="b2 sm" onClick={wyjdzZEdycji}>Anuluj</button>}
-                  <PrzyciskGlowny className="sm" disabled={!dirty || df?.blokadaGotowki || !!(kolizja && terminZmieniony) || !polaPoprawne(cur.pola)} onClick={() => setDlg({ k: "mreview" })}>
+                  {tylkoWplaty && aktywna === "Rozliczenie" ? <>
+                    <button type="button" className="b2 sm" onClick={() => setDlg({ k: "mreview" })}>Tylko zapisz</button>
+                    <PrzyciskGlowny className="sm" onClick={() => setDlg({ k: "msettle" })}>Zapisz i rozlicz</PrzyciskGlowny>
+                  </> : <PrzyciskGlowny className="sm" disabled={!dirty || df?.blokadaGotowki || !!(kolizja && terminZmieniony) || !polaPoprawne(cur.pola)} onClick={() => setDlg({ k: "mreview" })}>
                     Sprawdź zmiany
-                  </PrzyciskGlowny>
+                  </PrzyciskGlowny>}
                 </div>
               )}
             </section>
