@@ -10,8 +10,8 @@
  *   byłaby pustka. O tę samą różnicę (--luz) trzeba zwęzić oś czasu i przesunąć kotwice.
  */
 .os-sekcja.os-zeszyt {
-  /* Kartka mieści się pod nagłówkiem, dwuwierszowym tytułem i przełącznikiem. */
-  --em: clamp(11.6px, min((100vw - 32px) / 28.6, (100svh - var(--head) - 2.1 * var(--h2-baza) - 215px) / 34.5), 26px);
+  /* Kartka mieści się pod nagłówkiem, dwuwierszowym tytułem i przełącznikiem. Nie rośnie do pełnego okna, żeby nie przytłaczała tytułu. */
+  --em: clamp(11.6px, min((100vw - 32px) / 28.6, (100svh - var(--head) - 2.1 * var(--h2-baza) - 215px) / 34.5, 4px + 2.1vw), 19px);
   --k: calc(28em / 30);
   display: block; padding: 0; background: linear-gradient(var(--n0), #fffcf6 40%, #f8fbff 66%, var(--n1)); /* przez biel, bo krem z błękitem daje szarość */
 }
@@ -85,10 +85,10 @@
 
 /* Szerokie okno: napis z lewej, kartka z prawej. */
 @media (min-width: 961px) and (min-aspect-ratio: 4/5) {
-  .os-sekcja.os-zeszyt { --em: clamp(12px, min((100svh - var(--head) - 64px) / 35, 40vw / 28), 24px * var(--skala)); }
+  .os-sekcja.os-zeszyt { --em: clamp(12px, min((100svh - var(--head) - 64px) / 47, 34vw / 28), 17px * var(--skala)); }
   .os-z-scena { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6vw; padding: calc(var(--head) + 24px) var(--pas) 32px; }
   .os-z-napis { justify-items: start; text-align: left; }
-  .os-z-wejazd { margin-right: 3vw; }
+  .os-z-wejazd { margin-right: 6vw; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
