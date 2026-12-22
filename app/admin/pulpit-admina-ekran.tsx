@@ -17,6 +17,7 @@
  */
 import Link from "next/link"
 import { ArrowRight } from "lucide-react"
+import { StanSkladu } from "@/components/vm/stan-skladu"
 import { MONG, WD, WDS, dzienTyg, fmtD, krotkieMiejsce, zl } from "@/components/vm/mecz-format"
 import type { PulpitAdmina } from "@/lib/admin"
 
@@ -144,22 +145,13 @@ export function PulpitAdminaEkran({ dane }: { dane: PulpitAdmina }) {
 }
 
 function NajblizszyMecz({ m, za }: { m: PulpitAdmina["nadchodzace"][number]; za: string }) {
-  const wolne = Math.max(0, m.pojemnosc - m.sklad.length)
   const godziny = m.start ? m.start + (m.koniec ? "–" + m.koniec : "") : ""
   return (
     <>
       <p className="tkl">Najbliższy mecz <span>{za}</span></p>
       <h2 id="pa-mecz-h" className="pa-kiedy">{m.tytul || dlong(m.data)}</h2>
       <p className="pa-gdzie" title={m.miejsce}>{[m.tytul ? dlong(m.data) : "", godziny, krotkieMiejsce(m.miejsce), zl(m.skladka) + " zł"].filter(Boolean).join(" · ")}</p>
-      <div className="pa-stan">
-        <span className="num">{m.sklad.length}<small>/{m.pojemnosc}</small></span>
-        <b data-ton={wolne ? "wait" : "ok"}>{wolne ? `Brakuje ${wolne} ${plural(wolne, "osoby", "osób", "osób")}` : "Komplet"}</b>
-        {m.rezerwa.length ? <span className="pa-rez">Rezerwa: {m.rezerwa.length}</span> : null}
-      </div>
-      {/* Pasek: jeden odcinek = jedno miejsce. Dla czytnika to samo mówi tekst wyżej. */}
-      <div className="pa-miejsca" aria-hidden="true">
-        {Array.from({ length: m.pojemnosc }, (_, i) => <i key={i} data-zaj={i < m.sklad.length} style={{ animationDelay: Math.min(i, 11) * 25 + "ms" }} />)}
-      </div>
+      <StanSkladu zajete={m.sklad.length} pojemnosc={m.pojemnosc} rezerwa={m.rezerwa.length} />
       {m.sklad.length
         ? <ol className="pa-nazwiska" aria-label="Skład">{m.sklad.map((z) => <li key={z.id}>{z.nazwa}</li>)}</ol>
         : <p className="pa-gdzie">Nikt się jeszcze nie zapisał.</p>}

@@ -12,6 +12,7 @@ import { useEffect, useRef, useState } from "react"
 import { Check, Minus, Plus, X } from "lucide-react"
 import { Awatar, Okno, PrzyciskGlowny } from "@/components/vm/ui"
 import { opisZgloszenia, zl } from "@/components/vm/mecz-format"
+import { StanSkladu } from "@/components/vm/stan-skladu"
 import type { MeczAdmina, ZawodnikKreatora } from "@/lib/admin-mecze"
 import { dfull, Wybierak } from "./formularz-meczu"
 
@@ -42,14 +43,12 @@ export function SkladAdmina({ mecz, ids, nazwy, edytowalny, onDodaj, onWypisz }:
   return (
     <div className="ma-sklad">
       <div className="ma-bar">
-        <h3 className="h3">Skład główny <span className="ma-licznik">{glowny.length}/{limit}</span></h3>
+        <h3 className="h3">Skład główny</h3>
         {edytowalny && <PrzyciskGlowny className="sm" ikona={Plus} onClick={onDodaj}>
           {wolne ? "Dodaj zawodnika" : "Dodaj do rezerwy"}
         </PrzyciskGlowny>}
       </div>
-      <div className="ma-miejsca" aria-hidden="true">
-        {Array.from({ length: limit }, (_, i) => <span key={i} data-pelne={i < glowny.length} />)}
-      </div>
+      <StanSkladu zajete={glowny.length} pojemnosc={limit} trwajaZapisy={mecz.status === "up"} />
       {awans.length > 0 && <p className="note" role="status">Z rezerwy do składu przechodzi {awans.map((o) => o.nazwa).join(", ")}.</p>}
       <ol className="ma-lista" aria-label="Skład główny">
         {glowny.map((id, i) => osoba(id, String(i + 1)))}
