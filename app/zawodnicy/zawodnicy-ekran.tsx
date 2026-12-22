@@ -11,6 +11,7 @@
  * Uwagi:
  * - Dane liczy serwer (lib/zawodnicy.ts); ekran tylko rysuje.
  * - Duża karta = zalogowany (jak w prototypie); gdy nie jest aktywny — pierwszy z listy.
+ * - Wejście: koszulka spada na podest, kwadraty obecności i karty pojawiają się po kolei (`.zj*`, `.zc` w CSS).
  * - „Edytuj profil” prowadzi do /ustawienia.
  */
 import Link from "next/link"
@@ -55,7 +56,7 @@ function Szczegoly({ z, rozegrane, ja, idTytulu }: { z: Zawodnik; rozegrane: num
           <span className="mut3" style={{ fontSize: 13 }}>{z.ostatnie.length === 10 ? "Ostatnie 10 meczów" : `Rozegrane mecze (${z.ostatnie.length})`}</span>
           <span role="img" aria-label={`Obecność w ostatnich ${z.ostatnie.length} meczach: ${obecnych} z ${z.ostatnie.length}`} style={{ display: "flex", gap: 5 }}>
             {z.ostatnie.map((v, k) => (
-              <span key={k} style={{ width: 16, height: 16, borderRadius: 4, background: v ? "var(--ink)" : "transparent", border: `1.5px solid ${v ? "var(--ink)" : "var(--ln2)"}` }} />
+              <span key={k} className="zob" style={{ ["--i" as string]: k, width: 16, height: 16, borderRadius: 4, background: v ? "var(--ink)" : "transparent", border: `1.5px solid ${v ? "var(--ink)" : "var(--ln2)"}` }} />
             ))}
           </span>
         </div>
@@ -73,9 +74,11 @@ function Koszulka({ z, ja }: { z: Zawodnik; ja: boolean }) {
           <path d="M40 150L120 190L120 212L40 172Z" style={{ fill: "var(--ln)" }} />
           <path d="M120 190L200 150L200 172L120 212Z" style={{ fill: "var(--ln2)" }} />
           <ellipse cx="120" cy="157" rx="50" ry="12" style={{ fill: "rgba(6,12,44,.22)" }} />
+          <g className="zjs">
           <g className={`bj ${ja ? "me" : "pl"}`} transform="translate(64.8 59.1) scale(4.6)">
             <path className="jb" d="M7.5 2.5L3 4.6L1 9L4.6 10.6L5.6 9.4V21.5H18.4V9.4L19.4 10.6L23 9L21 4.6L16.5 2.5C15.7 4.6 14.1 5.5 12 5.5C9.9 5.5 8.3 4.6 7.5 2.5Z" />
             <text className="jn" x="12" y="17.8" style={{ fontSize: 7 }}>{inicjaly(z.nazwa)}</text>
+          </g>
           </g>
         </svg>
       </div>
@@ -113,8 +116,8 @@ export function ZawodnicyEkran({ dane }: { dane: ListaZawodnikow }) {
 
       {reszta.length ? (
         <div role="list" className="zgrid">
-          {reszta.map((z) => (
-            <div key={z.id} role="listitem" className="card zc">
+          {reszta.map((z, i) => (
+            <div key={z.id} role="listitem" className="card zc" style={{ ["--i" as string]: Math.min(i, 14) }}>
               <button type="button" className="zcb" onClick={() => otworz(z)} aria-label={`Karta zawodnika — ${z.nazwa}`}>
                 <Awatar nazwa={z.nazwa} />
                 <span style={{ flex: 1, minWidth: 0 }}>

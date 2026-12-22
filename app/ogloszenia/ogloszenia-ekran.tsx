@@ -141,6 +141,14 @@ export function OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera, a
   const [mecze, setMecze] = useMeczeZWypisami(poczatkowe.mecze, roznica)
   const [kat, setKat] = useState<number | "all">("all")
   const [filtrOtwarty, setFiltrOtwarty] = useState(false)
+  // Lista wchodzi po kolei tylko przy wejściu i zmianie kategorii. Klasę zdejmujemy, bo na telefonie powrót
+  // z treści odsłania listę od nowa i animacja grałaby za każdym razem.
+  const [wejscie, setWejscie] = useState(true)
+  useEffect(() => {
+    if (!wejscie) return
+    const t = window.setTimeout(() => setWejscie(false), 900)
+    return () => window.clearTimeout(t)
+  }, [wejscie, kat])
   const [wybrane, setWybrane] = useState<string | null>(poczatkowoWybrane)
   // Osobny szkic dla każdego ogłoszenia, żeby komentarz nie trafił pod inne po „wstecz” albo zmianie wyboru.
   const [szkice, setSzkice] = useState<Record<string, string>>({})
@@ -219,6 +227,7 @@ export function OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera, a
 
   function wybierzKategorie(id: number | "all") {
     setKat(id)
+    setWejscie(true)
     setWybrane(null)
     setFiltrOtwarty(false)
     setKlucz((k) => k + 1)
@@ -405,13 +414,13 @@ export function OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera, a
       </div>
 
       <div className="ogl">
-        <div ref={listaRef} className="olist" role="list" aria-label="Lista ogłoszeń">
-          {lista.map((a) => {
+        <div ref={listaRef} className={`olist ${wejscie ? "o-wejscie" : ""}`} role="list" aria-label="Lista ogłoszeń">
+          {lista.map((a, i) => {
             const n = a.komentarze.length
             const wl = a.id === pokazane?.id
             const odw = meczOdwolany(a)
             return (
-              <div key={a.id} role="listitem">
+              <div key={`${kat}-${a.id}`} role="listitem" style={{ ["--i" as string]: Math.min(i, 10) }}>
                 <button type="button" data-ostatnie={ostatnie.current === a.id || undefined} className={`orow ${wl ? "on" : ""}`} aria-current={wl ? "true" : undefined} onClick={() => wybierz(a)}>
                   <span className="orh">
                     <Kropka kod={a.kategoria.kod} />
@@ -464,7 +473,7 @@ export function OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera, a
                 </div>
                 <div className="orvb">
                   <span className="num" style={{ fontSize: 28, lineHeight: 1 }}>{zapisy.sklad.length}<span className="mut3">/{zapisy.pojemnosc}</span></span>
-                  <span className="orvbar" aria-hidden="true"><span style={{ width: Math.min(100, Math.round((zapisy.sklad.length / Math.max(zapisy.pojemnosc, 1)) * 100)) + "%" }} /></span>
+                  <span className="orvbar" aria-hidden="true"><span key={pokazane.id} style={{ width: Math.min(100, Math.round((zapisy.sklad.length / Math.max(zapisy.pojemnosc, 1)) * 100)) + "%" }} /></span>
                   <span className="orvav">
                     {zapisy.sklad.slice(-6).reverse().map((z) => <Awatar key={z.id} nazwa={z.nazwa} rozmiar="sm" />)}
                     {zapisy.sklad.length > 6 ? <span className="orvm">+{zapisy.sklad.length - 6}</span> : null}
