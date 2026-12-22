@@ -9,7 +9,8 @@
  */
 import { useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent } from "react"
 import { Download, LockKeyhole, Rotate3D, X } from "lucide-react"
-import { Awatar, PrzyciskGlowny, useBlokadaPrzewijania } from "./ui"
+import { PrzyciskOdRazu } from "./przycisk-akcji"
+import { Awatar, useBlokadaPrzewijania } from "./ui"
 import { Koszulka, WzorKoszulki } from "./koszulka"
 import { pobierzKarte, rysujAwers, ZNAKI, type DaneKarty } from "./awers-karty"
 
@@ -87,7 +88,6 @@ export function KartaZawodnika({ karta, zamknij }: { karta: DaneKarty; zamknij: 
   const okno = useRef<HTMLDialogElement>(null)
   const start = useRef<{ id: number; x: number; y: number } | null>(null)
   const [tyl, setTyl] = useState(false)
-  const [pobieranie, setPobieranie] = useState(false)
   const [blad, setBlad] = useState(false)
   const id = useId()
   useBlokadaPrzewijania(true)
@@ -98,15 +98,14 @@ export function KartaZawodnika({ karta, zamknij }: { karta: DaneKarty; zamknij: 
   }, [])
 
   async function pobierz() {
-    setPobieranie(true)
     setBlad(false)
     try {
       await pobierzKarte(karta, okno.current!)
     } catch {
       setBlad(true)
-    } finally {
-      setPobieranie(false)
+      return false
     }
+    return true
   }
 
   function obroc() {
@@ -155,9 +154,7 @@ export function KartaZawodnika({ karta, zamknij }: { karta: DaneKarty; zamknij: 
         <button className="b2" type="button" aria-controls={id} aria-pressed={tyl} onClick={obroc}>
           <Rotate3D className="i i20" aria-hidden="true" />{tyl ? "Pokaż przód" : "Pokaż statystyki"}
         </button>
-        <PrzyciskGlowny ikona={Download} disabled={pobieranie} onClick={pobierz}>
-          {pobieranie ? "Tworzę obrazek…" : "Pobierz jako obrazek"}
-        </PrzyciskGlowny>
+        <PrzyciskOdRazu ikona={Download} gotowe="Obrazek gotowy" onWykonaj={pobierz}>Pobierz jako obrazek</PrzyciskOdRazu>
         {blad && <p className="bad" role="alert">Nie udało się utworzyć obrazka. Spróbuj ponownie.</p>}
       </div>
     </dialog>

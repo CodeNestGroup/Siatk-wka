@@ -19,7 +19,8 @@
 import { useEffect, useState } from "react"
 import { Check, CircleCheck, Star } from "lucide-react"
 import type { StanMvp } from "@/lib/mvp"
-import { PrzyciskGlowny, useToast } from "./ui"
+import { PrzyciskAkcji, useAkcja } from "./przycisk-akcji"
+import { useToast } from "./ui"
 
 const odmianaGlosow = (n: number) => (n === 1 ? "głos" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? "głosy" : "głosów")
 
@@ -29,7 +30,7 @@ export function GlosowanieMvp({ idMeczu, onLider, onGlos }: { idMeczu: string; o
   const [blad, setBlad] = useState(false)
   const [wybor, setWybor] = useState<string | null>(null)
   const [zmieniam, setZmieniam] = useState(false)
-  const [wysylam, setWysylam] = useState(false)
+  const akcja = useAkcja()
 
   function przyjmij(s: StanMvp) {
     setStan(s)
@@ -49,16 +50,18 @@ export function GlosowanieMvp({ idMeczu, onLider, onGlos }: { idMeczu: string; o
   }, [idMeczu])
 
   async function glosuj() {
-    if (!wybor || wysylam || !stan) return
-    setWysylam(true)
+    if (!wybor || akcja.zajety || !stan) return
+    akcja.start()
     try {
       const r = await fetch(`/api/mecze/${idMeczu}/mvp`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ naKogo: wybor }) })
       const dane = (await r.json().catch(() => null)) as (StanMvp & { blad?: string }) | null
       if (!r.ok || !dane || dane.blad) {
         toast("err", dane?.blad ?? "Nie udało się zapisać głosu. Spróbuj ponownie.")
+        await akcja.blad()
         return
       }
       const na = stan.kandydaci.find((k) => k.id === wybor)?.nazwa ?? "zawodnika"
+      await akcja.potwierdz() // przycisk znika razem z listą kandydatów, więc najpierw potwierdzenie
       przyjmij(dane)
       onGlos?.()
       setZmieniam(false)
@@ -66,8 +69,9 @@ export function GlosowanieMvp({ idMeczu, onLider, onGlos }: { idMeczu: string; o
       toast("ok", `Głos na zawodnika ${na} został zapisany.`)
     } catch {
       toast("err", "Brak połączenia z serwerem. Sprawdź internet i spróbuj ponownie.")
+      await akcja.blad()
     } finally {
-      setWysylam(false)
+      akcja.koniec()
     }
   }
 
@@ -102,9 +106,9 @@ export function GlosowanieMvp({ idMeczu, onLider, onGlos }: { idMeczu: string; o
             {stan.kandydaci.length === 0 ? <p className="mut3" style={{ margin: 0, fontSize: 14 }}>W składzie nie ma innych zawodników.</p> : null}
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap", marginTop: 14 }}>
-            <PrzyciskGlowny ikona={Check} disabled={!wybor || wysylam} onClick={() => void glosuj()}>
-              {wysylam ? "Zapisywanie…" : zmieniam ? "Zmień głos" : "Oddaj głos"}
-            </PrzyciskGlowny>
+            <PrzyciskAkcji faza={akcja.faza} ikona={Check} gotowe="Głos oddany" disabled={!wybor} onClick={() => void glosuj()}>
+              {zmieniam ? "Zmień głos" : "Oddaj głos"}
+            </PrzyciskAkcji>
             {zmieniam ? <button type="button" className="lk" onClick={() => { setZmieniam(false); setWybor(null) }}>Anuluj</button> : null}
           </div>
         </>

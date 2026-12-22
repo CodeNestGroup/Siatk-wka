@@ -19,6 +19,7 @@
  */
 import { useRef, useState, type FormEvent, type InputHTMLAttributes } from "react"
 import { ArrowRight, Check, CircleAlert, CircleCheck, X } from "lucide-react"
+import { PrzyciskAkcji, useAkcja } from "@/components/vm/przycisk-akcji"
 import { EscoLogo } from "@/components/vm/esco-logo"
 import { JakToDziala } from "@/components/vm/jak-to-dziala"
 import { RamaGoscia } from "@/components/vm/rama-goscia"
@@ -36,7 +37,7 @@ export default function RejestracjaPage() {
   const [zgoda, setZgoda] = useState(false)
   const [pokazHaslo, setPokazHaslo] = useState(false)
   const [probowano, setProbowano] = useState(false)
-  const [wysylanie, setWysylanie] = useState(false)
+  const akcja = useAkcja()
   const [blad, setBlad] = useState<string | null>(null)
   const [gotowe, setGotowe] = useState(false)
   const pola = {
@@ -66,7 +67,7 @@ export default function RejestracjaPage() {
     const pierwszy = (Object.keys(bledy) as (keyof typeof bledy)[]).find((k) => bledy[k])
     if (pierwszy) return pola[pierwszy].current?.focus()
 
-    setWysylanie(true)
+    akcja.start()
     try {
       const r = await fetch("/api/auth/rejestracja", {
         method: "POST",
@@ -76,13 +77,16 @@ export default function RejestracjaPage() {
       const dane = (await r.json().catch(() => null)) as { blad?: string } | null
       if (!r.ok) {
         setBlad(dane?.blad ?? "Nie udało się założyć konta. Spróbuj ponownie.")
-        setWysylanie(false)
+        await akcja.blad()
+        akcja.koniec()
         return
       }
+      await akcja.potwierdz()
       setGotowe(true)
     } catch {
       setBlad("Brak połączenia z serwerem. Sprawdź internet i spróbuj ponownie.")
-      setWysylanie(false)
+      await akcja.blad()
+      akcja.koniec()
     }
   }
 
@@ -230,10 +234,7 @@ export default function RejestracjaPage() {
                   <span className="er" role="alert" style={{ fontSize: 14 }}><CircleAlert className="i" aria-hidden="true" />{blad}</span>
                 ) : null}
 
-                <button type="submit" className="b1" style={{ justifyContent: "space-between" }} disabled={wysylanie}>
-                  {wysylanie ? "Zakładanie konta…" : "Załóż konto"}
-                  <span className="bw"><ArrowRight className="i" aria-hidden="true" /></span>
-                </button>
+                <PrzyciskAkcji type="submit" faza={akcja.faza} zawsze gotowe="Konto założone" style={{ justifyContent: "space-between" }}>Załóż konto</PrzyciskAkcji>
               </form>
 
               <p className="mut" style={{ margin: 0, fontSize: 15 }}>

@@ -31,6 +31,7 @@
 import { useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { Ban, CalendarDays, ChevronLeft, Pencil, Plus, Search, SlidersHorizontal, Trash2 } from "lucide-react"
+import { useAkcja } from "@/components/vm/przycisk-akcji"
 import { Okno as Dialog, PrzyciskGlowny, useToast } from "@/components/vm/ui"
 import { WD, WDS, addDays, fmtD, krotkieMiejsce, zl } from "@/components/vm/mecz-format"
 import type { DaneMeczowAdmina, MeczAdmina, StatusMeczu } from "@/lib/admin-mecze"
@@ -132,7 +133,8 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
   const [kreator, setKreatorStan] = useState<StanKreatora | null>(null)
   const setKreator = (fn: (w: StanKreatora) => StanKreatora) => setKreatorStan((w) => (w ? fn(w) : w))
   const [dlg, setDlg] = useState<Okno | null>(null)
-  const [zajety, setZajety] = useState(false)
+  const akcja = useAkcja()
+  const zajety = akcja.zajety
   const tloZablokowane = !!kreator || !!dlg || dodawanie || zajety
   const prawa = useRef<HTMLDivElement>(null)
 
@@ -196,7 +198,7 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
 
   // ───── Akcje ─────
   async function wyslij(url: string, method: string, body: unknown, ok: (j: Record<string, unknown>) => void) {
-    setZajety(true)
+    akcja.start()
     try {
       const r = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
       const j = await r.json().catch(() => ({}))
@@ -205,14 +207,16 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
         setDlg({ k: "mconflict", blad: j.blad || "Dane meczu zmieniły się w międzyczasie.", rozliczenie })
         return
       }
-      if (!r.ok) { pokaz("err", j.blad || "Nie udało się zapisać zmian."); return }
+      if (!r.ok) { pokaz("err", j.blad || "Nie udało się zapisać zmian."); await akcja.blad(); return }
+      await akcja.potwierdz() // okno zamyka się dopiero po potwierdzeniu na przycisku
       setDane(j.dane)
       ok(j)
       router.refresh()
     } catch {
       pokaz("err", "Brak połączenia. Spróbuj ponownie.")
+      await akcja.blad()
     } finally {
-      setZajety(false)
+      akcja.koniec()
     }
   }
 
@@ -285,7 +289,7 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
           ? ["Usunięte zostaną też zapisy i powiązane ogłoszenia."].concat(rozegrane ? ["Rozegrane mecze znikną też z frekwencji i statystyk sezonu."] : [], ["Tej operacji nie można cofnąć."])
           : ["Zapisani dostaną powiadomienie z powodem.", jeden ? "Składka za ten termin nie będzie naliczana." : "Składki za te terminy nie będą naliczane."],
         pole: del ? undefined : { l: "Powód (zobaczą go zawodnicy)", ph: "Np. przerwa świąteczna" },
-        nie: "Zostaw", tak: (del ? "Usuń " : "Odwołaj ") + (jeden ? "mecz" : "mecze"), niebezpieczne: true,
+        nie: "Zostaw", tak: (del ? "Usuń " : "Odwołaj ") + (jeden ? "mecz" : "mecze"), gotowe: del ? "Usunięto" : "Odwołano", usuwa: del, niebezpieczne: true,
         onTak: (powod) => wyslij("/api/admin/mecze/zbiorczo", "POST", { akcja: del ? "usun" : "odwolaj", ids, powod }, () => {
           setDlg(null); setChk((c) => c.filter((x) => !ids.includes(x)))
           if (msel && ids.includes(msel)) { setMsel(null); setMobilne(false); setMedit(false); setDraft(null) }
@@ -356,7 +360,7 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
             bez.length ? `Bez wpłaty (${bez.length}): ${bez.map((o) => o.nazwa).join(", ")}. Zaległe ${zlote(bez.length * m0.skladka)} zostanie w Finansach, w sekcji Do załatwienia.`
               : m0.skladka > 0 ? "Wszyscy zapłacili." : "Mecz był bez składki.",
           ],
-          uwaga: "Po rozliczeniu danych meczu nie można już zmieniać.", nie: "Zostaw", tak: dirty ? "Zapisz i rozlicz" : "Rozlicz mecz",
+          uwaga: "Po rozliczeniu danych meczu nie można już zmieniać.", nie: "Zostaw", tak: dirty ? "Zapisz i rozlicz" : "Rozlicz mecz", gotowe: "Rozliczono",
           onTak: () => wyslij(`/api/admin/mecze/${m0.id}/rozlicz`, "POST", {
             odciskZapisow: cur.odciskZapisow, potwierdzonaGotowka: df?.potwierdzonaGotowka ?? [], cofnietaGotowka: df?.cofnietaGotowka ?? [],
           }, (j) => {
@@ -369,7 +373,7 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
         return {
           kicker, tytul: `Odwołać mecz ${fmtD(m0.data)}?`,
           linie: [`Zapisanych osób: ${n}. Każda dostanie powiadomienie z powodem odwołania.`, "Składka za ten termin nie będzie naliczana."],
-          pole: { l: "Powód (zobaczą go zawodnicy)", ph: "Np. hala zamknięta z powodu awarii" }, nie: "Zostaw", tak: "Odwołaj mecz", niebezpieczne: true,
+          pole: { l: "Powód (zobaczą go zawodnicy)", ph: "Np. hala zamknięta z powodu awarii" }, nie: "Zostaw", tak: "Odwołaj mecz", gotowe: "Odwołano", niebezpieczne: true,
           onTak: (powod) => wyslij("/api/admin/mecze/zbiorczo", "POST", { akcja: "odwolaj", ids: [m0.id], powod }, () => {
             zamknijEdycje(); setMf("past"); setChk([]); setZakladka("Rozliczenie"); pokaz("ok", `Mecz ${fmtD(m0.data)} został odwołany. Zapisani dostali powiadomienie.`)
           }),
@@ -379,7 +383,7 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
         const n = m0.osoby.length
         return {
           kicker, tytul: `Usunąć mecz ${fmtD(m0.data)}?`, linie: [`Usunięte zostaną też zapisy (${n}) i powiązane ogłoszenia.`].concat(m0.status === "due" ? ["Mecz już się odbył — zniknie też z frekwencji i statystyk sezonu."] : [], ["Tej operacji nie można cofnąć."]),
-          nie: "Zostaw", tak: "Usuń mecz", niebezpieczne: true,
+          nie: "Zostaw", tak: "Usuń mecz", gotowe: "Usunięto", usuwa: true, niebezpieczne: true,
           onTak: () => wyslij("/api/admin/mecze/zbiorczo", "POST", { akcja: "usun", ids: [m0.id] }, () => {
             zamknijEdycje(); setMsel(null); setMobilne(false); pokaz("ok", `Usunięto mecz ${fmtD(m0.data)}.`)
           }),
@@ -550,7 +554,7 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
                   {aktywna === "Drużyny" && (
                     st === "done" && !m0.osoby.slice(0, m0.pojemnosc).some((o) => o.druzyna)
                       ? <p className="mut">Nie opublikowano drużyn na ten mecz.</p>
-                      : <LosowanieDruzyn key={m0.id + m0.odciskZapisow} mecz={m0} zajety={zajety}
+                      : <LosowanieDruzyn key={m0.id + m0.odciskZapisow} mecz={m0} faza={akcja.faza}
                           onZapisz={(akcja, sklad, zolci, poZapisie) => wyslij(`/api/admin/mecze/${m0.id}/druzyny`, "POST", { akcja, sklad, zolci }, () => {
                             poZapisie()
                             pokaz("ok", akcja === "opublikuj" ? "Zawodnicy widzą już opublikowane drużyny." : "Wyczyszczono drużyny i przypięcia.")
@@ -585,7 +589,7 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
       <Dialog otwarte={!!kreator} tytul="Nowy mecz" szerokosc={900} onZamknij={zamknijKreator}>
         {kreator && (
           <KreatorMeczu
-            w={kreator} setW={setKreator} dane={dane} zajety={zajety}
+            w={kreator} setW={setKreator} dane={dane} faza={akcja.faza}
             onAnuluj={zamknijKreator}
             onZmienHale={(stara, nowa, gotowe) => wyslij("/api/admin/mecze/hala", "POST", { stara, nowa }, (j) => {
               const n = Number(j.zmienione) || 0
@@ -602,7 +606,7 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
           />
         )}
       </Dialog>
-      <OknoPotwierdzenia dane={okno()} onZamknij={() => setDlg(null)} zajety={zajety} />
+      <OknoPotwierdzenia dane={okno()} onZamknij={() => setDlg(null)} faza={akcja.faza} />
     </>
   )
 }

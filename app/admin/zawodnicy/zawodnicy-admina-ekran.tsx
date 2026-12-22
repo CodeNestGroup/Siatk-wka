@@ -21,6 +21,7 @@
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { Check, Download, Plus, Search } from "lucide-react"
+import { PrzyciskOdRazu, useAkcja } from "@/components/vm/przycisk-akcji"
 import { Awatar, PrzyciskGlowny, useBlokadaPrzewijania, useToast } from "@/components/vm/ui"
 import { fmtD } from "@/components/vm/mecz-format"
 import type { DaneZawodnikowAdmina, ZawodnikAdmina } from "@/lib/admin-zawodnicy"
@@ -38,7 +39,10 @@ export function OknoHasla({ dane, onZamknij }: { dane: { kto: string; haslo: str
   const pokaz = useToast()
   useBlokadaPrzewijania(!!dane)
   if (!dane) return null
-  const kopiuj = () => navigator.clipboard?.writeText(dane.haslo).then(() => pokaz("ok", "Skopiowano hasło."), () => pokaz("err", "Nie udało się skopiować."))
+  const kopiuj = async () => {
+    try { await navigator.clipboard.writeText(dane.haslo); pokaz("ok", "Skopiowano hasło."); return true }
+    catch { pokaz("err", "Nie udało się skopiować."); return false }
+  }
   return (
     <div className="ov" role="alertdialog" aria-modal="true" aria-labelledby="hsh">
       <span className="ovb" aria-hidden="true" />
@@ -47,7 +51,7 @@ export function OknoHasla({ dane, onZamknij }: { dane: { kto: string; haslo: str
         <h2 id="hsh" className="dgt">Hasło dla: {dane.kto}</h2>
         <p className="dgl">Przekaż je zawodnikowi, na przykład osobiście albo SMS-em. Po zamknięciu tego okna nie będzie już widoczne.</p>
         <p className="dgl">Zawodnik może je potem zmienić w Ustawieniach.</p>
-        <div className="sec2"><span className="tn">{dane.haslo}</span><span className="sp" /><button type="button" className="b2 sm" onClick={kopiuj}>Kopiuj</button></div>
+        <div className="sec2"><span className="tn">{dane.haslo}</span><span className="sp" /><PrzyciskOdRazu wariant="b2" className="sm" gotowe="Skopiowano" onWykonaj={kopiuj}>Kopiuj</PrzyciskOdRazu></div>
         <div className="dft"><span className="sp" /><PrzyciskGlowny autoFocus ikona={Check} onClick={onZamknij}>Gotowe</PrzyciskGlowny></div>
       </section>
     </div>
@@ -66,22 +70,25 @@ export function ZawodnicyAdminaEkran({ poczatkowe, widok: widokStart, zawodnik =
   const [okno, setOkno] = useState<Potwierdzenie | null>(null)
   const [haslo, setHaslo] = useState<{ kto: string; haslo: string } | null>(null)
   const [np, setNp] = useState({ n: "", mail: "", tel: "" })
-  const [zajety, setZajety] = useState(false)
+  const zapis = useAkcja()
+  const zajety = zapis.zajety
 
   const wyslij: Wyslij = async (url, body, ok, method = "POST") => {
-    setZajety(true)
+    zapis.start()
     try {
       const r = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
       const j = await r.json().catch(() => ({}))
-      if (!r.ok) { pokaz("err", j.blad || "Nie udało się zapisać zmian."); setOkno(null); return }
+      if (!r.ok) { pokaz("err", j.blad || "Nie udało się zapisać zmian."); await zapis.blad(); setOkno(null); return }
+      await zapis.potwierdz() // okno zamyka się dopiero po potwierdzeniu na przycisku
       setDane(j.dane)
       setOkno(null)
       ok(j)
       router.refresh()
     } catch {
       pokaz("err", "Brak połączenia. Spróbuj ponownie.")
+      await zapis.blad()
     } finally {
-      setZajety(false)
+      zapis.koniec()
     }
   }
 
@@ -109,20 +116,20 @@ export function ZawodnicyAdminaEkran({ poczatkowe, widok: widokStart, zawodnik =
   function zatwierdz(z: ZawodnikAdmina) {
     setOkno({
       kicker: "Konto do akceptacji", tytul: `Zatwierdzić konto: ${z.nazwa}?`,
-      linie: ["Ta osoba dostanie dostęp do aplikacji i trafi do pozostałych aktywnych."], nie: "Zostaw", tak: "Zatwierdź konto",
+      linie: ["Ta osoba dostanie dostęp do aplikacji i trafi do pozostałych aktywnych."], nie: "Zostaw", tak: "Zatwierdź konto", gotowe: "Zatwierdzono",
       onTak: () => akcja(z, { akcja: "zatwierdz" }, () => pokaz("ok", `Konto ${z.nazwa} zostało zatwierdzone.`)),
     })
   }
   function odrzuc(z: ZawodnikAdmina) {
     setOkno({
       kicker: "Konto do akceptacji", tytul: `Odrzucić prośbę: ${z.nazwa}?`, niebezpieczne: true,
-      linie: ["Prośba zostanie usunięta. Ta osoba może później założyć konto ponownie."], nie: "Zostaw", tak: "Odrzuć prośbę",
+      linie: ["Prośba zostanie usunięta. Ta osoba może później założyć konto ponownie."], nie: "Zostaw", tak: "Odrzuć prośbę", gotowe: "Odrzucono", usuwa: true,
       onTak: () => akcja(z, { akcja: "odrzuc" }, () => pokaz("ok", `Prośba ${z.nazwa} została odrzucona.`)),
     })
   }
   function przywroc(z: ZawodnikAdmina) {
     setOkno({
-      kicker: "Nieaktywni", tytul: `Przywrócić konto: ${z.nazwa}?`, linie: ["Zawodnik wróci do pozostałych aktywnych."], nie: "Wróć", tak: "Przywróć konto",
+      kicker: "Nieaktywni", tytul: `Przywrócić konto: ${z.nazwa}?`, linie: ["Zawodnik wróci do pozostałych aktywnych."], nie: "Wróć", tak: "Przywróć konto", gotowe: "Przywrócono",
       onTak: () => akcja(z, { akcja: "aktywuj" }, () => pokaz("ok", `Konto ${z.nazwa} jest znowu aktywne.`)),
     })
   }
@@ -132,7 +139,7 @@ export function ZawodnicyAdminaEkran({ poczatkowe, widok: widokStart, zawodnik =
     setOkno({
       kicker: "Nowy zawodnik", tytul: `Dodać zawodnika: ${n.nazwa}?`,
       diff: [{ l: "E-mail", b: n.email }, { l: "Telefon", b: n.telefon || "nie podano" }, { l: "Miejsce", b: "pozostali aktywni" }],
-      uwaga: "Po dodaniu pokażę hasło startowe. Przekaż je zawodnikowi.", nie: "Wróć", tak: "Dodaj zawodnika",
+      uwaga: "Po dodaniu pokażę hasło startowe. Przekaż je zawodnikowi.", nie: "Wróć", tak: "Dodaj zawodnika", gotowe: "Dodano",
       onTak: () => wyslij("/api/admin/zawodnicy", n, (j) => {
         setNp({ n: "", mail: "", tel: "" })
         setWidok("on")
@@ -176,7 +183,7 @@ export function ZawodnicyAdminaEkran({ poczatkowe, widok: widokStart, zawodnik =
         <div className="lch">
           <h2 id="zh" className="h2">Zawodnicy</h2>
           <span className="sp" />
-          <button type="button" className="b2 sm" onClick={csv}><Download className="i" aria-hidden="true" /> Eksport CSV</button>
+          <PrzyciskOdRazu wariant="b2" className="sm" ikona={Download} gotowe="Pobrano" onWykonaj={csv}>Eksport CSV</PrzyciskOdRazu>
           <button type="button" className={`b2 ${widok === "add" ? "on" : ""}`} aria-pressed={widok === "add"} onClick={() => setWidok("add")}><Plus className="i i18" aria-hidden="true" />Dodaj zawodnika</button>
         </div>
         <div className="lcf">
@@ -269,7 +276,7 @@ export function ZawodnicyAdminaEkran({ poczatkowe, widok: widokStart, zawodnik =
           onZamknij={() => setKarta(null)} potwierdz={setOkno} wyslij={wyslij} pokazHaslo={setHaslo}
         />
       ) : null}
-      <OknoPotwierdzenia dane={okno} onZamknij={() => setOkno(null)} zajety={zajety} />
+      <OknoPotwierdzenia dane={okno} onZamknij={() => setOkno(null)} faza={zapis.faza} />
       <OknoHasla dane={haslo} onZamknij={() => setHaslo(null)} />
     </>
   )

@@ -24,6 +24,7 @@ import type { MeczPulpitu } from "@/lib/mecze"
 import { GlosowanieMvp } from "./glosowanie-mvp"
 import { PodzialDruzyn } from "./podzial-druzyn"
 import { ListaSkladu } from "./sklad-boisko"
+import { PrzyciskOdRazu } from "./przycisk-akcji"
 import { zamknijPoAnimacji, TrescZapisano, useBlokadaPrzewijania } from "./ui"
 import { GODZ_WYPISU, INFO_AWANS_PO_TERMINIE, koniecWypisu, stanZapisu, MONG, WD, godziny, krotkieMiejsce, mapy, doKalendarza, tekstSkladu, tytulMeczu, zl } from "./mecz-format"
 
@@ -37,7 +38,7 @@ type Props = {
   przeszly: boolean
   trwa: boolean
   /** Świeżo zapisany — przycisk pokazuje ptaszek „Zapisano” (rodzic czyści po chwili). */
-  ok?: { rezerwa: boolean } | null
+  ok?: { rezerwa: boolean; wypis?: boolean } | null
   onPrzelacz: () => void
   onGlosMvp?: () => void
   onZamknij: () => void
@@ -152,14 +153,12 @@ export function SzczegolyMeczu({ mecz: m, najblizszy, przeszly, trwa, ok = null,
             {aktywny ? (
               <div className="hact">
                 <button type="button" className={`tgl ${ok ? "tgl-ok" : moj ? "tgl-out" : "tgl-in"}`} onClick={onPrzelacz} disabled={trwa || !!ok || blokada} aria-live="polite">
-                  {ok ? <TrescZapisano rezerwa={ok.rezerwa} /> : <>
+                  {ok ? <TrescZapisano zapis={ok} /> : <>
                     {moj ? <UserMinus className="i i18" aria-hidden="true" /> : <UserPlus className="i i18" aria-hidden="true" />}
                     <span>{trwa ? "Zapisywanie…" : tglTxt}</span>
                   </>}
                 </button>
-                <button type="button" className="b2" onClick={() => doKalendarza(m)}>
-                  <CalendarPlus className="i" aria-hidden="true" />Do kalendarza
-                </button>
+                <PrzyciskOdRazu wariant="b2" ikona={CalendarPlus} gotowe="Otwarto" onWykonaj={() => doKalendarza(m)}>Do kalendarza</PrzyciskOdRazu>
                 <a className="lk" href={"https://wa.me/?text=" + encodeURIComponent(tekstSkladu(m))} target="_blank" rel="noopener noreferrer">
                   <Send className="i" aria-hidden="true" />Udostępnij w WhatsApp
                 </a>
