@@ -12,7 +12,6 @@ import { obsluzAdmina } from "./wspolne"
 
 export async function POST(req: Request) {
   return obsluzAdmina(req, "dodaj", async (ja, body) => {
-    const ids = await dodajMecze(sprawdzNowy(body), ja.id)
-    return { ids }
+    return dodajMecze(sprawdzNowy(body), ja.id)
   })
 }

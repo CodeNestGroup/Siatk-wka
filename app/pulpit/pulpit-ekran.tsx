@@ -8,7 +8,7 @@
  * oraz mecze w dwóch widokach: „Najbliższe” (domyślny: cztery najbliższe mecze na kartkach,
  * components/vm/kartki-meczow.tsx) i „Terminarz”
  * z zakładkami Kolejne / Rozegrane / Odwołane i wyborem okresu.
- * Eksportuje: PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty?, nieobecnosci?, glosyMvp? }),
+ * Eksportuje: PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty?, nieobecnosci?, poczatkoweOkresy?, glosyMvp? }),
  *   KartaNajblizszego (bilet najbliższego meczu — też w pokazie na stronie promocyjnej, components/vm/oferta/pokaz-zapisu.tsx).
  * Używany przez: app/pulpit/page.tsx (dane pierwszego widoku liczy serwer).
  * Uwagi:
@@ -27,6 +27,8 @@
  *   /api/mecze/nieobecnosc; toast „Cofnij” kasuje zgłoszenie i zapisuje z powrotem na mecze, z których
  *   zgłoszenie wypisało (wtedy na koniec listy — przy pełnym składzie na rezerwę). Bez migracji
  *   (`nieobecnosci` = false, z page.tsx) przyciski są ukryte.
+ * - Zgłoszony okres („Nie ma Cię 27.12–14.01”) stoi nad meczami, dopóki nie minie. „Cofnij” przy nim usuwa okres i
+ *   nieobecność na meczach w nim, ale nie zapisuje z powrotem — miejsca mogły już zająć inne osoby.
  * - Mecz w toku (od startu do końca z godzin meczu) zostaje na karcie jako „Trwa mecz” z odliczaniem do końca,
  *   skrótem do drużyn i bez zapisu — wcześniej znikał w chwili startu, czyli dokładnie wtedy, gdy ludzie
  *   na hali chcą zobaczyć drużyny. W terminarzu jest w „Kolejnych” z odznaką „Trwa”, do „Rozegranych” trafia po końcu.
@@ -44,6 +46,7 @@ import { KartkiMeczow, type Odznaka } from "@/components/vm/kartki-meczow"
 import { SkladBoisko } from "@/components/vm/sklad-boisko"
 import { SzczegolyMeczu } from "@/components/vm/szczegoly-meczu"
 import { OknoNieobecnosci, plural } from "@/components/vm/okno-nieobecnosci"
+import type { Okres } from "@/lib/okresy-nieobecnosci"
 import { PotwierdzenieWypisu, miejscePrzepadlo, tracisMiejsce } from "@/components/vm/potwierdzenie-wypisu"
 import { drgnij, PrzyciskOdRazu, useAkcja } from "@/components/vm/przycisk-akcji"
 import { TrescZapisano, klasaZapisu, slowoZapisu, useToast } from "@/components/vm/ui"
@@ -57,12 +60,13 @@ const ZAKRESY: Zakres[] = [
   { id: "year", n: "Rok", s: "rok", m: 12 },
 ]
 type Rodzaj = "next" | "past" | "cancel"
+const okresTxt = (o: { od: string; do: string }) => (o.od === o.do ? fmtD(o.od) : `${fmtD(o.od)}–${fmtD(o.do)}`)
 type Widok = "kartki" | "terminarz"
 const WIDOKI: { id: Widok; l: string }[] = [{ id: "kartki", l: "Najbliższe" }, { id: "terminarz", l: "Terminarz" }]
 /** Klucz localStorage z wybranym widokiem meczów — wygoda jednej przeglądarki, nie ustawienie konta. */
 const KLUCZ_WIDOKU = "vm_widok_meczow"
 
-export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty = null, nieobecnosci = false, glosyMvp = [], platnosci = false }: { poczatkoweMecze: MeczPulpitu[]; terazSerwera: string; poczatkowoOtwarty?: string | null; nieobecnosci?: boolean; glosyMvp?: string[]; platnosci?: boolean }) {
+export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty = null, nieobecnosci = false, poczatkoweOkresy = [], glosyMvp = [], platnosci = false }: { poczatkoweMecze: MeczPulpitu[]; terazSerwera: string; poczatkowoOtwarty?: string | null; nieobecnosci?: boolean; poczatkoweOkresy?: Okres[]; glosyMvp?: string[]; platnosci?: boolean }) {
   const toast = useToast()
   const [mojeGlosy, setMojeGlosy] = useState(() => new Set(glosyMvp))
   const [roznica, setRoznica] = useState(() => new Date(terazSerwera).getTime() - Date.now())
@@ -100,6 +104,7 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
   const [zakresOtwarty, setZakresOtwarty] = useState(false)
   const przyciskZakresu = useRef<HTMLButtonElement>(null)
   const [oknoNieob, setOknoNieob] = useState(false)
+  const [okresy, setOkresy] = useState(poczatkoweOkresy)
   const [doWypisu, setDoWypisu] = useState<MeczPulpitu | null>(null)
   const [otwarty, setOtwarty] = useState<string | null>(() => (poczatkowoOtwarty && poczatkoweMecze.some((m) => m.id === poczatkowoOtwarty) ? poczatkowoOtwarty : null))
 
@@ -162,18 +167,19 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
     }
   }
 
-  // Zgłoszenie (cofnij = false) albo cofnięcie nieobecności; `zapisz` = mecze, na które wrócić z zapisem.
-  async function nieobecnosc(ids: string[], cofnij: false | { zapisz: string[] }) {
-    if (trwa || ids.length === 0) return
+  // Zgłoszenie (cofnij = false, z okresem) albo cofnięcie nieobecności; `zapisz` = mecze, na które wrócić z zapisem,
+  // `zMeczami` = zdejmij nieobecność ze wszystkich meczów w cofanym okresie.
+  async function nieobecnosc(ids: string[], cofnij: false | { zapisz: string[]; okres?: string; zMeczami?: boolean }, okres?: { od: string; do: string }) {
+    if (trwa || (ids.length === 0 && !okres && !(cofnij && cofnij.okres))) return
     setTrwa(ids.length === 1 ? ids[0] : "nieobecnosc")
     if (!cofnij) zglaszanie.start()
     try {
       const r = await fetch("/api/mecze/nieobecnosc", {
         method: cofnij ? "DELETE" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(cofnij ? { mecze: ids, zapisz: cofnij.zapisz } : { mecze: ids }),
+        body: JSON.stringify(cofnij ? { mecze: ids, zapisz: cofnij.zapisz, okres: cofnij.okres, zMeczami: cofnij.zMeczami } : { mecze: ids, okres }),
       })
-      const dane = (await r.json().catch(() => null)) as { blad?: string; mecze?: MeczPulpitu[]; teraz?: string; wypisane?: string[]; pominiete?: string[]; zwroty?: number } | null
+      const dane = (await r.json().catch(() => null)) as { blad?: string; mecze?: MeczPulpitu[]; teraz?: string; wypisane?: string[]; pominiete?: string[]; zwroty?: number; okresy?: Okres[]; nowyOkres?: string | null } | null
       if (!r.ok || !dane?.mecze) {
         toast("err", dane?.blad ?? "Nie udało się zapisać zmiany. Spróbuj ponownie.")
         if (r.status === 401) window.location.assign("/logowanie?dalej=/pulpit")
@@ -182,25 +188,26 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
       }
       const pominiete = dane.pominiete ?? []
       // Najpierw potwierdzenie na przycisku, potem nowa lista — inaczej okno od razu pokazałoby „Brak meczów”.
-      if (!cofnij) await (ids.every((id) => pominiete.includes(id)) ? zglaszanie.blad() : zglaszanie.potwierdz())
+      if (!cofnij) await (!okres && ids.every((id) => pominiete.includes(id)) ? zglaszanie.blad() : zglaszanie.potwierdz())
       setMecze(dane.mecze)
+      if (dane.okresy) setOkresy(dane.okresy)
       if (dane.teraz) setRoznica(new Date(dane.teraz).getTime() - Date.now())
       const brak = pominiete.length ? ` ${pominiete.length} ${plural(pominiete.length, "meczu", "meczów", "meczów")} nie dało się już zmienić.` : ""
       if (cofnij) {
         // Zwolnione miejsce mógł już zająć ktoś z rezerwy, wtedy powrót jest na koniec kolejki.
         const naRezerwie = dane.mecze.filter((m) => cofnij.zapisz.includes(m.id) && m.moj === "rezerwa")
         const zapis = naRezerwie.length ? ` Na rezerwie: ${naRezerwie.map((m) => fmtD(m.data)).join(", ")}.` : cofnij.zapisz.length ? " Zapis na mecze został przywrócony." : ""
-        toast("info", "Cofnięto zgłoszenie nieobecności." + zapis + brak)
+        toast("info", cofnij.zMeczami ? "Cofnięto nieobecność. Zapisz się na mecze, na których będziesz." : "Cofnięto zgłoszenie nieobecności." + zapis + brak)
         return
       }
       setOknoNieob(false)
       const zgloszone = ids.filter((id) => !pominiete.includes(id))
       const wypisane = dane.wypisane ?? []
-      if (zgloszone.length === 0) { toast("err", "Nie udało się zgłosić nieobecności — te mecze są już zamknięte."); return }
-      const tekst = (zgloszone.length === 1 ? `Zgłoszono nieobecność ${fmtD(mecze.find((m) => m.id === zgloszone[0])?.data ?? "")}.` : `Zgłoszono nieobecność na ${zgloszone.length} meczach.`)
+      if (zgloszone.length === 0 && !okres) { toast("err", "Nie udało się zgłosić nieobecności — te mecze są już zamknięte."); return }
+      const tekst = (okres ? `Zapisano nieobecność ${okresTxt(okres)}.` : zgloszone.length === 1 ? `Zgłoszono nieobecność ${fmtD(mecze.find((m) => m.id === zgloszone[0])?.data ?? "")}.` : `Zgłoszono nieobecność na ${zgloszone.length} meczach.`)
         + (wypisane.length ? ` Wypisano z ${wypisane.length} ${plural(wypisane.length, "meczu", "meczów", "meczów")}.` : "")
         + (dane.zwroty ? " Składka wróciła do depozytu." : "") + brak
-      toast("ok", tekst, { cofnij: () => void nieobecnosc(zgloszone, { zapisz: wypisane }) })
+      toast("ok", tekst, { cofnij: () => void nieobecnosc(zgloszone, { zapisz: wypisane, okres: dane.nowyOkres ?? undefined }) })
     } catch {
       toast("err", "Brak połączenia z serwerem. Sprawdź internet i spróbuj ponownie.")
       if (!cofnij) await zglaszanie.blad()
@@ -311,6 +318,13 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
           </div> : <div className="tbar">
             {zglosNieobecnosc}
           </div>}
+          {okresy.map((o) => (
+            <p key={o.id} className="nieob-okr">
+              <CalendarX className="i" aria-hidden="true" />
+              <span>Nie ma Cię <b>{okresTxt(o)}</b></span>
+              <button type="button" className="lk" disabled={!!trwa} aria-label={`Cofnij nieobecność ${okresTxt(o)}`} onClick={() => void nieobecnosc([], { zapisz: [], okres: o.id, zMeczami: true })}>Cofnij</button>
+            </p>
+          ))}
         </div>
         {widok === "kartki" ? (
           <KartkiMeczow
@@ -386,7 +400,7 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
       ) : null}
 
       <PotwierdzenieWypisu mecz={doWypisu} onWypisz={(m) => void zmienZapis(m)} onZamknij={() => setDoWypisu(null)} />
-      <OknoNieobecnosci otwarte={oknoNieob} mecze={mecze} dzis={DZIS} teraz={teraz} faza={zglaszanie.faza} onZglos={(ids) => void nieobecnosc(ids, false)} onZamknij={() => setOknoNieob(false)} />
+      <OknoNieobecnosci otwarte={oknoNieob} mecze={mecze} dzis={DZIS} teraz={teraz} faza={zglaszanie.faza} onZglos={(ids, okres) => void nieobecnosc(ids, false, okres)} onZamknij={() => setOknoNieob(false)} />
     </>
   )
 }

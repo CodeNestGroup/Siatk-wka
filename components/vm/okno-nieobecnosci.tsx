@@ -14,6 +14,8 @@
  * - Na liście są wszystkie mecze w okresie, na które da się jeszcze zgłosić nieobecność (nieodwołane,
  *   nierozliczone; ze składu tylko przed terminem wypisów) — także te bez zapisu, bo admin dopisuje stały skład sam i ma wiedzieć,
  *   kogo pominąć. W prototypie były tylko mecze z zapisem; zapisane są oznaczone „Wypisanie”.
+ * - Zgłasza się okres, nie same mecze: nowe mecze dodane później też pominą zawodnika. Dlatego przycisk działa
+ *   także wtedy, gdy w okresie nie ma jeszcze żadnego meczu (wcześniej blokował urlop zgłaszany z wyprzedzeniem).
  * - Mecze z już zgłoszoną nieobecnością są widoczne, ale nieaktywne. Wysyłkę robi rodzic (onZglos).
  */
 import { useState } from "react"
@@ -39,7 +41,7 @@ type Props = {
   dzis: string
   teraz: number
   faza: Faza
-  onZglos: (ids: string[]) => void
+  onZglos: (ids: string[], okres: { od: string; do: string }) => void
   onZamknij: () => void
 }
 
@@ -72,11 +74,14 @@ function Tresc({ mecze, dzis, teraz, faza, onZglos, onZamknij }: Props) {
   const wOkresie = mecze
     .filter((m) => !m.odwolany && !m.rozliczony && !m.rozpoczety && (m.moj !== "sklad" || (!m.wypisZamkniety && teraz <= m.wypisDoMs)) && m.data >= od && m.data <= doD)
     .sort((a, b) => (a.poczatekIso < b.poczatekIso ? -1 : 1))
+  // Ze składu po terminie wypisów nie da się już zejść — okres tego nie zmieni, więc mówimy o tym wprost.
+  const zaPozno = mecze.filter((m) => !m.odwolany && !m.rozliczony && !m.rozpoczety && m.moj === "sklad" && (m.wypisZamkniety || teraz > m.wypisDoMs) && m.data >= od && m.data <= doD)
   const doZgloszenia = wOkresie.filter((m) => !m.nieobecny && !zostaja[m.id])
   const n = doZgloszenia.length
   const wypisy = doZgloszenia.filter((m) => m.moj !== null).length
   const przepada = doZgloszenia.filter(tracisMiejsce)
   const dni = Math.round((new Date(doD + "T12:00:00").getTime() - new Date(od + "T12:00:00").getTime()) / 864e5) + 1
+  const zaDlugo = dni > 366 // tyle samo co w lib/okresy-nieobecnosci.ts
 
   return (
     <div className="abs">
@@ -116,13 +121,16 @@ function Tresc({ mecze, dzis, teraz, faza, onZglos, onZamknij }: Props) {
             </div>
           )
         })}
-        {wOkresie.length === 0 ? <p className="mut3" style={{ margin: 0 }}>W wybranym okresie nie ma meczów, na które można zgłosić nieobecność.</p> : null}
+        {wOkresie.length === 0 ? <p className="mut3" style={{ margin: 0 }}>W wybranym okresie nie ma jeszcze meczów, na które można zgłosić nieobecność.</p> : null}
       </div>
+      <p className="mut3" style={{ margin: 0 }}>Nowe mecze dodane później w tym okresie też Cię pominą. Cofniesz to na pulpicie.</p>
       <div className="absf">
+        {zaDlugo ? <p className="abs-uw">Nieobecność może trwać najwyżej rok. Wybierz wcześniejszy koniec.</p> : null}
+        {zaPozno.length ? <p className="abs-uw">Dalej jesteś w składzie: {zaPozno.map((m) => fmtD(m.data)).join(", ")}. Wypisy z tego meczu są już zamknięte, daj znać administratorowi.</p> : null}
         {przepada.length ? <p className="abs-uw">Stracisz miejsce: {przepada.map((m) => fmtD(m.data)).join(", ")}. Przy ponownym zapisie trafisz na koniec kolejki.</p> : null}
         <button type="button" className="b2" onClick={onZamknij}>Anuluj</button>
-        <PrzyciskAkcji faza={faza} gotowe="Zgłoszono" disabled={n === 0} onClick={() => onZglos(doZgloszenia.map((m) => m.id))}>
-          {n ? `Zgłoś nieobecność (${n} ${plural(n, "mecz", "mecze", "meczów")})` : "Brak meczów do zgłoszenia"}
+        <PrzyciskAkcji faza={faza} gotowe="Zgłoszono" disabled={zaDlugo} onClick={() => onZglos(doZgloszenia.map((m) => m.id), { od, do: doD })}>
+          {n ? `Zgłoś nieobecność (${n} ${plural(n, "mecz", "mecze", "meczów")})` : "Zgłoś nieobecność"}
         </PrzyciskAkcji>
       </div>
     </div>

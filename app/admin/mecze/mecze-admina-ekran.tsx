@@ -597,11 +597,11 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
               pokaz("ok", `Poprawiono nazwę hali w ${n} ${plural(n, "meczu", "meczach", "meczach")}.`)
             })}
             onDodaj={(body) => wyslij("/api/admin/mecze", "POST", body, (j) => {
-              const ids = (j.ids as string[]) ?? [], n = ids.length, d0 = String(body.daty && (body.daty as string[])[0])
+              const ids = (j.ids as string[]) ?? [], n = ids.length, pom = Number(j.pominieci) || 0, d0 = String(body.daty && (body.daty as string[])[0])
               setKreatorStan(null); setMq(""); setBulk(false); setChk([])
               const pierwszy = (j.dane as DaneMeczowAdmina).mecze.find((m) => m.id === ids[0])
               if (pierwszy) { setMf(filtrMeczu(pierwszy)); otworz(pierwszy.id) }
-              pokaz("ok", (n === 1 ? `Dodano spotkanie ${fmtD(d0)}` : `Dodano ${n} ${plural(n, "spotkanie", "spotkania", "spotkań")} od ${fmtD(d0)}`) + ". Zawodnicy w składzie dostali powiadomienie.")
+              pokaz("ok", (n === 1 ? `Dodano spotkanie ${fmtD(d0)}` : `Dodano ${n} ${plural(n, "spotkanie", "spotkania", "spotkań")} od ${fmtD(d0)}`) + ". Zawodnicy w składzie dostali powiadomienie." + (pom ? ` Pominięto nieobecnych: ${pom}.` : ""))
             })}
           />
         )}

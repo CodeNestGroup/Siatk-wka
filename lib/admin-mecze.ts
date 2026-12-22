@@ -57,6 +57,7 @@ import { after } from "next/server"
 import { losujZoltych, poprawnyPodzial, zaDuzoPrzypiec, type Druzyna, type WyborDruzyny } from "@/lib/druzyny"
 import { sql } from "@/lib/db"
 import { BladZapisu, czyUuid, kwotaZwrotuDepozytu, pobierzDepozytPrzyAwansie, powiadomOAwansie, terminWypisu, zablokujDepozyty, zablokujMecz, type Awans } from "@/lib/mecze"
+import { oznaczNieobecnychNaMeczu } from "@/lib/okresy-nieobecnosci"
 import { czyJestNieobecnosc, czyJestZgloszenie } from "@/lib/zgloszenia"
 import { sendPushToAll } from "@/lib/push-server"
 
@@ -82,7 +83,7 @@ export type MeczAdmina = {
   osoby: OsobaMeczu[] // w kolejności zapisów: pierwsze `pojemnosc` to skład, reszta rezerwa
   nieobecni: { id: string; nazwa: string }[] // zgłosili, że nie będą (od najwcześniejszego zgłoszenia)
 }
-export type ZawodnikKreatora = { id: string; nazwa: string; kolejka: number | null } // kolejka = miejsce w stałym składzie
+export type ZawodnikKreatora = { id: string; nazwa: string; kolejka: number | null /* miejsce w stałym składzie */; nieobecny: { od: string; do: string }[] /* zgłoszone okresy, które jeszcze nie minęły */ }
 export type SzablonMeczu = { id: string; dzien: number; start: string; koniec: string; hala: string; skladka: number; pojemnosc: number }
 export type DaneMeczowAdmina = { mecze: MeczAdmina[]; zawodnicy: ZawodnikKreatora[]; hale: string[]; szablony: SzablonMeczu[]; dzis: string }
 
@@ -159,6 +160,9 @@ export async function pobierzDaneMeczowAdmina(): Promise<DaneMeczowAdmina> {
         where ${zakresMeczow()}
         order by a.created_at`
     : []
+  const okresy = await sql<{ player_id: string; od: string; do: string }[]>`
+      select player_id, to_char(date_from, 'YYYY-MM-DD') as od, to_char(date_to, 'YYYY-MM-DD') as "do"
+      from player_absence_periods where date_to >= (now() at time zone 'Europe/Warsaw')::date order by date_from`
   const nieobecniWg = new Map<string, { id: string; nazwa: string }[]>()
   for (const n of nieobecnosci) nieobecniWg.set(n.match_id, (nieobecniWg.get(n.match_id) ?? []).concat([{ id: n.player_id, nazwa: n.nazwa?.trim() || "Zawodnik" }]))
 
@@ -180,7 +184,7 @@ export async function pobierzDaneMeczowAdmina(): Promise<DaneMeczowAdmina> {
       osoby: wgMeczu.get(m.id)?.osoby ?? [],
       nieobecni: nieobecniWg.get(m.id) ?? [],
     })),
-    zawodnicy: zawodnicy.map((z) => ({ id: z.id, nazwa: z.nazwa, kolejka: z.staly ? ++k : null })),
+    zawodnicy: zawodnicy.map((z) => ({ id: z.id, nazwa: z.nazwa, kolejka: z.staly ? ++k : null, nieobecny: okresy.filter((o) => o.player_id === z.id).map((o) => ({ od: o.od, do: o.do })) })),
     hale: hale.map((h) => h.hala),
     szablony: szablony.map((s, i) => ({ id: "t" + i, ...s })),
     dzis: dzis?.d ?? new Date().toISOString().slice(0, 10),
@@ -306,22 +310,31 @@ const wyslij = (p: Parameters<typeof sendPushToAll>[0]) => {
 
 // ───────── Zapisy ─────────
 
-/** Kreator: nowe mecze (po jednym na termin) z tym samym składem. */
+/**
+ * Kreator: nowe mecze (po jednym na termin) z tym samym składem, ale bez osób, które zgłosiły nieobecność w danym dniu.
+ * Miejsce nieobecnego zajmuje następna osoba z listy. Zwraca też, ile osób ze składu pominięto choć raz.
+ */
 export async function dodajMecze(n: NowyMecz, idAdmina: string) {
   const aktywni = await sql<{ id: string }[]>`select id from players where player_status_id = 1 and id = any(${n.osoby}::uuid[])`
   const osoby = n.osoby.filter((id) => aktywni.some((a) => a.id === id))
+  const pominieci = new Set<string>(), dopisani = new Set<string>()
   const ids = await sql.begin(async (tx) => {
     const [sezon] = await tx<{ id: string }[]>`select id from seasons where closed_at is null order by created_at desc limit 1`
     const [st] = await tx<{ id: number }[]>`select id from matches_status where name ilike 'zaplan%' order by id limit 1`
     const out: string[] = []
-    // Nowe mecze są niewidoczne dla innych transakcji. Ten sam skład blokujemy raz na całą serię.
-    await zablokujDepozyty(tx, osoby.slice(0, n.pojemnosc))
+    // Nowe mecze są niewidoczne dla innych transakcji. Blokujemy raz na całą serię całą listę, nie tylko
+    // pierwsze miejsca: przy nieobecnościach do składu wchodzi też ktoś z dalszej części.
+    await zablokujDepozyty(tx, osoby)
     for (const data of n.daty.sort()) {
       const [m] = await tx<{ id: string }[]>`
         insert into matches (title, date, time_start, time_end, location, price_per_player, capacity, max_players, status_id, is_settled, season_id)
         values (${n.tytul || data}, ${data}, ${n.start}, ${n.koniec}, ${n.hala}, ${n.skladka}, ${n.pojemnosc}, ${n.pojemnosc}, ${st?.id ?? 1}, false, ${sezon?.id ?? null})
         returning id`
-      for (let k = 0; k < osoby.length; k++) await dopisz(tx, { id: m.id, data, skladka: n.skladka }, osoby[k], k < n.pojemnosc, k, idAdmina)
+      const nieobecni = await oznaczNieobecnychNaMeczu(tx, m.id, data)
+      const obecni = osoby.filter((id) => !nieobecni.includes(id))
+      for (const id of osoby) if (nieobecni.includes(id)) pominieci.add(id)
+      for (const id of obecni) dopisani.add(id)
+      for (let k = 0; k < obecni.length; k++) await dopisz(tx, { id: m.id, data, skladka: n.skladka }, obecni[k], k < n.pojemnosc, k, idAdmina)
       out.push(m.id)
     }
     return out
@@ -331,9 +344,9 @@ export async function dodajMecze(n: NowyMecz, idAdmina: string) {
     title: ids.length > 1 ? `Dodano ${ids.length} nowe mecze` : "Nowy mecz w harmonogramie",
     body: `${ids.length > 1 ? "Od " : ""}${dataPl(d0)}, ${n.start} • ${n.hala}`,
     url: "/pulpit",
-    onlyPlayerIds: osoby,
+    onlyPlayerIds: [...dopisani],
   })
-  return ids
+  return { ids, pominieci: pominieci.size }
 }
 
 /** Zapis zmian z edycji meczu: pola, skład (usunięci / dopisani na koniec) i płatności (po rozpoczęciu). */
