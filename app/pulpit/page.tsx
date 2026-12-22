@@ -15,6 +15,7 @@ import { czyUuid, pobierzMeczePulpitu } from "@/lib/mecze"
 import { meczeZMoimGlosem } from "@/lib/mvp"
 import { sposobyPlatnosci } from "@/lib/finanse"
 import { liczbaNowychOgloszen } from "@/lib/ogloszenia"
+import { pobierzOkresy } from "@/lib/okresy-nieobecnosci"
 import { pobierzZalogowanego } from "@/lib/sesja"
 import { czyJestNieobecnosc } from "@/lib/zgloszenia"
 import { PulpitEkran } from "./pulpit-ekran"
@@ -31,11 +32,12 @@ export default async function PulpitPage({ searchParams }: { searchParams: Promi
   const mecze = await pobierzMeczePulpitu(ja.id)
   const noweOgloszenia = await liczbaNowychOgloszen(ja.id)
   const nieobecnosci = await czyJestNieobecnosc()
+  const okresy = nieobecnosci ? await pobierzOkresy(ja.id) : []
   const glosyMvp = await meczeZMoimGlosem(ja.id)
 
   return (
     <AppShell aktywna="mecze" licznikOgloszen={noweOgloszenia}>
-      <PulpitEkran poczatkoweMecze={mecze} terazSerwera={new Date().toISOString()} poczatkowoOtwarty={otwarty} nieobecnosci={nieobecnosci} glosyMvp={glosyMvp} platnosci={sposobyPlatnosci().length > 0} />
+      <PulpitEkran poczatkoweMecze={mecze} terazSerwera={new Date().toISOString()} poczatkowoOtwarty={otwarty} nieobecnosci={nieobecnosci} poczatkoweOkresy={okresy} glosyMvp={glosyMvp} platnosci={sposobyPlatnosci().length > 0} />
     </AppShell>
   )
 }

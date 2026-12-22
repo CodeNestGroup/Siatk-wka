@@ -278,6 +278,8 @@ export async function usunZawodnika(id: string, idAdmina: string) {
         and not coalesce(m.is_settled, false) and m.date >= (now() at time zone 'Europe/Warsaw')::date`
     await tx`delete from push_subscriptions where player_id = ${id}`
     await tx`delete from player_devices where player_id = ${id}`
+    // Wiersz gracza zostaje (niżej tylko czyścimy dane), więc on delete cascade okresów nie skasuje.
+    await tx`delete from player_absence_periods where player_id = ${id}`
     await tx`
       update players set full_name = 'Usunięty zawodnik', email = null, phone = null, password = null,
         role_id = 2, player_status_id = 2, is_core_roster = false, core_order = null, core_added_at = null,

@@ -18,6 +18,9 @@
  *   więc zostaje widoczne nad stopką.
  * - Kreator nie potwierdza gotówki. Przy tworzeniu meczu składkę może pokryć depozyt.
  * - Każdy termin to osobny mecz z tym samym składem (zapis w lib/admin-mecze.ts, dodajMecze).
+ * - Kto zgłosił okres nieobecności (ZawodnikKreatora.nieobecny), nie trafia do meczów w tych dniach; jego miejsce
+ *   zajmuje następny z listy. Kroki 3 i 5 mówią, kogo i kiedy to dotyczy. Decyduje serwer (dodajMecze), a dopisać
+ *   taką osobę mimo to można potem w składzie meczu.
  * - „Popraw nazwę hali” w kroku Miejsce zmienia nazwę wybranej hali we wszystkich meczach
  *   (onZmienHale → /api/admin/mecze/hala). Hale to tylko tekst matches.location, bez osobnej tabeli.
  */
@@ -136,6 +139,18 @@ export function KreatorMeczu({ w, setW, dane, faza, onAnuluj, onDodaj, onZmienHa
       {w.step === 5 && ostrzezenie}
     </div>
   )
+  const pominieci = sel.map((id) => {
+    const okresy = dane.zawodnicy.find((z) => z.id === id)?.nieobecny ?? []
+    return { id, daty: dates.filter((d) => okresy.some((o) => d >= o.od && d <= o.do)) }
+  }).filter((p) => p.daty.length > 0)
+  const powiadomieni = sel.length - pominieci.filter((p) => p.daty.length === nD).length
+  const nieobecni = pominieci.length > 0 && (
+    <div className="ma-konflikt" role="status">
+      <strong>Zgłoszona nieobecność · {pominieci.length}</strong>
+      {pominieci.map((p) => <span key={p.id}>{nazwa(p.id)}: {nD > 1 && p.daty.length === nD ? "wszystkie terminy" : p.daty.map(mdl).join(", ")}</span>)}
+      <span className="mut3">W tych terminach nie trafią do składu, wejdzie następna osoba z listy.</span>
+    </div>
+  )
   const czestosc = <Segmenty etykieta="Powtarzanie" opcje={FREQ.map((x) => ({ id: x.id, l: x.l }))} wartosc={f.freq} onZmiana={(id) => wf({ freq: id, count: id === "one" ? f.count : String(Math.max(2, parseInt(f.count, 10) || 4)) }, true)} />
   const liczbaTerminow = <PoleLiczby wartosc={f.count} onZmiana={(v) => wf({ count: v }, true)} min={2} max={26} etykieta="Liczba terminów" />
 
@@ -210,6 +225,7 @@ export function KreatorMeczu({ w, setW, dane, faza, onAnuluj, onDodaj, onZmienHa
             <span>Skład</span>
             <Segmenty etykieta="Skład" opcje={[{ id: "std", l: "Stały skład" }, { id: "cus", l: "Niestandardowy" }]} wartosc={w.mode} onZmiana={(id) => ws(id === "cus" ? { mode: "cus", sel: w.sel ?? staly } : { mode: "std" })} />
           </div>
+          {nieobecni}
           {w.mode === "std" ? (
             <div className="pkc">
               <div className="pkh"><span className="lbl">Stały skład</span><span className="mut3">{Math.min(staly.length, capN)} w składzie{staly.length > capN ? `, ${staly.length - capN} na rezerwie` : ""}</span></div>
@@ -301,7 +317,8 @@ export function KreatorMeczu({ w, setW, dane, faza, onAnuluj, onDodaj, onZmienHa
             <div className="edsh"><h3 className="h3">Powtarzanie</h3></div>
             <div className="r2">{czestosc}{f.freq !== "one" ? liczbaTerminow : null}</div>
             {listaTerminow}
-            <p className="nf"><Bell className="i i18" aria-hidden="true" />Po dodaniu osoby ze składu i rezerwy ({sel.length}) dostaną powiadomienie push.</p>
+            {nieobecni}
+            <p className="nf"><Bell className="i i18" aria-hidden="true" />Po dodaniu osoby ze składu i rezerwy ({powiadomieni}) dostaną powiadomienie push.</p>
           </div>
         </>
       ) : null}

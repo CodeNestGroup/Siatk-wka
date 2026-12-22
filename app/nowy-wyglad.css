@@ -608,6 +608,8 @@
 .vm .nieob-lk{margin-left:auto;display:inline-flex;align-items:center;gap:8px;padding:8px 4px;border:0;background:none;color:var(--bad);font:inherit;font-size:15px;font-weight:500;cursor:pointer;border-radius:8px}
 .vm .nieob-lk:hover{text-decoration:underline;text-underline-offset:3px}
 .vm .nieob-lk:focus-visible{outline:2px solid var(--bad);outline-offset:2px}
+.vm .nieob-okr{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:0 0 10px;font-size:15px;color:var(--tx2)}
+.vm .nieob-okr b{color:var(--tx);font-weight:600}
 .vm .ttabs{display:flex;gap:28px}
 .vm .ttab{display:inline-flex;align-items:center;gap:6px;height:48px;font-size:15px;font-weight:500;color:var(--tx2);transition:color .15s}
 .vm .ttab:hover{color:var(--tx)}
