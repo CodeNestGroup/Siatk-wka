@@ -1168,6 +1168,12 @@
 .vm .st-slup{transform-origin:bottom;animation:stSlup .6s cubic-bezier(.2,.8,.2,1) calc(var(--i)*70ms + 100ms) backwards}
 .vm .stsz{animation:vmEkran .32s cubic-bezier(.2,.8,.2,1) calc(var(--i)*60ms) backwards}
 }
+/* Zawodnicy i Ogłoszenia: lekkie wejście po kolei (ekrany do czytania, więc bez mocnych efektów) */
+.vm .zc{animation:vmEkran .32s cubic-bezier(.2,.8,.2,1) calc(var(--i)*30ms + 80ms) backwards}
+.vm .zob{animation:szB .3s cubic-bezier(.3,.7,.4,1) calc(var(--i)*45ms + 250ms) backwards}
+.vm .zjs{animation:stKoszulka .55s ease-out .2s backwards}
+.vm .o-wejscie>div{animation:vmEkran .32s cubic-bezier(.2,.8,.2,1) calc(var(--i)*40ms + 60ms) backwards}
+.vm .orvbar>span{transform-origin:left;animation:stPasek .7s cubic-bezier(.2,.8,.2,1) .2s backwards}
 @keyframes stBryla{from{transform:translateY(var(--h))}to{transform:none}}
 @keyframes stKoszulka{from{opacity:0;transform:translateY(-38px)}60%{opacity:1;transform:translateY(3px)}80%{transform:translateY(-4px)}to{opacity:1;transform:none}}
 @keyframes stPasek{from{transform:scaleX(0)}to{transform:none}}
