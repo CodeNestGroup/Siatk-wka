@@ -80,7 +80,6 @@ export function Zeszyt({ data }: { data: string }) {
       <div className="os-z-scena">
         <div className="os-z-napis">
           <Slowa id="h-zeszyt" tekst="Ten sam mecz. Bez kreślenia." />
-          <p className="os-lead" data-wejdz="">Skład, rezerwa i&nbsp;wpłaty pilnują się same.</p>
           <nav className="os-z-przelacznik" aria-label="Porównaj zeszyt i aplikację">
             <a href="#w-zeszycie">W&nbsp;zeszycie</a>
             <a href="#w-aplikacji">W&nbsp;aplikacji</a>

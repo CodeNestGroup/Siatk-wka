@@ -182,8 +182,6 @@ html:has(.os) { background: #0e1742; scroll-behavior: smooth; } /* góra otwarci
 :where(.os-sekcja:not(.os-hero) > :not(.os-obloki)) { position: relative; z-index: 1; }
 .os-sekcja-gora { display: grid; gap: var(--rytm); max-width: 760px; }
 .os h2 { font: 550 var(--h2)/var(--interlinia) var(--font-vm-display), sans-serif; letter-spacing: -.034em; color: var(--tusz); text-wrap: balance; }
-/* Kolor ciemniejszy niż --t2, bo pod tekstem przepływają obłoki. */
-.os-lead { max-width: 46ch; font-size: clamp(17px, 1.75svh, 22px); line-height: 1.5; color: #2f3862; text-wrap: pretty; }
 
 /* ---------- Otwarcie: piłka nad chmurami i okno z problemami organizatora ---------- */
 /* Przed pomiarem i bez JS granat zapewnia kontrast także nad jasnymi sekcjami. */
@@ -449,7 +447,6 @@ html:has(.os) { background: #0e1742; scroll-behavior: smooth; } /* góra otwarci
 }
 .os-panel .os-sekcja-gora { align-self: end; }
 .os-panel h2 { font-size: clamp(34px, min(8.4vw, 5.4svh), 62px); }
-.os-panel .os-lead { font-size: clamp(16px, 1.7svh, 20px); }
 .os-panel-laptop { grid-area: 1 / 2 / 3 / 3; align-self: center; min-width: 0; display: grid; }
 .os-panel-funkcje { display: grid; gap: 6px; align-self: start; }
 .os-panel-funkcje button {
@@ -609,7 +606,6 @@ html:has(.os) { background: #0e1742; scroll-behavior: smooth; } /* góra otwarci
 .os-film > * { z-index: 3; }
 .os .os-film h2 { color: #fff; text-shadow: 0 .02em .5em rgb(14 23 64 / .25); }
 .os-film-wstep { display: grid; justify-items: center; gap: var(--rytm); }
-.os-film-wstep p { max-width: 40ch; font-size: clamp(17px, 1.75svh, 22px); line-height: 1.45; color: #f3f7ff; text-wrap: balance; }
 .os-film-pokaz {
   --czas: 4.8s;
   width: min(100%, 1180px * var(--skala), (100svh - var(--head) - 268px) * 1.6);
@@ -744,7 +740,6 @@ html:has(.os) { background: #0e1742; scroll-behavior: smooth; } /* góra otwarci
   background: linear-gradient(var(--n4), #ffeec6 45%, var(--n5));
 }
 .os-apka > .os-sekcja-gora { align-self: end; z-index: 3; }
-.os-apka .os-lead { max-width: 34ch; color: #312f55; }
 .os-model {
   grid-area: 1 / 2 / 3 / 3; align-self: center; position: relative; display: grid; place-items: center;
   height: var(--model-h); isolation: isolate;

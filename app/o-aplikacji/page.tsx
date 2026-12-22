@@ -172,7 +172,6 @@ export default async function OAplikacji() {
         <PokazPrzewijany
           id="organizator"
           tytul="Cała grupa pod kontrolą."
-          lead="W jednym panelu ustalasz skład, wysyłasz ogłoszenia i sprawdzasz wpłaty."
           podpis="Panel organizatora"
         />
         <Chmury uklad="niebo" />
@@ -180,7 +179,6 @@ export default async function OAplikacji() {
         <section id="kreator" className="os-sekcja os-film" data-sekcja aria-labelledby="h-kreator">
           <div className="os-film-wstep">
             <Slowa id="h-kreator" tekst="Cały miesiąc za jednym razem." />
-            <p data-wejdz="">Wybierz szablon i zaplanuj cztery piątkowe mecze w jednym kreatorze.</p>
           </div>
           <KreatorPokaz />
         </section>
@@ -190,7 +188,6 @@ export default async function OAplikacji() {
           <Obloki uklad="telefon" />
           <div className="os-sekcja-gora">
             <Slowa id="h-aplikacja" tekst="W telefonie każdego zawodnika." />
-            <p className="os-lead" data-wejdz="">Przypomina o meczu, pokazuje skład i to, ile kto ma do zapłaty.</p>
           </div>
           <Telefon3D ekrany={APLIKACJA} />
         </section>
@@ -200,7 +197,6 @@ export default async function OAplikacji() {
           <div className="os-pytania-uklad">
             <div className="os-sekcja-gora">
               <Slowa id="h-pytania" tekst="Pytania" />
-              <p className="os-lead" data-wejdz="">To, o co organizatorzy pytają najczęściej, zanim zaczną.</p>
             </div>
             <div className="os-faq" data-wejdz="karta">
               {PYTANIA.map(([p, o]) => (

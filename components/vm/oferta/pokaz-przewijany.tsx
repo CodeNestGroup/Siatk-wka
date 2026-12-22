@@ -23,12 +23,10 @@ const KROKI = PANEL.filter((e) => e.opis)
 export function PokazPrzewijany({
   id,
   tytul,
-  lead,
   podpis,
 }: {
   id: string
   tytul: string
-  lead: string
   podpis: string
 }) {
   const [aktywny, ustaw] = useState(PANEL[0])
@@ -65,7 +63,6 @@ export function PokazPrzewijany({
         <div className="os-panel">
           <div className="os-sekcja-gora">
             <Slowa id={`h-${id}`} tekst={tytul} />
-            <p className="os-lead" data-wejdz="">{lead}</p>
           </div>
 
           <div className="os-panel-laptop">
