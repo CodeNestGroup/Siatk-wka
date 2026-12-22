@@ -3,7 +3,7 @@
  *
  * Co to jest: ipKlienta(request) zwraca IP, któremu da się ufać na tyle, żeby liczyć próby.
  * Eksportuje: ipKlienta.
- * Używany przez: app/api/auth/logowanie/route.ts, app/api/auth/rejestracja/route.ts.
+ * Używany przez: app/api/auth/logowanie/route.ts, app/api/auth/rejestracja/route.ts, app/api/wyprobuj/route.ts.
  * Uwagi:
  * - Wcześniej braliśmy PIERWSZY wpis `X-Forwarded-For`, a ten wpisuje sam klient. Zmieniając go
  *   przy każdej próbie, można było zgadywać hasła bez limitu.

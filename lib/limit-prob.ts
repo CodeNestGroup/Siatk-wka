@@ -4,7 +4,7 @@
  * Co to jest: wspólne liczniki prób w tabeli `auth_attempts` (supabase/limity-prob-migration.sql),
  * widoczne dla wszystkich instancji funkcji na Vercelu.
  * Eksportuje: ileProb(klucz, oknoMs), policzProbe(klucz, oknoMs), wyczyscProby(klucz).
- * Używany przez: app/api/auth/logowanie/route.ts, app/api/auth/rejestracja/route.ts.
+ * Używany przez: app/api/auth/logowanie/route.ts, app/api/auth/rejestracja/route.ts, app/api/wyprobuj/route.ts.
  * Uwagi:
  * - Wcześniej liczniki były w pamięci procesu — każda instancja i każdy zimny start liczył od zera,
  *   więc limit praktycznie nie hamował zgadywania haseł.

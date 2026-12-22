@@ -1,0 +1,41 @@
+/*
+ * Co to jest: style strony /wyprobuj. Kolory, przyciski, pola i chmury bierze z app/o-aplikacji/strona.css.
+ * Używany przez: app/wyprobuj/page.tsx.
+ * Uwagi: niebo jest tu jasne przez całą stronę, więc nagłówek i teksty są granatowe.
+ */
+html:has(.wy) { background: #C6DEF6; }
+.wy {
+  position: relative; display: flex; flex-direction: column; min-height: 100svh; color-scheme: light;
+  background: linear-gradient(var(--n3), var(--n2) 36%, var(--n1) 66%, var(--n0));
+}
+.wy-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: var(--head); padding: 0 var(--pas); }
+.os .wy-head .os-lnk { gap: 8px; }
+.wy-head .os-lnk svg { width: 18px; height: 18px; }
+
+.wy-main {
+  position: relative; z-index: 3; flex: 1; display: grid; align-content: center; gap: clamp(28px, 4svh, 56px);
+  width: 100%; max-width: calc(600px + 2 * var(--pas-min)); margin-inline: auto;
+  padding: clamp(24px, 5svh, 80px) var(--pas-min) clamp(72px, 12svh, 200px);
+}
+.wy-tekst { display: grid; gap: 16px; font-size: clamp(17px, 1.7svh, 21px); color: #2a3260; }
+.wy h1 { font: 550 var(--h2)/var(--interlinia) var(--font-vm-display), sans-serif; letter-spacing: -.034em; color: var(--tusz); text-wrap: balance; }
+.wy-tekst p { max-width: 28em; text-wrap: balance; }
+@media (min-width: 961px) and (min-aspect-ratio: 4/5) {
+  .wy-main { grid-template-columns: minmax(0, 1fr) minmax(0, 480px); align-items: center; gap: clamp(40px, 6vw, 100px); max-width: none; padding-inline: var(--pas); }
+}
+
+.wy .os-zap { box-shadow: var(--cien); }
+.wy-pole { display: grid; gap: 7px; }
+.wy .os-zap [aria-invalid="true"] { border-color: #b3261e; }
+.wy-blad { color: #b3261e; font-weight: 500; }
+.wy-pulapka { position: absolute; left: -9999px; }
+.wy .os-zap .os-btn { justify-content: space-between; width: 100%; min-height: 54px; padding-left: 24px; }
+.wy .os-btn[aria-disabled="true"] { opacity: .7; cursor: progress; }
+.wy .os-zap [role="alert"]:empty { display: none; }
+.wy .os-zap p a { display: inline-block; padding-block: 4px; }
+.wy-gotowe h2 { font-size: clamp(28px, 3.4svh, 40px); }
+.wy-gotowe h2:focus-visible { outline: none; } /* fokus stawia skrypt, żeby czytnik przeczytał potwierdzenie */
+
+/* Pasmo chmur zamyka stronę od dołu. Wystaje poza krawędź, więc przycinamy je tutaj. */
+.wy-chmury { position: absolute; inset: 0; z-index: 1; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; pointer-events: none; }
+@media (max-aspect-ratio: 4/5) { .wy-chmury { padding-bottom: calc(5 * var(--j)); } } /* na wysokim ekranie widać tylko środek pasma, więc podnosimy je wyżej */

@@ -9,10 +9,9 @@
  * - Otwarcie (#start) to komponent Wejscie: hasło i okno, w którym same wpisują się problemy organizatora.
  * - Cała strona to jedno niebo od świtu do zmierzchu. Zmianę koloru między sekcjami zasłaniają pasma <Chmury>.
  * - data-wejdz oznacza elementy, które wchodzą przy przewijaniu (AktywnaSekcja).
- * - #proba to zachęta: pierwszy miesiąc za darmo (decyzja Mateusza 2026-12-22). To samo mówią #cena, pytania i treść zgłoszenia.
+ * - #proba to zachęta: pierwszy miesiąc za darmo (decyzja Mateusza 2026-12-22). Prowadzi do /wyprobuj i kończy stronę. O cenie po miesiącu mówią pytania.
  * - Style w ./strona.css (klasy os-*; .of-* to klocki pokazu zapisu i ramka telefonu).
  */
-import type { CSSProperties } from "react"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { ArrowUpRight, MapPin, Wallet } from "lucide-react"
@@ -23,17 +22,15 @@ import { ADRES_APK } from "@/lib/adres-apk"
 import type { MeczPulpitu } from "@/lib/mecze"
 import { pobierzNajblizszyMeczPubliczny } from "@/lib/oferta-mecz"
 import { PokazZapisu } from "@/components/vm/oferta/pokaz-zapisu"
-import { APLIKACJA, CENA_OD, CZAS_ODPOWIEDZI, PYTANIA } from "@/components/vm/oferta/ekrany-oferty"
+import { APLIKACJA, PYTANIA } from "@/components/vm/oferta/ekrany-oferty"
 import { PokazPrzewijany } from "@/components/vm/oferta/pokaz-przewijany"
 import { Telefon3D } from "@/components/vm/oferta/telefon-3d"
 import { KreatorPokaz } from "@/components/vm/oferta/kreator-pokaz"
 import { Slowa } from "@/components/vm/oferta/slowa"
 import { Proba } from "@/components/vm/oferta/proba"
 import { Wejscie } from "@/components/vm/oferta/wejscie"
-import { Chmury, Gwiazdy, Obloki } from "@/components/vm/oferta/chmury"
-import { Zapytanie } from "@/components/vm/oferta/zapytanie"
+import { Chmury, Obloki } from "@/components/vm/oferta/chmury"
 import { Zeszyt } from "@/components/vm/oferta/zeszyt"
-import { ZNACZEK } from "@/components/vm/oferta/znaki"
 import "./strona.css"
 
 export const metadata: Metadata = {
@@ -45,13 +42,6 @@ export const metadata: Metadata = {
 // Strona jest statyczna, ale bilet pokazuje prawdziwy najbliższy mecz: Next odświeża ją w tle najwyżej
 // raz na minutę (ISR), więc ruch na stronie nie obciąża bazy, a liczba zapisanych jest prawie bieżąca.
 export const revalidate = 60
-
-const OFERTA = [
-  ["Konfiguracja grupy", "i panelu organizatora"],
-  ["Pomoc na start", "przy pierwszych zapisach"],
-  ["Aplikacja", "dla wszystkich zawodników"],
-  ["Wsparcie", "przy kolejnych meczach"],
-]
 
 // W te dni hala jest zamknięta, więc przykładowy mecz przeskakuje na następny piątek.
 const swieto = (d: Date) => /-(12-(24|25|26|31)|01-0[16])$/.test(d.toISOString().slice(0, 10))
@@ -149,9 +139,9 @@ export default async function OAplikacji() {
         </nav>
         <div className="os-head-akcje">
           <Link className="os-lnk" href="/logowanie">Zaloguj się</Link>
-          <a className="os-btn os-btn-maly" href="#cena">
-            Zapytaj o cenę <span className="os-btn-ikona"><ArrowUpRight aria-hidden="true" /></span>
-          </a>
+          <Link className="os-btn os-btn-maly" href="/wyprobuj">
+            Wypróbuj za darmo <span className="os-btn-ikona"><ArrowUpRight aria-hidden="true" /></span>
+          </Link>
         </div>
         <div className="os-postep" aria-hidden="true">
           {/* eslint-disable-next-line @next/next/no-img-element -- ta sama piłka co w otwarciu */}
@@ -213,22 +203,6 @@ export default async function OAplikacji() {
         <Chmury uklad="zmierzch" />
 
         <Proba />
-
-        <section id="cena" className="os-sekcja os-cena" data-sekcja aria-labelledby="h-cena">
-          <Gwiazdy />
-          <div className="os-cena-tekst">
-            <Slowa id="h-cena" tekst="Policzymy to dla Twojej grupy." />
-            <p data-wejdz=""><strong>Pierwszy miesiąc za darmo</strong>, potem indywidualna cena. Co&nbsp;dostajesz?</p>
-            <ul className="os-cena-lista">
-              {OFERTA.map(([co, dalej], i) => (
-                <li key={co} data-wejdz="" style={{ "--i": i + 1 } as CSSProperties}>{ZNACZEK}<strong>{co}</strong> {dalej}</li>
-              ))}
-            </ul>
-            {CENA_OD !== null && <p><strong>od {CENA_OD} zł / miesiąc za grupę</strong></p>}
-            <p className="os-cena-czas"><strong>{CZAS_ODPOWIEDZI}.</strong></p>
-          </div>
-          <Zapytanie />
-        </section>
       </main>
 
       <footer className="os-stopka">

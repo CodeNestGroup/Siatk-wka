@@ -1,16 +1,19 @@
 /**
- * Co to jest: zachęta przed formularzem na /o-aplikacji: darmowy miesiąc próbny.
- * Eksportuje: Proba. Używany przez: app/o-aplikacji/page.tsx, między pytaniami a formularzem.
- * Robi: kartka z zeszytu z początku strony odlatuje za chmury, a przycisk prowadzi do formularza (#cena).
+ * Co to jest: zachęta kończąca /o-aplikacji: darmowy miesiąc próbny.
+ * Eksportuje: Proba. Używany przez: app/o-aplikacji/page.tsx, między pytaniami a stopką.
+ * Robi: kartka z zeszytu z początku strony odlatuje za chmury, a przycisk prowadzi do zgłoszenia (/wyprobuj).
  * Uwagi: lot liczy przeglądarka (animation-timeline w strona.css). Bez obsługi i przy „ogranicz ruch” kartka leży nad tytułem.
  */
+import Link from "next/link"
 import { ArrowUpRight } from "lucide-react"
+import { Gwiazdy } from "./chmury"
 import { Slowa } from "./slowa"
 import { Kreska, pismo } from "./zeszyt"
 
 export function Proba() {
   return (
     <section id="proba" className={`os-sekcja os-proba ${pismo.variable}`} data-sekcja aria-labelledby="h-proba">
+      <Gwiazdy />
       <div className="os-proba-kartka" aria-hidden="true">
         {/* eslint-disable-next-line @next/next/no-img-element -- ta sama kartka co w scenie z zeszytem */}
         <img src="/img/oferta/zeszyt.webp" width={1240} height={1500} alt="" loading="lazy" decoding="async" />
@@ -31,9 +34,9 @@ export function Proba() {
       <div className="os-proba-tekst">
         <Slowa id="h-proba" tekst="W piątek znów gracie. Tym razem bez zeszytu." />
         <p data-wejdz=""><strong>Pierwszy miesiąc za darmo.</strong> Potem decydujesz, czy zostajesz.</p>
-        <a className="os-btn os-btn-zolty os-btn-duzy" href="#cena" data-wejdz="">
+        <Link className="os-btn os-btn-zolty os-btn-duzy" href="/wyprobuj" data-wejdz="">
           Wypróbuj za darmo <span className="os-btn-ikona"><ArrowUpRight aria-hidden="true" /></span>
-        </a>
+        </Link>
       </div>
     </section>
   )

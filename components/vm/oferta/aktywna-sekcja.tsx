@@ -42,7 +42,7 @@ export function AktywnaSekcja() {
         }
         naglowek!.toggleAttribute("data-ciemno", naCiemnym.size > 0)
       }, { rootMargin: `-${y}px 0px ${y + 1 - document.documentElement.clientHeight}px 0px` })
-      for (const el of document.querySelectorAll("#kreator, #proba, #cena, .os-stopka")) ciemne.observe(el)
+      for (const el of document.querySelectorAll("#kreator, #proba, .os-stopka")) ciemne.observe(el)
     }
     obserwujCiemne()
     window.addEventListener("resize", obserwujCiemne)
@@ -56,7 +56,7 @@ export function AktywnaSekcja() {
       // Obie kotwice mogą też prowadzić do tej samej pozycji przewijania.
       const przyFaq = location.hash === "#pytania" && pytania &&
         pytania.getBoundingClientRect().top >= (naglowek?.offsetHeight ?? 0) - 1
-      const id = naDole ? (przyFaq ? "pytania" : "cena") : idNaLinii
+      const id = naDole ? (przyFaq ? "pytania" : "proba") : idNaLinii
       const cel = id === "kreator" ? "organizator" : id
       for (const link of linki) {
         if (link.hash === `#${cel}`) link.setAttribute("aria-current", "true")
