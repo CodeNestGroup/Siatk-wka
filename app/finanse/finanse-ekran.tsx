@@ -14,9 +14,11 @@
  *   (`zgloszenia`); bez nich okno pokazuje same dane do wpłaty.
  * - Otwarte okno płatności jest w adresie jako ?zaplac=<id meczu> (link z terminarza i szczegółów).
  * - Dzień „dziś” bierzemy z serwera (Europe/Warsaw), żeby zakresy nie zależały od zegara telefonu.
+ * - Po zgłoszeniu wpłaty (i jej cofnięciu) widać zmianę: kwoty w kafelkach dojeżdżają do nowej wartości, wiersz
+ *   w historii się podświetla, a na wykres spada moneta. To sam ruch — kwoty zawsze liczy się z danych serwera.
  * - Nie ma (jeszcze): potwierdzeń wpłat w PDF z prototypu — nie ma z czego ich wystawiać.
  */
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { Check, ChevronDown, CircleCheck, CircleX, Clock, Copy, Download, X } from "lucide-react"
 import type { Finanse, KodSposobu, Wplata } from "@/lib/finanse"
 import { PrzyciskAkcji, PrzyciskOdRazu, useAkcja, type Faza } from "@/components/vm/przycisk-akcji"
@@ -29,6 +31,41 @@ const odm = (n: number, a: string, b: string, c: string) => (n === 1 ? a : n % 1
 const zl = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace(".", ",")) + " zł"
 const dl = (iso: string) => WD[new Date(iso + "T12:00:00").getDay()] + " " + fmtD(iso)
 const fR = (iso: string) => { const d = new Date(iso + "T12:00:00"); return d.getDate() + " " + MON[d.getMonth()] }
+
+const bezRuchu = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches
+
+/** Uruchamia ruch dopiero, gdy element widać: na telefonie kafelki bywają nad ekranem, a zmiana ma nie przepaść. */
+function gdyWidac(el: Element, ruch: () => void) {
+  const io = new IntersectionObserver((w) => { if (w.some((x) => x.isIntersecting)) { io.disconnect(); ruch() } }, { threshold: 0.5 })
+  io.observe(el)
+  return () => io.disconnect()
+}
+
+/** Kwota, która dojeżdża od poprzedniej wartości do nowej. Przy wejściu stoi: licząc od zera, pokazywałaby
+ *  komuś z zaległością „0 zł do zapłaty”. Czytnik dostaje od razu wynik. */
+function Kwota({ v }: { v: number }) {
+  const el = useRef<HTMLSpanElement>(null)
+  const pokazana = useRef(v)
+  useLayoutEffect(() => {
+    const e = el.current, od = pokazana.current
+    if (!e || od === v) return
+    if (bezRuchu()) { pokazana.current = v; return }
+    let klatka = 0
+    e.textContent = zl(Math.round(od * 100) / 100)
+    const odepnij = gdyWidac(e, () => {
+      const start = performance.now()
+      const krok = (t: number) => {
+        const u = Math.min(1, Math.max(0, (t - start) / 900))
+        pokazana.current = u < 1 ? od + (v - od) * (1 - (1 - u) ** 3) : v
+        e.textContent = zl(u < 1 ? Math.round(pokazana.current) : v)
+        if (u < 1) klatka = requestAnimationFrame(krok)
+      }
+      klatka = requestAnimationFrame(krok)
+    })
+    return () => { odepnij(); cancelAnimationFrame(klatka) }
+  }, [v])
+  return <><span className="sr">{zl(v)}</span><span ref={el} aria-hidden="true">{zl(v)}</span></>
+}
 
 type Okres = { tryb: "m1" | "q1" | "sezon" | "wlasne"; sezon?: string; od?: string; do?: string }
 
@@ -44,6 +81,30 @@ export function FinanseEkran({ poczatkowe, dzisSerwera, poczatkowoZaplac }: { po
   const [najechany, setNajechany] = useState<number | null>(null)
   const [platnosc, setPlatnosc] = useState<string | null>(() => (poczatkowoZaplac && poczatkowe.wplaty.some((w) => w.idMeczu === poczatkowoZaplac && w.status === "nieoplacone") ? poczatkowoZaplac : null))
   const przyciskOkresu = useRef<HTMLButtonElement>(null)
+
+  // Wpłata, której status właśnie się zmienił: po odświeżeniu danych pokazujemy to na wierszu i monecie.
+  const zmieniona = useRef<{ id: string; cofnieta: boolean } | null>(null)
+  useEffect(() => {
+    const z = zmieniona.current
+    zmieniona.current = null
+    if (!z || bezRuchu()) return
+    const wiersz = document.querySelector(`[data-wiersz="${CSS.escape(z.id)}"]`)
+    const moneta = document.querySelector(`[data-moneta="${CSS.escape(z.id)}"]`)
+    const kolor = `color-mix(in srgb, var(${z.cofnieta ? "--tx3" : "--ok"}) 24%, transparent)`
+    const odepnij = [
+      wiersz && gdyWidac(wiersz, () => {
+        wiersz.animate({ backgroundColor: [kolor, kolor, "transparent"] }, { duration: 1800, easing: "ease-out" })
+        wiersz.querySelector("svg")?.animate({ transform: ["scale(.3)", "scale(1.5)", "none"] }, { duration: 500, easing: "ease-out" })
+      }),
+      moneta && gdyWidac(moneta, () => moneta.animate(
+        z.cofnieta
+          ? { transform: ["translateY(-10px)", "none"], opacity: [0.2, 1] }
+          : { transform: ["translateY(-90px) rotate(-12deg)", "none", "translateY(-12px) rotate(3deg)", "none", "translateY(-3px)", "none"], opacity: [0, 1, 1, 1, 1, 1], offset: [0, 0.5, 0.66, 0.82, 0.91, 1] },
+        { duration: z.cofnieta ? 350 : 950, easing: "ease-in-out" },
+      )),
+    ]
+    return () => odepnij.forEach((f) => f && f())
+  }, [dane])
 
   function otworzPlatnosc(id: string | null) {
     setPlatnosc(id)
@@ -120,7 +181,7 @@ export function FinanseEkran({ poczatkowe, dzisSerwera, poczatkowoZaplac }: { po
   const slupki = kubelki.map((b) => {
     const wplacono = b.L.filter((w) => w.status !== "nieoplacone").reduce((a, w) => a + w.kwota, 0)
     const zalega = b.L.filter((w) => w.status === "nieoplacone").reduce((a, w) => a + w.kwota, 0)
-    const monety = [...b.L.filter((w) => w.status !== "nieoplacone").map((w) => (w.status === "wyslane" ? "sent" : "")), ...b.L.filter((w) => w.status === "nieoplacone").map(() => "due")]
+    const monety = [...b.L.filter((w) => w.status !== "nieoplacone").map((w) => ({ id: w.idMeczu, cls: w.status === "wyslane" ? "sent" : "" })), ...b.L.filter((w) => w.status === "nieoplacone").map((w) => ({ id: w.idMeczu, cls: "due" }))]
     return { ...b, wplacono, zalega, monety }
   })
   const jedenMiesiac = kubelki.length > 0 && kubelki.every((b) => b.L.length === 1) && kubelki[0].l.includes(".")
@@ -162,9 +223,9 @@ export function FinanseEkran({ poczatkowe, dzisSerwera, poczatkowoZaplac }: { po
   }
 
   const kafelki = [
-    { l: "Do zapłaty", v: zl(doZaplaty), s: doZaplaty ? `${ileDoZaplaty} ${odm(ileDoZaplaty, "mecz", "mecze", "meczów")} bez wpłaty` : "Wszystkie składki są opłacone", zly: doZaplaty > 0 },
-    { l: "Zapłacone", v: zl(oplacone + wyslane), s: `${ileZaplaconych} ${odm(ileZaplaconych, "składka", "składki", "składek")}` + (wyslane ? `, w tym ${zl(wyslane)} czeka na potwierdzenie` : ""), zly: false },
-    { l: "Mój depozyt", v: zl(dane.depozyt), s: "Stan na dziś", zly: false },
+    { l: "Do zapłaty", v: doZaplaty, s: doZaplaty ? `${ileDoZaplaty} ${odm(ileDoZaplaty, "mecz", "mecze", "meczów")} bez wpłaty` : "Wszystkie składki są opłacone", zly: doZaplaty > 0, dobrze: doZaplaty === 0 && wOkresie.length > 0 },
+    { l: "Zapłacone", v: oplacone + wyslane, s: `${ileZaplaconych} ${odm(ileZaplaconych, "składka", "składki", "składek")}` + (wyslane ? `, w tym ${zl(wyslane)} czeka na potwierdzenie` : ""), zly: false, dobrze: false },
+    { l: "Mój depozyt", v: dane.depozyt, s: "Stan na dziś", zly: false, dobrze: false },
   ]
 
   return (
@@ -208,9 +269,9 @@ export function FinanseEkran({ poczatkowe, dzisSerwera, poczatkowoZaplac }: { po
         {kafelki.map((t) => (
           <div key={t.l} className="card fkt">
             <div className="mut fktl">
-              {t.l}{t.zly ? <CircleX className="i bad" role="img" aria-label="Zaległość" /> : null}
+              {t.l}{t.zly ? <CircleX className="i bad" role="img" aria-label="Zaległość" /> : t.dobrze ? <CircleCheck className="i ok tgl-chk" aria-hidden="true" /> : null}
             </div>
-            <div className="num fktv">{t.v}</div>
+            <div className="num fktv"><Kwota v={t.v} /></div>
             <div className="mut3 fkts">{t.s}</div>
           </div>
         ))}
@@ -237,7 +298,7 @@ export function FinanseEkran({ poczatkowe, dzisSerwera, poczatkowoZaplac }: { po
                 <div key={b.nazwa + k} className={`fcs ${najechany === k ? "on" : ""}`} onMouseEnter={() => setNajechany(k)}>
                   <span className="fcv">{zl(b.wplacono + b.zalega)}</span>
                   <div className="cstk">
-                    {b.monety.map((c, j) => <Moneta key={j} cls={c} i={k * 2 + j} />)}
+                    {b.monety.map((c, j) => <Moneta key={j} id={c.id} cls={c.cls} i={k * 2 + j} />)}
                   </div>
                   <span className="fbl">{b.l}</span>
                   {najechany === k ? <span className="ftip">{b.nazwa}: wpłacono {zl(b.wplacono)}{b.zalega ? `, do zapłaty ${zl(b.zalega)}` : ""}</span> : null}
@@ -254,7 +315,7 @@ export function FinanseEkran({ poczatkowe, dzisSerwera, poczatkowoZaplac }: { po
           {dane.sposoby.map((w) => (
             <div key={w.id} className="fmi">
               <div className="fmt"><span className="ddt">{w.l}</span><span className="ddd">{w.s}</span></div>
-              {w.kopiuj ? <button type="button" className="b2 sm" onClick={() => void kopiuj(w.lab, w.val)} aria-label={`Kopiuj: ${w.lab}`}>Kopiuj</button> : null}
+              {w.kopiuj ? <PrzyciskOdRazu wariant="b2" className="sm" gotowe="Skopiowano" onWykonaj={() => kopiuj(w.lab, w.val)} aria-label={`Kopiuj: ${w.lab}`}>Kopiuj</PrzyciskOdRazu> : null}
               <div className="fmv"><span className="mut3" style={{ fontSize: 13 }}>{w.lab}</span><span className="tn" style={{ fontWeight: 500 }}>{w.val}</span></div>
             </div>
           ))}
@@ -271,7 +332,7 @@ export function FinanseEkran({ poczatkowe, dzisSerwera, poczatkowoZaplac }: { po
               <span role="columnheader">Mecz</span><span role="columnheader" style={{ textAlign: "right" }}>Kwota</span><span role="columnheader">Status</span><span role="columnheader">{mozeZaplacic ? "Akcja" : ""}</span>
             </div>
             {wOkresie.map((w, i) => (
-              <div key={w.idMeczu} role="row" className="rw fhist" style={{ borderTop: i === 0 ? "0" : "1px solid var(--ln)" }}>
+              <div key={w.idMeczu} data-wiersz={w.idMeczu} role="row" className="rw fhist" style={{ borderTop: i === 0 ? "0" : "1px solid var(--ln)" }}>
                 <span role="cell">{dl(w.data)}</span>
                 <span role="cell" className="tn" style={{ textAlign: "right" }}>{zl(w.kwota)}</span>
                 <span role="cell" style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 14, color: "var(--tx2)" }}>
@@ -302,11 +363,12 @@ export function FinanseEkran({ poczatkowe, dzisSerwera, poczatkowoZaplac }: { po
             try {
               const j = await zglos(wybrana.idMeczu, sposob)
               await wplata.potwierdz() // nowe dane zamykają okno, więc najpierw potwierdzenie
+              zmieniona.current = { id: wybrana.idMeczu, cofnieta: false }
               setDane(j)
               otworzPlatnosc(null)
               const id = wybrana.idMeczu
               toast("ok", `Zgłoszenie wpłaty ${zl(wybrana.kwota)} zostało przekazane administratorowi.`, {
-                cofnij: () => { void zglos(id, null).then((d) => { setDane(d); toast("info", "Zgłoszenie wpłaty zostało cofnięte.") }).catch((e: Error) => toast("err", e.message)) },
+                cofnij: () => { void zglos(id, null).then((d) => { zmieniona.current = { id, cofnieta: true }; setDane(d); toast("info", "Zgłoszenie wpłaty zostało cofnięte.") }).catch((e: Error) => toast("err", e.message)) },
               })
             } catch (e) {
               toast("err", e instanceof Error ? e.message : "Nie udało się zapisać zgłoszenia wpłaty.")
@@ -394,9 +456,9 @@ function OknoPlatnosci({ w, dane, faza, onZamknij, onKopiuj, onWyslane }: {
   )
 }
 
-function Moneta({ cls, i }: { cls: string; i: number }) {
+function Moneta({ id, cls, i }: { id: string; cls: string; i: number }) {
   return (
-    <svg className={`coin ${cls}`} style={{ ["--i" as string]: i }} viewBox="0 0 64 30" aria-hidden="true">
+    <svg data-moneta={id} className={`coin ${cls}`} style={{ ["--i" as string]: i }} viewBox="0 0 64 30" aria-hidden="true">
       <ellipse cx="32" cy="20" rx="31" ry="9.5" className="ce" />
       <rect x="1" y="10" width="62" height="10" className="cb" />
       <path d="M1 10V20M63 10V20" className="cs" />
