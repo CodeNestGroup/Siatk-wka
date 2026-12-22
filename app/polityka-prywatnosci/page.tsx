@@ -8,7 +8,7 @@ import { StronaDokumentu } from "@/components/vm/strona-dokumentu"
 
 export const metadata: Metadata = { title: "Polityka prywatności · ESCO VolleyManager" }
 
-// DO DECYZJI MATEUSZA: 6 miesięcy to propozycja. Po zmianie popraw też komentarz w supabase/zgloszenia-grup.sql.
+// Decyzja Mateusza z 2026-12-22. Po zmianie popraw też komentarz w supabase/zgloszenia-grup.sql.
 const OKRES_ZGLOSZEN = "6 miesięcy"
 
 export default function PolitykaPrywatnosci() {
