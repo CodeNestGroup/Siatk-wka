@@ -232,6 +232,9 @@ html:has(.os) { background: #0e1742; scroll-behavior: smooth; } /* góra otwarci
   font: 500 var(--h1)/1.06 var(--font-vm-display), sans-serif; letter-spacing: -.032em; /* lekko: biel na granacie i tak wygląda grubiej */
   text-shadow: 0 .02em .5em rgb(14 23 64 / .16); animation: var(--wejscie);
 }
+/* Pierwsza linia hasła jest główna, druga ją dopowiada. Razem mają wysokość dwóch zwykłych linii (--okno-y). */
+.os-hero h1 span { display: block; font-size: 1.26em; }
+.os-hero h1 span + span { margin-top: .16em; font-size: .7em; letter-spacing: -.022em; }
 .os-hero-napis p {
   max-width: 36em; margin: calc(1.35 * var(--e)) auto 0; font-size: calc(1.08 * var(--e)); line-height: 1.45;
   text-wrap: balance; text-shadow: 0 0 1.2em rgb(14 23 64 / .45); animation: var(--wejscie); animation-delay: 80ms;
@@ -317,6 +320,7 @@ html:has(.os) { background: #0e1742; scroll-behavior: smooth; } /* góra otwarci
 @media (max-width: 600px) {
   .os-sekcja.os-hero { --h1: min(9.4vw, 6svh); }
   .os-hero-napis { padding-inline: 12px; }
+  .os-hero h1 span:first-child { font-size: 1em; } /* na telefonie zajmuje już całą szerokość */
   .os-okno { width: calc(100% - 24px); min-height: 8.2em; padding: 1.05em .8em .75em 1.2em; border-radius: 1.5em; }
 }
 @media (prefers-reduced-motion: reduce) {
