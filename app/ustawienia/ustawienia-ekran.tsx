@@ -25,12 +25,13 @@
  * - `kawa` (numer BLIK z env, patrz app/ustawienia/page.tsx) → karta „Postaw kawę” na samym dole,
  *   tylko w widoku zawodnika.
  */
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import { Check, Circle, CircleAlert, CircleCheck, Download, X } from "lucide-react"
 import type { Ustawienia } from "@/lib/ustawienia"
 import { BLAD_MAILA, MAIL, REGULY_HASLA } from "@/lib/reguly-hasla"
 import { getExistingPushSubscription, getPushPermission, isPushSupported, subscribeToPush, unsubscribeFromPush } from "@/lib/push"
-import { Awatar, PrzyciskGlowny, Przelacznik, Segmenty, useToast } from "@/components/vm/ui"
+import { PrzyciskAkcji, PrzyciskOdRazu, useAkcja } from "@/components/vm/przycisk-akcji"
+import { Awatar, Przelacznik, Segmenty, useToast } from "@/components/vm/ui"
 import { useMotyw, type WyborMotywu } from "@/components/vm/use-motyw"
 import { ZDARZENIE_SESJI } from "@/components/vm/use-sesja"
 import { KLUCZ_TLA, ZDARZENIE_TLA } from "@/components/vm/app-shell"
@@ -40,11 +41,14 @@ import { PostawKawe } from "@/components/vm/postaw-kawe"
 type Profil = { nazwa: string; email: string; telefon: string }
 const zl = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace(".", ",")) + " zł"
 
-function useZapisano(): [string, () => void] {
-  const [tekst, setTekst] = useState("")
+function useZapisano(): [ReactNode, () => void] {
+  const [tekst, setTekst] = useState(0) // numer zapisu: nowy numer odtwarza animację
   const t = useRef<number | undefined>(undefined)
   useEffect(() => () => window.clearTimeout(t.current), [])
-  return [tekst, () => { setTekst("✓ Zapisano"); window.clearTimeout(t.current); t.current = window.setTimeout(() => setTekst(""), 2500) }]
+  return [
+    tekst ? <span key={tekst} className="pa-zap"><Check className="i i18 tgl-chk" strokeWidth={3} aria-hidden="true" />Zapisano</span> : null,
+    () => { setTekst(Date.now()); window.clearTimeout(t.current); t.current = window.setTimeout(() => setTekst(0), 2500) },
+  ]
 }
 
 export function UstawieniaEkran({ poczatkowe, idGracza, trybAdmina = false, kawa = null }: {
@@ -100,25 +104,27 @@ export function UstawieniaEkran({ poczatkowe, idGracza, trybAdmina = false, kawa
   }, [])
   const [h2, setH2] = useState("")
   const [pokazHaslo, setPokazHaslo] = useState(false)
-  const [zmienia, setZmienia] = useState(false)
+  const zmiana = useAkcja()
   const reguly = REGULY_HASLA.map((r) => ({ l: r.l, ok: r.test(h1) }))
   const sila = reguly.filter((r) => r.ok).length
   const zgodne = h2 !== "" && h2 === h1
 
   async function zmienHaslo() {
-    if (sila < 4 || !zgodne || zmienia) return
-    setZmienia(true)
+    if (sila < 4 || !zgodne || zmiana.zajety) return
+    zmiana.start()
     try {
       const r = await fetch("/api/ustawienia/haslo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ haslo: h1 }) })
       const d = (await r.json().catch(() => null)) as { blad?: string } | null
-      if (!r.ok) { toast("err", d?.blad ?? "Nie udało się zmienić hasła."); return }
+      if (!r.ok) { toast("err", d?.blad ?? "Nie udało się zmienić hasła."); await zmiana.blad(); return }
       setH1(""); setH2(""); setPokazHaslo(false); setZTymczasowego(false)
       window.dispatchEvent(new Event(ZDARZENIE_SESJI))
       toast("ok", "Hasło zostało zmienione.")
+      await zmiana.potwierdz(1400)
     } catch {
       toast("err", "Brak połączenia — hasło nie zostało zmienione.")
+      await zmiana.blad()
     } finally {
-      setZmienia(false)
+      zmiana.koniec()
     }
   }
 
@@ -268,7 +274,7 @@ export function UstawieniaEkran({ poczatkowe, idGracza, trybAdmina = false, kawa
               </span>
             ) : null}
           </div>
-          <div><PrzyciskGlowny ikona={Check} disabled={sila < 4 || !zgodne || zmienia} onClick={zmienHaslo}>Zmień hasło</PrzyciskGlowny></div>
+          <div><PrzyciskAkcji faza={zmiana.faza} ikona={Check} gotowe="Zmieniono" disabled={sila < 4 || !zgodne} onClick={zmienHaslo}>Zmień hasło</PrzyciskAkcji></div>
         </section>
 
         <section className="card" aria-labelledby="u2" style={{ padding: 24, display: "flex", flexDirection: "column" }}>
@@ -295,7 +301,7 @@ export function UstawieniaEkran({ poczatkowe, idGracza, trybAdmina = false, kawa
             <p className="mut" style={{ margin: "4px 0 0", fontSize: 14 }}>Wpłaty z góry na kolejne mecze. Doładowanie przyjmuje administrator.</p>
           </div>
           <div className="num" style={{ fontSize: 40, lineHeight: 1 }}>{zl(poczatkowe.depozyt)}</div>
-          <button type="button" className="b2" onClick={csv} disabled={!poczatkowe.mecze.length}><Download className="i" aria-hidden="true" />Moje statystyki (.csv)</button>
+          <PrzyciskOdRazu wariant="b2" ikona={Download} gotowe="Pobrano" onWykonaj={csv} disabled={!poczatkowe.mecze.length}>Moje statystyki (.csv)</PrzyciskOdRazu>
         </section>}
 
         {!trybAdmina && kawa ? <PostawKawe telefon={kawa.telefon} odbiorca={kawa.odbiorca} /> : null}

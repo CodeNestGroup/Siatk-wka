@@ -45,7 +45,8 @@ import { SkladBoisko } from "@/components/vm/sklad-boisko"
 import { SzczegolyMeczu } from "@/components/vm/szczegoly-meczu"
 import { OknoNieobecnosci, plural } from "@/components/vm/okno-nieobecnosci"
 import { PotwierdzenieWypisu, miejscePrzepadlo, tracisMiejsce } from "@/components/vm/potwierdzenie-wypisu"
-import { TrescZapisano, useToast } from "@/components/vm/ui"
+import { drgnij, PrzyciskOdRazu, useAkcja } from "@/components/vm/przycisk-akcji"
+import { TrescZapisano, slowoZapisu, useToast } from "@/components/vm/ui"
 import { koniecWypisu, stanZapisu, GODZ_WYPISU, INFO_AWANS_PO_TERMINIE, MON, MONG, WD, WDS, addDays, addM, dzienTyg, dzisWarszawa, fmtD, godziny, krotkieMiejsce, mapy, pad2, doKalendarza, tytulMeczu, zl } from "@/components/vm/mecz-format"
 
 type Zakres = { id: "week" | "month" | "quarter" | "year"; n: string; s: string; d?: number; m?: number }
@@ -68,10 +69,12 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
   const [mecze, setMecze] = useMeczeZWypisami(poczatkoweMecze, roznica)
   const [teraz, setTeraz] = useState(() => Date.now() + roznica)
   const [trwa, setTrwa] = useState<string | null>(null)
-  // Ptaszek „Zapisano” na klikniętym przycisku przez chwilę po udanym zapisie (nie przy wypisie/cofaniu).
-  const [zapisano, setZapisano] = useState<{ id: string; rezerwa: boolean } | null>(null)
-  function pokazZapisano(id: string, rezerwa: boolean) {
-    setZapisano({ id, rezerwa })
+  // Ptaszek „Zapisano” na klikniętym przycisku przez chwilę po udanym zapisie, wypisie i cofnięciu.
+  const [zapisano, setZapisano] = useState<{ id: string; rezerwa: boolean; wypis: boolean } | null>(null)
+  const zglaszanie = useAkcja()
+  function pokazZapisano(id: string, rezerwa: boolean, wypis: boolean) {
+    setZapisano({ id, rezerwa, wypis })
+    drgnij()
     window.setTimeout(() => setZapisano((z) => (z?.id === id ? null : z)), 1800)
   }
   const [widok, setWidok] = useState<Widok>("kartki")
@@ -142,8 +145,8 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
       if (dane.teraz) setRoznica(new Date(dane.teraz).getTime() - Date.now())
       const po = dane.mecze.find((x) => x.id === m.id)
       const kiedy = fmtD(m.data)
+      pokazZapisano(m.id, dane.wynik?.miejsce === "rezerwa", wypis)
       if (cofanie) return
-      if (!wypis) pokazZapisano(m.id, dane.wynik?.miejsce === "rezerwa")
       // Po wypisie „Cofnij” to nowy zapis, na końcu kolejki. Obiecujemy je tylko wtedy, gdy miejsce wciąż czeka.
       const przepadlo = wypis && miejscePrzepadlo(m, po)
       // Szczegóły meczu i karta w dniu meczu same mówią o awansie po terminie.
@@ -164,6 +167,7 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
   async function nieobecnosc(ids: string[], cofnij: false | { zapisz: string[] }) {
     if (trwa || ids.length === 0) return
     setTrwa(ids.length === 1 ? ids[0] : "nieobecnosc")
+    if (!cofnij) zglaszanie.start()
     try {
       const r = await fetch("/api/mecze/nieobecnosc", {
         method: cofnij ? "DELETE" : "POST",
@@ -174,11 +178,14 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
       if (!r.ok || !dane?.mecze) {
         toast("err", dane?.blad ?? "Nie udało się zapisać zmiany. Spróbuj ponownie.")
         if (r.status === 401) window.location.assign("/logowanie?dalej=/pulpit")
+        if (!cofnij) await zglaszanie.blad()
         return
       }
+      const pominiete = dane.pominiete ?? []
+      // Najpierw potwierdzenie na przycisku, potem nowa lista — inaczej okno od razu pokazałoby „Brak meczów”.
+      if (!cofnij) await (ids.every((id) => pominiete.includes(id)) ? zglaszanie.blad() : zglaszanie.potwierdz())
       setMecze(dane.mecze)
       if (dane.teraz) setRoznica(new Date(dane.teraz).getTime() - Date.now())
-      const pominiete = dane.pominiete ?? []
       const brak = pominiete.length ? ` ${pominiete.length} ${plural(pominiete.length, "meczu", "meczów", "meczów")} nie dało się już zmienić.` : ""
       if (cofnij) {
         // Zwolnione miejsce mógł już zająć ktoś z rezerwy, wtedy powrót jest na koniec kolejki.
@@ -197,7 +204,9 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
       toast("ok", tekst, { cofnij: () => void nieobecnosc(zgloszone, { zapisz: wypisane }) })
     } catch {
       toast("err", "Brak połączenia z serwerem. Sprawdź internet i spróbuj ponownie.")
+      if (!cofnij) await zglaszanie.blad()
     } finally {
+      zglaszanie.koniec()
       setTrwa(null)
     }
   }
@@ -378,7 +387,7 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
       ) : null}
 
       <PotwierdzenieWypisu mecz={doWypisu} onWypisz={(m) => void zmienZapis(m)} onZamknij={() => setDoWypisu(null)} />
-      <OknoNieobecnosci otwarte={oknoNieob} mecze={mecze} dzis={DZIS} teraz={teraz} trwa={trwa === "nieobecnosc"} onZglos={(ids) => void nieobecnosc(ids, false)} onZamknij={() => setOknoNieob(false)} />
+      <OknoNieobecnosci otwarte={oknoNieob} mecze={mecze} dzis={DZIS} teraz={teraz} faza={zglaszanie.faza} onZglos={(ids) => void nieobecnosc(ids, false)} onZamknij={() => setOknoNieob(false)} />
     </>
   )
 }
@@ -397,7 +406,7 @@ function koniecMeczuMs(m: MeczPulpitu) {
   return new Date(m.poczatekIso).getTime() + dl * 60_000
 }
 
-export function KartaNajblizszego({ m, teraz, dzis, trwa, ok, onPrzelacz, onDruzyny, wToku }: { onDruzyny: () => void; wToku: boolean; m: MeczPulpitu; teraz: number; dzis: string; trwa: boolean; ok: { rezerwa: boolean } | null; onPrzelacz: () => void }) {
+export function KartaNajblizszego({ m, teraz, dzis, trwa, ok, onPrzelacz, onDruzyny, wToku }: { onDruzyny: () => void; wToku: boolean; m: MeczPulpitu; teraz: number; dzis: string; trwa: boolean; ok: { rezerwa: boolean; wypis?: boolean } | null; onPrzelacz: () => void }) {
   const licznik = useRef<HTMLElement>(null)
   const poprzedni = useRef(m)
   useLayoutEffect(() => {
@@ -483,14 +492,12 @@ export function KartaNajblizszego({ m, teraz, dzis, trwa, ok, onPrzelacz, onDruz
             </div>
           ) : <div className="hact">
             <button type="button" className={`tgl ${ok ? "tgl-ok" : moj ? "tgl-out" : "tgl-in"}`} onClick={onPrzelacz} disabled={trwa || !!ok || blokada} aria-live="polite">
-              {ok ? <TrescZapisano rezerwa={ok.rezerwa} /> : <>
+              {ok ? <TrescZapisano zapis={ok} /> : <>
                 {moj ? <UserMinus className="i i18" aria-hidden="true" /> : <UserPlus className="i i18" aria-hidden="true" />}
                 <span>{trwa ? "Zapisywanie…" : tglTxt}</span>
               </>}
             </button>
-            <button type="button" className="b2" title="Dodaj do kalendarza" aria-label="Dodaj do kalendarza" onClick={() => doKalendarza(m)}>
-              <CalendarPlus className="i" aria-hidden="true" /><span>Do kalendarza</span>
-            </button>
+            <PrzyciskOdRazu wariant="b2" ikona={CalendarPlus} gotowe="Otwarto" title="Dodaj do kalendarza" aria-label="Dodaj do kalendarza" onWykonaj={() => doKalendarza(m)}>Do kalendarza</PrzyciskOdRazu>
           </div>}
         </div>
       </div>
@@ -524,7 +531,7 @@ function odznakaMeczu(m: MeczPulpitu, przeszly: boolean, wToku: boolean): Odznak
 }
 
 /** Zapis / wypis / płatność przy meczu — wspólne dla terminarza i kartek. */
-function AkcjaMeczu({ m, przeszly, trwa, ok, platnosci, onPrzelacz }: { platnosci: boolean; m: MeczPulpitu; przeszly: boolean; trwa: boolean; ok: { rezerwa: boolean } | null; onPrzelacz: () => void }) {
+function AkcjaMeczu({ m, przeszly, trwa, ok, platnosci, onPrzelacz }: { platnosci: boolean; m: MeczPulpitu; przeszly: boolean; trwa: boolean; ok: { rezerwa: boolean; wypis?: boolean } | null; onPrzelacz: () => void }) {
   const moj = m.moj !== null
   const wSkladzie = m.sklad.find((z) => z.ja)
   const mozna = !m.odwolany && !przeszly && !m.rozliczony
@@ -532,8 +539,8 @@ function AkcjaMeczu({ m, przeszly, trwa, ok, platnosci, onPrzelacz }: { platnosc
   const { blokada, tekst: tglTxt } = stanZapisu(m)
   const dl = WD[dzienTyg(m.data)] + " " + fmtD(m.data)
   return mozna ? (
-      <button type="button" className={`tgl sm ${ok ? "tgl-ok" : moj ? "tgl-out" : "tgl-in"}`} onClick={onPrzelacz} disabled={trwa || !!ok || blokada} aria-label={ok ? `${ok.rezerwa ? "Na rezerwie" : "Zapisano"}: ${dl}` : `${tglTxt}: ${dl}`}>
-        {ok ? <TrescZapisano rezerwa={ok.rezerwa} /> : trwa ? "…" : tglTxt}
+      <button type="button" className={`tgl sm ${ok ? "tgl-ok" : moj ? "tgl-out" : "tgl-in"}`} onClick={onPrzelacz} disabled={trwa || !!ok || blokada} aria-label={ok ? `${slowoZapisu(ok)}: ${dl}` : `${tglTxt}: ${dl}`}>
+        {ok ? <TrescZapisano zapis={ok} /> : trwa ? "…" : tglTxt}
       </button>
     ) : doZaplaty ? (
       <Link href={`/finanse?zaplac=${m.id}`} className="b1" style={{ height: 40 }} aria-label={`Zapłać za mecz ${dl}`}>
@@ -544,7 +551,7 @@ function AkcjaMeczu({ m, przeszly, trwa, ok, platnosci, onPrzelacz }: { platnosc
     ) : null
 }
 
-function WierszTerminarza({ m, pierwszy, przeszly, wToku, trwa, ok, platnosci, onPrzelacz, onOtworz }: { platnosci: boolean; m: MeczPulpitu; pierwszy: boolean; przeszly: boolean; wToku: boolean; trwa: boolean; ok: { rezerwa: boolean } | null; onPrzelacz: () => void; onOtworz: () => void }) {
+function WierszTerminarza({ m, pierwszy, przeszly, wToku, trwa, ok, platnosci, onPrzelacz, onOtworz }: { platnosci: boolean; m: MeczPulpitu; pierwszy: boolean; przeszly: boolean; wToku: boolean; trwa: boolean; ok: { rezerwa: boolean; wypis?: boolean } | null; onPrzelacz: () => void; onOtworz: () => void }) {
   const w = dzienTyg(m.data)
   const d = new Date(m.data + "T12:00:00")
   const odznaka = odznakaMeczu(m, przeszly, wToku)

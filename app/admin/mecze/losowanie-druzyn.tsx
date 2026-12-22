@@ -9,6 +9,7 @@
 import { useState } from "react"
 import { Pin, Shuffle } from "lucide-react"
 import { PodzialDruzyn } from "@/components/vm/podzial-druzyn"
+import { PrzyciskAkcji, type Faza } from "@/components/vm/przycisk-akcji"
 import { PrzyciskGlowny } from "@/components/vm/ui"
 import type { MeczAdmina } from "@/lib/admin-mecze"
 import { losujZoltych, zaDuzoPrzypiec, type Druzyna, type WyborDruzyny } from "@/lib/druzyny"
@@ -16,11 +17,12 @@ import { OknoPotwierdzenia } from "./formularz-meczu"
 
 type Props = {
   mecz: MeczAdmina
-  zajety: boolean
+  faza: Faza
   onZapisz: (akcja: "opublikuj" | "wyczysc", sklad: WyborDruzyny[], zolci: string[] | null, poZapisie: () => void) => void
 }
 
-export function LosowanieDruzyn({ mecz, zajety, onZapisz }: Props) {
+export function LosowanieDruzyn({ mecz, faza, onZapisz }: Props) {
+  const zajety = faza !== ""
   const sklad = mecz.osoby.slice(0, mecz.pojemnosc)
   const wynik = sklad.some((o) => o.druzyna)
   const [szkic, setSzkic] = useState<Record<string, Druzyna | null>>({})
@@ -97,15 +99,15 @@ export function LosowanieDruzyn({ mecz, zajety, onZapisz }: Props) {
               : <button type="button" className="b2" disabled={zajety || (!wynik && !ile)}
                   onClick={() => wynik ? setPotwierdz(true) : setSzkic({})}>{wynik ? "Wyczyść podział" : "Usuń przypięcia"}</button>}
           </div>
-          <OknoPotwierdzenia zajety={zajety} onZamknij={() => setPotwierdz(false)} dane={potwierdz ? {
+          <OknoPotwierdzenia faza={faza} onZamknij={() => setPotwierdz(false)} dane={potwierdz ? {
             kicker: "Drużyny", tytul: "Wyczyścić podział i przypięcia?",
             linie: ["Zawodnicy przestaną widzieć drużyny. Skład meczu pozostanie bez zmian."],
-            tak: "Wyczyść", nie: "Anuluj", niebezpieczne: true, onTak: () => zapisz("wyczysc"),
+            tak: "Wyczyść", gotowe: "Wyczyszczono", usuwa: true, nie: "Anuluj", niebezpieczne: true, onTak: () => zapisz("wyczysc"),
           } : null} />
         </>
       )}
       <PodzialDruzyn sklad={podglad ? sklad.map((o) => ({ ...o, druzyna: podglad.includes(o.id) ? 1 : 2 })) : sklad} />
-      {podglad && <div><PrzyciskGlowny disabled={zajety} onClick={() => zapisz("opublikuj")}>Opublikuj drużyny</PrzyciskGlowny></div>}
+      {podglad && <div><PrzyciskAkcji faza={faza} gotowe="Opublikowano" disabled={zajety} onClick={() => zapisz("opublikuj")}>Opublikuj drużyny</PrzyciskAkcji></div>}
     </section>
   )
 }

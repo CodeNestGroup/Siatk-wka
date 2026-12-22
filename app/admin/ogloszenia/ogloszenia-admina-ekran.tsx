@@ -21,6 +21,7 @@
 import { useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { ChevronLeft, ChevronRight, Pencil, Pin, Plus, Search, Trash2 } from "lucide-react"
+import { useAkcja } from "@/components/vm/przycisk-akcji"
 import { PrzyciskGlowny, useToast } from "@/components/vm/ui"
 import { MON, WDS, fmtD, krotkieMiejsce } from "@/components/vm/mecz-format"
 import type { DaneOgloszenAdmina, MeczDoOgloszenia, OgloszenieAdmina } from "@/lib/admin-ogloszenia"
@@ -56,7 +57,7 @@ export function OgloszeniaAdminaEkran({ poczatkowe, og }: { poczatkowe: DaneOglo
   const [edit, setEdit] = useState(false)
   const [draft, setDraft] = useState<Szkic | null>(null)
   const [dlg, setDlg] = useState<Okno | null>(null)
-  const [zajety, setZajety] = useState(false)
+  const akcja = useAkcja()
   const prawa = useRef<HTMLDivElement>(null)
   const nowe = useRef<HTMLButtonElement>(null)
   const powrot = useRef<{ y: number; przycisk: HTMLButtonElement } | null>(null)
@@ -127,35 +128,39 @@ export function OgloszeniaAdminaEkran({ poczatkowe, og }: { poczatkowe: DaneOglo
 
   // ───── Zapis ─────
   async function wyslij(url: string, method: string, body: unknown, ok: (j: Record<string, unknown>, d: DaneOgloszenAdmina) => void) {
-    setZajety(true)
+    akcja.start()
     try {
       const r = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) })
       const j = await r.json().catch(() => ({}))
-      if (!r.ok) { pokaz("err", j.blad || "Nie udało się zapisać zmian."); return }
+      if (!r.ok) { pokaz("err", j.blad || "Nie udało się zapisać zmian."); await akcja.blad(); return }
+      await akcja.potwierdz() // okno zamyka się dopiero po potwierdzeniu na przycisku
       setDane(j.dane)
       ok(j, j.dane)
       router.refresh()
     } catch {
       pokaz("err", "Brak połączenia. Spróbuj ponownie.")
+      await akcja.blad()
     } finally {
-      setZajety(false)
+      akcja.koniec()
     }
   }
 
   async function usunKomentarz(idOgl: string, idKom: string) {
-    setZajety(true)
+    akcja.start()
     try {
       const r = await fetch(`/api/ogloszenia/${idOgl}/komentarze/${idKom}`, { method: "DELETE" })
       const j = await r.json().catch(() => ({}))
-      if (!r.ok) { pokaz("err", j.blad || "Nie udało się usunąć komentarza."); return }
+      if (!r.ok) { pokaz("err", j.blad || "Nie udało się usunąć komentarza."); await akcja.blad(); return }
+      await akcja.potwierdz()
       setDane((d) => ({ ...d, ogloszenia: d.ogloszenia.map((a) => (a.id === idOgl ? { ...a, komentarze: a.komentarze.filter((c) => c.id !== idKom) } : a)) }))
       setDlg(null)
       pokaz("ok", "Komentarz został usunięty.")
       router.refresh()
     } catch {
       pokaz("err", "Brak połączenia. Spróbuj ponownie.")
+      await akcja.blad()
     } finally {
-      setZajety(false)
+      akcja.koniec()
     }
   }
 
@@ -167,7 +172,7 @@ export function OgloszeniaAdminaEkran({ poczatkowe, og }: { poczatkowe: DaneOglo
       return {
         kicker: "Ogłoszenia", tytul: "Usunąć komentarz?",
         linie: [`${c.autor}: „${c.tresc.length > 120 ? c.tresc.slice(0, 120) + "…" : c.tresc}”`, "Tej operacji nie można cofnąć."],
-        nie: "Zostaw", tak: "Usuń komentarz", niebezpieczne: true, onTak: () => void usunKomentarz(aS.id, c.id),
+        nie: "Zostaw", tak: "Usuń komentarz", gotowe: "Usunięto", usuwa: true, niebezpieczne: true, onTak: () => void usunKomentarz(aS.id, c.id),
       }
     }
     if (dlg.k === "discard") {
@@ -182,7 +187,7 @@ export function OgloszeniaAdminaEkran({ poczatkowe, og }: { poczatkowe: DaneOglo
       return {
         kicker: "Ogłoszenia", tytul: "Usunąć ogłoszenie?",
         linie: ["„" + aS.tytul + "”", n ? `Usunięte zostaną też komentarze (${n}).` : "Ogłoszenie nie ma komentarzy.", "Tej operacji nie można cofnąć."],
-        nie: "Zostaw", tak: "Usuń ogłoszenie", niebezpieczne: true,
+        nie: "Zostaw", tak: "Usuń ogłoszenie", gotowe: "Usunięto", usuwa: true, niebezpieczne: true,
         onTak: () => wyslij(`/api/admin/ogloszenia/${aS.id}`, "DELETE", undefined, (_j, d) => {
           setDlg(null); przejdz(d.ogloszenia[0]?.id ?? "new", true)
           pokaz("ok", "Ogłoszenie zostało usunięte.")
@@ -206,7 +211,7 @@ export function OgloszeniaAdminaEkran({ poczatkowe, og }: { poczatkowe: DaneOglo
       kicker: aS ? "Edycja ogłoszenia" : "Nowe ogłoszenie", tytul: aS ? "Opublikować zmiany?" : "Opublikować ogłoszenie?", diff: rows,
       linie: odpinane ? [`Ogłoszenie „${odpinane.tytul}” przestanie być przypięte.`] : undefined,
       uwaga: aC.push ? "Powiadomienie push dostaną wszyscy aktywni zawodnicy." : "Bez powiadomienia push.",
-      nie: "Wróć do edycji", tak: "Opublikuj",
+      nie: "Wróć do edycji", tak: "Opublikuj", gotowe: "Opublikowano",
       onTak: () => aS
         ? wyslij(`/api/admin/ogloszenia/${aS.id}`, "PATCH", body, () => { setDlg(null); przejdz(aS.id); pokaz("ok", "Zapisano zmiany w ogłoszeniu.") })
         : wyslij("/api/admin/ogloszenia", "POST", body, (j) => {
@@ -349,7 +354,7 @@ export function OgloszeniaAdminaEkran({ poczatkowe, og }: { poczatkowe: DaneOglo
           </section>
         </div>
       </div>
-      <OknoPotwierdzenia dane={okno()} onZamknij={() => setDlg(null)} zajety={zajety} />
+      <OknoPotwierdzenia dane={okno()} onZamknij={() => setDlg(null)} faza={akcja.faza} />
     </>
   )
 }

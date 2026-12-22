@@ -24,6 +24,7 @@ import { useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { Check, ChevronRight, Download, Plus, Search, X } from "lucide-react"
+import { PrzyciskOdRazu, useAkcja } from "@/components/vm/przycisk-akcji"
 import { Awatar, PrzyciskGlowny, useBlokadaPrzewijania, useToast } from "@/components/vm/ui"
 import { MONG, WD, dzienTyg, fmtD, opisZgloszenia } from "@/components/vm/mecz-format"
 import type { DaneFinansowAdmina, KodKategorii, Operacja } from "@/lib/admin-finanse"
@@ -73,7 +74,8 @@ export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinanso
   const [q, setQ] = useState("")
   const [ow, setOw] = useState<OknoOp | null>(null)
   const [dlg, setDlg] = useState<Dlg | null>(null)
-  const [zajety, setZajety] = useState(false)
+  const akcja = useAkcja()
+  const zajety = akcja.zajety
   const [wszystkieOp, setWszystkieOp] = useState(false)
   const [wszystkieDep, setWszystkieDep] = useState(false)
   // Stan, a nie wyliczanie z danych: po potwierdzeniu wpłaty lista nie może się sama zwinąć.
@@ -156,19 +158,21 @@ export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinanso
 
   // ───── Zapis ─────
   async function wyslij(url: string, method: string, body: unknown, ok: (j: Record<string, unknown>) => void) {
-    setZajety(true)
+    akcja.start()
     try {
       const r = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) })
       const j = await r.json().catch(() => ({}))
-      if (!r.ok) { pokaz("err", j.blad || "Nie udało się zapisać zmian."); setDlg(null); return }
+      if (!r.ok) { pokaz("err", j.blad || "Nie udało się zapisać zmian."); await akcja.blad(); setDlg(null); return }
+      await akcja.potwierdz() // okno zamyka się dopiero po potwierdzeniu na przycisku
       setDane(j.dane)
       ok(j)
       router.refresh()
     } catch {
       pokaz("err", "Brak połączenia. Spróbuj ponownie.")
+      await akcja.blad()
       setDlg(null)
     } finally {
-      setZajety(false)
+      akcja.koniec()
     }
   }
 
@@ -181,7 +185,7 @@ export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinanso
         kicker: "Do załatwienia", tytul: "Oznaczyć składkę jako zapłaconą?",
         linie: [`${u.nazwa}, mecz ${dataPelna(u.data)}, ${kw(u.kwota)}.`].concat(u.zgloszenie ? [`Zawodnik zgłosił wpłatę (${opisZgloszenia(u.zgloszenie)}). Sprawdź, czy pieniądze doszły.`] : []),
         uwaga: u.rozliczony ? `Mecz jest już rozliczony, więc ${kw(u.kwota)} trafi do kasy jako nowy wpływ.` : "Kwota trafi do kasy przy rozliczeniu meczu.",
-        nie: "Anuluj", tak: "Oznacz wpłatę",
+        nie: "Anuluj", tak: "Oznacz wpłatę", gotowe: "Oznaczono",
         onTak: () => wyslij("/api/admin/finanse/zaplacone", "POST", { idMeczu: u.idMeczu, idGracza: u.idGracza }, (j) => {
           setDlg(null)
           pokaz("ok", `${u.nazwa}: składka opłacona.` + (Number(j.wplyw) > 0 ? ` Do kasy wpłynęło ${kw(Number(j.wplyw))}.` : ""))
@@ -193,7 +197,7 @@ export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinanso
         kicker: "Do załatwienia", tytul: "Wysłać przypomnienie o składce?",
         linie: [`Powiadomienie z kwotą do zapłaty dostanie ${dluznicy.length} ${plural(dluznicy.length, "osoba", "osoby", "osób")}: ${dluznicy.join(", ")}.`],
         uwaga: "Pomijamy dzisiejsze mecze i składki, przy których zawodnik zgłosił już wpłatę. Dotrze do osób z włączonymi powiadomieniami.",
-        nie: "Anuluj", tak: "Wyślij",
+        nie: "Anuluj", tak: "Wyślij", gotowe: "Wysłano",
         onTak: () => wyslij("/api/admin/finanse/przypomnij", "POST", {}, (j) => {
           setDlg(null)
           const osoby = Number(j.osoby), dotarlo = Number(j.dotarlo)
@@ -211,7 +215,7 @@ export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinanso
         kicker: "Edycja operacji", tytul: "Usunąć operację?",
         linie: [`„${orig.tytul}”, ${kw(orig.kwota)}, ${dataPelna(orig.data)}.`, `Stan kasy zmieni się o ${kw(-orig.kwota)}. Tej operacji nie można cofnąć.`],
         uwaga: auto ? (orig.kat === "mecz" ? "Usunięcie nie cofa rozliczenia meczu ani statusu składek." : "Usunięcie nie zmienia depozytu zawodnika.") : undefined,
-        nie: "Wróć do operacji", tak: "Usuń operację", niebezpieczne: true,
+        nie: "Wróć do operacji", tak: "Usuń operację", gotowe: "Usunięto", usuwa: true, niebezpieczne: true,
         onTak: () => wyslij(`/api/admin/finanse/${orig.id}`, "DELETE", undefined, () => { setDlg(null); setOw(null); pokaz("ok", "Operacja została usunięta.") }),
       }
     }
@@ -219,7 +223,7 @@ export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinanso
     const body = { typ: f.typ, tytul: f.t.trim(), kwota: Math.abs(kwotaF(f)), data: f.d, kat: f.kat, kto: f.kto, idKto: f.idKto }
     return {
       kicker: orig ? "Edycja operacji" : "Nowa operacja", tytul: orig ? "Zapisać zmiany w operacji?" : "Dodać operację?",
-      diff, uwaga: "Stan kasy zmieni się o " + kw(zmiana) + ".", nie: "Wróć do operacji", tak: "Zatwierdź",
+      diff, uwaga: "Stan kasy zmieni się o " + kw(zmiana) + ".", nie: "Wróć do operacji", tak: "Zatwierdź", gotowe: orig ? "Zapisano" : "Dodano",
       onTak: () => wyslij(orig ? `/api/admin/finanse/${orig.id}` : "/api/admin/finanse", orig ? "PATCH" : "POST", body, () => {
         setDlg(null); setOw(null)
         pokaz("ok", orig ? "Zapisano zmiany w operacji." : "Dodano operację: " + body.tytul + ".")
@@ -294,7 +298,7 @@ export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinanso
         <section className="card pcd" aria-labelledby="hih">
           <div className="lch">
             <h2 id="hih" className="h3">Historia operacji</h2><span className="sp" />
-            <button type="button" className="b2 sm" onClick={eksportCsv}><Download className="i" aria-hidden="true" /> Eksport CSV</button>
+            <PrzyciskOdRazu wariant="b2" className="sm" ikona={Download} gotowe="Pobrano" onWykonaj={eksportCsv}>Eksport CSV</PrzyciskOdRazu>
             <button type="button" className="b2" onClick={() => owOpen(null)}><Plus className="i i18" aria-hidden="true" />Dodaj operację</button>
           </div>
           <div className="lcf">
@@ -373,7 +377,7 @@ export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinanso
           </section>
         </div>
       ) : null}
-      <OknoPotwierdzenia dane={okno()} onZamknij={() => setDlg(null)} zajety={zajety} />
+      <OknoPotwierdzenia dane={okno()} onZamknij={() => setDlg(null)} faza={akcja.faza} />
     </>
   )
 }

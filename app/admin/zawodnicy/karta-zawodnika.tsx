@@ -96,26 +96,26 @@ export function KartaZawodnika({
     if (!(a > 0)) return
     potwierdz({
       kicker: "Depozyt", tytul: `Doładować depozyt: ${z.nazwa}?`, diff: [{ l: "Depozyt", a: zlote(z.depozyt), b: zlote(z.depozyt + a) }],
-      linie: [`Wpływ ${zlote(a)} zostanie zapisany w Finansach w kategorii Depozyt.`], nie: "Wróć", tak: "Doładuj",
+      linie: [`Wpływ ${zlote(a)} zostanie zapisany w Finansach w kategorii Depozyt.`], nie: "Wróć", tak: "Doładuj", gotowe: "Doładowano",
       onTak: () => wyslij(url, { akcja: "doladuj", kwota: a }, () => { setTop(false); setAmt(""); pokaz("ok", `Doładowano depozyt: ${z.nazwa}, ${zlote(a)}.`) }),
     })
   }
   function resetHasla() {
     potwierdz({
       kicker: "Karta zawodnika", tytul: `Zresetować hasło: ${z.nazwa}?`,
-      linie: ["Obecne hasło przestanie działać. Nowe hasło startowe pokażę raz, w następnym oknie."], nie: "Wróć", tak: "Resetuj hasło",
+      linie: ["Obecne hasło przestanie działać. Nowe hasło startowe pokażę raz, w następnym oknie."], nie: "Wróć", tak: "Resetuj hasło", gotowe: "Zresetowano",
       onTak: () => wyslij(url, { akcja: "haslo" }, (j) => pokazHaslo({ kto: z.nazwa, haslo: String(j.haslo) })),
     })
   }
   function aktywnosc() {
     potwierdz(nieaktywny
       ? {
-          kicker: "Karta zawodnika", tytul: `Aktywować konto: ${z.nazwa}?`, linie: ["Zawodnik wróci do pozostałych aktywnych."], nie: "Wróć", tak: "Aktywuj konto",
+          kicker: "Karta zawodnika", tytul: `Aktywować konto: ${z.nazwa}?`, linie: ["Zawodnik wróci do pozostałych aktywnych."], nie: "Wróć", tak: "Aktywuj konto", gotowe: "Aktywowano",
           onTak: () => wyslij(url, { akcja: "aktywuj" }, () => pokaz("ok", `Konto ${z.nazwa} jest znowu aktywne.`)),
         }
       : {
           kicker: "Karta zawodnika", tytul: `Dezaktywować konto: ${z.nazwa}?`, niebezpieczne: true,
-          linie: ["Zawodnik zniknie z listy aktywnych i nie będzie powoływany na mecze.", "Konto można przywrócić w widoku Nieaktywni."], nie: "Wróć", tak: "Dezaktywuj konto",
+          linie: ["Zawodnik zniknie z listy aktywnych i nie będzie powoływany na mecze.", "Konto można przywrócić w widoku Nieaktywni."], nie: "Wróć", tak: "Dezaktywuj konto", gotowe: "Dezaktywowano",
           onTak: () => wyslij(url, { akcja: "dezaktywuj" }, () => pokaz("ok", `Konto ${z.nazwa} zostało dezaktywowane.`)),
         })
   }
@@ -126,7 +126,7 @@ export function KartaZawodnika({
         "Imię, e-mail, telefon i hasło zostaną usunięte — tego nie da się cofnąć.",
         "Historia meczów i rozliczeń zostaje jako „Usunięty zawodnik”. Nieopłacone zapisy na nadchodzące mecze znikną.",
       ],
-      nie: "Wróć", tak: "Usuń zawodnika",
+      nie: "Wróć", tak: "Usuń zawodnika", gotowe: "Usunięto", usuwa: true,
       onTak: () => wyslij(url, { akcja: "usun" }, () => { onZamknij(); pokaz("ok", `Zawodnik ${z.nazwa} został usunięty.`) }),
     })
   }

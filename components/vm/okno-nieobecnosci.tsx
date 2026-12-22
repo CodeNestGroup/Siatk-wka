@@ -6,7 +6,7 @@
  * Co to jest: okno z prototypu Claude Design (ekran „Zgłoszenie nieobecności”): długość nieobecności
  * (1 tydzień / 2 tygodnie / 1 miesiąc / własne daty), pola Od–Do, podsumowanie i lista meczów
  * w okresie; kliknięcie meczu przełącza „Nieobecność” ↔ „Zostaje”.
- * Eksportuje: OknoNieobecnosci({ otwarte, mecze, dzis, teraz, trwa, onZglos, onZamknij }),
+ * Eksportuje: OknoNieobecnosci({ otwarte, mecze, dzis, teraz, faza, onZglos, onZamknij }),
  * plural(). Przycisków „Nie będę” / „Cofnij nieobecność” nie ma (jest „Wypisz się” / „Zapisz się”).
  * Używany przez: app/pulpit/pulpit-ekran.tsx (przycisk przy terminarzu, karta najbliższego meczu),
  * components/vm/szczegoly-meczu.tsx.
@@ -20,7 +20,8 @@ import { useState } from "react"
 import type { MeczPulpitu } from "@/lib/mecze"
 import { MON, WD, WDS, addDays, dzienTyg, fmtD, godziny, tytulMeczu } from "./mecz-format"
 import { tracisMiejsce } from "./potwierdzenie-wypisu"
-import { Okno, PrzyciskGlowny, Segmenty } from "./ui"
+import { PrzyciskAkcji, type Faza } from "./przycisk-akcji"
+import { Okno, Segmenty } from "./ui"
 
 type Dlugosc = "7" | "14" | "30" | "0"
 const DLUGOSCI: { id: Dlugosc; l: string }[] = [
@@ -37,7 +38,7 @@ type Props = {
   mecze: MeczPulpitu[]
   dzis: string
   teraz: number
-  trwa: boolean
+  faza: Faza
   onZglos: (ids: string[]) => void
   onZamknij: () => void
 }
@@ -47,7 +48,7 @@ export function OknoNieobecnosci(props: Props) {
   return <Okno otwarte={props.otwarte} onZamknij={props.onZamknij} tytul="Zgłoś nieobecność" szerokosc={640}>{props.otwarte ? <Tresc {...props} /> : null}</Okno>
 }
 
-function Tresc({ mecze, dzis, teraz, trwa, onZglos, onZamknij }: Props) {
+function Tresc({ mecze, dzis, teraz, faza, onZglos, onZamknij }: Props) {
   const [dl, setDl] = useState<Dlugosc>("14")
   const [od, setOd] = useState(dzis)
   const [doD, setDoD] = useState(addDays(dzis, 13))
@@ -120,9 +121,9 @@ function Tresc({ mecze, dzis, teraz, trwa, onZglos, onZamknij }: Props) {
       <div className="absf">
         {przepada.length ? <p className="abs-uw">Stracisz miejsce: {przepada.map((m) => fmtD(m.data)).join(", ")}. Przy ponownym zapisie trafisz na koniec kolejki.</p> : null}
         <button type="button" className="b2" onClick={onZamknij}>Anuluj</button>
-        <PrzyciskGlowny disabled={n === 0 || trwa} onClick={() => onZglos(doZgloszenia.map((m) => m.id))}>
-          {trwa ? "Zgłaszanie…" : n ? `Zgłoś nieobecność (${n} ${plural(n, "mecz", "mecze", "meczów")})` : "Brak meczów do zgłoszenia"}
-        </PrzyciskGlowny>
+        <PrzyciskAkcji faza={faza} gotowe="Zgłoszono" disabled={n === 0} onClick={() => onZglos(doZgloszenia.map((m) => m.id))}>
+          {n ? `Zgłoś nieobecność (${n} ${plural(n, "mecz", "mecze", "meczów")})` : "Brak meczów do zgłoszenia"}
+        </PrzyciskAkcji>
       </div>
     </div>
   )

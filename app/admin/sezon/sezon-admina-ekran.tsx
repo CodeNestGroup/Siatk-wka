@@ -20,6 +20,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { ArrowRight, ChevronDown, Info, Pencil, Search } from "lucide-react"
+import { PrzyciskAkcji, useAkcja, type Faza } from "@/components/vm/przycisk-akcji"
 import { Awatar, PrzyciskGlowny, useBlokadaPrzewijania, useToast } from "@/components/vm/ui"
 import { MON, MONG, WDS, dzienTyg, fmtD } from "@/components/vm/mecz-format"
 import type { DaneSezonuAdmina, StatusMeczuSezonu } from "@/lib/admin-sezon"
@@ -45,7 +46,7 @@ export function SezonAdminaEkran({ poczatkowe }: { poczatkowe: DaneSezonuAdmina 
   const [szq, setSzq] = useState("")
   const [szo, setSzo] = useState<string | null>(null)
   const [dlg, setDlg] = useState<Dlg | null>(null)
-  const [zajety, setZajety] = useState(false)
+  const akcja = useAkcja()
   const akt = dane.aktywny
 
   // ───── Aktywny sezon ─────
@@ -86,19 +87,21 @@ export function SezonAdminaEkran({ poczatkowe }: { poczatkowe: DaneSezonuAdmina 
 
   // ───── Zapis ─────
   async function wyslij(url: string, method: string, body: unknown, ok: (j: Record<string, unknown>) => void) {
-    setZajety(true)
+    akcja.start()
     try {
       const r = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
       const j = await r.json().catch(() => ({}))
-      if (!r.ok) { pokaz("err", j.blad || "Nie udało się zapisać zmian."); return }
+      if (!r.ok) { pokaz("err", j.blad || "Nie udało się zapisać zmian."); await akcja.blad(); return }
+      await akcja.potwierdz() // okno zamyka się dopiero po potwierdzeniu na przycisku
       setDane(j.dane)
       setDlg(null)
       ok(j)
       router.refresh()
     } catch {
       pokaz("err", "Brak połączenia. Spróbuj ponownie.")
+      await akcja.blad()
     } finally {
-      setZajety(false)
+      akcja.koniec()
     }
   }
 
@@ -230,7 +233,7 @@ export function SezonAdminaEkran({ poczatkowe }: { poczatkowe: DaneSezonuAdmina 
           key={dlg.k}
           dlg={dlg}
           dane={dane}
-          zajety={zajety}
+          faza={akcja.faza}
           onZamknij={() => setDlg(null)}
           onNazwa={(nazwa) => wyslij("/api/admin/sezon", "PATCH", { nazwa }, () => pokaz("ok", "Sezon nazywa się teraz: " + nazwa + "."))}
           onNowy={(nazwa, od) => wyslij("/api/admin/sezon/nowy", "POST", { nazwa, od }, (j) => {
@@ -243,8 +246,8 @@ export function SezonAdminaEkran({ poczatkowe }: { poczatkowe: DaneSezonuAdmina 
   )
 }
 
-function OknoSezonu({ dlg, dane, zajety, onZamknij, onNazwa, onNowy }: {
-  dlg: Dlg; dane: DaneSezonuAdmina; zajety: boolean; onZamknij: () => void
+function OknoSezonu({ dlg, dane, faza, onZamknij, onNazwa, onNowy }: {
+  dlg: Dlg; dane: DaneSezonuAdmina; faza: Faza; onZamknij: () => void
   onNazwa: (nazwa: string) => void; onNowy: (nazwa: string, od: string) => void
 }) {
   const akt = dane.aktywny
@@ -292,8 +295,8 @@ function OknoSezonu({ dlg, dane, zajety, onZamknij, onNazwa, onNowy }: {
   if (dlg.k === "season" && !akt) kicker = "Nowy sezon"
 
   return (
-    <div className="ov" role="alertdialog" aria-modal="true" aria-labelledby="dgh" onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); onZamknij() } }}>
-      <button type="button" className="ovb" aria-label="Zamknij okno" tabIndex={-1} onClick={onZamknij} />
+    <div className="ov" role="alertdialog" aria-modal="true" aria-labelledby="dgh" onKeyDown={(e) => { if (e.key === "Escape" && !faza) { e.stopPropagation(); onZamknij() } }}>
+      <button type="button" className="ovb" aria-label="Zamknij okno" disabled={!!faza} tabIndex={-1} onClick={onZamknij} />
       <section className="card dlg dgd">
         <p className="tkl">{kicker}</p>
         <h2 id="dgh" className="dgt">{tytul}</h2>
@@ -313,8 +316,8 @@ function OknoSezonu({ dlg, dane, zajety, onZamknij, onNazwa, onNowy }: {
         {linie.map((l, i) => <p className="dgl" key={i}>{l}</p>)}
         {uwaga ? <p className="nf" style={{ marginTop: 16 }}><Info className="i i18" aria-hidden="true" />{uwaga}</p> : null}
         <div className="dft">
-          <button ref={nie} type="button" className="b2" onClick={onZamknij}>Zostaw</button>
-          <PrzyciskGlowny className={niebezp ? "dng" : ""} disabled={zajety || dis} onClick={onTak}>{tak}</PrzyciskGlowny>
+          <button ref={nie} type="button" className="b2" disabled={!!faza} onClick={onZamknij}>Zostaw</button>
+          <PrzyciskAkcji className={niebezp ? "dng" : ""} faza={faza} gotowe={dlg.k === "sname" ? "Zmieniono" : "Rozpoczęto"} disabled={dis} onClick={onTak}>{tak}</PrzyciskAkcji>
         </div>
       </section>
     </div>

@@ -23,7 +23,8 @@
  */
 import { useEffect, useRef, useState } from "react"
 import { ArrowRight, Bell, Check, GripVertical, Pencil, Plus, Search, X } from "lucide-react"
-import { Awatar, PrzyciskGlowny, Segmenty } from "@/components/vm/ui"
+import { PrzyciskAkcji, type Faza } from "@/components/vm/przycisk-akcji"
+import { Awatar, Segmenty } from "@/components/vm/ui"
 import { WD, addDays, addM, dzienTyg } from "@/components/vm/mecz-format"
 import type { DaneMeczowAdmina } from "@/lib/admin-mecze"
 import { FormularzMeczu, PoleLiczby, Wybierak, czasZly, dfull, mdl, norm, plural, rozbijHale, skladkaZla, zajeteDaty, type PolaMeczu } from "./formularz-meczu"
@@ -67,11 +68,11 @@ export function wDates(f: StanKreatora["f"]) {
   return out
 }
 
-export function KreatorMeczu({ w, setW, dane, zajety, onAnuluj, onDodaj, onZmienHale }: {
+export function KreatorMeczu({ w, setW, dane, faza, onAnuluj, onDodaj, onZmienHale }: {
   w: StanKreatora
   setW: (fn: (w: StanKreatora) => StanKreatora) => void
   dane: DaneMeczowAdmina
-  zajety: boolean
+  faza: Faza
   onAnuluj: () => void
   onDodaj: (body: Record<string, unknown>) => void
   onZmienHale: (stara: string, nowa: string, gotowe: () => void) => void
@@ -149,7 +150,7 @@ export function KreatorMeczu({ w, setW, dane, zajety, onAnuluj, onDodaj, onZmien
   }
 
   return (
-    <section className={`ed ma-kreator${w.step === 2 ? " ma-termin" : ""}`} aria-label="Kreator meczu" inert={zajety}>
+    <section className={`ed ma-kreator${w.step === 2 ? " ma-termin" : ""}`} aria-label="Kreator meczu" inert={faza !== ""}>
       <ol ref={kroki} data-krok={`${w.step} z ${STEPS.length} · ${STEPS[w.step - 1]}`} className="stp" aria-label="Kroki kreatora">
         {STEPS.map((l, k) => (
           <li key={l} className={`sti ${w.step === k + 1 ? "on" : k + 1 < w.step ? "dn" : ""}`}>
@@ -283,7 +284,7 @@ export function KreatorMeczu({ w, setW, dane, zajety, onAnuluj, onDodaj, onZmien
           </div>
           {ostrzezenie}
           {dane.hale.includes(f.hala) ? (
-            <PoprawHale key={f.hala} hala={f.hala} zajety={zajety} onZapisz={(nowa, gotowe) => onZmienHale(f.hala, nowa, () => { wf({ hala: nowa }); gotowe() })} />
+            <PoprawHale key={f.hala} hala={f.hala} faza={faza} onZapisz={(nowa, gotowe) => onZmienHale(f.hala, nowa, () => { wf({ hala: nowa }); gotowe() })} />
           ) : null}
         </div>
       ) : null}
@@ -308,16 +309,16 @@ export function KreatorMeczu({ w, setW, dane, zajety, onAnuluj, onDodaj, onZmien
       <div className="edft">
         <button type="button" className="b2" onClick={() => { if (w.step > 1) ws({ step: w.step - 1 }); else onAnuluj() }}>{w.step > 1 ? "Wstecz" : "Anuluj"}</button>
         <span className="sp" />
-        <PrzyciskGlowny ikona={ArrowRight} disabled={!ok(w.step) || zajety} onClick={dalej}>
+        <PrzyciskAkcji faza={faza} ikona={ArrowRight} gotowe="Dodano" disabled={!ok(w.step) || faza !== ""} onClick={dalej}>
           {w.step < 5 ? "Dalej" : nD === 1 ? "Dodaj spotkanie" : `Dodaj ${nD} ${plural(nD, "spotkanie", "spotkania", "spotkań")}`}
-        </PrzyciskGlowny>
+        </PrzyciskAkcji>
       </div>
     </section>
   )
 }
 
 /** „Popraw nazwę hali”: literówka w nazwie lub adresie znika ze wszystkich meczów naraz. */
-function PoprawHale({ hala, zajety, onZapisz }: { hala: string; zajety: boolean; onZapisz: (nowa: string, gotowe: () => void) => void }) {
+function PoprawHale({ hala, faza, onZapisz }: { hala: string; faza: Faza; onZapisz: (nowa: string, gotowe: () => void) => void }) {
   const [edycja, setEdycja] = useState<{ n: string; a: string } | null>(null)
   if (!edycja) {
     return (
@@ -334,7 +335,7 @@ function PoprawHale({ hala, zajety, onZapisz }: { hala: string; zajety: boolean;
       <p className="mut3 padf" style={{ justifyContent: "flex-start" }}>Nowa nazwa pojawi się we wszystkich meczach z tą halą, także rozegranych.</p>
       <div className="padf">
         <button type="button" className="b2 sm" onClick={() => setEdycja(null)}>Anuluj</button>
-        <PrzyciskGlowny className="sm bez" ikona={Check} disabled={zajety || !edycja.n.trim() || nowa === hala} onClick={() => onZapisz(nowa, () => setEdycja(null))}>Zapisz nazwę</PrzyciskGlowny>
+        <PrzyciskAkcji className="sm bez" faza={faza} gotowe="Poprawiono" disabled={!edycja.n.trim() || nowa === hala} onClick={() => onZapisz(nowa, () => setEdycja(null))}>Zapisz nazwę</PrzyciskAkcji>
       </div>
     </div>
   )

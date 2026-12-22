@@ -19,6 +19,7 @@
 import { useEffect, useRef, useState } from "react"
 import { Check, ChevronDown, CircleCheck, CircleX, Clock, Copy, Download, X } from "lucide-react"
 import type { Finanse, KodSposobu, Wplata } from "@/lib/finanse"
+import { PrzyciskAkcji, PrzyciskOdRazu, useAkcja, type Faza } from "@/components/vm/przycisk-akcji"
 import { PrzyciskGlowny, useBlokadaPrzewijania, useToast } from "@/components/vm/ui"
 import { MON, WD, addM, fmtD, pad2 } from "@/components/vm/mecz-format"
 
@@ -125,12 +126,13 @@ export function FinanseEkran({ poczatkowe, dzisSerwera, poczatkowoZaplac }: { po
   const jedenMiesiac = kubelki.length > 0 && kubelki.every((b) => b.L.length === 1) && kubelki[0].l.includes(".")
 
   // ── Zgłoszenie wpłaty ──
+  const wplata = useAkcja()
   const wybrana = dane.wplaty.find((w) => w.idMeczu === platnosc) ?? null
   async function zglos(idMeczu: string, sposob: KodSposobu | null) {
     const r = await fetch(`/api/finanse/${idMeczu}/zgloszenie`, sposob ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sposob }) } : { method: "DELETE" })
     const j = (await r.json().catch(() => null)) as (Finanse & { blad?: string }) | null
     if (!r.ok || !j || j.blad) throw new Error(j?.blad ?? "Nie udało się zapisać zgłoszenia wpłaty.")
-    setDane(j)
+    return j
   }
 
   function csv() {
@@ -152,8 +154,10 @@ export function FinanseEkran({ poczatkowe, dzisSerwera, poczatkowoZaplac }: { po
     try {
       await navigator.clipboard.writeText(wartosc.replace(/\s/g, ""))
       toast("ok", "Skopiowano: " + etykieta.toLowerCase() + ".")
+      return true
     } catch {
       toast("err", "Nie udało się skopiować. Zaznacz i skopiuj ręcznie.")
+      return false
     }
   }
 
@@ -188,9 +192,7 @@ export function FinanseEkran({ poczatkowe, dzisSerwera, poczatkowoZaplac }: { po
               </>
             ) : null}
           </div>
-          <button type="button" className="b2" onClick={csv} disabled={wOkresie.length === 0} title={wOkresie.length === 0 ? "Brak wpłat w wybranym okresie" : undefined}>
-            <Download className="i" aria-hidden="true" />Pobierz zestawienie CSV
-          </button>
+          <PrzyciskOdRazu wariant="b2" ikona={Download} gotowe="Pobrano" onWykonaj={csv} disabled={wOkresie.length === 0} title={wOkresie.length === 0 ? "Brak wpłat w wybranym okresie" : undefined}>Pobierz zestawienie CSV</PrzyciskOdRazu>
         </div>
       </div>
 
@@ -293,17 +295,24 @@ export function FinanseEkran({ poczatkowe, dzisSerwera, poczatkowoZaplac }: { po
           w={wybrana}
           dane={dane}
           onZamknij={() => otworzPlatnosc(null)}
+          faza={wplata.faza}
           onKopiuj={kopiuj}
           onWyslane={async (sposob) => {
+            wplata.start()
             try {
-              await zglos(wybrana.idMeczu, sposob)
+              const j = await zglos(wybrana.idMeczu, sposob)
+              await wplata.potwierdz() // nowe dane zamykają okno, więc najpierw potwierdzenie
+              setDane(j)
               otworzPlatnosc(null)
               const id = wybrana.idMeczu
               toast("ok", `Zgłoszenie wpłaty ${zl(wybrana.kwota)} zostało przekazane administratorowi.`, {
-                cofnij: () => { void zglos(id, null).catch((e: Error) => toast("err", e.message)) },
+                cofnij: () => { void zglos(id, null).then((d) => { setDane(d); toast("info", "Zgłoszenie wpłaty zostało cofnięte.") }).catch((e: Error) => toast("err", e.message)) },
               })
             } catch (e) {
               toast("err", e instanceof Error ? e.message : "Nie udało się zapisać zgłoszenia wpłaty.")
+              await wplata.blad()
+            } finally {
+              wplata.koniec()
             }
           }}
         />
@@ -319,16 +328,16 @@ function opisStatusu(w: Wplata) {
   return jak ? "Zapłacone, " + jak : "Zapłacone"
 }
 
-function OknoPlatnosci({ w, dane, onZamknij, onKopiuj, onWyslane }: {
+function OknoPlatnosci({ w, dane, faza, onZamknij, onKopiuj, onWyslane }: {
   w: Wplata
   dane: Finanse
+  faza: Faza
   onZamknij: () => void
-  onKopiuj: (etykieta: string, wartosc: string) => Promise<void>
+  onKopiuj: (etykieta: string, wartosc: string) => Promise<boolean>
   onWyslane: (sposob: KodSposobu) => Promise<void>
 }) {
   const zamknij = useRef<HTMLButtonElement>(null)
   const [sposob, setSposob] = useState<KodSposobu | null>(dane.sposoby[0]?.id ?? null)
-  const [wysylam, setWysylam] = useState(false)
   useBlokadaPrzewijania(true)
   const zamknijRef = useRef(onZamknij)
   zamknijRef.current = onZamknij
@@ -370,18 +379,14 @@ function OknoPlatnosci({ w, dane, onZamknij, onKopiuj, onWyslane }: {
             <span className="mut" style={{ fontSize: 14 }}>{s.lab}</span>
             <span className="tn" style={{ font: "500 18px Inter,system-ui,sans-serif" }}>{s.val}</span>
             {s.kopiuj ? (
-              <button type="button" className="lk" style={{ marginLeft: "auto" }} onClick={() => void onKopiuj(s.lab, s.val)}>
-                <Copy className="i" aria-hidden="true" />Kopiuj
-              </button>
+              <PrzyciskOdRazu key={s.id} wariant="lk" ikona={Copy} gotowe="Skopiowano" style={{ marginLeft: "auto" }} onWykonaj={() => onKopiuj(s.lab, s.val)}>Kopiuj</PrzyciskOdRazu>
             ) : null}
           </div>
         ) : null}
         <p className="mut3" style={{ margin: 0, fontSize: 13 }}>W tytule przelewu należy podać imię i nazwisko oraz datę meczu. Wpłatę potwierdza administrator.</p>
         {dane.zgloszenia && sposob ? (
           <div>
-            <PrzyciskGlowny ikona={Check} disabled={wysylam} onClick={async () => { setWysylam(true); try { await onWyslane(sposob) } finally { setWysylam(false) } }}>
-              {wysylam ? "Zapisywanie…" : "Oznacz jako wysłane"}
-            </PrzyciskGlowny>
+            <PrzyciskAkcji faza={faza} ikona={Check} gotowe="Zgłoszono" onClick={() => void onWyslane(sposob)}>Oznacz jako wysłane</PrzyciskAkcji>
           </div>
         ) : null}
       </section>

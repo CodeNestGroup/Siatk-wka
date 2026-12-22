@@ -18,6 +18,7 @@
  */
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { ArrowRight, Check, ChevronDown, Info, Plus, Search, X } from "lucide-react"
+import { PrzyciskAkcji, type Faza } from "@/components/vm/przycisk-akcji"
 import { Awatar, PrzyciskGlowny, useBlokadaPrzewijania } from "@/components/vm/ui"
 import { MONG, WDS, fmtD } from "@/components/vm/mecz-format"
 import type { MeczAdmina, ZawodnikKreatora } from "@/lib/admin-mecze"
@@ -273,11 +274,16 @@ export type Potwierdzenie = {
   uwaga?: string
   nie: string
   tak: string
+  /** Słowo na przycisku po wykonaniu, np. „Usunięto” (domyślnie „Zapisano”). */
+  gotowe?: string
+  /** Kasuje coś na stałe: przycisk pokazuje zatrzaskujący się kosz. */
+  usuwa?: boolean
   niebezpieczne?: boolean
   onTak: (pole: string) => void
 }
 
-export function OknoPotwierdzenia({ dane, onZamknij, zajety }: { dane: Potwierdzenie | null; onZamknij: () => void; zajety: boolean }) {
+export function OknoPotwierdzenia({ dane, onZamknij, faza }: { dane: Potwierdzenie | null; onZamknij: () => void; faza: Faza }) {
+  const zajety = faza !== ""
   const [pole, setPole] = useState("")
   const nie = useRef<HTMLButtonElement>(null)
   useBlokadaPrzewijania(!!dane)
@@ -310,7 +316,7 @@ export function OknoPotwierdzenia({ dane, onZamknij, zajety }: { dane: Potwierdz
         {dane.uwaga ? <p className="nf" style={{ marginTop: 16 }}><Info className="i i18" aria-hidden="true" />{dane.uwaga}</p> : null}
         <div className="dft">
           <button ref={nie} disabled={zajety} type="button" className="b2" onClick={onZamknij}>{dane.nie}</button>
-          <PrzyciskGlowny className={dane.niebezpieczne ? "dng" : ""} disabled={zajety} onClick={() => dane.onTak(pole)}>{dane.tak}</PrzyciskGlowny>
+          <PrzyciskAkcji className={dane.niebezpieczne ? "dng" : ""} faza={faza} gotowe={dane.gotowe} usuwa={dane.usuwa} onClick={() => dane.onTak(pole)}>{dane.tak}</PrzyciskAkcji>
         </div>
       </section>
     </div>

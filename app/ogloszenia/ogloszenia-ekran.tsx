@@ -31,7 +31,8 @@ import type { Komentarz, KodKategorii, Ogloszenia, Ogloszenie } from "@/lib/oglo
 import type { MeczPulpitu } from "@/lib/mecze"
 import { useMeczeZWypisami } from "@/components/vm/use-mecze-z-wypisami"
 import { PotwierdzenieWypisu, miejscePrzepadlo, tracisMiejsce } from "@/components/vm/potwierdzenie-wypisu"
-import { Awatar, PrzyciskGlowny, TrescZapisano, useToast } from "@/components/vm/ui"
+import { drgnij, PrzyciskAkcji, useAkcja } from "@/components/vm/przycisk-akcji"
+import { Awatar, TrescZapisano, useToast } from "@/components/vm/ui"
 import { stanZapisu, MONG, WD, WDS, fmtD, godziny, zl } from "@/components/vm/mecz-format"
 
 const KOLOR: Record<KodKategorii, string> = { imp: "#EF4444", gen: "var(--ink)", cancel: "#8F99C6", inv: "#F59E0B" }
@@ -145,15 +146,18 @@ export function OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera, a
   const [szkice, setSzkice] = useState<Record<string, string>>({})
   const [klucz, setKlucz] = useState(0) // przełącza animację szczegółów i kartki przy zmianie ogłoszenia
   const [przeczytane, setPrzeczytane] = useState<Set<string>>(() => new Set())
-  const [wysylam, setWysylam] = useState(false)
+  const dodawanie = useAkcja()
+  const zmiana = useAkcja() // edycja i usuwanie komentarza (nigdy naraz)
+  const wysylam = dodawanie.zajety || zmiana.zajety
   const [edytowany, setEdytowany] = useState<string | null>(null)
   const [szkicEdycji, setSzkicEdycji] = useState("")
   const [doUsuniecia, setDoUsuniecia] = useState<string | null>(null)
   const [trwaZapis, setTrwaZapis] = useState(false)
-  // Ptaszek „Zapisano” na klikniętym przycisku przez chwilę po udanym zapisie (nie przy wypisie/cofaniu).
-  const [zapisano, setZapisano] = useState<{ id: string; rezerwa: boolean } | null>(null)
-  function pokazZapisano(id: string, rezerwa: boolean) {
-    setZapisano({ id, rezerwa })
+  // Ptaszek „Zapisano” na klikniętym przycisku przez chwilę po udanym zapisie, wypisie i cofnięciu.
+  const [zapisano, setZapisano] = useState<{ id: string; rezerwa: boolean; wypis: boolean } | null>(null)
+  function pokazZapisano(id: string, rezerwa: boolean, wypis: boolean) {
+    setZapisano({ id, rezerwa, wypis })
+    drgnij()
     window.setTimeout(() => setZapisano((z) => (z?.id === id ? null : z)), 1800)
   }
   const szczegoly = useRef<HTMLElement>(null)
@@ -260,23 +264,26 @@ export function OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera, a
   async function dodajKomentarz() {
     const t = (szkice[pokazane?.id ?? ""] ?? "").trim()
     if (!t || !pokazane || wysylam) return
-    setWysylam(true)
+    dodawanie.start()
     try {
       const r = await fetch(`/api/ogloszenia/${pokazane.id}/komentarze`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tresc: t }) })
       const dane = (await r.json().catch(() => null)) as { blad?: string; komentarze?: Komentarz[] } | null
       if (!r.ok || !dane?.komentarze) {
         toast("err", dane?.blad ?? "Nie udało się dodać komentarza. Spróbuj ponownie.")
         if (r.status === 401) window.location.assign("/logowanie?dalej=" + encodeURIComponent(`/ogloszenia?o=${pokazane.id}`))
+        await dodawanie.blad()
         return
       }
       const nowe = dane.komentarze
       setOgloszenia((lista) => lista.map((a) => (a.id === pokazane.id ? { ...a, komentarze: nowe } : a)))
       setSzkice((s) => ({ ...s, [pokazane.id]: "" }))
       toast("ok", "Komentarz został dodany.")
+      await dodawanie.potwierdz(1200)
     } catch {
       toast("err", "Brak połączenia z serwerem. Sprawdź internet i spróbuj ponownie.")
+      await dodawanie.blad()
     } finally {
-      setWysylam(false)
+      dodawanie.koniec()
     }
   }
 
@@ -285,7 +292,7 @@ export function OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera, a
     if (!pokazane || wysylam) return
     const edycja = tresc !== undefined
     if (edycja && !tresc.trim()) return
-    setWysylam(true)
+    zmiana.start()
     try {
       const r = await fetch(`/api/ogloszenia/${pokazane.id}/komentarze/${idKomentarza}`, edycja
         ? { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tresc }) }
@@ -294,17 +301,20 @@ export function OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera, a
       if (!r.ok || !dane?.komentarze) {
         toast("err", dane?.blad ?? (edycja ? "Nie udało się zapisać komentarza." : "Nie udało się usunąć komentarza.") + " Spróbuj ponownie.")
         if (r.status === 401) window.location.assign("/logowanie?dalej=" + encodeURIComponent(`/ogloszenia?o=${pokazane.id}`))
+        await zmiana.blad()
         return
       }
       const nowe = dane.komentarze
+      await zmiana.potwierdz(edycja ? 700 : 850) // przycisk znika z listy razem z komentarzem
       setOgloszenia((lista) => lista.map((a) => (a.id === pokazane.id ? { ...a, komentarze: nowe } : a)))
       setEdytowany(null)
       setDoUsuniecia(null)
       toast("ok", edycja ? "Komentarz został zmieniony." : "Komentarz został usunięty.")
     } catch {
       toast("err", "Brak połączenia z serwerem. Sprawdź internet i spróbuj ponownie.")
+      await zmiana.blad()
     } finally {
-      setWysylam(false)
+      zmiana.koniec()
     }
   }
 
@@ -330,8 +340,8 @@ export function OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera, a
       const swieze = dane.mecze.filter((x) => powiazane.has(x.id))
       setMecze(swieze)
       if (dane.teraz) setRoznica(Date.parse(dane.teraz) - Date.now())
+      pokazZapisano(m.id, dane.wynik?.miejsce === "rezerwa", wypis)
       if (cofanie) return
-      if (!wypis) pokazZapisano(m.id, dane.wynik?.miejsce === "rezerwa")
       const po = swieze.find((x) => x.id === m.id)
       const kiedy = fmtD(m.data)
       const przepadlo = wypis && miejscePrzepadlo(m, po)
@@ -462,7 +472,7 @@ export function OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera, a
                 </div>
                 <div className="hact">
                   <button type="button" className={`tgl ${zapisano?.id === zapisy.id ? "tgl-ok" : zapisy.moj ? "tgl-out" : "tgl-in"}`} onClick={() => przelacz(zapisy)} disabled={trwaZapis || zapisano?.id === zapisy.id || przyciskZapisu?.blokada} aria-live="polite">
-                    {zapisano?.id === zapisy.id ? <TrescZapisano rezerwa={zapisano.rezerwa} /> : <span>{przyciskZapisu?.tekst}</span>}
+                    {zapisano?.id === zapisy.id ? <TrescZapisano zapis={zapisano} /> : <span>{przyciskZapisu?.tekst}</span>}
                   </button>
                   <button type="button" className="lk" onClick={() => router.push(`/pulpit?mecz=${zapisy.id}`)}>Pokaż listę zapisanych</button>
                 </div>
@@ -472,7 +482,7 @@ export function OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera, a
             <div className="ocm">
               <h4 className="h3" style={{ margin: 0, fontSize: 16 }}>{pokazane.komentarze.length ? lKom(pokazane.komentarze.length) : "Brak komentarzy"}</h4>
               {pokazane.komentarze.map((c) => (
-                <div key={c.id} style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
+                <div key={c.id} className={doUsuniecia === c.id && zmiana.faza === "ok" ? "znika" : undefined} style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
                   <Awatar nazwa={c.autor} rozmiar="sm" />
                   <span style={{ minWidth: 0, lineHeight: 1.4, flex: 1 }}>
                     <span style={{ fontSize: 14, fontWeight: 500 }}>{c.autor}</span>
@@ -492,7 +502,7 @@ export function OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera, a
                           aria-label="Nowa treść komentarza"
                           maxLength={1000}
                         />
-                        <button type="button" className="lk" onClick={() => void zmienKomentarz(c.id, szkicEdycji)} disabled={wysylam || !szkicEdycji.trim()}>Zapisz</button>
+                        <PrzyciskAkcji wariant="lk" faza={zmiana.faza} zawsze onClick={() => void zmienKomentarz(c.id, szkicEdycji)} disabled={wysylam || !szkicEdycji.trim()}>Zapisz</PrzyciskAkcji>
                         <button type="button" className="lk" onClick={() => setEdytowany(null)}>Anuluj</button>
                       </span>
                     ) : (
@@ -503,7 +513,7 @@ export function OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera, a
                         {doUsuniecia === c.id ? (
                           <>
                             <span className="mut3" style={{ fontSize: 13 }}>{c.ja ? "Usunąć ten komentarz?" : `Usunąć komentarz zawodnika ${c.autor}?`}</span>
-                            <button type="button" className="lk" style={{ fontSize: 13, color: "var(--bad)" }} onClick={() => void zmienKomentarz(c.id)} disabled={wysylam}>Tak, usuń</button>
+                            <PrzyciskAkcji wariant="lk" faza={zmiana.faza} usuwa gotowe="Usunięto" style={{ fontSize: 13, color: zmiana.faza === "ok" ? undefined : "var(--bad)" }} onClick={() => void zmienKomentarz(c.id)} disabled={wysylam}>Tak, usuń</PrzyciskAkcji>
                             <button type="button" className="lk" style={{ fontSize: 13 }} onClick={() => setDoUsuniecia(null)}>Anuluj</button>
                           </>
                         ) : (
@@ -533,7 +543,7 @@ export function OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera, a
                   aria-label="Treść komentarza"
                   maxLength={1000}
                 />
-                <PrzyciskGlowny style={{ flex: "none" }} ikona={Send} onClick={() => void dodajKomentarz()} disabled={wysylam}>Dodaj</PrzyciskGlowny>
+                <PrzyciskAkcji style={{ flex: "none" }} faza={dodawanie.faza} zawsze ikona={Send} gotowe="Dodano" onClick={() => void dodajKomentarz()} disabled={wysylam}>Dodaj</PrzyciskAkcji>
               </div>
             </div>
           </article>
