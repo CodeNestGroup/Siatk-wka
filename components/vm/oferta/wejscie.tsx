@@ -165,7 +165,7 @@ export function Wejscie({ termin }: { termin: string }) {
           Prowadź drużynę <br className="os-lam-wasko" />w&nbsp;aplikacji. <br />
           Zapomnij o&nbsp;zeszyciku.
         </h1>
-        <p>Aplikacja dla grup siatkarskich. Pilnuje&nbsp;meczów, składu i&nbsp;finansów.</p>
+        <p>Aplikacja dla grup siatkarskich.</p>
       </div>
 
       <div ref={okno} className="os-okno" role="group" aria-label="Przykład: problem w grupie" {...podKursorem}
