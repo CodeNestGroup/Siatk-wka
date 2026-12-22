@@ -1441,6 +1441,7 @@
 .vm .kp .zst dd{margin:0}
 .vm .kp .zst .kv{margin-top:4px;font-size:28px;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .vm .kp .zst .kv.bad{color:var(--bad)}
+.vm .kp .zst .kv.ok{color:var(--ok)}
 .vm .kp .zst .ks{margin-top:4px;font-size:13px}
 .vm .fnr{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:24px;align-items:start}
 .vm .pcd{padding:24px;display:flex;flex-direction:column;gap:14px;min-width:0}
@@ -1456,6 +1457,28 @@
 .vm .otr .r{text-align:right}
 .vm .otr .tn.r{font-size:15px}
 .vm .otr .pos{color:var(--ok)}
+.vm .otr:not(.oth){position:relative}
+.vm .otr:not(.oth):hover{background:var(--sf2)}
+.vm .otr .olk::after{content:"";position:absolute;inset:0}
+/* „Do załatwienia”: jeden mecz = nagłówek z kwotami i rozwijana lista osób bez wpłaty. */
+.vm .fmecz{padding:16px 0 6px;border-top:1px solid var(--ln)}
+.vm .fmecz-h{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:6px}
+.vm .fmecz-h .b2{flex:none;text-decoration:none}
+.vm .fmecz h3{margin:0;font:600 17px/1.3 var(--vm-sans)}
+.vm .fmecz p{margin:3px 0 0;font-size:14px;color:var(--tx2)}
+.vm .fmecz p .bad{color:var(--bad)}
+.vm .fmecz p .ok{color:var(--ok)}
+.vm .fmecz summary{display:inline-flex;align-items:center;gap:6px;min-height:44px;cursor:pointer;list-style:none;font-size:14px;font-weight:500;color:var(--ink)}
+.vm .fmecz summary::-webkit-details-marker{display:none}
+.vm .fmecz summary .i{transition:transform .15s ease-out}
+.vm .fmecz [open]>summary .i{transform:rotate(90deg)}
+.vm .fmecz ul{list-style:none;margin:0 0 8px;padding:0}
+.vm .fmecz li{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;padding:4px 0 4px 22px}
+.vm .fmecz li b{display:block;font-weight:500;font-size:15px;overflow-wrap:anywhere}
+.vm .fmecz li small{display:block;font-size:13px}
+.vm .fmecz li .b2{flex:none}
+.vm .fwiecej{align-self:center}
+@media (max-width:900px){.vm .fmecz .b2,.vm .fwiecej{min-height:44px}}
 .vm .olk{text-align:left;font-weight:500;transition:color .15s}
 .vm .olk:hover{color:var(--ink)}
 /* Wiersz-link (depozyt w Finansach admina): cały wiersz klikalny, strzałka mówi „otwórz”. */
@@ -1463,23 +1486,28 @@
 .vm a.tdl:hover .olk{color:var(--ink)}
 .vm .owd{width:min(640px,100%);padding:32px;display:flex;flex-direction:column;gap:20px}
 @media (max-width:1180px){.vm .fnr{grid-template-columns:minmax(0,1fr)}}
-@media (max-width:900px){
-  .vm .wplata .b2{min-height:44px}
-}
 @media (max-width:760px){.vm .kp{padding:6px 20px}
-.vm .otr{grid-template-columns:80px minmax(0,1fr) 96px}
-.vm .otr>:nth-child(3),.vm .otr>:nth-child(4){display:none}
+.vm .otr{grid-template-columns:auto auto minmax(0,1fr) auto;gap:2px 5px;padding:10px 0}
+/* Telefon: tytuł i kwota w pierwszej linii, data · kategoria · osoba w drugiej. */
+.vm .otr.oth{display:none}
+.vm .otr>:nth-child(1){grid-area:2/1}
+.vm .otr>:nth-child(2){grid-area:1/1/2/4}
+.vm .otr>:nth-child(3){grid-area:2/2}
+.vm .otr>:nth-child(4){grid-area:2/3/3/5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vm .otr>:nth-child(5){grid-area:1/4}
+.vm .otr>.mut{font-size:13px}
+.vm .otr>:is(:nth-child(3),:nth-child(4))::before{content:"· "}
 .vm .owd{padding:24px}
 .vm .owd .pop{position:static;margin-top:6px;box-shadow:none}
 .vm .owd .pkov{display:none}}
 @media (max-width:520px){.vm .zst.z4>div{padding:14px 12px}
 .vm .zst.z4>div:nth-child(odd){padding-left:0}
 .vm .kp .zst .kv{font-size:22px}
-.vm .tdr.wplata{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 8px}
-.vm .wplata .b2{padding-inline:8px}
-.vm .wplata .dot,.vm .wplata .trn{grid-row:1/3}
-.vm .wplata .trn :is(b,small){white-space:normal;overflow-wrap:anywhere}
-.vm .wplata .tn{justify-self:end}}
+.vm .kp .zst .ks{display:none}
+.vm .pcd .lch .h2.sm{font-size:22px}
+.vm .pcd .lch .h2.sm+.mut3{display:none}
+.vm .fmecz li{padding-left:0}
+.vm .fmecz li .b2{padding-inline:10px}}
 
 /* ───── Sezon w panelu admina (/admin/sezon) ───── */
 .vm .sz2{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:24px;align-items:start}
@@ -2181,7 +2209,7 @@ html[data-motyw]:has(.glog), html[data-motyw]:has(.glog) body { background: #0A1
 @keyframes maPtaszek { from { opacity:0; transform:scale(.6); } to { opacity:1; transform:none; } }
 .vm .ma-status { flex:none; font-size:13px; color:var(--bad); }
 .vm [data-zap=true] > .ma-status { color:var(--tx2); }
-.vm .ma-status[data-zgl=true], .vm .trn small.zgl-wpl { color:var(--ink); font-weight:500; }
+.vm .ma-status[data-zgl=true], .vm .fmecz small { color:var(--ink); font-weight:500; }
 /* Poniżej 900 px przewija się strona, więc kwoty stają pod nagłówkiem, a gdy się schowa — przy krawędzi. */
 @media (max-width:900px) {
   .vm .ma-zebrano { top:calc(65px + env(safe-area-inset-top)); transition:top .28s ease; }

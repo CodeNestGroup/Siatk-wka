@@ -4,8 +4,8 @@
  * Ekran Finanse w panelu admina — nowa wersja appki
  *
  * Co to jest: widok 1:1 z prototypu Claude Design (Admin.dc.html, zakładka „Finanse”): stan kasy
- * (4 liczby), „Do załatwienia” (mecze do rozliczenia i zaległe składki), depozyty zawodników
- * oraz historia operacji z filtrem wpływy/wydatki, kategorią, szukaniem i eksportem CSV.
+ * (4 liczby), „Do załatwienia” (mecze do rozliczenia i zaległe składki, razem pod jednym meczem),
+ * depozyty zawodników oraz historia operacji z filtrem wpływy/wydatki, kategorią, szukaniem i eksportem CSV.
  * Okno operacji: dodawanie, edycja i usuwanie (zawsze przez okno potwierdzenia z listą zmian).
  * Eksportuje: FinanseAdminaEkran({ poczatkowe, ja }).
  * Używany przez: app/admin/finanse/page.tsx.
@@ -14,7 +14,9 @@
  *   na pulpicie), cały wiersz depozytu — do karty zawodnika (tam „Doładuj depozyt”). Celowo bez
  *   dodatkowych przycisków: jedna akcja na wiersz, żeby ekran nie obrósł linkami (prośba Mateusza).
  * - „Przypomnij” (nagłówek „Do załatwienia”) wysyła dłużnikom push z kwotą — /api/admin/finanse/przypomnij.
- * - „Zapłacone” przy meczu już rozliczonym dopisuje wpływ w kasie (decyzja Mateusza) — mówi o tym okno.
+ * - Pod meczem lista osób bez wpłaty rozwija się; na start otwarty jest pierwszy mecz i te, w których
+ *   ktoś zgłosił wpłatę. Depozyty i historia pokazują początek listy, reszta po „Pokaż wszystkie”.
+ * - „Oznacz wpłatę” przy meczu już rozliczonym dopisuje wpływ w kasie (decyzja Mateusza) — mówi o tym okno.
  * - Zamknięcie edytowanej operacji ze zmianami pyta o ich odrzucenie (jak w prototypie; nowej — nie).
  * - Po zapisie API odsyła świeże dane; router.refresh() odświeża liczniki w AppShell.
  */
@@ -23,7 +25,7 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { Check, ChevronRight, Download, Plus, Search, X } from "lucide-react"
 import { Awatar, PrzyciskGlowny, useBlokadaPrzewijania, useToast } from "@/components/vm/ui"
-import { fmtD, opisZgloszenia } from "@/components/vm/mecz-format"
+import { MONG, WD, dzienTyg, fmtD, opisZgloszenia } from "@/components/vm/mecz-format"
 import type { DaneFinansowAdmina, KodKategorii, Operacja } from "@/lib/admin-finanse"
 import { OknoPotwierdzenia, Wybierak, norm, plural, type Potwierdzenie } from "../mecze/formularz-meczu"
 
@@ -36,7 +38,25 @@ const MIESIAC_MIEJSCOWNIK = ["styczniu", "lutym", "marcu", "kwietniu", "maju", "
 const PRZELEW = "Przelew na konto"
 
 const kw = (n: number) => (n < 0 ? "−" : "") + Math.abs(n).toLocaleString("pl-PL", { maximumFractionDigits: 2 }) + " zł"
+const dzienMeczu = (iso: string, dzis: string) => `${WD[dzienTyg(iso)]}, ${Number(iso.slice(8))} ${MONG[Number(iso.slice(5, 7)) - 1]}${iso.slice(0, 4) === dzis.slice(0, 4) ? "" : " " + iso.slice(0, 4)}`
 const dataPelna = (iso: string) => iso.split("-").reverse().join(".")
+
+const ILE_OPERACJI = 10, ILE_DEPOZYTOW = 6
+
+/** Jeden mecz w „Do załatwienia”: czeka na rozliczenie (zebrane ≠ null) albo jest rozliczony z zaległościami. */
+type GrupaMeczu = { id: string; data: string; zebrane: number | null; osoby: DaneFinansowAdmina["zalegle"] }
+function grupyMeczow(dane: DaneFinansowAdmina): GrupaMeczu[] {
+  const g = new Map<string, GrupaMeczu>()
+  for (const m of dane.doRozliczenia) g.set(m.id, { id: m.id, data: m.data, zebrane: m.zebrane, osoby: [] })
+  for (const u of dane.zalegle) {
+    const m = g.get(u.idMeczu) ?? { id: u.idMeczu, data: u.data, zebrane: null, osoby: [] }
+    m.osoby.push(u)
+    g.set(u.idMeczu, m)
+  }
+  // Najpierw mecze ze zgłoszoną wpłatą (tu wystarczy potwierdzić), potem od najstarszego.
+  const zgl = (m: GrupaMeczu) => Number(m.osoby.some((u) => u.zgloszenie))
+  return [...g.values()].sort((a, b) => zgl(b) - zgl(a) || (a.data < b.data ? -1 : 1))
+}
 
 type Typ = "all" | "in" | "out"
 type Formularz = { typ: "in" | "out"; t: string; amt: string; d: string; kat: KodKategorii; kto: string; idKto: string | null }
@@ -54,6 +74,13 @@ export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinanso
   const [ow, setOw] = useState<OknoOp | null>(null)
   const [dlg, setDlg] = useState<Dlg | null>(null)
   const [zajety, setZajety] = useState(false)
+  const [wszystkieOp, setWszystkieOp] = useState(false)
+  const [wszystkieDep, setWszystkieDep] = useState(false)
+  // Stan, a nie wyliczanie z danych: po potwierdzeniu wpłaty lista nie może się sama zwinąć.
+  const [otwarte, setOtwarte] = useState<string[]>(() => {
+    const g = grupyMeczow(poczatkowe).filter((m) => m.osoby.length)
+    return g.filter((m, i) => i === 0 || m.osoby.some((u) => u.zgloszenie)).map((m) => m.id)
+  })
   useBlokadaPrzewijania(!!ow && !dlg)
 
   // ───── Stan kasy ─────
@@ -67,11 +94,11 @@ export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinanso
   const mc = MIESIAC_MIEJSCOWNIK[Number(dane.dzis.slice(5, 7)) - 1]
   const kpis = [
     { l: "Stan kasy", v: kw(saldo), s: "Dostępny budżet zespołu", cls: "" },
-    { l: "Wpływy w " + mc, v: kw(wplywy), s: "Składki, partnerzy i depozyty", cls: "" },
+    { l: "Wpływy w " + mc, v: kw(wplywy), s: "Składki, partnerzy i depozyty", cls: wplywy > 0 ? "ok" : "" },
     { l: "Wydatki w " + mc, v: kw(wydatki), s: "Hala i sprzęt", cls: "" },
     { l: "Do zebrania", v: kw(doZebrania), s: dane.zalegle.length + " " + plural(dane.zalegle.length, "zaległa składka", "zaległe składki", "zaległych składek"), cls: doZebrania ? "bad" : "" },
   ]
-  const todoN = dane.doRozliczenia.length + dane.zalegle.length
+  const grupy = grupyMeczow(dane)
   // Do przypomnienia: dłużnicy z meczów sprzed dziś (dzisiejszy mecz może jeszcze trwać), bez tych,
   // którzy zgłosili wpłatę — serwer też ich pomija (przypomnijOZaleglych).
   const dluznicy = [...new Set(dane.zalegle.filter((u) => u.data < dane.dzis && !u.zgloszenie).map((u) => u.nazwa))]
@@ -214,33 +241,43 @@ export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinanso
 
         <div className="fnr">
           <section className="card pcd" aria-labelledby="tdh">
-            <div className="lch"><h3 id="tdh" className="h3">Do załatwienia</h3>{todoN ? <span className="cnt">{todoN}</span> : null}
+            <div className="lch"><h2 id="tdh" className="h2 sm">Do załatwienia</h2>
+              {grupy.length ? <span className="mut3">{grupy.length} {plural(grupy.length, "mecz", "mecze", "meczów")}</span> : null}
               {dluznicy.length ? <button type="button" className="b2 sm" style={{ marginLeft: "auto" }} onClick={() => setDlg({ k: "remind" })} disabled={zajety}>Przypomnij</button> : null}</div>
-            <div>
-              {dane.doRozliczenia.map((m) => (
-                <div className="tdr" key={m.id}>
-                  <span className="dot bad" />
-                  <span className="trn"><b>Mecz {fmtD(m.data)}</b><small>{m.niezaplacone ? m.niezaplacone + " " + plural(m.niezaplacone, "osoba nie zapłaciła", "osoby nie zapłaciły", "osób nie zapłaciło") : "Wszyscy zapłacili"}</small></span>
-                  <span className="tn">{kw(m.zebrane)}</span>
-                  <Link className="b2 sm" href={`/admin/mecze?mecz=${m.id}&filtr=due`}>Rozlicz</Link>
-                </div>
-              ))}
-              {dane.zalegle.map((u) => (
-                <div className="tdr wplata" key={u.idMeczu + u.idGracza}>
-                  <span className="dot wait" />
-                  <span className="trn"><b>{u.nazwa}</b><small>Składka za mecz {fmtD(u.data)}</small>{u.zgloszenie ? <small className="zgl-wpl">Zgłasza wpłatę: {opisZgloszenia(u.zgloszenie)}</small> : null}</span>
-                  <span className="tn">{kw(u.kwota)}</span>
-                  <button type="button" className="b2 sm" aria-label={`Oznacz wpłatę: ${u.nazwa}, ${kw(u.kwota)}, mecz ${fmtD(u.data)}`} onClick={() => setDlg({ k: "paid", idMeczu: u.idMeczu, idGracza: u.idGracza })}>Oznacz wpłatę</button>
-                </div>
-              ))}
-            </div>
-            {!todoN ? <p className="mut3" style={{ margin: 0 }}>Wszystko rozliczone.</p> : null}
+            {grupy.map((m) => {
+              const brak = m.osoby.reduce((a, u) => a + u.kwota, 0), rozwiniety = otwarte.includes(m.id)
+              return (
+                <article className="fmecz" key={m.id}>
+                  <div className="fmecz-h">
+                    <div>
+                      <h3>{dzienMeczu(m.data, dane.dzis)}</h3>
+                      <p>{m.zebrane === null ? "Rozliczony" : `Do kasy: ${kw(m.zebrane)}`} · {brak ? <span className="bad">brakuje {kw(brak)}</span> : <span className="ok">wszyscy zapłacili</span>}</p>
+                    </div>
+                    {m.zebrane !== null ? <Link className="b2 sm" href={`/admin/mecze?mecz=${m.id}&filtr=due`} aria-label={`Rozlicz mecz ${fmtD(m.data)}`}>Rozlicz mecz</Link> : null}
+                  </div>
+                  {m.osoby.length ? (
+                    <details open={rozwiniety} onToggle={(e) => { const o = e.currentTarget.open; setOtwarte((l) => (o ? [...new Set(l.concat(m.id))] : l.filter((x) => x !== m.id))) }}>
+                      <summary><ChevronRight className="i" aria-hidden="true" />{m.osoby.length} {plural(m.osoby.length, "osoba nie zapłaciła", "osoby nie zapłaciły", "osób nie zapłaciło")}</summary>
+                      <ul>
+                        {m.osoby.map((u) => (
+                          <li key={u.idGracza}>
+                            <span><b>{u.nazwa}</b>{u.zgloszenie ? <small>Zgłasza wpłatę: {opisZgloszenia(u.zgloszenie)}</small> : null}</span>
+                            <button type="button" className="b2 sm" aria-label={`Oznacz wpłatę: ${u.nazwa}, ${kw(u.kwota)}, mecz ${fmtD(u.data)}`} onClick={() => setDlg({ k: "paid", idMeczu: u.idMeczu, idGracza: u.idGracza })}>Oznacz wpłatę</button>
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  ) : null}
+                </article>
+              )
+            })}
+            {!grupy.length ? <p className="mut3" style={{ margin: 0 }}>Wszystko rozliczone.</p> : null}
           </section>
 
           <section className="card pcd" aria-labelledby="dph">
-            <div className="lch"><h3 id="dph" className="h3">Depozyty zawodników</h3><span className="sp" /><span className="num tn" style={{ fontSize: 20 }}>{kw(depT)}</span></div>
+            <div className="lch"><h2 id="dph" className="h3">Depozyty zawodników</h2><span className="sp" /><span className="num tn" style={{ fontSize: 20 }}>{kw(depT)}</span></div>
             <div>
-              {dane.depozyty.map((d) => (
+              {(wszystkieDep ? dane.depozyty : dane.depozyty.slice(0, ILE_DEPOZYTOW)).map((d) => (
                 <Link className="tdr tdl" key={d.id} href={`/admin/zawodnicy?zawodnik=${d.id}`} aria-label={`${d.nazwa}, depozyt ${kw(d.saldo)} — otwórz kartę zawodnika`}>
                   <Awatar nazwa={d.nazwa} rozmiar="sm" />
                   <span className="olk trn">{d.nazwa}</span>
@@ -249,13 +286,14 @@ export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinanso
                 </Link>
               ))}
             </div>
+            {!wszystkieDep && dane.depozyty.length > ILE_DEPOZYTOW ? <button type="button" className="b2 sm fwiecej" onClick={() => setWszystkieDep(true)}>Pokaż wszystkie ({dane.depozyty.length})</button> : null}
             {!dane.depozyty.length ? <p className="mut3" style={{ margin: 0 }}>Nikt nie ma teraz depozytu.</p> : null}
           </section>
         </div>
 
         <section className="card pcd" aria-labelledby="hih">
           <div className="lch">
-            <h3 id="hih" className="h3">Historia operacji</h3><span className="sp" />
+            <h2 id="hih" className="h3">Historia operacji</h2><span className="sp" />
             <button type="button" className="b2 sm" onClick={eksportCsv}><Download className="i" aria-hidden="true" /> Eksport CSV</button>
             <button type="button" className="b2" onClick={() => owOpen(null)}><Plus className="i i18" aria-hidden="true" />Dodaj operację</button>
           </div>
@@ -284,7 +322,7 @@ export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinanso
           </div>
           <div role="table" aria-label="Operacje kasowe" className="otb">
             <div role="row" className="otr oth"><span role="columnheader">Data</span><span role="columnheader">Tytuł</span><span role="columnheader">Kategoria</span><span role="columnheader">Kto zbierał lub płacił</span><span role="columnheader" className="r">Kwota</span></div>
-            {lista.map((o) => (
+            {(wszystkieOp ? lista : lista.slice(0, ILE_OPERACJI)).map((o) => (
               <div role="row" className="otr" key={o.id}>
                 <span role="cell" className="tn mut">{dataPelna(o.data)}</span>
                 <span role="cell"><button type="button" className="olk" onClick={() => owOpen(o)}>{o.tytul || "Bez tytułu"}</button></span>
@@ -295,6 +333,7 @@ export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinanso
             ))}
             {!lista.length ? <p className="mut3 emp">Brak operacji dla wybranych filtrów.</p> : null}
           </div>
+          {!wszystkieOp && lista.length > ILE_OPERACJI ? <button type="button" className="b2 sm fwiecej" onClick={() => setWszystkieOp(true)}>Pokaż wszystkie ({lista.length})</button> : null}
         </section>
       </div>
 
