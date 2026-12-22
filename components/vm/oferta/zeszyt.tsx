@@ -1,7 +1,7 @@
 /**
  * Co to jest: scena „zeszyt zmienia się w aplikację” na stronie /o-aplikacji. Kartka stoi w miejscu, a przewijanie
  *   najpierw dopisuje na niej poprawki, a potem wiersz po wierszu zamienia pismo w listę z appki.
- * Eksportuje: Zeszyt. Używany przez: app/o-aplikacji/page.tsx, zaraz po otwarciu.
+ * Eksportuje: Zeszyt, a dla proba.tsx także Kreska i pismo. Używany przez: app/o-aplikacji/page.tsx, zaraz po otwarciu.
  * Uwagi:
  * - Bez JS: postęp liczy przeglądarka (view-timeline w ./zeszyt.css). Bez obsługi i przy „ogranicz ruch” scena
  *   nie jest przypięta i od razu widać gotową listę leżącą na kartce.
@@ -18,11 +18,11 @@ import { Awatar } from "@/components/vm/ui"
 import "./zeszyt.css"
 
 // Pismo wczytuje się tylko na tej stronie i dopiero, gdy jest potrzebne.
-const pismo = Caveat({ subsets: ["latin", "latin-ext"], weight: "600", variable: "--font-pismo", display: "swap", preload: false })
+export const pismo = Caveat({ subsets: ["latin", "latin-ext"], weight: "600", variable: "--font-pismo", display: "swap", preload: false })
 
 /** Kreska długopisem. pathLength=1 pozwala ją rysować niezależnie od długości. Bez non-scaling-stroke,
     bo Chrome liczy wtedy kreskowanie w pikselach ekranu i linia urywa się w połowie. */
-function Kreska({ klasa, d, wys }: { klasa: string; d: string; wys: number }) {
+export function Kreska({ klasa, d, wys }: { klasa: string; d: string; wys: number }) {
   return (
     <svg className={`os-z-kreska ${klasa}`} viewBox={`0 0 100 ${wys}`} preserveAspectRatio="none" aria-hidden="true">
       <path d={d} pathLength={1} />
@@ -80,7 +80,6 @@ export function Zeszyt({ data }: { data: string }) {
       <div className="os-z-scena">
         <div className="os-z-napis">
           <Slowa id="h-zeszyt" tekst="Ten sam mecz. Bez kreślenia." />
-          <p className="os-lead" data-wejdz="">Skład, rezerwa i&nbsp;wpłaty pilnują się same.</p>
           <nav className="os-z-przelacznik" aria-label="Porównaj zeszyt i aplikację">
             <a href="#w-zeszycie">W&nbsp;zeszycie</a>
             <a href="#w-aplikacji">W&nbsp;aplikacji</a>

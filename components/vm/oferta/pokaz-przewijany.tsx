@@ -23,12 +23,10 @@ const KROKI = PANEL.filter((e) => e.opis)
 export function PokazPrzewijany({
   id,
   tytul,
-  lead,
   podpis,
 }: {
   id: string
   tytul: string
-  lead: string
   podpis: string
 }) {
   const [aktywny, ustaw] = useState(PANEL[0])
@@ -65,7 +63,6 @@ export function PokazPrzewijany({
         <div className="os-panel">
           <div className="os-sekcja-gora">
             <Slowa id={`h-${id}`} tekst={tytul} />
-            <p className="os-lead" data-wejdz="">{lead}</p>
           </div>
 
           <div className="os-panel-laptop">
@@ -76,7 +73,7 @@ export function PokazPrzewijany({
                   key={e.plik}
                   src={`/img/oferta/${e.plik}-1600.webp`}
                   srcSet={`/img/oferta/${e.plik}-1600.webp 1600w, /img/oferta/${e.plik}.webp?v=2 3200w`}
-                  sizes="(max-width: 960px) 80vw, 760px"
+                  sizes="(max-width: 960px) 92vw, 900px"
                   alt={aktywny === e ? `${podpis}: ${e.tytul}` : ""}
                   aria-hidden={aktywny !== e}
                   width={1600}

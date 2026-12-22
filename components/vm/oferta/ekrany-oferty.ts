@@ -61,7 +61,7 @@ export const CENA_OD: number | null = null
 export const CZAS_ODPOWIEDZI = "Odpowiadamy w ciągu 24 godzin"
 
 export const PYTANIA = [
-  ["Ile kosztuje dostęp dla grupy?", `${CZAS_ODPOWIEDZI}, a wycenę przygotowujemy indywidualnie dla każdej grupy.`],
+  ["Ile kosztuje dostęp dla grupy?", "Pierwszy miesiąc jest za darmo. Potem cenę ustalamy indywidualnie dla każdej grupy."],
   ["Czy trzeba instalować aplikację?", "Wystarczy przeglądarka, ale na Androidzie możesz zainstalować aplikację z pliku APK, a na iPhonie dodać ją jako PWA do ekranu początkowego przez Safari."],
   ["Kto widzi dane zawodników?", "Zalogowani widzą nazwiska i statystyki, administratorzy także dane kontaktowe, a publicznie pokazujemy tylko inicjały."],
   ["Czy można płacić kartą?", "Nie. Składki rozliczacie gotówką, a jeśli zawodnik ma wystarczający depozyt, składka schodzi z niego automatycznie."],

@@ -3,7 +3,7 @@
 /**
  * Co to jest: obserwacja sekcji strony /o-aplikacji przy natywnym przewijaniu.
  * Eksportuje: AktywnaSekcja. Używany przez: app/o-aplikacji/page.tsx.
- * Robi: oznacza aktywny link, przełącza tło nagłówka i pokazuje elementy [data-wejdz], gdy wjadą na ekran.
+ * Robi: oznacza aktywny link, przełącza tło i kolor napisów nagłówka oraz pokazuje elementy [data-wejdz], gdy wjadą na ekran.
  * Uwagi: na czas pokazu wymusza jasny motyw, bo bilet korzysta ze stylów aplikacji.
  */
 import { useEffect } from "react"
@@ -27,6 +27,25 @@ export function AktywnaSekcja() {
     )
     // Kończymy na haśle, nie na całym hero: pod nim jest białe okno, na którym białe linki by zniknęły.
     tlo.observe(hero.querySelector(".os-hero-napis") ?? hero)
+
+    // Nad granatowym niebem napisy w nagłówku są białe. Linia pomiaru biegnie środkiem nagłówka.
+    const naCiemnym = new Set<Element>()
+    let ciemne: IntersectionObserver
+    function obserwujCiemne() {
+      ciemne?.disconnect()
+      naCiemnym.clear()
+      const y = Math.round(naglowek!.offsetHeight / 2)
+      ciemne = new IntersectionObserver((wpisy) => {
+        for (const w of wpisy) {
+          if (w.isIntersecting) naCiemnym.add(w.target)
+          else naCiemnym.delete(w.target)
+        }
+        naglowek!.toggleAttribute("data-ciemno", naCiemnym.size > 0)
+      }, { rootMargin: `-${y}px 0px ${y + 1 - document.documentElement.clientHeight}px 0px` })
+      for (const el of document.querySelectorAll("#kreator, #proba, #cena, .os-stopka")) ciemne.observe(el)
+    }
+    obserwujCiemne()
+    window.addEventListener("resize", obserwujCiemne)
 
     const stopka = document.querySelector(".os-stopka")
     const pytania = document.getElementById("pytania")
@@ -91,6 +110,9 @@ export function AktywnaSekcja() {
 
     return () => {
       window.removeEventListener("resize", obserwujLinie)
+      window.removeEventListener("resize", obserwujCiemne)
+      ciemne.disconnect()
+      naglowek.removeAttribute("data-ciemno")
       window.removeEventListener("hashchange", oznaczLink)
       koniec.disconnect()
       aktywna.disconnect()

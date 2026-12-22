@@ -4,8 +4,8 @@
  * Co to jest: pokaz tworzenia serii meczów. W finale prawdziwy widok „Najbliższe mecze” z appki.
  * Eksportuje: KreatorPokaz — pięć scen, podpis i sterowanie odtwarzaniem.
  * Używany przez: app/o-aplikacji/page.tsx w sekcji #kreator.
- * Uwagi: współrzędne przycisków to procenty zrzutu. Pokazujemy wersje 1600×1000 (oryginały 3200 px leżą obok),
- * bo pięć pełnych zrzutów zajmowało ponad 100 MB pamięci. Cały pokaz działa lokalnie.
+ * Uwagi: współrzędne przycisków to procenty zrzutu. Gęsty ekran dostaje zrzuty 3200 px, zwykły 1600 px.
+ * W pamięci są naraz najwyżej trzy (reszta ma visibility: hidden w strona.css). Cały pokaz działa lokalnie.
  */
 import { Pause, Play, RotateCcw } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
@@ -130,11 +130,13 @@ export function KreatorPokaz() {
             // Wszystkie zrzuty ładują się przy zbliżeniu do kadru, przed kolejnymi scenami.
             <div
               key={k.plik}
-              className={n === scena ? "aktualny" : n === poprzednia ? "poprzedni" : undefined}
+              className={n === scena ? "aktualny" : n === poprzednia ? "poprzedni" : n === scena + 1 ? "nastepny" : undefined}
               style={{ "--margines": `${k.margines}%` } as CSSProperties}
             >
               <img
                 src={`/img/oferta/kreator-${k.plik}-1600.webp`}
+                srcSet={`/img/oferta/kreator-${k.plik}-1600.webp 1600w, /img/oferta/kreator-${k.plik}.webp 3200w`}
+                sizes="(max-width: 760px) 135vw, 1200px"
                 alt={n === scena ? `Kreator meczu — ${k.tytul}` : ""}
                 width={1600} height={1000} loading="lazy" decoding="async"
               />

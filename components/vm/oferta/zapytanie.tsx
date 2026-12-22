@@ -1,7 +1,7 @@
 "use client"
 
 /**
- * Co to jest: formularz indywidualnej wyceny dla grupy. Pod polami widać gotową wiadomość, dokładnie taką,
+ * Co to jest: zgłoszenie grupy na darmowy miesiąc z prośbą o cenę. Pod polami widać gotową wiadomość, dokładnie taką,
  *   jaka trafi do poczty albo schowka. Zmieniona odpowiedź zaznacza się w niej żółtym markerem.
  * Eksportuje: Zapytanie.
  * Robi: przygotowuje tę samą wiadomość dla programu pocztowego i schowka.
@@ -29,14 +29,15 @@ export function Zapytanie() {
   // Każdy wiersz to [przed, odpowiedź, po]. Z tego samego zapisu powstaje podgląd i wysyłany tekst.
   const wiersze = [
     ["Dzień dobry,"],
-    ["proszę o wycenę VolleyManagera dla naszej grupy."],
+    ["chcemy wypróbować VolleyManagera przez darmowy miesiąc."],
+    ["Prosimy też o cenę na dalszy czas."],
     ["Liczba zawodników: ", ile],
     ["Gramy ", kiedy, "."],
     grupa.trim() && ["Grupa: ", grupa.trim()],
     miasto.trim() && ["Miasto: ", miasto.trim()],
   ].filter(w => Array.isArray(w))
   const tekst = wiersze.map(w => w.join("")).join("\r\n")
-  const mailto = ADRES && `mailto:${ADRES}?subject=${encodeURIComponent("VolleyManager — prośba o wycenę")}&body=${encodeURIComponent(tekst)}`
+  const mailto = ADRES && `mailto:${ADRES}?subject=${encodeURIComponent("VolleyManager: darmowy miesiąc próbny")}&body=${encodeURIComponent(tekst)}`
 
   async function kopiuj() {
     try {
@@ -50,7 +51,7 @@ export function Zapytanie() {
   return (
     <div className="os-zap-obszar" data-wejdz="karta">
       <Odbijanka />
-      <form className="os-zap" aria-label="Zapytanie o wycenę" onSubmit={(e) => e.preventDefault()}
+      <form className="os-zap" aria-label="Zgłoszenie grupy na darmowy miesiąc" onSubmit={(e) => e.preventDefault()}
         onChange={() => {
           ustawWynik(null)
           ustawOtwarto(false)

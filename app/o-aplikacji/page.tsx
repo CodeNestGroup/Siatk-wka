@@ -9,6 +9,7 @@
  * - Otwarcie (#start) to komponent Wejscie: hasło i okno, w którym same wpisują się problemy organizatora.
  * - Cała strona to jedno niebo od świtu do zmierzchu. Zmianę koloru między sekcjami zasłaniają pasma <Chmury>.
  * - data-wejdz oznacza elementy, które wchodzą przy przewijaniu (AktywnaSekcja).
+ * - #proba to zachęta: pierwszy miesiąc za darmo (decyzja Mateusza 2026-12-22). To samo mówią #cena, pytania i treść zgłoszenia.
  * - Style w ./strona.css (klasy os-*; .of-* to klocki pokazu zapisu i ramka telefonu).
  */
 import type { CSSProperties } from "react"
@@ -27,6 +28,7 @@ import { PokazPrzewijany } from "@/components/vm/oferta/pokaz-przewijany"
 import { Telefon3D } from "@/components/vm/oferta/telefon-3d"
 import { KreatorPokaz } from "@/components/vm/oferta/kreator-pokaz"
 import { Slowa } from "@/components/vm/oferta/slowa"
+import { Proba } from "@/components/vm/oferta/proba"
 import { Wejscie } from "@/components/vm/oferta/wejscie"
 import { Chmury, Gwiazdy, Obloki } from "@/components/vm/oferta/chmury"
 import { Zapytanie } from "@/components/vm/oferta/zapytanie"
@@ -172,7 +174,6 @@ export default async function OAplikacji() {
         <PokazPrzewijany
           id="organizator"
           tytul="Cała grupa pod kontrolą."
-          lead="W jednym panelu ustalasz skład, wysyłasz ogłoszenia i sprawdzasz wpłaty."
           podpis="Panel organizatora"
         />
         <Chmury uklad="niebo" />
@@ -180,7 +181,6 @@ export default async function OAplikacji() {
         <section id="kreator" className="os-sekcja os-film" data-sekcja aria-labelledby="h-kreator">
           <div className="os-film-wstep">
             <Slowa id="h-kreator" tekst="Cały miesiąc za jednym razem." />
-            <p data-wejdz="">Wybierz szablon i zaplanuj cztery piątkowe mecze w jednym kreatorze.</p>
           </div>
           <KreatorPokaz />
         </section>
@@ -190,7 +190,6 @@ export default async function OAplikacji() {
           <Obloki uklad="telefon" />
           <div className="os-sekcja-gora">
             <Slowa id="h-aplikacja" tekst="W telefonie każdego zawodnika." />
-            <p className="os-lead" data-wejdz="">Przypomina o meczu, pokazuje skład i to, ile kto ma do zapłaty.</p>
           </div>
           <Telefon3D ekrany={APLIKACJA} />
         </section>
@@ -200,7 +199,6 @@ export default async function OAplikacji() {
           <div className="os-pytania-uklad">
             <div className="os-sekcja-gora">
               <Slowa id="h-pytania" tekst="Pytania" />
-              <p className="os-lead" data-wejdz="">To, o co organizatorzy pytają najczęściej, zanim zaczną.</p>
             </div>
             <div className="os-faq" data-wejdz="karta">
               {PYTANIA.map(([p, o]) => (
@@ -214,11 +212,13 @@ export default async function OAplikacji() {
         </section>
         <Chmury uklad="zmierzch" />
 
+        <Proba />
+
         <section id="cena" className="os-sekcja os-cena" data-sekcja aria-labelledby="h-cena">
           <Gwiazdy />
           <div className="os-cena-tekst">
             <Slowa id="h-cena" tekst="Policzymy to dla Twojej grupy." />
-            <p data-wejdz="">Przygotujemy <strong>indywidualną wycenę</strong>. Co obejmuje oferta?</p>
+            <p data-wejdz=""><strong>Pierwszy miesiąc za darmo</strong>, potem indywidualna cena. Co&nbsp;dostajesz?</p>
             <ul className="os-cena-lista">
               {OFERTA.map(([co, dalej], i) => (
                 <li key={co} data-wejdz="" style={{ "--i": i + 1 } as CSSProperties}>{ZNACZEK}<strong>{co}</strong> {dalej}</li>
