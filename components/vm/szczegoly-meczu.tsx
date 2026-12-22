@@ -25,7 +25,7 @@ import { GlosowanieMvp } from "./glosowanie-mvp"
 import { PodzialDruzyn } from "./podzial-druzyn"
 import { ListaSkladu } from "./sklad-boisko"
 import { PrzyciskOdRazu } from "./przycisk-akcji"
-import { zamknijPoAnimacji, TrescZapisano, useBlokadaPrzewijania } from "./ui"
+import { zamknijPoAnimacji, TrescZapisano, klasaZapisu, useBlokadaPrzewijania } from "./ui"
 import { GODZ_WYPISU, INFO_AWANS_PO_TERMINIE, koniecWypisu, stanZapisu, MONG, WD, godziny, krotkieMiejsce, mapy, doKalendarza, tekstSkladu, tytulMeczu, zl } from "./mecz-format"
 
 type Props = {
@@ -152,7 +152,7 @@ export function SzczegolyMeczu({ mecz: m, najblizszy, przeszly, trwa, ok = null,
             ) : null}
             {aktywny ? (
               <div className="hact">
-                <button type="button" className={`tgl ${ok ? "tgl-ok" : moj ? "tgl-out" : "tgl-in"}`} onClick={onPrzelacz} disabled={trwa || !!ok || blokada} aria-live="polite">
+                <button type="button" className={`tgl ${ok ? klasaZapisu(ok) : moj ? "tgl-out" : "tgl-in"}`} onClick={onPrzelacz} disabled={trwa || !!ok || blokada} aria-live="polite">
                   {ok ? <TrescZapisano zapis={ok} /> : <>
                     {moj ? <UserMinus className="i i18" aria-hidden="true" /> : <UserPlus className="i i18" aria-hidden="true" />}
                     <span>{trwa ? "Zapisywanie…" : tglTxt}</span>

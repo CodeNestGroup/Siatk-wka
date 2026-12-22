@@ -32,7 +32,7 @@ import type { MeczPulpitu } from "@/lib/mecze"
 import { useMeczeZWypisami } from "@/components/vm/use-mecze-z-wypisami"
 import { PotwierdzenieWypisu, miejscePrzepadlo, tracisMiejsce } from "@/components/vm/potwierdzenie-wypisu"
 import { drgnij, PrzyciskAkcji, useAkcja } from "@/components/vm/przycisk-akcji"
-import { Awatar, TrescZapisano, useToast } from "@/components/vm/ui"
+import { Awatar, TrescZapisano, klasaZapisu, useToast } from "@/components/vm/ui"
 import { stanZapisu, MONG, WD, WDS, fmtD, godziny, zl } from "@/components/vm/mecz-format"
 
 const KOLOR: Record<KodKategorii, string> = { imp: "#EF4444", gen: "var(--ink)", cancel: "#8F99C6", inv: "#F59E0B" }
@@ -355,10 +355,10 @@ export function OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera, a
       const kiedy = fmtD(m.data)
       const przepadlo = wypis && miejscePrzepadlo(m, po)
       let tekst: string
-      if (wypis) tekst = `Wypisanie z meczu ${kiedy} zostało zarejestrowane.` + (dane.wynik?.zwrot ? " Składka wróciła do depozytu." : "")
+      if (wypis) tekst = `Wypisano z meczu ${kiedy}.` + (dane.wynik?.zwrot ? " Składka wróciła do depozytu." : "")
       else if (dane.wynik?.miejsce === "rezerwa") tekst = `Jesteś na rezerwie R${(po?.rezerwa.findIndex((z) => z.ja) ?? -1) + 1} meczu ${kiedy}.`
-      else tekst = `Zapis na mecz ${kiedy} został przyjęty.` + (dane.wynik?.zDepozytu ? " Składkę pokrył depozyt." : "")
-      toast("ok", tekst, po && !przepadlo && !stanZapisu(po).blokada ? { cofnij: () => void zmienZapis(po, true) } : undefined)
+      else tekst = `Zapisano na mecz ${kiedy}.` + (dane.wynik?.zDepozytu ? " Składkę pokrył depozyt." : "")
+      toast(wypis ? "info" : "ok", tekst, po && !przepadlo && !stanZapisu(po).blokada ? { cofnij: () => void zmienZapis(po, true) } : undefined)
     } catch {
       toast("err", "Brak połączenia z serwerem. Sprawdź internet i spróbuj ponownie.")
     } finally {
@@ -480,7 +480,7 @@ export function OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera, a
                   </span>
                 </div>
                 <div className="hact">
-                  <button type="button" className={`tgl ${zapisano?.id === zapisy.id ? "tgl-ok" : zapisy.moj ? "tgl-out" : "tgl-in"}`} onClick={() => przelacz(zapisy)} disabled={trwaZapis || zapisano?.id === zapisy.id || przyciskZapisu?.blokada} aria-live="polite">
+                  <button type="button" className={`tgl ${zapisano?.id === zapisy.id ? klasaZapisu(zapisano) : zapisy.moj ? "tgl-out" : "tgl-in"}`} onClick={() => przelacz(zapisy)} disabled={trwaZapis || zapisano?.id === zapisy.id || przyciskZapisu?.blokada} aria-live="polite">
                     {zapisano?.id === zapisy.id ? <TrescZapisano zapis={zapisano} /> : <span>{przyciskZapisu?.tekst}</span>}
                   </button>
                   <button type="button" className="lk" onClick={() => router.push(`/pulpit?mecz=${zapisy.id}`)}>Pokaż listę zapisanych</button>

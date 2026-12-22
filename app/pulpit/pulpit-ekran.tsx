@@ -46,7 +46,7 @@ import { SzczegolyMeczu } from "@/components/vm/szczegoly-meczu"
 import { OknoNieobecnosci, plural } from "@/components/vm/okno-nieobecnosci"
 import { PotwierdzenieWypisu, miejscePrzepadlo, tracisMiejsce } from "@/components/vm/potwierdzenie-wypisu"
 import { drgnij, PrzyciskOdRazu, useAkcja } from "@/components/vm/przycisk-akcji"
-import { TrescZapisano, slowoZapisu, useToast } from "@/components/vm/ui"
+import { TrescZapisano, klasaZapisu, slowoZapisu, useToast } from "@/components/vm/ui"
 import { koniecWypisu, stanZapisu, GODZ_WYPISU, INFO_AWANS_PO_TERMINIE, MON, MONG, WD, WDS, addDays, addM, dzienTyg, dzisWarszawa, fmtD, godziny, krotkieMiejsce, mapy, pad2, doKalendarza, tytulMeczu, zl } from "@/components/vm/mecz-format"
 
 type Zakres = { id: "week" | "month" | "quarter" | "year"; n: string; s: string; d?: number; m?: number }
@@ -149,13 +149,12 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
       if (cofanie) return
       // Po wypisie „Cofnij” to nowy zapis, na końcu kolejki. Obiecujemy je tylko wtedy, gdy miejsce wciąż czeka.
       const przepadlo = wypis && miejscePrzepadlo(m, po)
-      // Szczegóły meczu i karta w dniu meczu same mówią o awansie po terminie.
-      const awansWidac = otwarty === m.id || (naKarcie?.id === m.id && m.data === DZIS)
+      // Zasada awansu po terminie jest w szczegółach meczu i na karcie w dniu meczu; w dymku była za długa.
       let tekst: string
-      if (wypis) tekst = `Wypisanie z meczu ${kiedy} zostało zarejestrowane.` + (dane.wynik?.zwrot ? " Składka wróciła do depozytu." : "")
-      else if (dane.wynik?.miejsce === "rezerwa") tekst = `Jesteś na rezerwie R${(po?.rezerwa.findIndex((z) => z.ja) ?? -1) + 1} meczu ${kiedy}.` + (awansWidac ? "" : ` ${INFO_AWANS_PO_TERMINIE}`)
-      else tekst = `Zapis na mecz ${kiedy} został przyjęty.` + (dane.wynik?.zDepozytu ? " Składkę pokrył depozyt." : "")
-      toast("ok", tekst, po && !przepadlo && !stanZapisu(po).blokada ? { cofnij: () => void zmienZapis(po, true) } : undefined)
+      if (wypis) tekst = `Wypisano z meczu ${kiedy}.` + (dane.wynik?.zwrot ? " Składka wróciła do depozytu." : "")
+      else if (dane.wynik?.miejsce === "rezerwa") tekst = `Jesteś na rezerwie R${(po?.rezerwa.findIndex((z) => z.ja) ?? -1) + 1} meczu ${kiedy}.`
+      else tekst = `Zapisano na mecz ${kiedy}.` + (dane.wynik?.zDepozytu ? " Składkę pokrył depozyt." : "")
+      toast(wypis ? "info" : "ok", tekst, po && !przepadlo && !stanZapisu(po).blokada ? { cofnij: () => void zmienZapis(po, true) } : undefined)
     } catch {
       toast("err", "Brak połączenia z serwerem. Sprawdź internet i spróbuj ponownie.")
     } finally {
@@ -191,15 +190,15 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
         // Zwolnione miejsce mógł już zająć ktoś z rezerwy, wtedy powrót jest na koniec kolejki.
         const naRezerwie = dane.mecze.filter((m) => cofnij.zapisz.includes(m.id) && m.moj === "rezerwa")
         const zapis = naRezerwie.length ? ` Na rezerwie: ${naRezerwie.map((m) => fmtD(m.data)).join(", ")}.` : cofnij.zapisz.length ? " Zapis na mecze został przywrócony." : ""
-        toast("info", "Zgłoszenie nieobecności zostało cofnięte." + zapis + brak)
+        toast("info", "Cofnięto zgłoszenie nieobecności." + zapis + brak)
         return
       }
       setOknoNieob(false)
       const zgloszone = ids.filter((id) => !pominiete.includes(id))
       const wypisane = dane.wypisane ?? []
       if (zgloszone.length === 0) { toast("err", "Nie udało się zgłosić nieobecności — te mecze są już zamknięte."); return }
-      const tekst = (zgloszone.length === 1 ? `Nieobecność na meczu ${fmtD(mecze.find((m) => m.id === zgloszone[0])?.data ?? "")} została zgłoszona.` : `Nieobecność na ${zgloszone.length} meczach została zgłoszona.`)
-        + (wypisane.length ? ` Wypisanie z ${wypisane.length} ${plural(wypisane.length, "meczu", "meczów", "meczów")}.` : "")
+      const tekst = (zgloszone.length === 1 ? `Zgłoszono nieobecność ${fmtD(mecze.find((m) => m.id === zgloszone[0])?.data ?? "")}.` : `Zgłoszono nieobecność na ${zgloszone.length} meczach.`)
+        + (wypisane.length ? ` Wypisano z ${wypisane.length} ${plural(wypisane.length, "meczu", "meczów", "meczów")}.` : "")
         + (dane.zwroty ? " Składka wróciła do depozytu." : "") + brak
       toast("ok", tekst, { cofnij: () => void nieobecnosc(zgloszone, { zapisz: wypisane }) })
     } catch {
@@ -491,7 +490,7 @@ export function KartaNajblizszego({ m, teraz, dzis, trwa, ok, onPrzelacz, onDruz
               </button>
             </div>
           ) : <div className="hact">
-            <button type="button" className={`tgl ${ok ? "tgl-ok" : moj ? "tgl-out" : "tgl-in"}`} onClick={onPrzelacz} disabled={trwa || !!ok || blokada} aria-live="polite">
+            <button type="button" className={`tgl ${ok ? klasaZapisu(ok) : moj ? "tgl-out" : "tgl-in"}`} onClick={onPrzelacz} disabled={trwa || !!ok || blokada} aria-live="polite">
               {ok ? <TrescZapisano zapis={ok} /> : <>
                 {moj ? <UserMinus className="i i18" aria-hidden="true" /> : <UserPlus className="i i18" aria-hidden="true" />}
                 <span>{trwa ? "Zapisywanie…" : tglTxt}</span>
@@ -539,7 +538,7 @@ function AkcjaMeczu({ m, przeszly, trwa, ok, platnosci, onPrzelacz }: { platnosc
   const { blokada, tekst: tglTxt } = stanZapisu(m)
   const dl = WD[dzienTyg(m.data)] + " " + fmtD(m.data)
   return mozna ? (
-      <button type="button" className={`tgl sm ${ok ? "tgl-ok" : moj ? "tgl-out" : "tgl-in"}`} onClick={onPrzelacz} disabled={trwa || !!ok || blokada} aria-label={ok ? `${slowoZapisu(ok)}: ${dl}` : `${tglTxt}: ${dl}`}>
+      <button type="button" className={`tgl sm ${ok ? klasaZapisu(ok) : moj ? "tgl-out" : "tgl-in"}`} onClick={onPrzelacz} disabled={trwa || !!ok || blokada} aria-label={ok ? `${slowoZapisu(ok)}: ${dl}` : `${tglTxt}: ${dl}`}>
         {ok ? <TrescZapisano zapis={ok} /> : trwa ? "…" : tglTxt}
       </button>
     ) : doZaplaty ? (
