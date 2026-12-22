@@ -4,8 +4,8 @@
  * Co to jest: pokaz tworzenia serii meczów z finałem w kalendarzu.
  * Eksportuje: KreatorPokaz — pięć scen, podpis i sterowanie odtwarzaniem.
  * Używany przez: app/o-aplikacji/page.tsx w sekcji #kreator.
- * Uwagi: współrzędne przycisków to procenty zrzutów 3200×2000. Parametr v=2
- * omija starsze obrazy w pamięci przeglądarki. Cały pokaz działa lokalnie.
+ * Uwagi: współrzędne przycisków to procenty zrzutu. Pokazujemy wersje 1600×1000 (oryginały 3200 px leżą obok),
+ * bo pięć pełnych zrzutów zajmowało ponad 100 MB pamięci. Cały pokaz działa lokalnie.
  */
 import { Pause, Play, RotateCcw } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
@@ -131,9 +131,9 @@ export function KreatorPokaz() {
               style={{ "--margines": `${k.margines}%` } as CSSProperties}
             >
               <img
-                src={`/img/oferta/kreator-${k.plik}.webp?v=2`}
+                src={`/img/oferta/kreator-${k.plik}-1600.webp`}
                 alt={n === scena ? `Kreator meczu — ${k.tytul}` : ""}
-                width={3200} height={2000} loading="lazy" decoding="async"
+                width={1600} height={1000} loading="lazy" decoding="async"
               />
             </div>
           ))}

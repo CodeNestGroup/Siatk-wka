@@ -7,8 +7,11 @@
  *   jako inicjały). Bez meczu pokazujemy komunikat. Demo zawsze korzysta z przykładu.
  * - AktywnaSekcja obserwuje sekcje [data-sekcja] i steruje wyglądem nagłówka.
  * - Otwarcie (#start) to komponent Wejscie: hasło i okno, w którym same wpisują się problemy organizatora.
+ * - Cała strona to jedno niebo od świtu do zmierzchu. Zmianę koloru między sekcjami zasłaniają pasma <Chmury>.
+ * - data-wejdz oznacza elementy, które wchodzą przy przewijaniu (AktywnaSekcja).
  * - Style w ./strona.css (klasy os-*; .of-* to klocki pokazu zapisu i ramka telefonu).
  */
+import type { CSSProperties } from "react"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { ArrowUpRight, MapPin, Wallet } from "lucide-react"
@@ -25,7 +28,10 @@ import { Telefon3D } from "@/components/vm/oferta/telefon-3d"
 import { KreatorPokaz } from "@/components/vm/oferta/kreator-pokaz"
 import { Slowa } from "@/components/vm/oferta/slowa"
 import { Wejscie } from "@/components/vm/oferta/wejscie"
+import { Chmury, Gwiazdy, Obloki } from "@/components/vm/oferta/chmury"
 import { Zapytanie } from "@/components/vm/oferta/zapytanie"
+import { Zeszyt } from "@/components/vm/oferta/zeszyt"
+import { ZNACZEK } from "@/components/vm/oferta/znaki"
 import "./strona.css"
 
 export const metadata: Metadata = {
@@ -37,6 +43,16 @@ export const metadata: Metadata = {
 // Strona jest statyczna, ale bilet pokazuje prawdziwy najbliższy mecz: Next odświeża ją w tle najwyżej
 // raz na minutę (ISR), więc ruch na stronie nie obciąża bazy, a liczba zapisanych jest prawie bieżąca.
 export const revalidate = 60
+
+const OFERTA = [
+  ["Konfiguracja grupy", "i panelu organizatora"],
+  ["Pomoc na start", "przy pierwszych zapisach"],
+  ["Aplikacja", "dla wszystkich zawodników"],
+  ["Wsparcie", "przy kolejnych meczach"],
+]
+
+// W te dni hala jest zamknięta, więc przykładowy mecz przeskakuje na następny piątek.
+const swieto = (d: Date) => /-(12-(24|25|26|31)|01-0[16])$/.test(d.toISOString().slice(0, 10))
 
 function przykladowyMecz(teraz: Date) {
   const koniec = "21:00"
@@ -51,6 +67,7 @@ function przykladowyMecz(teraz: Date) {
   const piatek = new Date(Date.UTC(liczba("year"), liczba("month") - 1, liczba("day"), 12))
   const dni = (5 - piatek.getUTCDay() + 7) % 7
   piatek.setUTCDate(piatek.getUTCDate() + (dni === 0 && liczba("hour") >= Number(koniec.slice(0, 2)) ? 7 : dni))
+  while (swieto(piatek)) piatek.setUTCDate(piatek.getUTCDate() + 7)
   const opis = new Intl.DateTimeFormat("pl-PL", {
     timeZone, weekday: "long", day: "numeric", month: "long",
   }).format(piatek)
@@ -64,7 +81,7 @@ function przykladowyMecz(teraz: Date) {
 function terminWejscia(piatek: string, teraz: Date) {
   const dzis = teraz.toLocaleDateString("sv-SE", { timeZone: "Europe/Warsaw" })
   const d = new Date(piatek + "T12:00:00Z")
-  while (d.toISOString().slice(0, 10) <= dzis || /-(12-(24|25|26|31)|01-0[16])$/.test(d.toISOString().slice(0, 10))) {
+  while (d.toISOString().slice(0, 10) <= dzis || swieto(d)) {
     d.setUTCDate(d.getUTCDate() + 7)
   }
   return `pt. ${d.toLocaleDateString("pl-PL", { day: "numeric", month: "long", timeZone: "UTC" })}, 18:00`
@@ -75,9 +92,9 @@ function BiletEsco({ mecz }: { mecz: MeczPulpitu | null }) {
   const forma = new Intl.PluralRules("pl").select(wolne)
   const miejsca = forma === "one" ? "wolne miejsce" : forma === "few" ? "wolne miejsca" : "wolnych miejsc"
   return (
-    <div className="os-esco">
+    <div className="os-esco" data-wejdz="karta">
       <div>
-        <h2 className="os-wejdz" id="h-zawodnik">Najbliższy mecz ESCO</h2>
+        <h2 id="h-zawodnik">Najbliższy mecz ESCO</h2>
         {mecz && <small>Aktualizowane co minutę</small>}
       </div>
       {mecz ? (
@@ -88,9 +105,9 @@ function BiletEsco({ mecz }: { mecz: MeczPulpitu | null }) {
                 {new Date(mecz.data + "T12:00:00Z").toLocaleDateString("pl-PL", {
                   weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Warsaw",
                 })}
-              </time> {godziny(mecz)}
+              </time> <span>{godziny(mecz)}</span>
             </strong>
-            <p><MapPin aria-hidden="true" />{mecz.miejsce} <Wallet aria-hidden="true" />Składka {zl(mecz.skladka)} zł</p>
+            <p><span><MapPin aria-hidden="true" />{mecz.miejsce}</span> <span><Wallet aria-hidden="true" />Składka {zl(mecz.skladka)} zł</span></p>
             {mecz.sklad.length > 0 && (
               <ul aria-label="W składzie">
                 {mecz.sklad.map(z => <li key={z.id}>{z.nazwa}</li>)}
@@ -115,7 +132,7 @@ export default async function OAplikacji() {
   return (
     <div className="of os">
       <AktywnaSekcja />
-      <a className="os-skip" href="#zawodnik">Przejdź do treści</a>
+      <a className="os-skip" href="#zeszyt">Przejdź do treści</a>
 
       <header className="os-head">
         <a className="os-logo" href="#start" aria-label="ESCO VolleyManager, początek strony">
@@ -134,12 +151,20 @@ export default async function OAplikacji() {
             Zapytaj o cenę <span className="os-btn-ikona"><ArrowUpRight aria-hidden="true" /></span>
           </a>
         </div>
+        <div className="os-postep" aria-hidden="true">
+          {/* eslint-disable-next-line @next/next/no-img-element -- ta sama piłka co w otwarciu */}
+          <span><img src="/img/oferta/wejscie/pilka.webp" width={24} height={24} alt="" /></span>
+        </div>
       </header>
 
       <main>
         <Wejscie termin={terminWejscia(przyklad.data, teraz)} />
+        <Chmury uklad="swit" />
+
+        <Zeszyt />
 
         <section id="zawodnik" tabIndex={-1} className="os-sekcja os-zawodnik" data-sekcja aria-labelledby="h-zawodnik">
+          <Obloki uklad="zawodnik" />
           <BiletEsco mecz={najblizszy} />
           <PokazZapisu przyklad={przyklad} />
         </section>
@@ -150,30 +175,34 @@ export default async function OAplikacji() {
           lead="W jednym panelu ustalasz skład, wysyłasz ogłoszenia i sprawdzasz wpłaty."
           podpis="Panel organizatora"
         />
+        <Chmury uklad="niebo" />
 
         <section id="kreator" className="os-sekcja os-film" data-sekcja aria-labelledby="h-kreator">
           <div className="os-film-wstep">
-            <h2 className="os-wejdz" id="h-kreator">Cały miesiąc za jednym razem.</h2>
-            <p>Wybierz szablon i zaplanuj cztery piątkowe mecze w jednym kreatorze.</p>
+            <Slowa id="h-kreator" tekst="Cały miesiąc za jednym razem." />
+            <p data-wejdz="">Wybierz szablon i zaplanuj cztery piątkowe mecze w jednym kreatorze.</p>
           </div>
           <KreatorPokaz />
         </section>
+        <Chmury uklad="zloto" />
 
         <section id="aplikacja" className="os-sekcja os-apka" data-sekcja aria-labelledby="h-aplikacja">
+          <Obloki uklad="telefon" />
           <div className="os-sekcja-gora">
             <Slowa id="h-aplikacja" tekst="W telefonie każdego zawodnika." />
-            <p className="os-lead os-wejdz">Przypomina o meczu, pokazuje skład i to, ile kto ma do zapłaty.</p>
+            <p className="os-lead" data-wejdz="">Przypomina o meczu, pokazuje skład i to, ile kto ma do zapłaty.</p>
           </div>
           <Telefon3D ekrany={APLIKACJA} />
         </section>
 
         <section id="pytania" className="os-sekcja os-pytania" data-sekcja aria-labelledby="h-pytania">
+          <Obloki uklad="pytania" />
           <div className="os-pytania-uklad">
             <div className="os-sekcja-gora">
-              <h2 className="os-wejdz" id="h-pytania">Pytania</h2>
-              <p className="os-lead">To, o co organizatorzy pytają najczęściej, zanim zaczną.</p>
+              <Slowa id="h-pytania" tekst="Pytania" />
+              <p className="os-lead" data-wejdz="">To, o co organizatorzy pytają najczęściej, zanim zaczną.</p>
             </div>
-            <div className="os-faq">
+            <div className="os-faq" data-wejdz="karta">
               {PYTANIA.map(([p, o]) => (
                 <details key={p}>
                   <summary>{p}</summary>
@@ -183,16 +212,17 @@ export default async function OAplikacji() {
             </div>
           </div>
         </section>
+        <Chmury uklad="zmierzch" />
 
         <section id="cena" className="os-sekcja os-cena" data-sekcja aria-labelledby="h-cena">
+          <Gwiazdy />
           <div className="os-cena-tekst">
             <Slowa id="h-cena" tekst="Policzymy to dla Twojej grupy." />
-            <p>Przygotujemy <strong>indywidualną wycenę</strong>. Co obejmuje oferta?</p>
+            <p data-wejdz="">Przygotujemy <strong>indywidualną wycenę</strong>. Co obejmuje oferta?</p>
             <ul className="os-cena-lista">
-              <li><strong>Konfiguracja grupy</strong> i panelu organizatora</li>
-              <li><strong>Pomoc na start</strong> przy pierwszych zapisach</li>
-              <li><strong>Aplikacja</strong> dla wszystkich zawodników</li>
-              <li><strong>Wsparcie</strong> przy kolejnych meczach</li>
+              {OFERTA.map(([co, dalej], i) => (
+                <li key={co} data-wejdz="" style={{ "--i": i + 1 } as CSSProperties}>{ZNACZEK}<strong>{co}</strong> {dalej}</li>
+              ))}
             </ul>
             {CENA_OD !== null && <p><strong>od {CENA_OD} zł / miesiąc za grupę</strong></p>}
             <p className="os-cena-czas"><strong>{CZAS_ODPOWIEDZI}.</strong></p>

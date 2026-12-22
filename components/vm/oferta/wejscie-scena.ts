@@ -326,7 +326,7 @@ export function uruchomScene(el: {
       void wczytajNiebo()
     }
     if (plPilki) {
-      bokPilki = pilka.clientWidth
+      bokPilki = Math.min(pilka.clientWidth, W) // bez arkusza stylów płótno mierzyłoby samo siebie i rosło bez końca
       const b = Math.round(bokPilki * Math.min(gestosc, 3))
       if (pilka.width !== b || pilka.height !== b) {
         pilka.width = pilka.height = b

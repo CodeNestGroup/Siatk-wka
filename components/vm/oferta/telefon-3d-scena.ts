@@ -3,7 +3,7 @@
  * Eksportuje: utworzScene.
  * Robi: rysuje na żądanie pojedynczą klatkę z zadanym nachyleniem i przenikaniem ekranów.
  * Używany przez: Telefon3D w components/vm/oferta/telefon-3d.tsx.
- * Uwagi: moduł ładowany dopiero po wejściu w sekcję. Wymiary w jednostkach sceny.
+ * Uwagi: moduł ładowany dopiero w pobliżu sekcji. Wymiary w jednostkach sceny.
  */
 import * as T from "three"
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js"
@@ -89,6 +89,8 @@ export function utworzScene(canvas: HTMLCanvasElement, obrazy: HTMLImageElement[
   plyta(2.1,h+.1,.315,.026,.01,metal(0x293552,.46,.38),-.122)
 
   return {
+    // Shadery kompilują się w tle. Bez tego pierwsza klatka zatrzymywała całą stronę.
+    skompiluj: () => renderer.compileAsync(scena, kamera),
     rozmiar() {
       const w = canvas.clientWidth, h = canvas.clientHeight
       if (!w || !h) return
@@ -98,7 +100,7 @@ export function utworzScene(canvas: HTMLCanvasElement, obrazy: HTMLImageElement[
       kamera.position.z = Math.max(10.55, 6.35/kamera.aspect)
       kamera.updateProjectionMatrix()
     },
-    // Telefon stoi w lekkim skosie; rusza się tylko za kursorem (x, y), bez kołysania i obrotów.
+    // Telefon stoi w lekkim skosie. x i y to nachylenie za kursorem i skręt przy wjeździe na ekran, bez kołysania.
     rysuj(od: number, doEkranu: number, postep: number, x: number, y: number) {
       ekran.map = tekstury[od]
       kolejny.visible = od !== doEkranu
