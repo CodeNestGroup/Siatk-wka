@@ -1223,12 +1223,6 @@
 .vm .b2.dng:hover{background:color-mix(in srgb,var(--bad) 9%,transparent);border-color:var(--bad)}
 .vm .b2.dng .i{color:var(--bad)}
 .vm .pills{display:flex;flex-wrap:wrap;gap:8px}
-.vm .chip.pay{height:26px;padding:0 10px;border-color:transparent;font-weight:500;cursor:pointer}
-.vm .chip.pay.ok{background:color-mix(in srgb,var(--ok) 14%,transparent);color:var(--tx)}
-.vm .chip.pay.no{background:color-mix(in srgb,var(--bad) 12%,transparent);color:var(--bad)}
-.vm .chip.pay:hover{box-shadow:inset 0 0 0 1px currentColor}
-.vm .chip.pay.ro{cursor:default}
-.vm .chip.pay.ro:hover{box-shadow:none}
 .vm .note{margin:0;padding:12px 14px;border-radius:10px;background:var(--sk);font-size:14px;line-height:1.5;color:var(--tx2)}
 .vm .nf{display:flex;align-items:flex-start;gap:10px;margin:0;padding:12px 14px;border-radius:10px;background:color-mix(in srgb,var(--ink) 7%,transparent);font-size:14px;line-height:1.5;color:var(--tx)}
 .vm .nf .i{color:var(--ink);margin-top:2px}
@@ -2213,10 +2207,32 @@ html[data-motyw]:has(.glog), html[data-motyw]:has(.glog) body { background: #0A1
 .vm .ma-dodaj ul:empty { display:none; }
 .vm .ma-akcje { display:flex; gap:20px; flex-wrap:wrap; }
 .vm .ma-akcje button.lk { color:var(--bad); }
-.vm .ma-kwoty { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
-.vm .ma-kwoty span { background:var(--sf2); border-radius:12px; padding:14px; color:var(--tx3); font-size:13px; overflow-wrap:anywhere; }
-.vm .ma-kwoty b { display:block; color:var(--tx); font:550 21px var(--vm-display); margin-top:5px; }
-.vm .ma-osoba .chip.pay { flex:none; min-height:32px; }
+/* Rozliczenie: kwoty przyklejone do góry, cały wiersz zawodnika to przycisk. */
+.vm .ma-zebrano { position:sticky; top:0; z-index:1; display:grid; gap:10px; margin:-6px 0 0; padding:10px 0 12px; background:var(--sf); }
+.vm .ma-zebrano p { display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:2px 14px; color:var(--tx2); font-size:15px; }
+.vm .ma-zebrano b { color:var(--tx); font-size:28px; line-height:1; }
+.vm .ma-zebrano strong { font-weight:600; font-size:17px; color:var(--ok); }
+.vm .ma-zebrano strong[data-brak=true] { color:var(--bad); }
+.vm .ma-pasek { height:8px; border-radius:4px; background:var(--ln); overflow:hidden; }
+.vm .ma-pasek i { display:block; height:100%; border-radius:inherit; background:var(--ok); transform-origin:left; transition:transform .25s ease-in-out; }
+.vm .ma-wplata { display:flex; align-items:center; gap:12px; width:100%; min-height:52px; padding:6px 12px; border:0; border-radius:10px; background:transparent; color:inherit; font:inherit; font-size:15px; text-align:left; transition:background-color .15s, transform .11s; }
+.vm button.ma-wplata { cursor:pointer; background:var(--sf2); }
+.vm button.ma-wplata:hover { background:var(--sk); }
+.vm button.ma-wplata:active { transform:scale(.98); }
+.vm .ma-wplata[data-zap=true] { background:color-mix(in srgb,var(--ok) 11%,var(--sf)); }
+.vm button.ma-wplata[data-zap=true]:hover { background:color-mix(in srgb,var(--ok) 18%,var(--sf)); }
+.vm .ma-ptaszek { flex:none; width:24px; height:24px; display:grid; place-items:center; border:1.5px solid var(--tx3); border-radius:7px; }
+.vm [data-zap=true] > .ma-ptaszek { border-color:var(--ok); background:var(--ok); color:var(--sf); }
+.vm span.ma-wplata > .ma-ptaszek { opacity:.55; }
+.vm .ma-ptaszek .i { width:16px; height:16px; stroke-width:3; animation:maPtaszek .15s ease-out; }
+@keyframes maPtaszek { from { opacity:0; transform:scale(.6); } to { opacity:1; transform:none; } }
+.vm .ma-status { flex:none; font-size:13px; color:var(--bad); }
+.vm [data-zap=true] > .ma-status { color:var(--tx2); }
+/* Poniżej 900 px przewija się strona, więc kwoty stają pod nagłówkiem, a gdy się schowa — przy krawędzi. */
+@media (max-width:900px) {
+  .vm .ma-zebrano { top:calc(65px + env(safe-area-inset-top)); transition:top .28s ease; }
+  .vm:has(.hdr.hid) .ma-zebrano { top:env(safe-area-inset-top); }
+}
 .vm .ma-grid .edft .mut3 { font-size:13px; }
 .vm .ma-kreator.ed { padding:0; }
 .vm .ma-kreator .stp { grid-template-columns:repeat(5,minmax(0,1fr)); }
@@ -2257,9 +2273,7 @@ html[data-motyw]:has(.glog), html[data-motyw]:has(.glog) body { background: #0A1
   .vm .ma-tabs button { font-size:13px; }
   .vm .ma-grid .edft { margin:0 -16px -18px; padding:12px 16px; gap:8px; }
   .vm .ma-grid .edft .mut3 { flex-basis:100%; }
-  .vm .ma-kwoty span { font-size:12px; padding:10px 8px; }
-  .vm .ma-kwoty b { font-size:17px; }
-  .vm .ma-osoba .ib, .vm .ma-osoba .chip.pay { min-height:40px; min-width:40px; }
+  .vm .ma-osoba .ib { min-height:40px; min-width:40px; }
   .vm .ma-kreator .edft { gap:6px; padding-bottom:16px; }
   .vm .ma-kreator .edsh .cb.rt { flex-basis:100%; }
   .vm .ma-kreator .pop.rt { width:100%; }
