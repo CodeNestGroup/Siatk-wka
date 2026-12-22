@@ -5,9 +5,10 @@
  * Eksportuje: SkladAdmina, DodawanieZawodnikow, Rozliczenie.
  * Używany przez: mecze-admina-ekran.tsx.
  * Uwagi: zmieniamy tylko szkic. Wpłaty z depozytu ustala serwer przy zapisie.
+ * W rozliczeniu klika się cały wiersz zawodnika; wpłaty z depozytu są tylko do wglądu.
  */
 import { useEffect, useRef, useState } from "react"
-import { Minus, Plus, X } from "lucide-react"
+import { Check, Minus, Plus, X } from "lucide-react"
 import { Awatar, Okno, PrzyciskGlowny } from "@/components/vm/ui"
 import { zl } from "@/components/vm/mecz-format"
 import type { MeczAdmina, ZawodnikKreatora } from "@/lib/admin-mecze"
@@ -139,28 +140,35 @@ export function Rozliczenie({ mecz, ids, nazwy, gotowka, dirty, onWplata, onRozl
     </div>
   )
   const otwarty = mecz.status === "due"
+  const oplacone = depozyty + wplaty
+  const brakuje = (sklad.length - oplacone) * mecz.skladka // mecz za 0 zł: nic nie brakuje
   return (
     <div className="ma-sklad">
       <div className="ma-bar">
-        <h3 className="h3">{otwarty ? "Wpłaty" : "Rozliczono"} · {depozyty + wplaty}/{sklad.length}</h3>
+        <h3 className="h3">{otwarty ? "Wpłaty" : "Rozliczono"} · {oplacone}/{sklad.length}</h3>
         {otwarty && !dirty && <PrzyciskGlowny className="sm" onClick={onRozlicz}>Rozlicz mecz</PrzyciskGlowny>}
       </div>
-      <div className="ma-kwoty">
-        <span>Gotówka<b>{kwota(wplaty)}</b></span>
-        <span>Depozyty<b>{kwota(depozyty)}</b></span>
-        <span>Brakuje<b>{kwota(sklad.length - depozyty - wplaty)}</b></span>
+      {/* Przyklejone do góry: przy długim składzie admin cały czas widzi, ile jeszcze brakuje. */}
+      <div className="ma-zebrano">
+        <p><span>Zebrano <b className="num">{zl(oplacone * mecz.skladka)}</b> z {kwota(sklad.length)}</span>
+          <strong data-brak={brakuje > 0} role="status">{brakuje ? `Brakuje ${zl(brakuje)} zł` : mecz.skladka ? "Wszystko zebrane" : "Bez składki"}</strong></p>
+        <span className="ma-pasek" aria-hidden="true"><i style={{ transform: `scaleX(${sklad.length ? oplacone / sklad.length : 0})` }} /></span>
       </div>
-      {otwarty && <p className="mut">{dirty ? "Zapisz zmiany przed rozliczeniem meczu." : "Kliknij status przy nazwisku, żeby potwierdzić lub cofnąć wpłatę gotówką."}</p>}
+      <p className="mut">Gotówka {kwota(wplaty)} · Depozyty {kwota(depozyty)}</p>
+      {otwarty && <p className="mut">{dirty ? "Zapisz zmiany przed rozliczeniem meczu." : "Kliknij zawodnika, żeby potwierdzić lub cofnąć wpłatę gotówką."}</p>}
       <ul className="ma-lista" aria-label="Wpłaty zawodników">
         {sklad.map((o) => {
           const zap = o.zDepozytu || gotowka.includes(o.id)
           const status = o.zDepozytu ? "Depozyt" : zap ? "Gotówka" : "Brak wpłaty"
-          const klasa = "chip pay " + (zap ? "ok" : "no")
-          return <li key={o.id} className="ma-osoba">
+          const tresc = <>
+            <span className="ma-ptaszek" aria-hidden="true">{zap && <Check className="i" />}</span>
             <span className="ma-nazwa">{o.nazwa}</span>
+            <span className="ma-status">{status}</span>
+          </>
+          return <li key={o.id}>
             {otwarty && !o.zDepozytu
-              ? <button type="button" className={klasa} aria-pressed={zap} aria-label={"Wpłata gotówką — " + o.nazwa} onClick={() => onWplata(o.id)}>{status}</button>
-              : <span className={klasa + " ro"}>{status}</span>}
+              ? <button type="button" className="ma-wplata" data-zap={zap} aria-pressed={zap} aria-label={"Wpłata gotówką — " + o.nazwa} onClick={() => onWplata(o.id)}>{tresc}</button>
+              : <span className="ma-wplata" data-zap={zap}>{tresc}</span>}
           </li>
         })}
       </ul>
