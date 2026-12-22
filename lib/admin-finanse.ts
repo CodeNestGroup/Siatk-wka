@@ -30,7 +30,7 @@
  */
 import { sql } from "@/lib/db"
 import { BladZapisu, zablokujMecz } from "@/lib/mecze"
-import { pobierzDaneMeczowAdmina } from "@/lib/admin-mecze"
+import { pobierzDaneMeczowAdmina, type ZgloszenieWplaty } from "@/lib/admin-mecze"
 import { sendPushToAll } from "@/lib/push-server"
 import { czyJestZgloszenie } from "@/lib/zgloszenia"
 
@@ -41,7 +41,7 @@ export type Operacja = { id: string; data: string /* RRRR-MM-DD */; tytul: strin
 export type DaneFinansowAdmina = {
   operacje: Operacja[] // od najnowszej
   doRozliczenia: { id: string; data: string; niezaplacone: number; zebrane: number }[]
-  zalegle: { idMeczu: string; idGracza: string; nazwa: string; data: string; kwota: number; rozliczony: boolean }[]
+  zalegle: { idMeczu: string; idGracza: string; nazwa: string; data: string; kwota: number; rozliczony: boolean; zgloszenie: ZgloszenieWplaty | null }[] // zgłoszone wpłaty na początku
   depozyty: { id: string; nazwa: string; saldo: number }[]
   osoby: { id: string; nazwa: string; admin: boolean }[]
   dzis: string
@@ -76,10 +76,11 @@ export async function pobierzDaneFinansowAdmina(): Promise<DaneFinansowAdmina> {
     const sklad = m.osoby.slice(0, m.pojemnosc)
     const nie = m.skladka > 0 ? sklad.filter((o) => !o.zaplacone) : []
     if (m.status === "due") doRozliczenia.push({ id: m.id, data: m.data, niezaplacone: nie.length, zebrane: sklad.filter((o) => o.zaplacone && !o.zDepozytu).length * m.skladka })
-    for (const o of nie) zalegle.push({ idMeczu: m.id, idGracza: o.id, nazwa: o.nazwa, data: m.data, kwota: m.skladka, rozliczony: m.status === "done" })
+    for (const o of nie) zalegle.push({ idMeczu: m.id, idGracza: o.id, nazwa: o.nazwa, data: m.data, kwota: m.skladka, rozliczony: m.status === "done", zgloszenie: o.zgloszenie })
   }
   doRozliczenia.sort((a, b) => (a.data < b.data ? -1 : 1))
-  zalegle.sort((a, b) => (a.data < b.data ? -1 : a.data > b.data ? 1 : a.nazwa.localeCompare(b.nazwa, "pl")))
+  // Najpierw zgłoszone przez zawodników: tu wystarczy sprawdzić wpływ i potwierdzić.
+  zalegle.sort((a, b) => Number(!!b.zgloszenie) - Number(!!a.zgloszenie) || (a.data < b.data ? -1 : a.data > b.data ? 1 : a.nazwa.localeCompare(b.nazwa, "pl")))
 
   return {
     operacje: ops.map((o) => ({ ...o, kat: (KODY as readonly string[]).includes(o.kat) ? (o.kat as KodKategorii) : "inne" })),

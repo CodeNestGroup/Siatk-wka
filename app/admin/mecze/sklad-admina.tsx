@@ -10,7 +10,7 @@
 import { useEffect, useRef, useState } from "react"
 import { Check, Minus, Plus, X } from "lucide-react"
 import { Awatar, Okno, PrzyciskGlowny } from "@/components/vm/ui"
-import { zl } from "@/components/vm/mecz-format"
+import { opisZgloszenia, zl } from "@/components/vm/mecz-format"
 import type { MeczAdmina, ZawodnikKreatora } from "@/lib/admin-mecze"
 import { dfull, Wybierak } from "./formularz-meczu"
 
@@ -127,9 +127,10 @@ export function Rozliczenie({ mecz, ids, nazwy, gotowka, dirty, onWplata, onRozl
   onWplata: (id: string) => void
   onRozlicz: () => void
 }) {
-  const sklad = ids.slice(0, mecz.pojemnosc).map((id) => ({
-    id, nazwa: nazwy.get(id), zDepozytu: mecz.osoby.some((o) => o.id === id && o.zDepozytu),
-  }))
+  const sklad = ids.slice(0, mecz.pojemnosc).map((id) => {
+    const o = mecz.osoby.find((x) => x.id === id)
+    return { id, nazwa: nazwy.get(id), zDepozytu: !!o?.zDepozytu, zgloszenie: o?.zgloszenie ?? null }
+  })
   const depozyty = sklad.filter((o) => o.zDepozytu).length
   const wplaty = sklad.filter((o) => gotowka.includes(o.id)).length
   const kwota = (n: number) => zl(n * mecz.skladka) + " zł"
@@ -142,6 +143,7 @@ export function Rozliczenie({ mecz, ids, nazwy, gotowka, dirty, onWplata, onRozl
   const otwarty = mecz.status === "due"
   const oplacone = depozyty + wplaty
   const brakuje = (sklad.length - oplacone) * mecz.skladka // mecz za 0 zł: nic nie brakuje
+  const zgloszone = sklad.filter((o) => o.zgloszenie && !gotowka.includes(o.id)).length
   return (
     <div className="ma-sklad">
       <div className="ma-bar">
@@ -156,18 +158,19 @@ export function Rozliczenie({ mecz, ids, nazwy, gotowka, dirty, onWplata, onRozl
       </div>
       <p className="mut">Gotówka {kwota(wplaty)} · Depozyty {kwota(depozyty)}</p>
       {otwarty && <p className="mut">{dirty ? "Zapisz zmiany przed rozliczeniem meczu." : "Kliknij zawodnika, żeby potwierdzić lub cofnąć wpłatę gotówką."}</p>}
+      {zgloszone > 0 && <p className="mut">„Zgłasza” znaczy, że zawodnik oznaczył wpłatę jako wysłaną. Sprawdź, czy pieniądze doszły, i dopiero potwierdź.</p>}
       <ul className="ma-lista" aria-label="Wpłaty zawodników">
         {sklad.map((o) => {
           const zap = o.zDepozytu || gotowka.includes(o.id)
-          const status = o.zDepozytu ? "Depozyt" : zap ? "Gotówka" : "Brak wpłaty"
+          const status = o.zDepozytu ? "Depozyt" : zap ? "Gotówka" : o.zgloszenie ? "Zgłasza: " + opisZgloszenia(o.zgloszenie) : "Brak wpłaty"
           const tresc = <>
             <span className="ma-ptaszek" aria-hidden="true">{zap && <Check className="i" />}</span>
             <span className="ma-nazwa">{o.nazwa}</span>
-            <span className="ma-status">{status}</span>
+            <span className="ma-status" data-zgl={!zap && !!o.zgloszenie}>{status}</span>
           </>
           return <li key={o.id}>
             {otwarty && !o.zDepozytu
-              ? <button type="button" className="ma-wplata" data-zap={zap} aria-pressed={zap} aria-label={"Wpłata gotówką — " + o.nazwa} onClick={() => onWplata(o.id)}>{tresc}</button>
+              ? <button type="button" className="ma-wplata" data-zap={zap} aria-pressed={zap} aria-label={"Wpłata gotówką — " + o.nazwa + (o.zgloszenie && !zap ? ", " + status : "")} onClick={() => onWplata(o.id)}>{tresc}</button>
               : <span className="ma-wplata" data-zap={zap}>{tresc}</span>}
           </li>
         })}
