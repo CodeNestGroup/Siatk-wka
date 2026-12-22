@@ -8,8 +8,11 @@
  * Używany przez: app/wyprobuj/formularz-proby.tsx.
  * Uwagi:
  * - `strona` to pole-pułapka jak w rejestracji: wypełnione → udajemy sukces bez zapisu.
+ * - Domena e-maila musi istnieć w DNS (wyłapuje literówki typu gmail.con). Gdy DNS nie odpowiada, przepuszczamy zgłoszenie.
  * - Limit: 5 zgłoszeń na IP na godzinę (lib/limit-prob.ts).
  */
+import { Resolver } from "node:dns/promises"
+import { domainToASCII } from "node:url"
 import { NextResponse } from "next/server"
 import { czyBrakTabeli, zapiszZgloszenieGrupy } from "@/lib/admin-zgloszenia"
 import { sql } from "@/lib/db"
@@ -19,6 +22,15 @@ import { sprawdzZgloszenie } from "@/lib/zgloszenie-grupy"
 
 const OKNO_MS = 60 * 60 * 1000
 const MAX_PROB = 5
+
+async function domenaNieIstnieje(email: string) {
+  try {
+    await new Resolver({ timeout: 2000, tries: 1 }).resolveMx(domainToASCII(email.split("@")[1]))
+    return false
+  } catch (e) {
+    return (e as { code?: string }).code === "ENOTFOUND"
+  }
+}
 
 export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null
@@ -32,6 +44,10 @@ export async function POST(request: Request) {
 
   const { bledy, ...z } = sprawdzZgloszenie(body)
   if (Object.keys(bledy).length) return NextResponse.json({ blad: "Popraw zaznaczone pola.", bledy }, { status: 400 })
+
+  if (await domenaNieIstnieje(z.email)) {
+    return NextResponse.json({ blad: "Popraw zaznaczone pola.", bledy: { email: "Ta domena nie istnieje. Sprawdź, czy w adresie nie ma literówki." } }, { status: 400 })
+  }
 
   try {
     await zapiszZgloszenieGrupy(z)
