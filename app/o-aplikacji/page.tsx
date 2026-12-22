@@ -2,16 +2,16 @@
  * Co to jest: publiczna strona prezentująca VolleyManager organizatorom (sprzedażowa).
  * Eksportuje: stronę i metadane. Używany przez: App Router, przekierowanie z /.
  * Uwagi:
- * - Bez sesji. Przykład w #start pokazuje najbliższy piątek według czasu warszawskiego.
+ * - Bez sesji. Przykładowy mecz wypada w najbliższy piątek według czasu warszawskiego.
  *   Z bazy tylko najbliższy mecz do biletu w sekcji #zawodnik (lib/oferta-mecz.ts, zawodnicy
- *   jako inicjały). Bez meczu pokazujemy komunikat. Demo zawsze korzysta z przykładu z hero.
+ *   jako inicjały). Bez meczu pokazujemy komunikat. Demo zawsze korzysta z przykładu.
  * - AktywnaSekcja obserwuje sekcje [data-sekcja] i steruje wyglądem nagłówka.
- * - Otwarcie (#start) pokazuje stałe hasło i statyczny fragment przykładowego biletu.
+ * - Otwarcie (#start) to komponent Wejscie: hasło i okno, w którym same wpisują się problemy organizatora.
  * - Style w ./strona.css (klasy os-*; .of-* to klocki pokazu zapisu i ramka telefonu).
  */
 import type { Metadata } from "next"
 import Link from "next/link"
-import { ArrowDown, ArrowUpRight, MapPin, Users, Wallet } from "lucide-react"
+import { ArrowUpRight, MapPin, Wallet } from "lucide-react"
 import { EscoLogo } from "@/components/vm/esco-logo"
 import { AktywnaSekcja } from "@/components/vm/oferta/aktywna-sekcja"
 import { godziny, zl } from "@/components/vm/mecz-format"
@@ -24,6 +24,7 @@ import { PokazPrzewijany } from "@/components/vm/oferta/pokaz-przewijany"
 import { Telefon3D } from "@/components/vm/oferta/telefon-3d"
 import { KreatorPokaz } from "@/components/vm/oferta/kreator-pokaz"
 import { Slowa } from "@/components/vm/oferta/slowa"
+import { Wejscie } from "@/components/vm/oferta/wejscie"
 import { Zapytanie } from "@/components/vm/oferta/zapytanie"
 import "./strona.css"
 
@@ -57,6 +58,16 @@ function przykladowyMecz(teraz: Date) {
     data: piatek.toISOString().slice(0, 10), opis: opis[0].toUpperCase() + opis.slice(1),
     start: "19:00", koniec, miejsce: "Hala Parkowa", skladka: 25, pojemnosc: 12, zapisani: 9,
   }
+}
+
+// Mecz z otwarcia dopiero powstaje, więc bierzemy piątek po dzisiejszym dniu i omijamy święta.
+function terminWejscia(piatek: string, teraz: Date) {
+  const dzis = teraz.toLocaleDateString("sv-SE", { timeZone: "Europe/Warsaw" })
+  const d = new Date(piatek + "T12:00:00Z")
+  while (d.toISOString().slice(0, 10) <= dzis || /-(12-(24|25|26|31)|01-0[16])$/.test(d.toISOString().slice(0, 10))) {
+    d.setUTCDate(d.getUTCDate() + 7)
+  }
+  return `pt. ${d.toLocaleDateString("pl-PL", { day: "numeric", month: "long", timeZone: "UTC" })}, 18:00`
 }
 
 function BiletEsco({ mecz }: { mecz: MeczPulpitu | null }) {
@@ -126,48 +137,7 @@ export default async function OAplikacji() {
       </header>
 
       <main>
-        <section id="start" className="os-sekcja os-hero" data-sekcja aria-labelledby="h-start">
-          <svg className="os-hero-boisko" viewBox="0 0 1200 600" preserveAspectRatio="none" fill="none" aria-hidden="true">
-            <path d="M330 60H870L1410 780H-210Z M240 180H960 M105 360H1095" />
-            <path stroke="var(--zolty)" d="M134 260H1066 M134 251V269 M1066 251V269" />
-          </svg>
-          <div className="os-hero-napis">
-            <h1 id="h-start">Skład na piątek<br /> <strong className="os-hero-sam">zbiera się sam.</strong></h1>
-            <p>Zapisy, rezerwa i składki Twojej grupy siatkarskiej w jednej aplikacji.</p>
-            <div className="os-hero-akcje">
-              <a className="os-btn os-btn-duzy" href="#cena">
-                Zapytaj o cenę <span className="os-btn-ikona"><ArrowUpRight aria-hidden="true" /></span>
-              </a>
-              <a href="#zawodnik">Zobacz, jak działa <ArrowDown aria-hidden="true" /></a>
-            </div>
-          </div>
-
-          {/* Tylko górna część KartyNajblizszego — bez zegara, akcji i identyfikatorów pełnego biletu. */}
-          <div className="os-hero-pokaz" aria-hidden="true">
-            <span className="os-hero-pytanie">„kto gra w piątek?”</span>
-            <span className="os-hero-plus">„+1”</span>
-            <span className="os-hero-wypis">„ja chyba odpadam”</span>
-            <div className="os-hero-bilet vm">
-              <div className="hcard bilet">
-                <div className="tkc">
-                  <div className="tk">
-                    <p className="tkl">Najbliższy mecz</p>
-                    <p className="tkh">Trening siatkówki</p>
-                    <p className="tk-termin">
-                      <time dateTime={przyklad.data}>{przyklad.opis}</time>
-                      <time dateTime={przyklad.start}>{przyklad.start}–{przyklad.koniec}</time>
-                    </p>
-                  </div>
-                  <dl className="tk-dane">
-                    <div><dt><MapPin className="i" />Miejsce</dt><dd className="num">{przyklad.miejsce}</dd></div>
-                    <div><dt><Wallet className="i" />Składka</dt><dd className="num">{przyklad.skladka} <span>zł</span></dd></div>
-                    <div><dt><Users className="i" />Wolne miejsca</dt><dd className="num">{przyklad.pojemnosc - przyklad.zapisani} <span>/ {przyklad.pojemnosc}</span></dd></div>
-                  </dl>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
+        <Wejscie termin={terminWejscia(przyklad.data, teraz)} />
 
         <section id="zawodnik" tabIndex={-1} className="os-sekcja os-zawodnik" data-sekcja aria-labelledby="h-zawodnik">
           <BiletEsco mecz={najblizszy} />
