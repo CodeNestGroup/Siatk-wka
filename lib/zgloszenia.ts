@@ -4,7 +4,7 @@
  *
  * Co to jest: po jednym sprawdzeniu w katalogu bazy, zapamiętywanym w procesie serwera.
  * Eksportuje: czyJestZgloszenie(), czyJestNieobecnosc().
- * Używany przez: lib/finanse.ts (zgłaszanie wpłat), lib/mecze.ts (odznaka „Wpłata wysłana”,
+ * Używany przez: lib/finanse.ts (zgłaszanie wpłat), lib/admin.ts i lib/admin-mecze.ts (wpłaty do potwierdzenia), lib/mecze.ts (odznaka „Wpłata wysłana”,
  * zgłoszenia nieobecności), lib/admin-mecze.ts (lista nieobecnych przy meczu).
  * Uwagi: osobny moduł, żeby lib/mecze i lib/finanse nie importowały się nawzajem.
  */

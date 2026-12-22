@@ -5,7 +5,7 @@
  * (południe, żeby zmiana czasu nie przesuwała dnia), tytuł „Mecz piątkowy”, link do map,
  * kwoty w zł, dodawanie do kalendarza (Apple / Google) i treść wiadomości ze składem do WhatsAppa.
  * Eksportuje: GODZ_WYPISU, koniecWypisu, INFO_AWANS_PO_TERMINIE, stanZapisu, MON, MONG, WD, WDS, ADJ, pad2, dzienTyg, addDays, addM, fmtD, dzisWarszawa,
- * tytulMeczu, godziny, krotkieMiejsce, mapy, zl, doKalendarza, tekstSkladu.
+ * tytulMeczu, godziny, krotkieMiejsce, opisZgloszenia, mapy, zl, doKalendarza, tekstSkladu.
  * Używany przez: app/pulpit/pulpit-ekran.tsx, components/vm/szczegoly-meczu.tsx.
  * Uwagi: doKalendarza działa tylko w przeglądarce (czyta navigator.userAgent).
  */
@@ -60,6 +60,9 @@ export const dzisWarszawa = (ms: number) => new Intl.DateTimeFormat("sv-SE", { t
 export const tytulMeczu = (m: MeczPulpitu) => m.tytul || "Mecz " + ADJ[dzienTyg(m.data)]
 export const godziny = (m: MeczPulpitu) => (m.start ? m.start + (m.koniec ? "–" + m.koniec : "") : "")
 // Jak w prototypie: w karcie krótko „Hala ESCO”, pełna nazwa w podpowiedzi i w linku do map.
+const SPOSOB_WPLATY: Record<string, string> = { blik: "BLIK", przelew: "przelew", gotowka: "gotówka" }
+/** „BLIK, 20.12” — jak i kiedy zawodnik zgłosił wpłatę. */
+export const opisZgloszenia = (z: { sposob: string | null; kiedy: string }) => [SPOSOB_WPLATY[z.sposob ?? ""], fmtD(z.kiedy)].filter(Boolean).join(", ")
 export const krotkieMiejsce = (s: string) => (/esco/i.test(s) ? "Hala ESCO" : s.replace(/^Hala Sportowa /, "Hala "))
 export const mapy = (s: string) => "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(s)
 export const zl = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace(".", ","))

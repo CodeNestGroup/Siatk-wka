@@ -168,7 +168,7 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
       if (gotowkaPrzed.includes(id) === oplacono) continue
       if (oplacono) potwierdzonaGotowka.push(id)
       else cofnietaGotowka.push(id)
-      rows.push({ l: nazwy.get(id) ?? "Zawodnik", b: oplacono ? "potwierdzenie wpłaty gotówką" : "cofnięcie wpłaty gotówką" })
+      rows.push({ l: nazwy.get(id) ?? "Zawodnik", b: oplacono ? "potwierdzenie wpłaty" : "cofnięcie wpłaty" })
     }
     if (potwierdzonaGotowka.length || cofnietaGotowka.length) fields.push("płatności")
     const odbiorcy = wszyscy ? ludzie : ludzie.filter((id) =>
@@ -181,10 +181,10 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
     const wypadaGotowka = m.status === "due" ? gotowkaPrzed.filter((id) => przed.slice(0, m.pojemnosc).includes(id) && !skladPo.includes(id)) : []
     const wracaja = m.nieobecni.filter((o) => d.osoby.includes(o.id) && !przed.includes(o.id))
     const pobranie = skladPo.some((id) => !przed.includes(id) && !d.gotowka.includes(id))
-    const uwagi = (pobranie && m.status === "due" ? " Przy dopisaniu bez potwierdzenia gotówki aplikacja pobierze składkę z depozytu, jeśli wystarczy środków." : "")
+    const uwagi = (pobranie && m.status === "due" ? " Przy dopisaniu bez potwierdzenia wpłaty aplikacja pobierze składkę z depozytu, jeśli wystarczy środków." : "")
       + (wypisaniZDep ? " Wypisanym osobom, które zapłaciły z depozytu, kwota wróci na depozyt." : "")
       + (wracaja.length ? ` Dopisanie usunie zgłoszoną nieobecność: ${wracaja.map((o) => o.nazwa).join(", ")}.` : "")
-      + (wypadaGotowka.length ? ` Nie da się tego zapisać: ${wypadaGotowka.map((id) => nazwy.get(id) ?? "Zawodnik").join(", ")} ma potwierdzoną wpłatę gotówką. Najpierw cofnij wpłatę i zapisz, potem zmień skład.` : "")
+      + (wypadaGotowka.length ? ` Nie da się tego zapisać: ${wypadaGotowka.map((id) => nazwy.get(id) ?? "Zawodnik").join(", ")} ma potwierdzoną wpłatę. Najpierw cofnij wpłatę i zapisz, potem zmień skład.` : "")
     return { rows, fields, potwierdzonaGotowka, cofnietaGotowka, blokadaGotowki: wypadaGotowka.length > 0, note: note + uwagi }
   }
   const df = m0 && draft?.id === m0.id ? mDiff(m0, draft) : null
@@ -508,7 +508,7 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
                     onPola={(p) => zmienSzkic({ pola: { ...cur.pola, ...p } })} />
                   {polaPoprawne(cur.pola) && <p className="mut">Skład główny · {Math.min(cur.osoby.length, Number(cur.pola.pojemnosc))}/{cur.pola.pojemnosc} · Rezerwa · {Math.max(0, cur.osoby.length - Number(cur.pola.pojemnosc))}</p>}
                   {df?.blokadaGotowki && <p className="ma-konflikt" role="alert">
-                    Nowy limit przenosi do rezerwy osobę z potwierdzoną gotówką. Najpierw cofnij i zapisz wpłatę w zakładce „Rozliczenie”.
+                    Nowy limit przenosi do rezerwy osobę z potwierdzoną wpłatą. Najpierw cofnij i zapisz wpłatę w zakładce „Rozliczenie”.
                   </p>}
                   <div className="ma-akcje">
                     {st === "up" && <button type="button" className="lk" disabled={dirty} onClick={() => setDlg({ k: "mcancel" })}>Odwołaj mecz</button>}
@@ -528,7 +528,7 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
                       onDodaj={() => setDodawanie(true)}
                       onWypisz={(id) => {
                         if (st === "due" && m0.osoby.some((o) => o.id === id && o.zaplacone && !o.zDepozytu)) {
-                          pokaz("info", "Najpierw cofnij wpłatę gotówką w zakładce Rozliczenie i zapisz zmiany.")
+                          pokaz("info", "Najpierw cofnij wpłatę w zakładce Rozliczenie i zapisz zmiany.")
                           return
                         }
                         setDlg({ k: "wypisz", id })
@@ -536,7 +536,7 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
                   )}
                   {aktywna === "Skład i rezerwa" && st === "due" &&
                     cur.osoby.slice(0, m0.pojemnosc).some((id) => !m0.osoby.some((o) => o.id === id)) &&
-                    <p className="note">Jeśli nowa osoba zapłaciła gotówką, zaznacz to w zakładce „Rozliczenie” przed zapisem.</p>}
+                    <p className="note">Jeśli nowa osoba już zapłaciła, zaznacz to w zakładce „Rozliczenie” przed zapisem.</p>}
                   {aktywna === "Drużyny" && (
                     st === "done" && !m0.osoby.slice(0, m0.pojemnosc).some((o) => o.druzyna)
                       ? <p className="mut">Nie opublikowano drużyn na ten mecz.</p>

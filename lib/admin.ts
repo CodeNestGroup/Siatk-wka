@@ -15,11 +15,13 @@
 import { sql } from "@/lib/db"
 import { pobierzMeczePulpitu, type MeczPulpitu } from "@/lib/mecze"
 import { zakresMeczow } from "@/lib/admin-mecze"
+import { czyJestZgloszenie } from "@/lib/zgloszenia"
 
 export type PulpitAdmina = {
   nadchodzace: MeczPulpitu[] // od najbliższego
   doRozliczenia: { id: string; data: string; zalegle: number }[] // od najstarszego; zalegle = nieopłaceni w składzie
-  zalegleSkladki: number // nieopłacone miejsca w składzie już rozliczonych meczów (Finanse → Do załatwienia)
+  zalegleSkladki: number // nieopłacone i niezgłoszone miejsca w składzie już rozliczonych meczów (Finanse → Do załatwienia)
+  zgloszoneWplaty: number // wpłaty oznaczone przez zawodników jako wysłane, czekają na potwierdzenie admina
   oczekujacy: { nazwa: string; od: string /* ISO */ }[]
   ogloszenie: { id: string; tytul: string; od: string; komentarze: number; ostatni: { autor: string; tresc: string; od: string } | null } | null
   kasa: { saldo: number; wplywy: number; wydatki: number; miesiac: number /* 0–11 */ }
@@ -37,16 +39,19 @@ async function poKolei<T extends readonly (() => Promise<unknown>)[]>(
 }
 
 export async function pobierzPulpitAdmina(idAdmina: string): Promise<PulpitAdmina> {
+  const kolZgloszona = (await czyJestZgloszenie()) ? sql`r.payment_reported_at is not null` : sql`false`
   const [mecze, rozegrane, oczekujacy, [ogl], [kasa], [sezon]] = await poKolei([
     () => pobierzMeczePulpitu(idAdmina),
     // Kolejka „Do zrobienia”: ten sam zakres co lista Meczów i licznik przy zakładce (zakresMeczow) —
     // pobierzMeczePulpitu bierze tylko ostatni rok, więc gubił stare nierozliczone mecze.
     // Skład = pierwsze `capacity` zapisów wg created_at, jak w lib/admin-mecze.ts.
-    () => sql<{ id: string; data: string; rozliczony: boolean; nie: number }[]>`
-      with z as (select r.match_id, r.is_paid, row_number() over (partition by r.match_id order by r.created_at, r.id) as poz from match_registrations r)
+    () => sql<{ id: string; data: string; rozliczony: boolean; nie: number; zgl: number }[]>`
+      with z as (select r.match_id, r.is_paid, ${kolZgloszona} as zgloszona, row_number() over (partition by r.match_id order by r.created_at, r.id) as poz from match_registrations r)
       select m.id::text, to_char(m.date, 'YYYY-MM-DD') as data, coalesce(m.is_settled, false) as rozliczony,
         (count(z.match_id) filter (where z.poz <= coalesce(m.capacity, m.max_players, 12) and not coalesce(z.is_paid, false)
-          and coalesce(m.price_per_player, 0) > 0))::int as nie
+          and coalesce(m.price_per_player, 0) > 0))::int as nie,
+        (count(z.match_id) filter (where z.poz <= coalesce(m.capacity, m.max_players, 12) and not coalesce(z.is_paid, false)
+          and z.zgloszona and coalesce(m.price_per_player, 0) > 0))::int as zgl
       from matches m left join matches_status s on s.id = m.status_id left join z on z.match_id = m.id
       where ${zakresMeczow()} and not coalesce(s.name ilike '%odwo%', false)
         and (m.date + coalesce(m.time_start, time '00:00')) <= (now() at time zone 'Europe/Warsaw')
@@ -88,7 +93,8 @@ export async function pobierzPulpitAdmina(idAdmina: string): Promise<PulpitAdmin
   return {
     nadchodzace: aktywne.filter((m) => !m.rozpoczety),
     doRozliczenia: rozegrane.filter((m) => !m.rozliczony).map((m) => ({ id: m.id, data: m.data, zalegle: m.nie })),
-    zalegleSkladki: rozegrane.filter((m) => m.rozliczony).reduce((s, m) => s + m.nie, 0),
+    zalegleSkladki: rozegrane.filter((m) => m.rozliczony).reduce((s, m) => s + m.nie - m.zgl, 0),
+    zgloszoneWplaty: rozegrane.reduce((s, m) => s + m.zgl, 0),
     oczekujacy: oczekujacy.map((o) => ({ nazwa: o.nazwa, od: new Date(o.od).toISOString() })),
     ogloszenie: ogl ? { id: ogl.id, tytul: ogl.tytul, od: new Date(ogl.od).toISOString(), komentarze: ogl.komentarze, ostatni } : null,
     kasa: kasa ?? { saldo: 0, wplywy: 0, wydatki: 0, miesiac: 0 },

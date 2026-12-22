@@ -23,7 +23,7 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { Check, ChevronRight, Download, Plus, Search, X } from "lucide-react"
 import { Awatar, PrzyciskGlowny, useBlokadaPrzewijania, useToast } from "@/components/vm/ui"
-import { fmtD } from "@/components/vm/mecz-format"
+import { fmtD, opisZgloszenia } from "@/components/vm/mecz-format"
 import type { DaneFinansowAdmina, KodKategorii, Operacja } from "@/lib/admin-finanse"
 import { OknoPotwierdzenia, Wybierak, norm, plural, type Potwierdzenie } from "../mecze/formularz-meczu"
 
@@ -72,8 +72,9 @@ export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinanso
     { l: "Do zebrania", v: kw(doZebrania), s: dane.zalegle.length + " " + plural(dane.zalegle.length, "zaległa składka", "zaległe składki", "zaległych składek"), cls: doZebrania ? "bad" : "" },
   ]
   const todoN = dane.doRozliczenia.length + dane.zalegle.length
-  // Do przypomnienia: dłużnicy z meczów sprzed dziś (dzisiejszy mecz może jeszcze trwać).
-  const dluznicy = [...new Set(dane.zalegle.filter((u) => u.data < dane.dzis).map((u) => u.nazwa))]
+  // Do przypomnienia: dłużnicy z meczów sprzed dziś (dzisiejszy mecz może jeszcze trwać), bez tych,
+  // którzy zgłosili wpłatę — serwer też ich pomija (przypomnijOZaleglych).
+  const dluznicy = [...new Set(dane.zalegle.filter((u) => u.data < dane.dzis && !u.zgloszenie).map((u) => u.nazwa))]
   const depT = dane.depozyty.reduce((a, d) => a + d.saldo, 0)
 
   // ───── Historia operacji ─────
@@ -151,7 +152,7 @@ export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinanso
       if (!u) return null
       return {
         kicker: "Do załatwienia", tytul: "Oznaczyć składkę jako zapłaconą?",
-        linie: [`${u.nazwa}, mecz ${dataPelna(u.data)}, ${kw(u.kwota)}.`],
+        linie: [`${u.nazwa}, mecz ${dataPelna(u.data)}, ${kw(u.kwota)}.`].concat(u.zgloszenie ? [`Zawodnik zgłosił wpłatę (${opisZgloszenia(u.zgloszenie)}). Sprawdź, czy pieniądze doszły.`] : []),
         uwaga: u.rozliczony ? `Mecz jest już rozliczony, więc ${kw(u.kwota)} trafi do kasy jako nowy wpływ.` : "Kwota trafi do kasy przy rozliczeniu meczu.",
         nie: "Anuluj", tak: "Oznacz wpłatę",
         onTak: () => wyslij("/api/admin/finanse/zaplacone", "POST", { idMeczu: u.idMeczu, idGracza: u.idGracza }, (j) => {
@@ -227,7 +228,7 @@ export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinanso
               {dane.zalegle.map((u) => (
                 <div className="tdr wplata" key={u.idMeczu + u.idGracza}>
                   <span className="dot wait" />
-                  <span className="trn"><b>{u.nazwa}</b><small>Składka za mecz {fmtD(u.data)}</small></span>
+                  <span className="trn"><b>{u.nazwa}</b><small>Składka za mecz {fmtD(u.data)}</small>{u.zgloszenie ? <small className="zgl-wpl">Zgłasza wpłatę: {opisZgloszenia(u.zgloszenie)}</small> : null}</span>
                   <span className="tn">{kw(u.kwota)}</span>
                   <button type="button" className="b2 sm" aria-label={`Oznacz wpłatę: ${u.nazwa}, ${kw(u.kwota)}, mecz ${fmtD(u.data)}`} onClick={() => setDlg({ k: "paid", idMeczu: u.idMeczu, idGracza: u.idGracza })}>Oznacz wpłatę</button>
                 </div>

@@ -61,7 +61,9 @@ export const DOMYSLNA_HALA = "Hala Sportowa ESCO Jaworze"
 export const DOMYSLNY_POWOD = "Mecz został odwołany."
 
 export type StatusMeczu = "up" | "due" | "done" | "cancel"
-export type OsobaMeczu = { id: string; nazwa: string; zaplacone: boolean; zDepozytu: boolean; druzyna: Druzyna | null; przypiety: boolean }
+/** Wpłata, którą zawodnik oznaczył u siebie jako wysłaną. Potwierdza ją dopiero admin (is_paid). */
+export type ZgloszenieWplaty = { sposob: string | null; kiedy: string /* RRRR-MM-DD */ }
+export type OsobaMeczu = { id: string; nazwa: string; zaplacone: boolean; zDepozytu: boolean; druzyna: Druzyna | null; przypiety: boolean; zgloszenie: ZgloszenieWplaty | null /* tylko nieopłacone */ }
 export type MeczAdmina = {
   id: string
   data: string // RRRR-MM-DD
@@ -120,8 +122,12 @@ export async function pobierzDaneMeczowAdmina(): Promise<DaneMeczowAdmina> {
       from matches m left join matches_status s on s.id = m.status_id
       where ${zakresMeczow()}
       order by m.date, m.time_start nulls last`
-  const zapisy = await sql<(WierszZapisu & { match_id: string; nazwa: string | null; team: Druzyna | null; team_pinned: boolean })[]>`
-      select r.id, r.match_id, r.player_id, r.team, r.team_pinned, p.full_name as nazwa, coalesce(r.is_paid, false) as is_paid, coalesce(r.paid_from_credit, false) as z_depozytu
+  // Kolumny zgłoszenia wpłaty są opcjonalne (supabase/zgloszenie-wplaty-migration.sql) — bez nich nikt nic nie zgłosił.
+  const kolZgloszenia = (await czyJestZgloszenie())
+    ? sql`r.payment_method as sposob, to_char((r.payment_reported_at at time zone 'Europe/Warsaw')::date, 'YYYY-MM-DD') as zgloszono`
+    : sql`null::text as sposob, null::text as zgloszono`
+  const zapisy = await sql<(WierszZapisu & { match_id: string; nazwa: string | null; team: Druzyna | null; team_pinned: boolean; sposob: string | null; zgloszono: string | null })[]>`
+      select r.id, r.match_id, r.player_id, r.team, r.team_pinned, ${kolZgloszenia}, p.full_name as nazwa, coalesce(r.is_paid, false) as is_paid, coalesce(r.paid_from_credit, false) as z_depozytu
       from match_registrations r join players p on p.id = r.player_id
       join matches m on m.id = r.match_id
       where ${zakresMeczow()}
@@ -157,7 +163,7 @@ export async function pobierzDaneMeczowAdmina(): Promise<DaneMeczowAdmina> {
   for (const z of zapisy) {
     const lista = wgMeczu.get(z.match_id) ?? { osoby: [], wiersze: [] }
     lista.wiersze.push(z)
-    if (!lista.osoby.some((x) => x.id === z.player_id)) lista.osoby.push({ id: z.player_id, nazwa: z.nazwa?.trim() || "Zawodnik", zaplacone: z.is_paid, zDepozytu: z.z_depozytu, druzyna: z.team, przypiety: z.team_pinned })
+    if (!lista.osoby.some((x) => x.id === z.player_id)) lista.osoby.push({ id: z.player_id, nazwa: z.nazwa?.trim() || "Zawodnik", zaplacone: z.is_paid, zDepozytu: z.z_depozytu, druzyna: z.team, przypiety: z.team_pinned, zgloszenie: z.zgloszono && !z.is_paid ? { sposob: z.sposob, kiedy: z.zgloszono } : null })
     wgMeczu.set(z.match_id, lista)
   }
   let k = 0
@@ -352,7 +358,7 @@ export async function zapiszZmianyMeczu(id: string, z: ZmianyMeczu, idAdmina: st
       if (wypadaGotowka.length) {
         const n = await tx<{ nazwa: string }[]>`
           select coalesce(nullif(trim(full_name), ''), email, 'Zawodnik') as nazwa from players where id = any(${wypadaGotowka}::uuid[]) order by 1`
-        throw new BladZapisu(409, `Wpłata gotówką jest już potwierdzona: ${n.map((x) => x.nazwa).join(", ")}. Najpierw cofnij wpłatę i zapisz, potem zmień skład.`)
+        throw new BladZapisu(409, `Wpłata jest już potwierdzona: ${n.map((x) => x.nazwa).join(", ")}. Najpierw cofnij wpłatę i zapisz, potem zmień skład.`)
       }
     }
     await zablokujDepozyty(tx, nowi.concat(awansujacy))

@@ -1,7 +1,7 @@
 /**
  * PulpitAdminaEkran — treść pulpitu admina (/admin)
  *
- * Co to jest: „Do zrobienia” (brak graczy na najbliższe dni, mecze do rozliczenia, konta do akceptacji,
+ * Co to jest: „Do zrobienia” (brak graczy na najbliższe dni, mecze do rozliczenia, zgłoszone wpłaty, konta do akceptacji,
  * zaległe składki), obok najbliższy mecz z miejscami w składzie, niżej mniejsze karty „na bieżąco”
  * (kolejne mecze, stan kasy, najnowsze ogłoszenie, sezon).
  * Eksportuje: PulpitAdminaEkran. Props: `dane` (PulpitAdmina z lib/admin.ts).
@@ -50,7 +50,7 @@ const MAX_MECZOW = 3
 const DNI_NA_UZUPELNIENIE = 3 // wcześniej wolne miejsca to nic pilnego — zapisy jeszcze trwają
 
 export function PulpitAdminaEkran({ dane }: { dane: PulpitAdmina }) {
-  const { nadchodzace, doRozliczenia, zalegleSkladki, oczekujacy, ogloszenie, kasa, sezon } = dane
+  const { nadchodzace, doRozliczenia, zalegleSkladki, zgloszoneWplaty, oczekujacy, ogloszenie, kasa, sezon } = dane
   const nx = nadchodzace[0], kolejne = nadchodzace.slice(1, 4)
   const dzis = dzisWarszawa()
   const pend = oczekujacy.length, due = doRozliczenia.length
@@ -74,10 +74,11 @@ export function PulpitAdminaEkran({ dane }: { dane: PulpitAdmina }) {
       ok: !m.zalegle, href: `/admin/mecze?mecz=${m.id}&filtr=due`, przycisk: "Rozlicz",
     })),
     ...(due > MAX_MECZOW ? [{ k: "mx", n: due - MAX_MECZOW, j: plural(due - MAX_MECZOW, "mecz", "mecze", "meczów"), ton: "bad" as const, t: "Kolejne mecze do rozliczenia", d: "Pełna lista jest w Meczach", href: "/admin/mecze?filtr=due", przycisk: "Pokaż" }] : []),
+    ...(zgloszoneWplaty ? [{ k: "w", n: zgloszoneWplaty, j: plural(zgloszoneWplaty, "wpłata", "wpłaty", "wpłat"), t: "Potwierdź " + plural(zgloszoneWplaty, "zgłoszoną wpłatę", "zgłoszone wpłaty", "zgłoszone wpłaty"), d: "Zawodnicy oznaczyli je jako wysłane", href: "/admin/finanse", przycisk: "Sprawdź" }] : []),
     ...(pend ? [{ k: "p", n: pend, j: plural(pend, "konto", "konta", "kont"), t: "Zaakceptuj " + plural(pend, "nowe konto", "nowe konta", "nowe konta"), d: oczekujacy.slice(0, 3).map((o) => o.nazwa).join(", ") + (pend > 3 ? "…" : ""), href: "/admin/zawodnicy?widok=pend", przycisk: "Sprawdź" }] : []),
     ...(zalegleSkladki ? [{ k: "z", n: zalegleSkladki, j: plural(zalegleSkladki, "wpłata", "wpłaty", "wpłat"), ton: "bad" as const, t: "Zaległe składki", d: "Potwierdź wpłaty albo wyślij przypomnienie", href: "/admin/finanse", przycisk: "Otwórz" }] : []),
   ]
-  const ile = niepelne.length + due + (pend ? 1 : 0) + (zalegleSkladki ? 1 : 0)
+  const ile = niepelne.length + due + (zgloszoneWplaty ? 1 : 0) + (pend ? 1 : 0) + (zalegleSkladki ? 1 : 0)
 
   return (
     <>
