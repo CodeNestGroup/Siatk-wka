@@ -30,6 +30,7 @@ import {
 } from '@/api/api';
 import { logWarn } from '@/lib/log';
 import { showToast } from '@/lib/toast';
+import { createResponseOrder } from '@/lib/response-order';
 import { useAppTheme } from '@/hooks/use-theme';
 import { radius, space, touch, fontSize, type Palette, fonts } from '@/constants/app-theme';
 import CustomAlert from '@/components/CustomAlert';
@@ -87,9 +88,13 @@ export default function AnnouncementDetailScreen() {
   const { showAlert, showConfirm, alertProps } = useAlert();
 
   const loadedOnceRef = useRef(false);
+  // Ciche odświeżenie po powrocie na ekran pobrane przed dodaniem albo usunięciem komentarza
+  // nie przywraca usuniętego ani nie chowa dodanego (dodanie i usunięcie liczą się jak nowsze wczytanie).
+  const [order] = useState(createResponseOrder);
   // Ładuje dane użytkownika, ogłoszenie oraz listę komentarzy.
   const loadAll = useCallback(async () => {
     if (!id) return;
+    const seq = order.start();
     // Pierwsze wczytanie ze spinnerem, każde kolejne po cichu.
     const silent = loadedOnceRef.current;
     if (!silent) setLoading(true);
@@ -99,6 +104,7 @@ export default function AnnouncementDetailScreen() {
       fetchAnnouncementById(id),
       fetchComments(id),
     ]);
+    if (!order.accept(seq)) return;
 
     if (player.status === 'fulfilled' && player.value) setCurrentPlayer(player.value);
 
@@ -124,7 +130,7 @@ export default function AnnouncementDetailScreen() {
     setLoading(false);
     loadedOnceRef.current = true;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id]);
+  }, [id, order]);
 
   // Ładuje dane po wejściu na ekran.
   useFocusEffect(
@@ -160,6 +166,7 @@ export default function AnnouncementDetailScreen() {
     try {
       const created = await addComment(id, currentPlayer.id, draft.trim());
       if (created) {
+        order.accept(order.start());
         setComments((prev) => [...prev, created]);
         setDraft('');
         showToast('Dodano komentarz.', 'chatbubble-ellipses');
@@ -177,6 +184,7 @@ export default function AnnouncementDetailScreen() {
     if (!currentPlayer) return;
     try {
       await deleteComment(commentId, currentPlayer.id);
+      order.accept(order.start());
       setComments((prev) => prev.filter((cm) => cm.id !== commentId));
       showToast('Usunięto komentarz.', 'trash-outline');
     } catch (e: any) {

@@ -17,6 +17,7 @@ import { logWarn } from '@/lib/log';
 import { getCurrentPlayer, getSessionPlayerId, type Player } from '@/lib/player';
 import { afterBulkCancel, afterCancel } from '@/services/registrationService';
 import { showToast } from '@/lib/toast';
+import { createResponseOrder } from '@/lib/response-order';
 import { useAppTheme } from '@/hooks/use-theme';
 import { useAlert } from '@/hooks/use-alert';
 import { space, radius, fontSize, type Palette, fonts, touch } from '@/constants/app-theme';
@@ -175,9 +176,13 @@ export default function MojeZapisyScreen() {
 
   const { showAlert, alertProps } = useAlert();
   const [confirm, setConfirm] = useState<null | { title: string; message: string; action: () => void }>(null);
+  // Wejście na kartę, odświeżanie i wypis mogą się nałożyć: spóźniona starsza lista
+  // (np. sprzed wypisu, z meczem i przyciskiem „Wypisz się”) nie nadpisuje nowszej.
+  const [order] = useState(createResponseOrder);
 
   // Funkcja pobierająca dane zapisów i przetwarzająca je dla bieżącego użytkownika.
   const loadData = async () => {
+    const seq = order.start();
     try {
       // Gracz i zapisy pobierają się równolegle; bez potwierdzonego gracza dane są odrzucane.
       const sessionId = getSessionPlayerId();
@@ -190,6 +195,7 @@ export default function MojeZapisyScreen() {
             )
           : Promise.resolve(null),
       ]);
+      if (!order.accept(seq)) return;
       // Bez sieci gracz też jest null: najpierw błąd pobrania, a lista i gracz zostają jak były
       // (zamiast pustej listy i „Nie znaleziono Twojego profilu gracza”).
       if (result && !result.ok) {

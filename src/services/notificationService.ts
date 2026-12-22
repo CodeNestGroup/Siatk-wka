@@ -4,6 +4,7 @@ import { fetchNotificationMatches, type NotificationMatch } from '@/api/api';
 import { matchInstant, warsawToday } from '@/lib/matchTime';
 import { isCancelledStatus } from '@/lib/match-rules';
 import { logError, logWarn } from '@/lib/log';
+import { createResponseOrder } from '@/lib/response-order';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -31,13 +32,21 @@ export function setReminderSession(playerId: string | null): void {
   reminderOverrides.clear();
 }
 
+// Dane meczów pobrane wcześniej, a zaplanowane później niż nowsze (np. sprzed wypisu), nie nadpisują przypomnień.
+const snapshots = createResponseOrder();
+
+// Numer danych do przypomnień; brać przed pobraniem meczów, z których powstaną (np. w Terminarzu).
+export function startReminderSnapshot(): number {
+  return snapshots.start();
+}
+
 function remindersEnabled(player: ReminderPlayer): boolean {
   return reminderOverrides.get(player.id) ?? player.notif_match_reminders !== false;
 }
 
 // Kasuje wszystkie przypomnienia i planuje je od nowa (stały identyfikator: jedno przypomnienie na mecz).
-async function schedule(matches: ReminderMatch[], player: ReminderPlayer): Promise<void> {
-  if (player.id !== sessionPlayerId) return;
+async function schedule(matches: ReminderMatch[], player: ReminderPlayer, snapshot: number): Promise<void> {
+  if (player.id !== sessionPlayerId || !snapshots.accept(snapshot)) return;
   try {
     await Notifications.cancelAllScheduledNotificationsAsync();
     if (!remindersEnabled(player)) return;
@@ -75,17 +84,22 @@ async function schedule(matches: ReminderMatch[], player: ReminderPlayer): Promi
 }
 
 // Synchronizuje przypomnienia dla gotowej listy meczów (np. z Terminarza).
-export function syncMatchNotifications(matches: ReminderMatch[], player: ReminderPlayer): Promise<void> {
-  return enqueue(() => schedule(matches, player));
+export function syncMatchNotifications(
+  matches: ReminderMatch[],
+  player: ReminderPlayer,
+  snapshot: number = snapshots.start()
+): Promise<void> {
+  return enqueue(() => schedule(matches, player, snapshot));
 }
 
 // Pobiera mecze gracza i planuje przypomnienia od nowa.
 export async function resyncNotificationsForPlayer(player: ReminderPlayer): Promise<void> {
-  if (!remindersEnabled(player)) return enqueue(() => schedule([], player));
+  const snapshot = snapshots.start();
+  if (!remindersEnabled(player)) return enqueue(() => schedule([], player, snapshot));
   const fromDate = warsawToday(new Date(Date.now() - DAY_MS));
   try {
     const matches = await fetchNotificationMatches(player.id, fromDate);
-    await enqueue(() => schedule(matches, player));
+    await enqueue(() => schedule(matches, player, snapshot));
   } catch (error) {
     logWarn('Przypomnienia: nie udało się odświeżyć', error);
   }

@@ -25,16 +25,24 @@ async function readSet(key: string): Promise<Set<string>> {
   }
 }
 
-// Dodaje identyfikator do zbioru w pamięci lokalnej, jeśli jeszcze nie istnieje.
-async function addToSet(key: string, id: string) {
-  const set = await readSet(key);
-  if (set.has(id)) return;
-  set.add(id);
-  try {
-    await AsyncStorage.setItem(key, JSON.stringify(Array.from(set)));
-  } catch (e) {
-    logError('Odznaki: zapis znacznika otwarcia', e);
-  }
+// Dopisania idą po kolei: dwa równoległe (np. Terminarz i otwierany mecz) nie gubią sobie nawzajem zapisu.
+let setQueue: Promise<unknown> = Promise.resolve();
+
+// Dodaje identyfikator do zbioru w pamięci lokalnej, jeśli jeszcze nie istnieje. Zwraca, czy zbiór się zmienił.
+function addToSet(key: string, id: string): Promise<boolean> {
+  const run = setQueue.then(async () => {
+    const set = await readSet(key);
+    if (set.has(id)) return false;
+    set.add(id);
+    try {
+      await AsyncStorage.setItem(key, JSON.stringify(Array.from(set)));
+    } catch (e) {
+      logError('Odznaki: zapis znacznika otwarcia', e);
+    }
+    return true;
+  });
+  setQueue = run.catch(() => undefined);
+  return run;
 }
 
 // Sprawdza, czy element jest nowy względem ostatniego czasu przeglądania i otwarcia.
@@ -57,24 +65,40 @@ const KEYS: Record<Kind, { seen: string; opened: string }> = {
 export function useBadgeCounts() {
   const [announcementsCount, setAnnouncementsCount] = useState(0);
   const [matchesCount, setMatchesCount] = useState(0);
+  // Jedno liczenie naraz. Zmiana w trakcie liczenia zleca jedno kolejne po nim: starszy wynik
+  // (sprzed wejścia na kartę) nie przychodzi po nowszym i kropka nie wraca, a zapytania się nie dublują.
+  const running = useRef(false);
+  const again = useRef(false);
 
   // Oblicza liczbę nowych elementów na podstawie stanu lokalnego i danych z API.
   const refresh = useCallback(async () => {
+    if (running.current) {
+      again.current = true;
+      return;
+    }
+    running.current = true;
     try {
-      const [seenAnnAt, seenMatchAt, openedAnn, openedMatch] = await Promise.all([
-        AsyncStorage.getItem(SEEN_ANN_KEY),
-        AsyncStorage.getItem(SEEN_MATCH_KEY),
-        readSet(OPENED_ANN_KEY),
-        readSet(OPENED_MATCH_KEY),
-      ]);
-      const [annData, matchData] = await Promise.all([
-        fetchCreatedStamps('announcements', seenAnnAt),
-        fetchCreatedStamps('matches', seenMatchAt),
-      ]);
-      setAnnouncementsCount(annData.filter((a) => isNewItem(a.created_at, seenAnnAt, a.id, openedAnn)).length);
-      setMatchesCount(matchData.filter((m) => isNewItem(m.created_at, seenMatchAt, m.id, openedMatch)).length);
-    } catch (e) {
-      logError('Odznaki: odświeżenie', e);
+      do {
+        again.current = false;
+        try {
+          const [seenAnnAt, seenMatchAt, openedAnn, openedMatch] = await Promise.all([
+            AsyncStorage.getItem(SEEN_ANN_KEY),
+            AsyncStorage.getItem(SEEN_MATCH_KEY),
+            readSet(OPENED_ANN_KEY),
+            readSet(OPENED_MATCH_KEY),
+          ]);
+          const [annData, matchData] = await Promise.all([
+            fetchCreatedStamps('announcements', seenAnnAt),
+            fetchCreatedStamps('matches', seenMatchAt),
+          ]);
+          setAnnouncementsCount(annData.filter((a) => isNewItem(a.created_at, seenAnnAt, a.id, openedAnn)).length);
+          setMatchesCount(matchData.filter((m) => isNewItem(m.created_at, seenMatchAt, m.id, openedMatch)).length);
+        } catch (e) {
+          logError('Odznaki: odświeżenie', e);
+        }
+      } while (again.current);
+    } finally {
+      running.current = false;
     }
   }, []);
 
@@ -132,8 +156,8 @@ export function useItemBadges(kind: Kind) {
         next.add(id);
         return next;
       });
-      await addToSet(openedKey, id);
-      DeviceEventEmitter.emit(BADGES_CHANGED_EVENT);
+      // Mecz już oznaczony (np. przez Terminarz przed otwarciem) nie wysyła drugiego liczenia odznak.
+      if (await addToSet(openedKey, id)) DeviceEventEmitter.emit(BADGES_CHANGED_EVENT);
     },
     [openedKey]
   );

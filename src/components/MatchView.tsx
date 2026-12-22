@@ -16,6 +16,7 @@ import { useAlert } from '@/hooks/use-alert';
 import { useItemBadges } from '@/hooks/use-badges';
 import { openInGoogleMaps } from '@/lib/maps';
 import { showToast } from '@/lib/toast';
+import { createResponseOrder } from '@/lib/response-order';
 import { type PillVariant } from './ui/Pill';
 import { canCancelMatch, cancelDeadline as getCancelDeadline, hasMatchStarted, isCancelledStatus, isMatchFinished, squadByOrder, squadSize, totalLimit, squadStatus, cancelPromotesReserve } from '@/lib/match-rules';
 import { formatWarsawDayTime, matchInstant } from '@/lib/matchTime';
@@ -201,7 +202,11 @@ export default function MatchView({
 
   const loadedOnceRef = useRef(false);
   const [loadFailed, setLoadFailed] = useState(false);
+  // Odświeżenie po wejściu na ekran i po zapisie/wypisie mogą się nałożyć: spóźniona starsza odpowiedź
+  // (np. sprzed zapisu, bez gracza w składzie i z przyciskiem „Zapisz się”) nie nadpisuje nowszej.
+  const [order] = useState(createResponseOrder);
   const loadData = useCallback(async (silent?: boolean) => {
+    const seq = order.start();
     if (!silent) setLoading(true);
     // Pierwsze wczytanie Startu bierze dane pobrane już przy starcie aplikacji.
     const viewPromise = matchId
@@ -216,6 +221,7 @@ export default function MatchView({
         () => ({ ok: false as const })
       ),
     ]);
+    if (!order.accept(seq)) return;
     // Ciche odświeżenie bez sieci nie „wypisuje” gracza na ekranie.
     if (player || !loadedOnceRef.current) setCurrentPlayer(player);
 
@@ -250,7 +256,7 @@ export default function MatchView({
     setLoading(false);
     loadedOnceRef.current = true;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [matchId]);
+  }, [matchId, order]);
 
   // Ładowanie danych przy wejściu na ekran. useIsFocused (kontekst renderu) zamiast useFocusEffect z expo-router:
   // przy zimnym starcie zdarzenie „focus” karty Start przychodzi, zanim useFocusEffect zacznie go słuchać,

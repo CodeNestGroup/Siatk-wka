@@ -9,7 +9,8 @@ import { formatMatchDate, formatTime } from '@/lib/format';
 import { groupByMatch, isCancelledStatus, isMatchFinished, squadByOrder, squadSize, squadStatus } from '@/lib/match-rules';
 import { getCurrentPlayer, type Player } from '@/lib/player';
 import { matchInstant, warsawToday } from '@/lib/matchTime';
-import { syncMatchNotifications } from '@/services/notificationService';
+import { startReminderSnapshot, syncMatchNotifications } from '@/services/notificationService';
+import { createResponseOrder } from '@/lib/response-order';
 import { useAppTheme } from '@/hooks/use-theme';
 import { useAlert } from '@/hooks/use-alert';
 import { useItemBadges } from '@/hooks/use-badges';
@@ -46,9 +47,13 @@ export default function ScheduleScreen() {
   const [activeTab, setActiveTab] = useState<TabType>('upcoming');
 
   const { showAlert, alertProps } = useAlert();
+  // Wejście na kartę i odświeżanie mogą się nałożyć: spóźniona starsza lista nie nadpisuje nowszej.
+  const [order] = useState(createResponseOrder);
 
   // Ładuje harmonogram i dane rejestracji z API.
   const loadSchedule = useCallback(async () => {
+    const seq = order.start();
+    const snapshot = startReminderSnapshot();
     const playerPromise = getCurrentPlayer();
 
     const fromDate = warsawToday(new Date(Date.now() - 24 * 60 * 60 * 1000));
@@ -56,7 +61,9 @@ export default function ScheduleScreen() {
     try {
       schedule = await fetchSchedule(fromDate);
     } catch {
-      setCurrentPlayer(await playerPromise);
+      const player = await playerPromise;
+      if (!order.accept(seq)) return;
+      setCurrentPlayer(player);
       showAlert('Błąd', 'Nie udało się pobrać listy meczów. Spróbuj ponownie później.');
       setLoading(false);
       return;
@@ -64,6 +71,7 @@ export default function ScheduleScreen() {
     const { matches: matchesData, registrations } = schedule;
 
     const player = await playerPromise;
+    if (!order.accept(seq)) return;
     setCurrentPlayer(player);
 
     const regsByMatch = groupByMatch(registrations);
@@ -93,12 +101,12 @@ export default function ScheduleScreen() {
     // Bez gracza (np. chwilowy błąd sieci) nie synchronizujemy: każdy mecz wyglądałby na niezapisany.
     if (player) {
       try {
-        await syncMatchNotifications(processedMatches, player);
+        await syncMatchNotifications(processedMatches, player, snapshot);
       } catch (e) {
         logWarn('Terminarz: błąd synchronizacji powiadomień', e);
       }
     }
-  }, [showAlert]);
+  }, [showAlert, order]);
 
   // Odświeża dane przy powrocie na ekran.
   useFocusEffect(
