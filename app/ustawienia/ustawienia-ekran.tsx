@@ -284,7 +284,7 @@ export function UstawieniaEkran({ poczatkowe, idGracza, trybAdmina = false, kawa
           </div>
           <Przelacznik wlaczony={push.wlaczone} onZmiana={przelaczPush} etykieta="Powiadomienia na tym urządzeniu" opis={opisPush} />
           <Przelacznik wlaczony={pow.ogloszenia} onZmiana={(v) => przelacz("ogloszenia", v)} etykieta="Nowe ogłoszenia" opis="Komunikaty administratora" gornaLinia />
-          <Przelacznik wlaczony={pow.przypomnienia} onZmiana={(v) => przelacz("przypomnienia", v)} etykieta="Przypomnienie przed meczem" opis="W dniu meczu" gornaLinia />
+          <Przelacznik wlaczony={pow.przypomnienia} onZmiana={(v) => przelacz("przypomnienia", v)} etykieta="Przypomnienie przed meczem" opis="Wieczorem przed meczem i w dniu meczu" gornaLinia />
         </section>
 
         <section className="card" aria-labelledby="u3" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 14 }}>

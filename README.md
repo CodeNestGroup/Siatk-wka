@@ -87,6 +87,7 @@ flowchart LR
 | `match-reminders` | codziennie 6:00 | przypomnienie o dzisiejszym meczu |
 | `settlement-reminders` | codziennie 6:05 | przypomnienie adminowi o nierozliczonych meczach |
 | `low-deposit-warning` | codziennie 6:10 | ostrzeżenie o kończącym się depozycie |
+| `match-tomorrow` | codziennie 17:00 | pytanie „Grasz jutro?” do składu jutrzejszego meczu |
 | `mvp-vote-reminder` | codziennie 20:00 | przypomnienie o głosowaniu na MVP |
 
 Harmonogram jest w [`vercel.json`](vercel.json). Czas polski = UTC + 1 h zimą, + 2 h latem.
