@@ -3,8 +3,8 @@
 /**
  * Kalendarz meczów — siatka miesiąca (nowy wygląd)
  *
- * Co to jest: domyślny widok meczów na pulpicie. Dni z meczem są przyciskami z godziną i statusem
- * zalogowanego, a pod siatką pojawia się wiersz meczu z wybranego dnia (z zapisem / wypisem / płatnością).
+ * Co to jest: domyślny widok meczów na pulpicie. Dzień z meczem ma kafelek z dużą godziną, statusem
+ * zalogowanego i liczbą zajętych miejsc (kolor kafelka = status), dni bez meczu są wyciszone. Pod siatką pojawia się wiersz meczu z wybranego dnia (z zapisem / wypisem / płatnością).
  * Eksportuje: KalendarzMeczow, typ Odznaka.
  * Używany przez: app/pulpit/pulpit-ekran.tsx (przełącznik Kalendarz / Terminarz).
  * Uwagi:
@@ -13,10 +13,11 @@
  * - Start: miesiąc i dzień z `start` (mecz z karty najbliższego), inaczej bieżący miesiąc. Po zmianie miesiąca
  *   zaznacza się najbliższy nadchodzący mecz, a w minionych miesiącach ostatni — nigdy nie ma pustego wyboru.
  * - Strzałki kończą się na miesiącach, w których są wczytane mecze (lib/mecze.ts: ostatni rok i wszystkie przyszłe).
- * - Na telefonie w komórce zostaje kolorowy znacznik, a jego znaczenie podaje legenda i aria-label dnia.
+ * - Na telefonie kafelek ma godzinę i ikonę statusu; ikony objaśnia legenda, a pełny opis jest w aria-label dnia.
+ *   Mieści się tam jeden mecz, resztę liczy „+1” — dlatego odwołane mecze idą w komórce na koniec.
  */
 import { useState, type ReactNode } from "react"
-import { ChevronLeft, ChevronRight } from "lucide-react"
+import { Check, ChevronLeft, ChevronRight, CircleAlert, Clock, Hourglass, Minus, Play, Plus, Users, X, type LucideIcon } from "lucide-react"
 import type { MeczPulpitu } from "@/lib/mecze"
 import { MONG, WD, WDS, addM, dzienTyg, godziny, pad2, tytulMeczu } from "@/components/vm/mecz-format"
 
@@ -26,6 +27,12 @@ export type Odznaka = [string, string, "ok" | "alert" | null]
 const MIESIACE = ["Styczeń", "Luty", "Marzec", "Kwiecień", "Maj", "Czerwiec", "Lipiec", "Sierpień", "Wrzesień", "Październik", "Listopad", "Grudzień"]
 const TYDZIEN = [1, 2, 3, 4, 5, 6, 0] // od poniedziałku
 const W_KOMORCE = 2
+// Ikona według klasy statusu z odznakaMeczu (pulpit-ekran.tsx); sam kolor nie wystarcza przy daltonizmie.
+const IKONY: Record<string, LucideIcon> = {
+  "bd-in": Check, "bd-in bd-trwa": Play, "bd-res": Clock, "bd-none": Plus, "bd-paid": Check,
+  "bd-sent": Hourglass, "bd-due": CircleAlert, "bd-abs": Minus, "bd-off": X,
+}
+const ton = (klasa: string) => (klasa.split(" ").at(-1) ?? "").replace("bd-", "km-")
 
 export function KalendarzMeczow({ mecze, dzis, start, zakonczony, odznaka, wiersz, akcja }: {
   mecze: MeczPulpitu[]
@@ -60,8 +67,11 @@ export function KalendarzMeczow({ mecze, dzis, start, zakonczony, odznaka, wiers
   // Jeden kolor = jeden wpis; „Rezerwa R1” i „Rezerwa R3” to w legendzie po prostu „Rezerwa”.
   const legenda = new Map(wMiesiacu.map((m) => { const [t, k] = odznaka(m); return [k + t.replace(/ R\d+$/, ""), { t: t.replace(/ R\d+$/, ""), k }] }))
 
+  // Zajęte miejsca mają sens tylko tam, gdzie można jeszcze coś zdecydować.
+  const miejsca = (m: MeczPulpitu) => !m.odwolany && !m.rozliczony && !zakonczony(m)
+
   const opisDnia = (iso: string, lista: MeczPulpitu[]) =>
-    `${WD[dzienTyg(iso)]}, ${Number(iso.slice(8))} ${MONG[nr - 1]}: ` + lista.map((m) => [tytulMeczu(m), godziny(m), odznaka(m)[0]].filter(Boolean).join(", ")).join("; ")
+    `${WD[dzienTyg(iso)]}, ${Number(iso.slice(8))} ${MONG[nr - 1]}: ` + lista.map((m) => [tytulMeczu(m), godziny(m), odznaka(m)[0], miejsca(m) ? `zajęte ${m.sklad.length} z ${m.pojemnosc} miejsc` : ""].filter(Boolean).join(", ")).join("; ")
 
   return (
     <>
@@ -81,7 +91,7 @@ export function KalendarzMeczow({ mecze, dzis, start, zakonczony, odznaka, wiers
 
       <table className="kal" aria-label={`Kalendarz meczów: ${MIESIACE[nr - 1]} ${rok}`}>
         <thead>
-          <tr>{TYDZIEN.map((d) => <th key={d} scope="col" abbr={WD[d]}>{WDS[d]}</th>)}</tr>
+          <tr>{TYDZIEN.map((d) => <th key={d} scope="col" abbr={WD[d]}><span className="kal-dl">{WD[d]}</span><span className="kal-kr">{WDS[d]}</span></th>)}</tr>
         </thead>
         <tbody>
           {tygodnie.map((tydz, t) => (
@@ -96,16 +106,21 @@ export function KalendarzMeczow({ mecze, dzis, start, zakonczony, odznaka, wiers
                       <button type="button" className={`kal-d mecz ${iso === dzien ? "on" : ""} ${iso === dzis ? "dzis" : ""}`} aria-pressed={iso === dzien} aria-label={opisDnia(iso, lista)} onClick={() => setWybrany(iso)}>
                         {numer}
                         <span className="kal-ms">
-                          {lista.slice(0, W_KOMORCE).map((m) => {
+                          {[...lista].sort((x, y) => Number(x.odwolany) - Number(y.odwolany)).slice(0, W_KOMORCE).map((m) => {
                             const [tekst, klasa] = odznaka(m)
+                            const Ikona = IKONY[klasa] ?? Minus
                             return (
-                              <span key={m.id} className="kal-m">
-                                <span className="kal-g">{m.start}</span>
-                                <span className={`bd ${klasa}`}><span className="ell">{tekst}</span></span>
+                              <span key={m.id} className={`kal-m ${ton(klasa)}`}>
+                                <span className="kal-gora">
+                                  <span className="kal-g">{m.start ?? "Mecz"}</span>
+                                  {miejsca(m) ? <span className="kal-ile"><Users className="i" aria-hidden="true" />{m.sklad.length}/{m.pojemnosc}</span> : null}
+                                </span>
+                                <span className="kal-st"><Ikona className="i" aria-hidden="true" /><span className="ell">{tekst}</span></span>
                               </span>
                             )
                           })}
-                          {lista.length > W_KOMORCE ? <span className="kal-wiecej">+{lista.length - W_KOMORCE}</span> : null}
+                          {lista.length > W_KOMORCE ? <span className="kal-wiecej kal-dl">+{lista.length - W_KOMORCE}</span> : null}
+                          {lista.length > 1 ? <span className="kal-wiecej kal-kr">+{lista.length - 1}</span> : null}
                         </span>
                       </button>
                     ) : <span className={`kal-d ${iso === dzis ? "dzis" : ""}`}>{numer}</span>}
@@ -119,7 +134,10 @@ export function KalendarzMeczow({ mecze, dzis, start, zakonczony, odznaka, wiers
 
       {legenda.size ? (
         <ul className="kal-leg" aria-hidden="true">
-          {[...legenda.values()].map((x) => <li key={x.k + x.t}><span className={`bd ${x.k}`} />{x.t}</li>)}
+          {[...legenda.values()].map((x) => {
+            const Ikona = IKONY[x.k] ?? Minus
+            return <li key={x.k + x.t}><span className={`kal-lz ${ton(x.k)}`}><Ikona className="i" aria-hidden="true" /></span>{x.t}</li>
+          })}
         </ul>
       ) : null}
 
