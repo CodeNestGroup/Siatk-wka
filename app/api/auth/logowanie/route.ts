@@ -13,13 +13,16 @@
  * - Limit prób w bazie (lib/limit-prob.ts, tabela auth_attempts) — wspólny dla wszystkich instancji
  *   na Vercelu. Wcześniej był w pamięci procesu i każda instancja liczyła od zera.
  * - Dwa liczniki: IP + e-mail (10 prób / 15 min) i sam e-mail (30 prób / 15 min). Drugi działa,
- *   nawet gdy ktoś zmienia IP. Koszt: atakujący może na 15 min zablokować logowanie na cudze konto.
+ *   nawet gdy ktoś zmienia IP. Próbę doliczamy PRZED sprawdzeniem hasła: przy „sprawdź licznik, potem
+ *   dolicz” wiele żądań wysłanych naraz widziało ten sam stary licznik i omijało limit. Licznik konta
+ *   rusza dopiero, gdy para IP + e-mail mieści się w limicie, żeby jedno IP nie zablokowało cudzego konta.
+ *   Koszt: atakujący z wielu IP może na 15 min zablokować logowanie na cudze konto.
  *   IP bierzemy z lib/ip-klienta.ts (nie z pierwszego wpisu X-Forwarded-For, który podaje klient).
  */
 import { NextResponse } from "next/server"
 import { sql } from "@/lib/db"
 import { ipKlienta } from "@/lib/ip-klienta"
-import { ileProb, policzProbe, wyczyscProby } from "@/lib/limit-prob"
+import { policzProbe, wyczyscProby } from "@/lib/limit-prob"
 import { czyAdminRola, ustawSesje } from "@/lib/sesja"
 
 const OKNO_MS = 15 * 60 * 1000
@@ -39,7 +42,7 @@ export async function POST(request: Request) {
   const kluczProby = `${ipKlienta(request)}|${email}`
   const kluczKonta = `konto|${email}`
   // Zapytania po kolei, nie w Promise.all (pooler Supabase — patrz CLAUDE.md).
-  if ((await ileProb(kluczProby, OKNO_MS)) >= MAX_PROB || (await ileProb(kluczKonta, OKNO_MS)) >= MAX_PROB_KONTO) {
+  if ((await policzProbe(kluczProby, OKNO_MS)) > MAX_PROB || (await policzProbe(kluczKonta, OKNO_MS)) > MAX_PROB_KONTO) {
     return NextResponse.json({ blad: "Za dużo nieudanych prób. Spróbuj ponownie za 15 minut." }, { status: 429 })
   }
 
@@ -50,13 +53,17 @@ export async function POST(request: Request) {
     // „pending” sprawdzamy najpierw: verify_login zwraca je bez `id`, więc warunek `!w.id` niżej
     // dawał oczekującym mylące 401 „zły e-mail lub hasło” zamiast informacji o akceptacji.
     if (w?.error === "pending") {
+      await wyczyscProby(kluczProby)
+      await wyczyscProby(kluczKonta)
       return NextResponse.json({ blad: "Twoje konto czeka na zatwierdzenie przez administratora." }, { status: 403 })
     }
     if (!w || w.error === "not_found" || w.error === "wrong_password" || !w.id) {
-      await policzProbe(kluczProby, OKNO_MS)
-      await policzProbe(kluczKonta, OKNO_MS)
       return NextResponse.json({ blad: "Nieprawidłowy e-mail lub hasło." }, { status: 401 })
     }
+
+    // Hasło było dobre, więc to nie zgadywanie.
+    await wyczyscProby(kluczProby)
+    await wyczyscProby(kluczKonta)
 
     // verify_login nie sprawdza statusu — dezaktywowane konto (player_status_id = 2) zatrzymujemy tutaj,
     // dopiero po poprawnym haśle, żeby nie zdradzać, kto ma konto.
@@ -65,8 +72,6 @@ export async function POST(request: Request) {
       return NextResponse.json({ blad: "To konto jest nieaktywne. Skontaktuj się z administratorem." }, { status: 403 })
     }
 
-    await wyczyscProby(kluczProby)
-    await wyczyscProby(kluczKonta)
     await ustawSesje(w.id)
     return NextResponse.json({
       zawodnik: { id: w.id, full_name: w.full_name ?? null, email: w.email ?? null, phone: w.phone ?? null, role_id: w.role_id ?? null, admin: czyAdminRola(w.role_id) },

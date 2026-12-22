@@ -3,13 +3,14 @@
  *
  * Co to jest: odczyt i zapis ustawień zalogowanego zawodnika w tabeli `players`.
  * Eksportuje: typy Ustawienia/MeczCsv, pobierzUstawienia(id), zapiszProfil(id, dane),
- * zapiszPowiadomienia(id, dane), zmienHaslo(id, haslo). Reguły hasła: lib/reguly-hasla.ts.
+ * zapiszPowiadomienia(id, dane), zmienHaslo(id, haslo), sprawdzObecneHaslo(id, haslo). Reguły hasła: lib/reguly-hasla.ts.
  * Używany przez: app/ustawienia/page.tsx, app/api/ustawienia/route.ts,
  * app/api/ustawienia/haslo/route.ts.
  * Uwagi:
  * - Bez select * z players — kolumna password nie może opuścić bazy.
  * - E-mail musi być unikalny (bez względu na wielkość liter), bo po nim się logujemy;
- *   stara rejestracja też odrzuca duplikaty.
+ *   stara rejestracja też odrzuca duplikaty. Zapisujemy go małymi literami: verify_login szuka adresu
+ *   małymi literami, więc „Jan@…” zapisany dosłownie blokował właścicielowi kolejne logowanie.
  * - Hasło zapisujemy funkcją `set_player_password` — hash liczy trigger w bazie
  *   (supabase/password-hashing-migration.sql), tak samo jak stare /settings.
  * - Powiadomienia: w bazie są tylko notif_announcements i notif_match_reminders — dwóch
@@ -32,16 +33,18 @@ export type Ustawienia = {
   admin: boolean
   ogloszenia: boolean
   przypomnienia: boolean
+  hasloTymczasowe: boolean // hasło od admina, jeszcze nie zmienione na własne
   depozyt: number
   mecze: MeczCsv[] // rozegrane mecze, w których grał (skład główny) — do CSV
 }
 
 export async function pobierzUstawienia(id: string): Promise<Ustawienia> {
-  const [g] = await sql<{ nazwa: string; email: string; telefon: string; od_kiedy: string | null; pozycja: number | null; role_id: number | null; ogloszenia: boolean; przypomnienia: boolean }[]>`
+  const [g] = await sql<{ nazwa: string; email: string; telefon: string; od_kiedy: string | null; pozycja: number | null; role_id: number | null; ogloszenia: boolean; przypomnienia: boolean; tymczasowe: boolean }[]>`
       select coalesce(full_name, '') as nazwa, coalesce(email, '') as email, coalesce(phone, '') as telefon,
         to_char(created_at, 'YYYY-MM-DD') as od_kiedy,
         case when coalesce(is_core_roster, false) then core_order end as pozycja, role_id,
-        coalesce(notif_announcements, true) as ogloszenia, coalesce(notif_match_reminders, true) as przypomnienia
+        coalesce(notif_announcements, true) as ogloszenia, coalesce(notif_match_reminders, true) as przypomnienia,
+        coalesce(must_change_password, false) as tymczasowe
       from players where id = ${id}`
   if (!g) throw new BladZapisu(404, "Nie znaleziono zawodnika.")
   const [saldo] = await sql<{ balance: number }[]>`select coalesce(balance, 0)::float8 as balance from player_balances where id = ${id}`
@@ -64,14 +67,14 @@ export async function pobierzUstawienia(id: string): Promise<Ustawienia> {
       order by m.date desc`
   return {
     nazwa: g.nazwa, email: g.email, telefon: g.telefon, odKiedy: g.od_kiedy, pozycja: g.pozycja, admin: g.role_id === 1,
-    ogloszenia: g.ogloszenia, przypomnienia: g.przypomnienia, depozyt: saldo?.balance ?? 0,
+    ogloszenia: g.ogloszenia, przypomnienia: g.przypomnienia, hasloTymczasowe: g.tymczasowe, depozyt: saldo?.balance ?? 0,
     mecze: mecze.map((m) => ({ data: m.data, tytul: m.tytul, miejsce: m.miejsce, skladka: m.skladka, zaplacone: m.zaplacone, zDepozytu: m.z_depozytu })),
   }
 }
 
 export async function zapiszProfil(id: string, dane: { nazwa: unknown; email: unknown; telefon: unknown }) {
   const nazwa = typeof dane.nazwa === "string" ? dane.nazwa.trim().replace(/\s+/g, " ") : ""
-  const email = typeof dane.email === "string" ? dane.email.trim() : ""
+  const email = typeof dane.email === "string" ? dane.email.trim().toLowerCase() : ""
   const telefon = typeof dane.telefon === "string" ? dane.telefon.trim() : ""
   if (nazwa.length < 2 || nazwa.length > 80) throw new BladZapisu(400, "Podaj imię i nazwisko (2–80 znaków).")
   if (!MAIL.test(email) || email.length > 120) throw new BladZapisu(400, BLAD_MAILA)
@@ -91,6 +94,13 @@ export async function zapiszPowiadomienia(id: string, dane: { ogloszenia?: unkno
       notif_announcements = coalesce(${og}::boolean, notif_announcements),
       notif_match_reminders = coalesce(${pr}::boolean, notif_match_reminders)
     where id = ${id}`
+}
+
+/** Czy to jest obecne hasło konta. Porównuje baza (bcrypt), hash z niej nie wychodzi. */
+export async function sprawdzObecneHaslo(id: string, haslo: string): Promise<boolean> {
+  const [w] = await sql<{ ok: boolean }[]>`
+    select coalesce(password = extensions.crypt(${haslo}::text, password::text), false) as ok from players where id = ${id}`
+  return !!w?.ok
 }
 
 export async function zmienHaslo(id: string, haslo: unknown) {

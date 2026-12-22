@@ -5,7 +5,7 @@
  * wsparcia) oraz do wywoływania wysyłki powiadomień z poziomu klienta.
  * Eksportuje / robi: isPushSupported, getPushPermission, getExistingPushSubscription,
  * subscribeToPush (prosi o zgodę i zapisuje subskrypcję w bazie przez /api/push/subscribe),
- * unsubscribeFromPush, notifyPush (fire-and-forget POST do /api/push/send, wywoływane po
+ * unsubscribeFromPush, wylaczPushPrzyWylogowaniu, notifyPush (fire-and-forget POST do /api/push/send, wywoływane po
  * utworzeniu meczu/ogłoszenia/wpłaty).
  * Używany przez: ustawienia powiadomień gracza (włącz/wyłącz push) oraz każde miejsce w apce,
  * które tworzy mecz/ogłoszenie/wpłatę i chce o tym kogoś powiadomić.
@@ -83,6 +83,28 @@ export async function unsubscribeFromPush(): Promise<void> {
   })
 
   await subscription.unsubscribe()
+}
+
+// Przy wylogowaniu telefon przestaje dostawać powiadomienia tego konta (np. o zaległych składkach),
+// bo mógł trafić do kogoś innego. Wołać PRZED skasowaniem sesji: serwer usuwa tylko urządzenie zalogowanego.
+// Bez navigator.serviceWorker.ready, które bez service workera (tryb dev) czeka bez końca, i z limitem
+// czasu, żeby słaba sieć nie blokowała wylogowania.
+export async function wylaczPushPrzyWylogowaniu(limitMs = 3000): Promise<void> {
+  if (!isPushSupported()) return
+  const wylacz = async () => {
+    const sub = await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription()
+    if (!sub) return
+    // Najpierw przeglądarka: nawet gdy serwer nie odpowie, stary adres przestaje działać i sam zniknie z bazy (410).
+    await Promise.allSettled([
+      sub.unsubscribe(),
+      fetch("/api/push/subscribe", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ endpoint: sub.endpoint }),
+      }),
+    ])
+  }
+  await Promise.race([wylacz().catch(() => {}), new Promise<void>((ok) => setTimeout(ok, limitMs))])
 }
 
 // Wywoływane po utworzeniu meczu/ogłoszenia/wpłaty — fire-and-forget, appka nie
