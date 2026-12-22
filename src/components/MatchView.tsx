@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, Dimensions, ActivityIndicator, Linking, type ScrollViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter, useFocusEffect } from 'expo-router';
+import { useRouter, useIsFocused } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, { FadeInDown, LinearTransition } from 'react-native-reanimated';
 
@@ -252,12 +252,13 @@ export default function MatchView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [matchId]);
 
-  // Ładowanie danych przy wejściu na ekran.
-  useFocusEffect(
-    useCallback(() => {
-      loadData(loadedOnceRef.current);
-    }, [loadData])
-  );
+  // Ładowanie danych przy wejściu na ekran. useIsFocused (kontekst renderu) zamiast useFocusEffect z expo-router:
+  // przy zimnym starcie zdarzenie „focus” karty Start przychodzi, zanim useFocusEffect zacznie go słuchać,
+  // a ekran staje się aktywny bez nowego zdarzenia, więc Start kręcił się bez końca.
+  const isFocused = useIsFocused();
+  useEffect(() => {
+    if (isFocused) loadData(loadedOnceRef.current);
+  }, [isFocused, loadData]);
 
   const PAGE_LABELS = ['Boisko', 'Tabela', 'Ogłoszenia'];
   const minPage = 0;

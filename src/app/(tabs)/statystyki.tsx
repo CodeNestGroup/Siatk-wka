@@ -50,6 +50,8 @@ export default function StatystykiScreen() {
       setStats(data);
       setErrorMsg(null);
     } catch {
+      // Po błędzie (np. bez sieci) następne wejście na kartę wczytuje dane od nowa.
+      loadedOnce.current = false;
       if (selectedIdRef.current !== season.id) return;
       setErrorMsg('Nie udało się wczytać statystyk.');
     } finally {
@@ -72,6 +74,7 @@ export default function StatystykiScreen() {
       if (!wybór) {
         setLoading(false);
         setStats(null);
+        setErrorMsg(null);
         return;
       }
 
@@ -79,6 +82,7 @@ export default function StatystykiScreen() {
       selectedIdRef.current = wybór.id;
       await loadSeason(wybór, force);
     } catch {
+      loadedOnce.current = false;
       setErrorMsg('Nie udało się wczytać statystyk.');
       setLoading(false);
     }
@@ -175,7 +179,7 @@ export default function StatystykiScreen() {
           </>
         )}
 
-        {!loading && seasons.length === 0 && (
+        {!loading && !errorMsg && seasons.length === 0 && (
           <Text style={[styles.emptyText, { color: c.ink3 }]}>Brak sezonów w bazie.</Text>
         )}
       </ScrollView>

@@ -10,6 +10,7 @@ import { formatPln, methodLabel, type FeeStatus } from '@/lib/finance';
 import { formatDateDots } from '@/lib/format';
 import Chip from '@/components/ui/Chip';
 import Card from '@/components/ui/Card';
+import PrimaryButton from '@/components/ui/PrimaryButton';
 import { fonts, radius, space } from '@/constants/app-theme';
 import { useSecureScreen } from '@/hooks/use-secure-screen';
 
@@ -26,10 +27,12 @@ export default function FinanseScreen() {
   const loadedOnce = useRef(false);
 
   // Wczytuje dane finansowe oraz listę sezonów z bazy danych.
+  // Po błędzie (np. bez sieci) następne wejście na kartę wczytuje dane od nowa.
   const load = useCallback(async () => {
     try {
       const sessionId = getSessionPlayerId();
       if (!sessionId) {
+        loadedOnce.current = false;
         setErrorMsg('Nie zidentyfikowano zalogowanego gracza.');
         setLoading(false);
         return;
@@ -41,6 +44,7 @@ export default function FinanseScreen() {
         fetchSeasons().catch(() => []),
       ]);
       if (!gracz?.id || String(gracz.id) !== sessionId) {
+        loadedOnce.current = false;
         setErrorMsg('Nie zidentyfikowano zalogowanego gracza.');
         return;
       }
@@ -48,11 +52,18 @@ export default function FinanseScreen() {
       setSeasons(lista);
       setErrorMsg(null);
     } catch {
+      loadedOnce.current = false;
       setErrorMsg('Nie udało się wczytać finansów.');
     } finally {
       setLoading(false);
     }
   }, []);
+
+  // „Spróbuj ponownie” jak na Starcie: stan błędu nie ma listy do pociągnięcia w dół.
+  const retry = () => {
+    setLoading(true);
+    void load();
+  };
 
   useFocusEffect(
     useCallback(() => {
@@ -82,6 +93,7 @@ export default function FinanseScreen() {
       <SafeAreaView style={[styles.container, { backgroundColor: c.bg }]}>
         <View style={styles.errorBox}>
           <Text style={[styles.errorText, { color: c.redInk }]}>{errorMsg}</Text>
+          <PrimaryButton c={c} label="Spróbuj ponownie" loading={loading} onPress={retry} style={styles.retryButton} />
         </View>
       </SafeAreaView>
     );
@@ -252,5 +264,6 @@ const styles = StyleSheet.create({
   emptyText: { fontSize: 14, textAlign: 'center', padding: 24 },
   errorBox: { padding: 24, alignItems: 'center' },
   errorText: { fontSize: 14 },
+  retryButton: { marginTop: space.lg, minWidth: 220 },
   loader: { marginTop: 32 },
 });

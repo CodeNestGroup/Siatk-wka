@@ -143,11 +143,26 @@ export async function restoreSession(): Promise<void> {
 
     if (result === 'timeout') {
       // Wolna sieć: wpuszczamy z zapisaną sesją, a sprawdzenie kończy się w tle.
-      void check.then((player) => {
-        if (player === undefined || state.playerId !== sessionId) return;
-        if (isBlocked(player)) void logoutPlayer();
-        else if (!cachedPlayer) cachedPlayer = { player: player!, at: Date.now() };
-      });
+      // Pierwsze ekrany czekają w getCurrentPlayer na to samo sprawdzenie, zamiast pytać serwer drugi raz.
+      const request: { id: string; promise: Promise<Player | null> } = { id: sessionId, promise: Promise.resolve(null) };
+      request.promise = check
+        .then(async (player): Promise<Player | null> => {
+          if (player === undefined || state.playerId !== sessionId) return null;
+          if (isBlocked(player)) {
+            await logoutPlayer();
+            return null;
+          }
+          if (inFlight === request) cachedPlayer = { player: player!, at: Date.now() };
+          return player;
+        })
+        .catch((err): null => {
+          logError('Sesja: sprawdzenie w tle', err);
+          return null;
+        })
+        .finally(() => {
+          if (inFlight === request) inFlight = null;
+        });
+      inFlight = request;
     } else if (result !== undefined) {
       if (isBlocked(result)) {
         await SecureStore.deleteItemAsync(SESSION_KEY).catch(() => undefined);

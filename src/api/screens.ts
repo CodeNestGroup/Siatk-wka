@@ -149,13 +149,13 @@ export function prefetchNearestMatchView(): void {
   nearestPrefetch = { promise, at: Date.now() };
 }
 
-// Pierwsze wczytanie Startu bierze dane pobrane z wyprzedzeniem (nieudane pobiera jeszcze raz), kolejne pytają serwer.
+// Pierwsze wczytanie Startu bierze dane pobrane z wyprzedzeniem, kolejne pytają serwer.
+// Nieudane pobranie trafia od razu do ekranu (komunikat i „Spróbuj ponownie”): klient bazy już je ponawiał,
+// więc drugie zapytanie bez sieci tylko wydłużało spinner o kolejne ponowienia albo limit czasu.
 export function takeNearestMatchView(): Promise<MatchViewData | null> {
   const prefetched = nearestPrefetch;
   nearestPrefetch = null;
-  if (prefetched && Date.now() - prefetched.at <= PREFETCH_MAX_AGE_MS) {
-    return prefetched.promise.catch(() => fetchMatchView(null));
-  }
+  if (prefetched && Date.now() - prefetched.at <= PREFETCH_MAX_AGE_MS) return prefetched.promise;
   return fetchMatchView(null);
 }
 

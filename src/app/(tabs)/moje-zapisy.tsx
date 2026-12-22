@@ -190,16 +190,18 @@ export default function MojeZapisyScreen() {
             )
           : Promise.resolve(null),
       ]);
-      setCurrentPlayer(player);
-
-      if (!player || !result || player.id !== sessionId) {
-        setRegistrations([]);
+      // Bez sieci gracz też jest null: najpierw błąd pobrania, a lista i gracz zostają jak były
+      // (zamiast pustej listy i „Nie znaleziono Twojego profilu gracza”).
+      if (result && !result.ok) {
+        setErrorMsg('Nie udało się pobrać zapisów. Spróbuj ponownie później.');
         setLoading(false);
         return;
       }
 
-      if (!result.ok) {
-        setErrorMsg('Nie udało się pobrać zapisów. Spróbuj ponownie później.');
+      setCurrentPlayer(player);
+
+      if (!player || !result || player.id !== sessionId) {
+        setRegistrations([]);
         setLoading(false);
         return;
       }
@@ -465,7 +467,7 @@ export default function MojeZapisyScreen() {
               </View>
             )}
 
-            {!currentPlayer && !loading && (
+            {!currentPlayer && !loading && !errorMsg && (
               <View style={styles.warnBox}>
                 <Text style={styles.warnText}>Nie znaleziono Twojego profilu gracza.</Text>
               </View>
