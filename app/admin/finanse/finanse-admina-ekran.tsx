@@ -14,6 +14,8 @@
  *   na pulpicie), cały wiersz depozytu — do karty zawodnika (tam „Doładuj depozyt”). Celowo bez
  *   dodatkowych przycisków: jedna akcja na wiersz, żeby ekran nie obrósł linkami (prośba Mateusza).
  * - „Przypomnij” (nagłówek „Do załatwienia”) wysyła dłużnikom push z kwotą — /api/admin/finanse/przypomnij.
+ * - Zgłoszenie jednego przelewu za kilka meczów (ta sama osoba i chwila zgłoszenia) stoi na górze jako jedna pozycja
+ *   z sumą, żeby zgadzała się z wyciągiem z konta. Potwierdza się je jednym kliknięciem; pojedyncze mecze też można.
  * - Pod meczem lista osób bez wpłaty rozwija się; na start otwarty jest pierwszy mecz i te, w których
  *   ktoś zgłosił wpłatę. Depozyty i historia pokazują początek listy, reszta po „Pokaż wszystkie”.
  * - „Oznacz wpłatę” przy meczu już rozliczonym dopisuje wpływ w kasie (decyzja Mateusza) — mówi o tym okno.
@@ -59,10 +61,26 @@ function grupyMeczow(dane: DaneFinansowAdmina): GrupaMeczu[] {
   return [...g.values()].sort((a, b) => zgl(b) - zgl(a) || (a.data < b.data ? -1 : 1))
 }
 
+/** Składki zgłoszone jednym przelewem (co najmniej dwie). */
+type Przelew = { klucz: string; nazwa: string; idGracza: string; suma: number; skladki: DaneFinansowAdmina["zalegle"] }
+const kluczPrzelewu = (u: DaneFinansowAdmina["zalegle"][number]) => (u.zgloszenie ? u.idGracza + "|" + u.zgloszenie.chwila : "")
+function przelewy(dane: DaneFinansowAdmina): Przelew[] {
+  const g = new Map<string, Przelew>()
+  for (const u of dane.zalegle) {
+    const klucz = kluczPrzelewu(u)
+    if (!klucz) continue
+    const p = g.get(klucz) ?? { klucz, nazwa: u.nazwa, idGracza: u.idGracza, suma: 0, skladki: [] }
+    p.skladki.push(u)
+    p.suma = Math.round((p.suma + u.kwota) * 100) / 100
+    g.set(klucz, p)
+  }
+  return [...g.values()].filter((p) => p.skladki.length > 1)
+}
+
 type Typ = "all" | "in" | "out"
 type Formularz = { typ: "in" | "out"; t: string; amt: string; d: string; kat: KodKategorii; kto: string; idKto: string | null }
 type OknoOp = { id: string | null; f: Formularz }
-type Dlg = { k: "opsave" } | { k: "opdel" } | { k: "odiscard" } | { k: "paid"; idMeczu: string; idGracza: string } | { k: "remind" }
+type Dlg = { k: "opsave" } | { k: "opdel" } | { k: "odiscard" } | { k: "paid"; idMeczu: string; idGracza: string } | { k: "przelew"; klucz: string } | { k: "remind" }
 
 export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinansowAdmina; ja: { id: string; nazwa: string } }) {
   const router = useRouter()
@@ -101,9 +119,14 @@ export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinanso
     { l: "Do zebrania", v: kw(doZebrania), s: dane.zalegle.length + " " + plural(dane.zalegle.length, "zaległa składka", "zaległe składki", "zaległych składek"), cls: doZebrania ? "bad" : "" },
   ]
   const grupy = grupyMeczow(dane)
+  const wspolne = przelewy(dane)
   // Do przypomnienia: dłużnicy z meczów sprzed dziś (dzisiejszy mecz może jeszcze trwać), bez tych,
   // którzy zgłosili wpłatę — serwer też ich pomija (przypomnijOZaleglych).
   const dluznicy = [...new Set(dane.zalegle.filter((u) => u.data < dane.dzis && !u.zgloszenie).map((u) => u.nazwa))]
+  const wPrzelewie = (u: DaneFinansowAdmina["zalegle"][number]) => {
+    const p = wspolne.find((x) => x.klucz === kluczPrzelewu(u))
+    return p ? `, część przelewu ${kw(p.suma)}` : ""
+  }
   const depT = dane.depozyty.reduce((a, d) => a + d.saldo, 0)
 
   // ───── Historia operacji ─────
@@ -186,9 +209,26 @@ export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinanso
         linie: [`${u.nazwa}, mecz ${dataPelna(u.data)}, ${kw(u.kwota)}.`].concat(u.zgloszenie ? [`Zawodnik zgłosił wpłatę (${opisZgloszenia(u.zgloszenie)}). Sprawdź, czy pieniądze doszły.`] : []),
         uwaga: u.rozliczony ? `Mecz jest już rozliczony, więc ${kw(u.kwota)} trafi do kasy jako nowy wpływ.` : "Kwota trafi do kasy przy rozliczeniu meczu.",
         nie: "Anuluj", tak: "Oznacz wpłatę", gotowe: "Oznaczono",
-        onTak: () => wyslij("/api/admin/finanse/zaplacone", "POST", { idMeczu: u.idMeczu, idGracza: u.idGracza }, (j) => {
+        onTak: () => wyslij("/api/admin/finanse/zaplacone", "POST", { mecze: [u.idMeczu], idGracza: u.idGracza, kwota: u.kwota }, (j) => {
           setDlg(null)
           pokaz("ok", `${u.nazwa}: składka opłacona.` + (Number(j.wplyw) > 0 ? ` Do kasy wpłynęło ${kw(Number(j.wplyw))}.` : ""))
+        }),
+      }
+    }
+    if (dlg.k === "przelew") {
+      const p = wspolne.find((x) => x.klucz === dlg.klucz)
+      if (!p) return null
+      const odRazu = p.skladki.filter((u) => u.rozliczony).reduce((a, u) => a + u.kwota, 0), potem = p.suma - odRazu
+      return {
+        kicker: "Do załatwienia", tytul: `Oznaczyć wpłatę ${kw(p.suma)}?`,
+        linie: [`${p.nazwa}, ${p.skladki.length} ${plural(p.skladki.length, "mecz", "mecze", "meczów")}: ${p.skladki.map((u) => `${fmtD(u.data)} (${kw(u.kwota)})`).join(", ")}.`,
+          `Zawodnik zgłosił jeden przelew (${opisZgloszenia(p.skladki[0].zgloszenie!)}). Sprawdź, czy doszło ${kw(p.suma)}. Jeśli mniej, oznacz mecze pojedynczo.`],
+        uwaga: !potem ? `Mecze są już rozliczone, więc ${kw(odRazu)} trafi do kasy jako nowe wpływy.` : !odRazu ? "Kwota trafi do kasy przy rozliczeniu meczów."
+          : `Do kasy od razu trafi ${kw(odRazu)} za rozliczone mecze, a ${kw(potem)} przy rozliczeniu pozostałych.`,
+        nie: "Anuluj", tak: "Oznacz wpłatę", gotowe: "Oznaczono",
+        onTak: () => wyslij("/api/admin/finanse/zaplacone", "POST", { mecze: p.skladki.map((u) => u.idMeczu), idGracza: p.idGracza, kwota: p.suma }, (j) => {
+          setDlg(null)
+          pokaz("ok", `${p.nazwa}: opłacono ${p.skladki.length} ${plural(p.skladki.length, "mecz", "mecze", "meczów")}.` + (Number(j.wplyw) > 0 ? ` Do kasy wpłynęło ${kw(Number(j.wplyw))}.` : ""))
         }),
       }
     }
@@ -248,6 +288,17 @@ export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinanso
             <div className="lch"><h2 id="tdh" className="h2 sm">Do załatwienia</h2>
               {grupy.length ? <span className="mut3">{grupy.length} {plural(grupy.length, "mecz", "mecze", "meczów")}</span> : null}
               {dluznicy.length ? <button type="button" className="b2 sm" style={{ marginLeft: "auto" }} onClick={() => setDlg({ k: "remind" })} disabled={zajety}>Przypomnij</button> : null}</div>
+            {wspolne.map((p) => (
+              <article className="fmecz" key={p.klucz}>
+                <div className="fmecz-h">
+                  <div>
+                    <h3>{p.nazwa}: {kw(p.suma)}</h3>
+                    <p>Jeden przelew za {p.skladki.length} {plural(p.skladki.length, "mecz", "mecze", "meczów")} ({p.skladki.map((u) => fmtD(u.data)).join(", ")}) · {opisZgloszenia(p.skladki[0].zgloszenie!)}</p>
+                  </div>
+                  <button type="button" className="b2 sm" aria-label={`Oznacz wpłatę: ${p.nazwa}, ${kw(p.suma)}, ${p.skladki.length} ${plural(p.skladki.length, "mecz", "mecze", "meczów")}`} onClick={() => setDlg({ k: "przelew", klucz: p.klucz })}>Oznacz wpłatę</button>
+                </div>
+              </article>
+            ))}
             {grupy.map((m) => {
               const brak = m.osoby.reduce((a, u) => a + u.kwota, 0), rozwiniety = otwarte.includes(m.id)
               return (
@@ -265,7 +316,7 @@ export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinanso
                       <ul>
                         {m.osoby.map((u) => (
                           <li key={u.idGracza}>
-                            <span><b>{u.nazwa}</b>{u.zgloszenie ? <small>Zgłasza wpłatę: {opisZgloszenia(u.zgloszenie)}</small> : null}</span>
+                            <span><b>{u.nazwa}</b>{u.zgloszenie ? <small>Zgłasza wpłatę: {opisZgloszenia(u.zgloszenie)}{wPrzelewie(u)}</small> : null}</span>
                             <button type="button" className="b2 sm" aria-label={`Oznacz wpłatę: ${u.nazwa}, ${kw(u.kwota)}, mecz ${fmtD(u.data)}`} onClick={() => setDlg({ k: "paid", idMeczu: u.idMeczu, idGracza: u.idGracza })}>Oznacz wpłatę</button>
                           </li>
                         ))}

@@ -30,7 +30,7 @@ export default async function FinansePage({ searchParams }: { searchParams: Prom
 
   return (
     <AppShell aktywna="finanse" licznikOgloszen={noweOgloszenia}>
-      <FinanseEkran poczatkowe={finanse} dzisSerwera={new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Warsaw" }).format(new Date())} poczatkowoZaplac={doZaplaty} />
+      <FinanseEkran poczatkowe={finanse} dzisSerwera={new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Warsaw" }).format(new Date())} poczatkowoZaplac={doZaplaty} nazwa={ja.full_name?.trim() || ""} />
     </AppShell>
   )
 }

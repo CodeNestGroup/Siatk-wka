@@ -6,12 +6,14 @@
  * Co to jest: zakładka „Finanse” z prototypu (Main.dc.html, widok „fin”): wybór okresu, kafelki
  * (do zapłaty / zapłacone / depozyt), wykres wpłat z monet, sposoby płatności z kopiowaniem,
  * historia wpłat z przyciskiem „Zapłać” i okno płatności z „Oznacz jako wysłane”.
- * Eksportuje: FinanseEkran({ poczatkowe, dzisSerwera, poczatkowoZaplac }).
+ * Eksportuje: FinanseEkran({ poczatkowe, dzisSerwera, poczatkowoZaplac, nazwa }); `nazwa` trafia do tytułu przelewu.
  * Używany przez: app/finanse/page.tsx.
  * Uwagi:
  * - Statusy liczy serwer (lib/finanse.ts); ekran tylko filtruje po okresie i rysuje.
  * - „Oznacz jako wysłane” jest tylko, gdy baza ma kolumny z supabase/zgloszenie-wplaty-migration.sql
  *   (`zgloszenia`); bez nich okno pokazuje same dane do wpłaty.
+ * - Jedno okno płatności obsługuje jeden mecz albo kilka naraz: lista wszystkich nieopłaconych (także spoza okresu)
+ *   z zaznaczaniem i sumą. Zgłoszenie idzie w całości do /api/finanse/zgloszenie. „Zapłać wszystko” zaznacza je od razu.
  * - Otwarte okno płatności jest w adresie jako ?zaplac=<id meczu> (link z terminarza i szczegółów).
  * - Dzień „dziś” bierzemy z serwera (Europe/Warsaw), żeby zakresy nie zależały od zegara telefonu.
  * - Po zgłoszeniu wpłaty (i jej cofnięciu) widać zmianę: kwoty w kafelkach dojeżdżają do nowej wartości, wiersz
@@ -69,7 +71,7 @@ function Kwota({ v }: { v: number }) {
 
 type Okres = { tryb: "m1" | "q1" | "sezon" | "wlasne"; sezon?: string; od?: string; do?: string }
 
-export function FinanseEkran({ poczatkowe, dzisSerwera, poczatkowoZaplac }: { poczatkowe: Finanse; dzisSerwera: string; poczatkowoZaplac: string | null }) {
+export function FinanseEkran({ poczatkowe, dzisSerwera, poczatkowoZaplac, nazwa }: { poczatkowe: Finanse; dzisSerwera: string; poczatkowoZaplac: string | null; nazwa: string }) {
   const toast = useToast()
   const DZIS = dzisSerwera
   const [dane, setDane] = useState(poczatkowe)
@@ -79,35 +81,39 @@ export function FinanseEkran({ poczatkowe, dzisSerwera, poczatkowoZaplac }: { po
   const [okresOtwarty, setOkresOtwarty] = useState(false)
   const [klucz, setKlucz] = useState(0) // przełącza animację monet przy zmianie okresu
   const [najechany, setNajechany] = useState<number | null>(null)
-  const [platnosc, setPlatnosc] = useState<string | null>(() => (poczatkowoZaplac && poczatkowe.wplaty.some((w) => w.idMeczu === poczatkowoZaplac && w.status === "nieoplacone") ? poczatkowoZaplac : null))
+  const [platnosc, setPlatnosc] = useState<string[] | null>(() => (poczatkowoZaplac && poczatkowe.wplaty.some((w) => w.idMeczu === poczatkowoZaplac && w.status === "nieoplacone") ? [poczatkowoZaplac] : null))
   const przyciskOkresu = useRef<HTMLButtonElement>(null)
 
   // Wpłata, której status właśnie się zmienił: po odświeżeniu danych pokazujemy to na wierszu i monecie.
-  const zmieniona = useRef<{ id: string; cofnieta: boolean } | null>(null)
+  const zmieniona = useRef<{ ids: string[]; cofnieta: boolean } | null>(null)
   useEffect(() => {
     const z = zmieniona.current
     zmieniona.current = null
     if (!z || bezRuchu()) return
-    const wiersz = document.querySelector(`[data-wiersz="${CSS.escape(z.id)}"]`)
-    const moneta = document.querySelector(`[data-moneta="${CSS.escape(z.id)}"]`)
     const kolor = `color-mix(in srgb, var(${z.cofnieta ? "--tx3" : "--ok"}) 24%, transparent)`
-    const odepnij = [
-      wiersz && gdyWidac(wiersz, () => {
-        wiersz.animate({ backgroundColor: [kolor, kolor, "transparent"] }, { duration: 1800, easing: "ease-out" })
-        wiersz.querySelector("svg")?.animate({ transform: ["scale(.3)", "scale(1.5)", "none"] }, { duration: 500, easing: "ease-out" })
-      }),
-      moneta && gdyWidac(moneta, () => moneta.animate(
-        z.cofnieta
-          ? { transform: ["translateY(-10px)", "none"], opacity: [0.2, 1] }
-          : { transform: ["translateY(-90px) rotate(-12deg)", "none", "translateY(-12px) rotate(3deg)", "none", "translateY(-3px)", "none"], opacity: [0, 1, 1, 1, 1, 1], offset: [0, 0.5, 0.66, 0.82, 0.91, 1] },
-        { duration: z.cofnieta ? 350 : 950, easing: "ease-in-out" },
-      )),
-    ]
+    const odepnij = z.ids.flatMap((id) => {
+      const wiersz = document.querySelector(`[data-wiersz="${CSS.escape(id)}"]`)
+      const moneta = document.querySelector(`[data-moneta="${CSS.escape(id)}"]`)
+      return [
+        wiersz && gdyWidac(wiersz, () => {
+          wiersz.animate({ backgroundColor: [kolor, kolor, "transparent"] }, { duration: 1800, easing: "ease-out" })
+          wiersz.querySelector("svg")?.animate({ transform: ["scale(.3)", "scale(1.5)", "none"] }, { duration: 500, easing: "ease-out" })
+        }),
+        moneta && gdyWidac(moneta, () => moneta.animate(
+          z.cofnieta
+            ? { transform: ["translateY(-10px)", "none"], opacity: [0.2, 1] }
+            : { transform: ["translateY(-90px) rotate(-12deg)", "none", "translateY(-12px) rotate(3deg)", "none", "translateY(-3px)", "none"], opacity: [0, 1, 1, 1, 1, 1], offset: [0, 0.5, 0.66, 0.82, 0.91, 1] },
+          { duration: z.cofnieta ? 350 : 950, easing: "ease-in-out" },
+        )),
+      ]
+    })
     return () => odepnij.forEach((f) => f && f())
   }, [dane])
 
-  function otworzPlatnosc(id: string | null) {
-    setPlatnosc(id)
+  // null = zamknij. Do adresu trafia tylko pojedynczy mecz (?zaplac=<id>).
+  function otworzPlatnosc(ids: string[] | null) {
+    setPlatnosc(ids)
+    const id = ids?.length === 1 ? ids[0] : null
     const url = new URL(window.location.href)
     if (id) url.searchParams.set("zaplac", id)
     else url.searchParams.delete("zaplac")
@@ -188,9 +194,10 @@ export function FinanseEkran({ poczatkowe, dzisSerwera, poczatkowoZaplac }: { po
 
   // ── Zgłoszenie wpłaty ──
   const wplata = useAkcja()
-  const wybrana = dane.wplaty.find((w) => w.idMeczu === platnosc) ?? null
-  async function zglos(idMeczu: string, sposob: KodSposobu | null) {
-    const r = await fetch(`/api/finanse/${idMeczu}/zgloszenie`, sposob ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sposob }) } : { method: "DELETE" })
+  // Wszystkie zaległości, także spoza wybranego okresu, od najstarszej.
+  const nieoplacone = dane.wplaty.filter((w) => w.status === "nieoplacone").reverse()
+  async function zglos(mecze: string[], wplacane: { sposob: KodSposobu; kwota: number } | null) {
+    const r = await fetch("/api/finanse/zgloszenie", { method: wplacane ? "POST" : "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mecze, ...wplacane }) })
     const j = (await r.json().catch(() => null)) as (Finanse & { blad?: string }) | null
     if (!r.ok || !j || j.blad) throw new Error(j?.blad ?? "Nie udało się zapisać zgłoszenia wpłaty.")
     return j
@@ -211,9 +218,9 @@ export function FinanseEkran({ poczatkowe, dzisSerwera, poczatkowoZaplac }: { po
     window.setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
 
-  async function kopiuj(etykieta: string, wartosc: string) {
+  async function kopiuj(etykieta: string, wartosc: string, zeSpacjami = false) {
     try {
-      await navigator.clipboard.writeText(wartosc.replace(/\s/g, ""))
+      await navigator.clipboard.writeText(zeSpacjami ? wartosc : wartosc.replace(/\s/g, ""))
       toast("ok", "Skopiowano: " + etykieta.toLowerCase() + ".")
       return true
     } catch {
@@ -273,6 +280,9 @@ export function FinanseEkran({ poczatkowe, dzisSerwera, poczatkowoZaplac }: { po
             </div>
             <div className="num fktv"><Kwota v={t.v} /></div>
             <div className="mut3 fkts">{t.s}</div>
+            {t.zly && nieoplacone.length > 1 && mozeZaplacic ? (
+              <button type="button" className="b2 sm fktb" onClick={() => otworzPlatnosc(nieoplacone.map((w) => w.idMeczu))}>Zapłać wszystko: {zl(sumaWplat(nieoplacone))}</button>
+            ) : null}
           </div>
         ))}
       </div>
@@ -341,7 +351,7 @@ export function FinanseEkran({ poczatkowe, dzisSerwera, poczatkowoZaplac }: { po
                 </span>
                 <span role="cell">
                   {w.status === "nieoplacone" && mozeZaplacic ? (
-                    <PrzyciskGlowny className="bez" style={{ height: 40 }} onClick={() => otworzPlatnosc(w.idMeczu)} aria-label={`Zapłać za mecz ${dl(w.data)}`}>Zapłać</PrzyciskGlowny>
+                    <PrzyciskGlowny className="bez" style={{ height: 40 }} onClick={() => otworzPlatnosc([w.idMeczu])} aria-label={`Zapłać za mecz ${dl(w.data)}`}>Zapłać</PrzyciskGlowny>
                   ) : null}
                 </span>
               </div>
@@ -351,24 +361,26 @@ export function FinanseEkran({ poczatkowe, dzisSerwera, poczatkowoZaplac }: { po
         </div>
       </section>
 
-      {wybrana && wybrana.status === "nieoplacone" && mozeZaplacic ? (
+      {platnosc && nieoplacone.length > 0 && mozeZaplacic ? (
         <OknoPlatnosci
-          w={wybrana}
+          nieoplacone={nieoplacone}
+          zaznaczone={platnosc}
+          nazwa={nazwa}
           dane={dane}
           onZamknij={() => otworzPlatnosc(null)}
           faza={wplata.faza}
           onKopiuj={kopiuj}
-          onWyslane={async (sposob) => {
+          onWyslane={async (sposob, wplaty) => {
+            const ids = wplaty.map((w) => w.idMeczu), kwota = sumaWplat(wplaty)
             wplata.start()
             try {
-              const j = await zglos(wybrana.idMeczu, sposob)
+              const j = await zglos(ids, { sposob, kwota })
               await wplata.potwierdz() // nowe dane zamykają okno, więc najpierw potwierdzenie
-              zmieniona.current = { id: wybrana.idMeczu, cofnieta: false }
+              zmieniona.current = { ids, cofnieta: false }
               setDane(j)
               otworzPlatnosc(null)
-              const id = wybrana.idMeczu
-              toast("ok", `Zgłoszono wpłatę ${zl(wybrana.kwota)}.`, {
-                cofnij: () => { void zglos(id, null).then((d) => { zmieniona.current = { id, cofnieta: true }; setDane(d); toast("info", "Cofnięto zgłoszenie wpłaty.") }).catch((e: Error) => toast("err", e.message)) },
+              toast("ok", `Zgłoszono wpłatę ${zl(kwota)}` + (ids.length > 1 ? ` za ${ids.length} ${odm(ids.length, "mecz", "mecze", "meczów")}.` : "."), {
+                cofnij: () => { void zglos(ids, null).then((d) => { zmieniona.current = { ids, cofnieta: true }; setDane(d); toast("info", "Cofnięto zgłoszenie wpłaty.") }).catch((e: Error) => toast("err", e.message)) },
               })
             } catch (e) {
               toast("err", e instanceof Error ? e.message : "Nie udało się zapisać zgłoszenia wpłaty.")
@@ -390,16 +402,31 @@ function opisStatusu(w: Wplata) {
   return jak ? "Zapłacone, " + jak : "Zapłacone"
 }
 
-function OknoPlatnosci({ w, dane, faza, onZamknij, onKopiuj, onWyslane }: {
-  w: Wplata
+const sumaWplat = (w: Wplata[]) => Math.round(w.reduce((a, x) => a + x.kwota, 0) * 100) / 100
+
+/** Tytuł przelewu: po nim admin rozpoznaje wpłatę na wyciągu. Banki ucinają tytuł po 140 znakach, więc długą listę dat skracamy. */
+function tytulPrzelewu(nazwa: string, w: Wplata[]) {
+  const daty = w.map((x) => fmtD(x.data)), pre = nazwa ? nazwa + ", " : ""
+  const pelny = pre + (w.length === 1 ? "mecz " : "mecze ") + daty.join(", ")
+  return pelny.length <= 140 ? pelny : `${pre}${w.length} ${odm(w.length, "mecz", "mecze", "meczów")} ${daty[0]}-${daty[daty.length - 1]}`
+}
+
+function OknoPlatnosci({ nieoplacone, zaznaczone, nazwa, dane, faza, onZamknij, onKopiuj, onWyslane }: {
+  nieoplacone: Wplata[]
+  zaznaczone: string[]
+  nazwa: string
   dane: Finanse
   faza: Faza
   onZamknij: () => void
-  onKopiuj: (etykieta: string, wartosc: string) => Promise<boolean>
-  onWyslane: (sposob: KodSposobu) => Promise<void>
+  onKopiuj: (etykieta: string, wartosc: string, zeSpacjami?: boolean) => Promise<boolean>
+  onWyslane: (sposob: KodSposobu, wplaty: Wplata[]) => Promise<void>
 }) {
   const zamknij = useRef<HTMLButtonElement>(null)
   const [sposob, setSposob] = useState<KodSposobu | null>(dane.sposoby[0]?.id ?? null)
+  const [wybrane, setWybrane] = useState(() => new Set(zaznaczone))
+  const placone = nieoplacone.filter((w) => wybrane.has(w.idMeczu))
+  const kwota = sumaWplat(placone)
+  const tytul = tytulPrzelewu(nazwa, placone)
   useBlokadaPrzewijania(true)
   const zamknijRef = useRef(onZamknij)
   zamknijRef.current = onZamknij
@@ -423,11 +450,23 @@ function OknoPlatnosci({ w, dane, faza, onZamknij, onKopiuj, onWyslane }: {
       <button type="button" className="ovb" aria-label="Zamknij okno płatności" tabIndex={-1} onClick={onZamknij} />
       <section className="dlg fpd">
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-          <h2 id="pp" className="hh" style={{ fontSize: 28, paddingRight: 48 }}>Płatność za mecz {dl(w.data)}: {zl(w.kwota)}</h2>
+          <h2 id="pp" className="hh" style={{ fontSize: 28, paddingRight: 48 }}>{placone.length === 1 ? `Płatność za mecz ${dl(placone[0].data)}` : placone.length ? `Płatność za ${placone.length} ${odm(placone.length, "mecz", "mecze", "meczów")}` : "Płatność"}: {zl(kwota)}</h2>
           <button ref={zamknij} type="button" className="xb xbc" onClick={onZamknij} aria-label="Zamknij okno (Esc)" title="Zamknij (Esc)">
             <X className="i i18" aria-hidden="true" />
           </button>
         </div>
+        {nieoplacone.length > 1 ? (
+          <fieldset className="fpl" disabled={faza !== ""}>
+            <legend className="mut3">Za które mecze płacisz?</legend>
+            {nieoplacone.map((w) => (
+              <label key={w.idMeczu}>
+                <input type="checkbox" checked={wybrane.has(w.idMeczu)} onChange={(e) => { const jest = e.target.checked; setWybrane((s) => { const n = new Set(s); if (jest) n.add(w.idMeczu); else n.delete(w.idMeczu); return n }) }} />
+                <span>{dl(w.data)}</span>
+                <span className="tn">{zl(w.kwota)}</span>
+              </label>
+            ))}
+          </fieldset>
+        ) : null}
         <div role="radiogroup" aria-label="Sposób płatności" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(200px,100%),1fr))", gap: 10 }}>
           {dane.sposoby.map((x) => (
             <button key={x.id} type="button" role="radio" aria-checked={sposob === x.id} className={`cat ${sposob === x.id ? "on" : ""}`} style={{ height: "auto", padding: "14px 16px", flexDirection: "column", alignItems: "flex-start", justifyContent: "flex-start", gap: 2, border: "1px solid var(--ln2)", textAlign: "left" }} onClick={() => setSposob(x.id)}>
@@ -445,10 +484,17 @@ function OknoPlatnosci({ w, dane, faza, onZamknij, onKopiuj, onWyslane }: {
             ) : null}
           </div>
         ) : null}
-        <p className="mut3" style={{ margin: 0, fontSize: 13 }}>W tytule przelewu należy podać imię i nazwisko oraz datę meczu. Wpłatę potwierdza administrator.</p>
+        {s?.kopiuj && placone.length ? (
+          <div style={{ display: "flex", alignItems: "center", gap: "4px 12px", flexWrap: "wrap", padding: "14px 16px", borderRadius: 10, background: "var(--sk)" }}>
+            <span className="mut" style={{ fontSize: 14 }}>Tytuł</span>
+            <span style={{ flex: "1 1 200px", fontWeight: 500, overflowWrap: "anywhere" }}>{tytul}</span>
+            <PrzyciskOdRazu key={tytul} wariant="lk" ikona={Copy} gotowe="Skopiowano" onWykonaj={() => onKopiuj("Tytuł przelewu", tytul, true)} aria-label="Kopiuj tytuł przelewu">Kopiuj</PrzyciskOdRazu>
+          </div>
+        ) : null}
+        <p className="mut3" style={{ margin: 0, fontSize: 13 }}>{placone.length > 1 && s?.kopiuj ? "Wyślij całą kwotę jednym przelewem. " : ""}Wpłatę potwierdza administrator.</p>
         {dane.zgloszenia && sposob ? (
           <div>
-            <PrzyciskAkcji faza={faza} ikona={Check} gotowe="Zgłoszono" onClick={() => void onWyslane(sposob)}>Oznacz jako wysłane</PrzyciskAkcji>
+            <PrzyciskAkcji faza={faza} ikona={Check} gotowe="Zgłoszono" disabled={!placone.length} onClick={() => void onWyslane(sposob, placone)}>Oznacz jako wysłane</PrzyciskAkcji>
           </div>
         ) : null}
       </section>

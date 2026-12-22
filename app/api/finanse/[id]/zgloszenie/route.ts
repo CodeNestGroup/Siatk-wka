@@ -6,7 +6,7 @@
  * Zawodnik zgłasza tylko własną wpłatę — id z sesji. Potwierdza administrator (is_paid).
  * Robi: 200 Finanse (świeży stan) | 400 złe dane | 401 bez sesji | 404 brak składki za ten mecz |
  * 409 już opłacone / migracja nieuruchomiona | 500.
- * Używany przez: app/finanse/finanse-ekran.tsx.
+ * Używany przez: starsze, jeszcze otwarte wersje ekranu Finanse; obecna woła /api/finanse/zgloszenie (kilka meczów naraz).
  * Uwagi: wymaga supabase/zgloszenie-wplaty-migration.sql; reguły w lib/finanse.ts.
  */
 import { NextResponse } from "next/server"
@@ -28,9 +28,9 @@ async function obsluz(req: Request, ctx: Kontekst, akcja: "zglos" | "cofnij") {
       const dane = (await req.json().catch(() => null)) as { sposob?: unknown } | null
       const sposob = typeof dane?.sposob === "string" && (SPOSOBY as readonly string[]).includes(dane.sposob) ? (dane.sposob as KodSposobu) : null
       if (!sposob) return NextResponse.json({ blad: "Wybierz sposób płatności." }, { status: 400, headers: BEZ_CACHE })
-      await zglosWplate(id, ja.id, sposob)
+      await zglosWplate([id], ja.id, sposob)
     } else {
-      await cofnijZgloszenie(id, ja.id)
+      await cofnijZgloszenie([id], ja.id)
     }
     return NextResponse.json(await pobierzFinanse(ja.id), { headers: BEZ_CACHE })
   } catch (e) {
