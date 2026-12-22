@@ -13,6 +13,7 @@
  * - Kopiujemy same cyfry (bez spacji), bo tak wkleja się je w aplikacji banku.
  */
 import { Coffee, Copy } from "lucide-react"
+import { PrzyciskOdRazu } from "@/components/vm/przycisk-akcji"
 import { useToast } from "@/components/vm/ui"
 
 /** „+48600100200” → „+48 600 100 200” — czytelniej do przepisania z ekranu. */
@@ -31,8 +32,10 @@ export function PostawKawe({ telefon, odbiorca }: { telefon: string; odbiorca?: 
     try {
       await navigator.clipboard.writeText(doSchowka)
       toast("ok", "Numer skopiowany — wklej go w przelewie na telefon (BLIK).")
+      return true
     } catch {
       toast("err", "Nie udało się skopiować — przepisz numer z ekranu.")
+      return false
     }
   }
 
@@ -50,7 +53,7 @@ export function PostawKawe({ telefon, odbiorca }: { telefon: string; odbiorca?: 
       <div className="num" style={{ fontSize: 24, lineHeight: 1, whiteSpace: "nowrap" }} aria-label={`Numer telefonu do BLIK: ${formatuj(telefon)}`}>
         {formatuj(telefon)}
       </div>
-      <button type="button" className="b2" onClick={kopiuj}><Copy className="i" aria-hidden="true" />Kopiuj numer</button>
+      <PrzyciskOdRazu wariant="b2" ikona={Copy} gotowe="Skopiowano" onWykonaj={kopiuj}>Kopiuj numer</PrzyciskOdRazu>
     </section>
   )
 }
