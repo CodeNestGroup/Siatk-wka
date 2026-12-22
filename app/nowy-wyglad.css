@@ -1882,11 +1882,18 @@
 .vm .fktl{font-size:14px;display:flex;align-items:center;gap:8px}
 .vm .fktv{font-size:44px;line-height:1;margin-top:10px}
 .vm .fkts{font-size:13px;margin-top:8px}
+.vm .fktb{margin-top:14px;justify-self:start}
+.vm .fpl{margin:0;padding:0;border:0;min-width:0}
+.vm .fpl legend{padding:0 0 6px;font-size:13px}
+.vm .fpl label{display:flex;align-items:center;gap:12px;min-height:44px;border-top:1px solid var(--ln);cursor:pointer}
+.vm .fpl label .tn{margin-left:auto;font-weight:500}
+.vm .fpl input{width:20px;height:20px;margin:0;accent-color:var(--ink);flex:none}
 @media (max-width:560px){
   .vm .fkaf{gap:10px}
   .vm .fkt{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:12px;padding:14px 16px}
   .vm .fktl,.vm .fkts{grid-column:1}
   .vm .fkts{margin-top:2px}
+  .vm .fktb{grid-column:1/-1;margin-top:10px;min-height:44px;justify-self:stretch;justify-content:center}
   .vm .fkaf .fktv{font-size:26px!important;margin:0;grid-column:2;grid-row:1/span 2}
 }
 /* Nieaktywne przyciski: czytelny tekst zamiast przezroczystości (wyglądały na zepsute). */

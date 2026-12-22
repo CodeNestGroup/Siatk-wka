@@ -5,7 +5,8 @@
  * stan depozytu, sezony do filtra okresu, dane do płatności i zgłoszenie wpłaty („Oznacz jako wysłane”).
  * Eksportuje: typy Wplata/Finanse/SposobPlatnosci, pobierzFinanse(idGracza), zglosWplate(...),
  * cofnijZgloszenie(...), sposobyPlatnosci(), SPOSOBY.
- * Używany przez: app/finanse/page.tsx, app/api/finanse/route.ts, app/api/finanse/[id]/zgloszenie/route.ts.
+ * Używany przez: app/finanse/page.tsx, app/api/finanse/route.ts, app/api/finanse/zgloszenie/route.ts
+ *   i starsza app/api/finanse/[id]/zgloszenie/route.ts.
  * Uwagi:
  * - Składka należy się tylko za mecz, który się zaczął, nie jest odwołany i w którym zawodnik był
  *   w SKŁADZIE GŁÓWNYM (pierwsze `capacity` zapisów wg created_at) — rezerwowy, który nie zagrał, nie płaci.
@@ -13,6 +14,8 @@
  *   Potwierdza administrator, ustawiając is_paid (tak jak w starej appce).
  * - Zgłoszenie i cofnięcie sprawdzają składkę pod blokadą meczu, żeby nie zmienić
  *   zgłoszenia po potwierdzeniu wpłaty przez admina.
+ * - Jedno zgłoszenie może objąć kilka meczów (jeden przelew). Zapisuje się w całości albo wcale i dostaje ten sam
+ *   payment_reported_at — po nim admin widzi, które składki przyszły razem (lib/admin-finanse.ts).
  * - Kolumny zgłoszenia dochodzą migracją supabase/zgloszenie-wplaty-migration.sql. Dopóki nie jest
  *   uruchomiona, wszystko działa, tylko bez stanu „wysłane” (sprawdzamy obecność kolumny).
  * - Dane do płatności (BLIK, konto, gotówka) są w zmiennych środowiskowych serwera, nie w repo:
@@ -127,23 +130,35 @@ export async function pobierzFinanse(idGracza: string): Promise<Finanse> {
   }
 }
 
-async function zmienZgloszenie(idMeczu: string, idGracza: string, sposob: KodSposobu | null) {
+async function zmienZgloszenie(mecze: string[], idGracza: string, sposob: KodSposobu | null, kwota?: number) {
   if (!(await czyJestZgloszenie())) throw new BladZapisu(409, "Zgłaszanie wpłat nie jest jeszcze włączone. Wpłatę potwierdzi administrator.")
+  // Stała kolejność blokad (jak w lib/admin-mecze.ts), żeby dwa zapisy na tych samych meczach nie czekały na siebie nawzajem.
+  const ids = [...new Set(mecze.map((id) => id.toLowerCase()))].sort()
   await sql.begin(async (tx) => {
-    await zablokujMecz(tx, idMeczu)
-    const [w] = await wierszeWplat(tx, idGracza, true, idMeczu)
-    if (!w) throw new BladZapisu(404, "Za ten mecz nie ma składki do zapłaty.")
-    if (w.is_paid) throw new BladZapisu(409, sposob ? "Ta składka jest już opłacona." : "Administrator już potwierdził tę wpłatę.")
+    let suma = 0
+    for (const id of ids) {
+      await zablokujMecz(tx, id)
+      const [w] = await wierszeWplat(tx, idGracza, true, id)
+      const ktory = ids.length > 1 && w ? ` (mecz ${w.data.slice(8, 10)}.${w.data.slice(5, 7)})` : ""
+      if (!w) throw new BladZapisu(404, ids.length > 1 ? "Za jeden z tych meczów nie ma już składki do zapłaty. Odśwież stronę." : "Za ten mecz nie ma składki do zapłaty.")
+      if (w.is_paid) throw new BladZapisu(409, sposob ? `Ta składka jest już opłacona${ktory}. Odśwież stronę.` : `Administrator już potwierdził tę wpłatę${ktory}.`)
+      // Ponowne zgłoszenie jednej składki (np. z drugiej karty) wyjęłoby ją z przelewu, do którego już należy.
+      if (sposob && w.zgloszono) throw new BladZapisu(409, `Ta składka jest już zgłoszona${ktory}. Odśwież stronę.`)
+      suma += w.kwota
+    }
+    // Admin mógł zmienić składkę, gdy okno było otwarte — wtedy suma na ekranie nie jest już prawdziwa.
+    if (kwota !== undefined && Math.abs(suma - kwota) >= 0.005) throw new BladZapisu(409, "Kwota do zapłaty się zmieniła. Odśwież stronę i sprawdź ją jeszcze raz.")
     await tx`
       update match_registrations set payment_reported_at = ${sposob ? tx`now()` : tx`null`}, payment_method = ${sposob}
-      where match_id = ${idMeczu} and player_id = ${idGracza} and not coalesce(is_paid, false)`
+      where match_id = any(${ids}::uuid[]) and player_id = ${idGracza} and not coalesce(is_paid, false)`
   })
 }
 
-export async function zglosWplate(idMeczu: string, idGracza: string, sposob: KodSposobu) {
-  await zmienZgloszenie(idMeczu, idGracza, sposob)
+/** Zgłasza wpłatę za podane mecze. `kwota` = suma, którą widział zawodnik; niezgodna przerywa zapis. */
+export async function zglosWplate(mecze: string[], idGracza: string, sposob: KodSposobu, kwota?: number) {
+  await zmienZgloszenie(mecze, idGracza, sposob, kwota)
 }
 
-export async function cofnijZgloszenie(idMeczu: string, idGracza: string) {
-  await zmienZgloszenie(idMeczu, idGracza, null)
+export async function cofnijZgloszenie(mecze: string[], idGracza: string) {
+  await zmienZgloszenie(mecze, idGracza, null)
 }
