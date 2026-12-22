@@ -7,18 +7,16 @@
  * Eksportuje: PulpitAdminaEkran. Props: `dane` (PulpitAdmina z lib/admin.ts).
  * Używany przez: app/admin/page.tsx.
  * Uwagi:
- * - Bez stanu i efektów — komponent serwerowy, cała treść liczy się na serwerze
- *   (nazwiska rozwija zwykłe <details>).
+ * - Bez stanu i efektów — komponent serwerowy, cała treść liczy się na serwerze.
  * - Cały wiersz „Do zrobienia” jest linkiem: przycisk z prawej tylko mówi, co się stanie.
  * - Kolor zawsze coś znaczy: czerwony = pieniądze do zebrania, pomarańczowy = brakuje graczy,
- *   żółte pole = zajęte miejsce, zielony = załatwione. Bez osobnych kolorów dla działów
+ *   żółty odcinek paska = zajęte miejsce, zielony = załatwione. Bez osobnych kolorów dla działów
  *   (decyzja Mateusza z 2026-12-22).
  * - „Zarządzaj składem” otwiera mecz na zakładce ze składem, „Edytuj mecz” od razu formularz.
  * - Daty z bazy (ISO) pokazujemy w strefie Europe/Warsaw, niezależnie od strefy serwera.
  */
 import Link from "next/link"
-import { ArrowRight, ChevronDown } from "lucide-react"
-import { Awatar } from "@/components/vm/ui"
+import { ArrowRight } from "lucide-react"
 import { MONG, WD, WDS, dzienTyg, fmtD, krotkieMiejsce, zl } from "@/components/vm/mecz-format"
 import type { PulpitAdmina } from "@/lib/admin"
 
@@ -158,22 +156,17 @@ function NajblizszyMecz({ m, za }: { m: PulpitAdmina["nadchodzace"][number]; za:
         <b data-ton={wolne ? "wait" : "ok"}>{wolne ? `Brakuje ${wolne} ${plural(wolne, "osoby", "osób", "osób")}` : "Komplet"}</b>
         {m.rezerwa.length ? <span className="pa-rez">Rezerwa: {m.rezerwa.length}</span> : null}
       </div>
-      {/* Miejsca w składzie: żółte = zajęte, puste = wolne. Dla czytnika to samo mówi tekst wyżej i lista nazwisk. */}
+      {/* Pasek: jeden odcinek = jedno miejsce. Dla czytnika to samo mówi tekst wyżej. */}
       <div className="pa-miejsca" aria-hidden="true">
-        {Array.from({ length: m.pojemnosc }, (_, i) => {
-          const z = m.sklad[i]
-          return z
-            ? <span key={i} className="zaj" title={z.nazwa} style={{ animationDelay: Math.min(i, 11) * 25 + "ms" }}><Awatar nazwa={z.nazwa} rozmiar="sm" /></span>
-            : <span key={i} />
-        })}
+        {Array.from({ length: m.pojemnosc }, (_, i) => <i key={i} data-zaj={i < m.sklad.length} style={{ animationDelay: Math.min(i, 11) * 25 + "ms" }} />)}
       </div>
-      {m.sklad.length ? (
-        <details className="pa-nazwiska">
-          <summary><ChevronDown className="i" aria-hidden="true" />Lista nazwisk</summary>
-          <ol>{m.sklad.map((z) => <li key={z.id}>{z.nazwa}</li>)}</ol>
-          {m.rezerwa.length ? <><p className="pa-rez">Rezerwa</p><ol>{m.rezerwa.map((z) => <li key={z.id}>{z.nazwa}</li>)}</ol></> : null}
-        </details>
-      ) : null}
+      {m.sklad.length
+        ? <ol className="pa-nazwiska" aria-label="Skład">{m.sklad.map((z) => <li key={z.id}>{z.nazwa}</li>)}</ol>
+        : <p className="pa-gdzie">Nikt się jeszcze nie zapisał.</p>}
+      {m.rezerwa.length ? <>
+        <p className="pa-rez">Rezerwa</p>
+        <ol className="pa-nazwiska" aria-label="Rezerwa">{m.rezerwa.map((z) => <li key={z.id}>{z.nazwa}</li>)}</ol>
+      </> : null}
       <div className="pa-akcje">
         <Link className="b1" href={`/admin/mecze?mecz=${m.id}&filtr=up`}>Zarządzaj składem<span className="bw"><ArrowRight className="i" aria-hidden="true" /></span></Link>
         <Link className="b2" href={`/admin/mecze?mecz=${m.id}&edycja=1`}>Edytuj mecz</Link>
