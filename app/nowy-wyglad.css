@@ -1504,6 +1504,15 @@
 .vm .kp .zst .kv.ok{color:var(--ok)}
 .vm .kp .zst .ks{margin-top:4px;font-size:13px}
 .vm .fnr{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:24px;align-items:start}
+.vm .fnk{display:flex;flex-direction:column;gap:24px;min-width:0}
+.vm .khm{display:flex;align-items:center;gap:4px;margin-left:auto}
+.vm .khm b{min-width:8.5em;text-align:center;font-weight:500;font-size:15px}
+.vm .khl{margin:0}
+.vm .khl>div{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--ln)}
+.vm .khl dt small{display:block;font-size:13px;color:var(--tx3)}
+.vm .khl dd{margin:0;font-weight:500;white-space:nowrap}
+.vm .khw{margin:0;padding:14px 16px;border-radius:12px;background:var(--sk);line-height:1.45}
+.vm .khw b{display:block;font-weight:600}
 .vm .pcd{padding:24px;display:flex;flex-direction:column;gap:14px;min-width:0}
 .vm .pcd .lch{gap:10px}
 .vm .tdr{display:flex;align-items:center;gap:12px;min-height:60px;padding:10px 0;border-top:1px solid var(--ln)}

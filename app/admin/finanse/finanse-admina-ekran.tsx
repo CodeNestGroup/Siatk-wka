@@ -19,6 +19,8 @@
  * - Pod meczem lista osób bez wpłaty rozwija się; na start otwarty jest pierwszy mecz i te, w których
  *   ktoś zgłosił wpłatę. Depozyty i historia pokazują początek listy, reszta po „Pokaż wszystkie”.
  * - „Oznacz wpłatę” przy meczu już rozliczonym dopisuje wpływ w kasie (decyzja Mateusza) — mówi o tym okno.
+ * - „Hala i składki” (karta-hali.tsx): czy składki z meczów miesiąca pokryły halę. „Dodaj koszt hali” otwiera to samo
+ *   okno operacji z wypełnioną kategorią, tytułem i datą z tego miesiąca — data decyduje, do którego miesiąca trafi koszt.
  * - Zamknięcie edytowanej operacji ze zmianami pyta o ich odrzucenie (jak w prototypie; nowej — nie).
  * - Po zapisie API odsyła świeże dane; router.refresh() odświeża liczniki w AppShell.
  */
@@ -30,6 +32,7 @@ import { PrzyciskOdRazu, useAkcja } from "@/components/vm/przycisk-akcji"
 import { Awatar, PrzyciskGlowny, useBlokadaPrzewijania, useToast } from "@/components/vm/ui"
 import { MONG, WD, dzienTyg, fmtD, opisZgloszenia } from "@/components/vm/mecz-format"
 import type { DaneFinansowAdmina, KodKategorii, Operacja } from "@/lib/admin-finanse"
+import { KartaHali } from "./karta-hali"
 import { OknoPotwierdzenia, Wybierak, norm, plural, type Potwierdzenie } from "../mecze/formularz-meczu"
 
 const KAT: { id: KodKategorii; l: string }[] = [
@@ -175,6 +178,7 @@ export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinanso
     f: o ? { typ: o.kwota < 0 ? "out" : "in", t: o.tytul, amt: String(Math.abs(o.kwota)), d: o.data, kat: o.kat, kto: o.kto, idKto: o.idKto }
       : { typ: "out", t: "", amt: "", d: dane.dzis, kat: "hala", kto: ja.nazwa, idKto: ja.id || null },
   })
+  const kosztHali = (tytul: string, data: string) => setOw({ id: null, f: { typ: "out", t: tytul, amt: "", d: data, kat: "hala", kto: ja.nazwa, idKto: ja.id || null } })
   const zamknijOw = () => (orig && diff.length ? setDlg({ k: "odiscard" }) : setOw(null))
   const zapisDis = !f || !(f.t.trim() && Number(f.amt) > 0 && f.d && (!orig || diff.length))
   const osobyOpcje = [{ id: PRZELEW, t: PRZELEW }].concat(dane.osoby.map((o) => ({ id: o.id, t: o.nazwa, d: o.admin ? "Administrator" : "" })) as never[])
@@ -329,6 +333,8 @@ export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinanso
             {!grupy.length ? <p className="mut3" style={{ margin: 0 }}>Wszystko rozliczone.</p> : null}
           </section>
 
+          <div className="fnk">
+          {dane.miesiace.length ? <KartaHali miesiace={dane.miesiace} dzis={dane.dzis} onDodaj={kosztHali} /> : null}
           <section className="card pcd" aria-labelledby="dph">
             <div className="lch"><h2 id="dph" className="h3">Depozyty zawodników</h2><span className="sp" /><span className="num tn" style={{ fontSize: 20 }}>{kw(depT)}</span></div>
             <div>
@@ -344,6 +350,7 @@ export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinanso
             {!wszystkieDep && dane.depozyty.length > ILE_DEPOZYTOW ? <button type="button" className="b2 sm fwiecej" onClick={() => setWszystkieDep(true)}>Pokaż wszystkie ({dane.depozyty.length})</button> : null}
             {!dane.depozyty.length ? <p className="mut3" style={{ margin: 0 }}>Nikt nie ma teraz depozytu.</p> : null}
           </section>
+          </div>
         </div>
 
         <section className="card pcd" aria-labelledby="hih">
@@ -406,6 +413,7 @@ export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinanso
               <label className="fl wide">Tytuł<input className="in" autoFocus={!orig} value={f.t} maxLength={120} onChange={(e) => owF({ t: e.target.value })} placeholder="Np. Wynajem hali: styczeń" /></label>
               <label className="fl">Kwota (zł)<input className="in" type="number" min="0" step="0.01" inputMode="decimal" value={f.amt} onChange={(e) => owF({ amt: e.target.value })} placeholder="0" /></label>
               <label className="fl">Data<input className="in" type="date" value={f.d} onChange={(e) => { if (e.target.value) owF({ d: e.target.value }) }} /></label>
+              {f.typ === "out" && f.kat === "hala" ? <p className="mut3 wide" style={{ margin: 0, fontSize: 13 }}>Data decyduje, do którego miesiąca trafi koszt hali.</p> : null}
               <div className="fl wide"><span>Kategoria</span>
                 <div className="pills" role="group" aria-label="Kategoria">
                   {KAT.map((c) => <button key={c.id} type="button" className={`pill sm ${f.kat === c.id ? "on" : ""}`} aria-pressed={f.kat === c.id} onClick={() => owF({ kat: c.id })}>{c.l}</button>)}
