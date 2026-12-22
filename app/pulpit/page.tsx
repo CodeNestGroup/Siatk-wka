@@ -13,6 +13,7 @@ import { redirect } from "next/navigation"
 import { AppShell } from "@/components/vm/app-shell"
 import { czyUuid, pobierzMeczePulpitu } from "@/lib/mecze"
 import { meczeZMoimGlosem } from "@/lib/mvp"
+import { sposobyPlatnosci } from "@/lib/finanse"
 import { liczbaNowychOgloszen } from "@/lib/ogloszenia"
 import { pobierzZalogowanego } from "@/lib/sesja"
 import { czyJestNieobecnosc } from "@/lib/zgloszenia"
@@ -34,7 +35,7 @@ export default async function PulpitPage({ searchParams }: { searchParams: Promi
 
   return (
     <AppShell aktywna="mecze" licznikOgloszen={noweOgloszenia}>
-      <PulpitEkran poczatkoweMecze={mecze} terazSerwera={new Date().toISOString()} poczatkowoOtwarty={otwarty} nieobecnosci={nieobecnosci} glosyMvp={glosyMvp} />
+      <PulpitEkran poczatkoweMecze={mecze} terazSerwera={new Date().toISOString()} poczatkowoOtwarty={otwarty} nieobecnosci={nieobecnosci} glosyMvp={glosyMvp} platnosci={sposobyPlatnosci().length > 0} />
     </AppShell>
   )
 }

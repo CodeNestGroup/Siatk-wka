@@ -32,6 +32,8 @@ type Props = {
   najblizszy: boolean
   /** Mecz trwa (od startu do końca z godzin) — nagłówek „Mecz trwa” zamiast „Mecz rozegrany”. */
   wToku?: boolean
+  /** Czy administrator podał dane do płatności; bez nich nie ma „Zapłać”. */
+  platnosci?: boolean
   przeszly: boolean
   trwa: boolean
   /** Świeżo zapisany — przycisk pokazuje ptaszek „Zapisano” (rodzic czyści po chwili). */
@@ -41,7 +43,7 @@ type Props = {
   onZamknij: () => void
 }
 
-export function SzczegolyMeczu({ mecz: m, najblizszy, przeszly, trwa, ok = null, onPrzelacz, onGlosMvp, onZamknij, wToku = false }: Props) {
+export function SzczegolyMeczu({ mecz: m, najblizszy, przeszly, trwa, ok = null, onPrzelacz, onGlosMvp, onZamknij, wToku = false, platnosci = false }: Props) {
   const zamknij = useRef<HTMLButtonElement>(null)
   const [info, setInfo] = useState(false)
   const [lider, setLider] = useState<string | null>(null)
@@ -49,6 +51,7 @@ export function SzczegolyMeczu({ mecz: m, najblizszy, przeszly, trwa, ok = null,
 
   // Esc nasłuchujemy na dokumencie, nie na oknie: przycisk zapisu jest na chwilę wyłączany
   // (disabled), fokus spada wtedy na <body> i zdarzenie z klawiatury nie trafia do okna.
+  // Gdy nad szczegółami jest drugie okno (pytanie o wypis), Esc zamyka tylko tamto.
   const okno = useRef<HTMLDivElement>(null)
   const zamknijRef = useRef(onZamknij)
   function zakoncz() {
@@ -56,7 +59,7 @@ export function SzczegolyMeczu({ mecz: m, najblizszy, przeszly, trwa, ok = null,
   }
   zamknijRef.current = zakoncz
   useEffect(() => {
-    const naKlawisz = (e: KeyboardEvent) => { if (e.key === "Escape") zamknijRef.current() }
+    const naKlawisz = (e: KeyboardEvent) => { if (e.key === "Escape" && !document.querySelector(".vm .ov:not(.mdo)")) zamknijRef.current() }
     document.addEventListener("keydown", naKlawisz)
     return () => document.removeEventListener("keydown", naKlawisz)
   }, [])
@@ -83,14 +86,14 @@ export function SzczegolyMeczu({ mecz: m, najblizszy, przeszly, trwa, ok = null,
       ? "Mecz rozegrany. Składki rozlicza administrator po meczu."
       : (m.wypisZamkniety
         ? "Wypisy ze składu zamknięte. Zapis i wypis z rezerwy do rozpoczęcia meczu."
-        : `Wypisanie możliwe do ${koniecWypisu(m.wypisDoMs)} (${GODZ_WYPISU} godz. przed meczem), zapis do rozpoczęcia meczu.`)
+        : `Wypisanie ze składu możliwe do ${koniecWypisu(m.wypisDoMs)} (${GODZ_WYPISU} godz. przed meczem), zapis do rozpoczęcia meczu.`)
         + (dotyczyRezerwy ? ` ${INFO_AWANS_PO_TERMINIE}` : "")
   const moj = m.moj !== null
   const aktywny = !m.odwolany && !przeszly && !m.rozliczony
   const { blokada, tekst: tglTxt } = stanZapisu(m)
   const oplaceni = m.sklad.filter((z) => z.zaplacone).length
   const ja = m.sklad.find((z) => z.ja)
-  const doZaplaty = przeszly && !m.odwolany && !!ja && !ja.zaplacone && !ja.wyslane && m.skladka > 0
+  const doZaplaty = platnosci && przeszly && !m.odwolany && !!ja && !ja.zaplacone && !ja.wyslane && m.skladka > 0
   const tytul = tytulMeczu(m)
 
   return (

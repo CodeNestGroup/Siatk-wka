@@ -161,16 +161,16 @@ export function StatystykiEkran({ dane }: { dane: Statystyki }) {
       {zakladka === "rank" ? (
         <>
           <PodiumPelne s={s} ja={ja} otworz={otworz} />
-          <div className="card" style={{ marginTop: 20, overflowX: "auto" }}>
-            <div role="table" aria-label="Ranking frekwencji" style={{ minWidth: 780 }}>
-              <div role="row" className="lbl" style={{ display: "grid", gridTemplateColumns: "64px minmax(0,2fr) 80px minmax(0,1.4fr) 60px", gap: 16, padding: "12px 20px", borderBottom: "1px solid var(--ln)" }}>
-                <span role="columnheader">Miejsce</span><span role="columnheader">Zawodnik</span><span role="columnheader">Mecze</span><span role="columnheader">Udział</span><span role="columnheader" style={{ textAlign: "right" }}>MVP</span>
+          <div className="card" style={{ marginTop: 20 }}>
+            <div role="table" aria-label="Ranking frekwencji">
+              <div role="row" className="lbl rkw">
+                <span role="columnheader" aria-label="Miejsce"><span className="rk-szer">Miejsce</span></span><span role="columnheader">Zawodnik</span><span role="columnheader">Mecze</span><span role="columnheader">Udział</span><span role="columnheader" style={{ textAlign: "right" }}>MVP</span>
               </div>
               {ranking.map((w, k) => {
                 const p = proc(w.mecze, s.rozegrane)
                 return (
-                  <div key={w.id} role="row" className="rw" style={{ display: "grid", gridTemplateColumns: "64px minmax(0,2fr) 80px minmax(0,1.4fr) 60px", gap: 16, alignItems: "center", padding: "8px 20px", borderTop: k === 0 ? "0" : "1px solid var(--ln)", background: w.id === ja ? "var(--sk)" : "transparent" }}>
-                    <span role="cell" className={`num ${k === 0 && w.mecze > 0 ? "gold1" : ""}`} style={{ fontSize: 22 }}>{k + 1}</span>
+                  <div key={w.id} role="row" className={`rw rkw ${w.id === ja ? "rk-ja" : ""}`}>
+                    <span role="cell" className={`num rk-nr ${k === 0 && w.mecze > 0 ? "gold1" : ""}`}>{k + 1}</span>
                     <span role="cell" style={{ minWidth: 0 }}>
                       <button type="button" className="kz-gracz" onClick={() => otworz(w)} aria-label={`Karta zawodnika — ${w.nazwa}`}>
                         <Awatar nazwa={w.nazwa} rozmiar="sm" />
@@ -179,9 +179,9 @@ export function StatystykiEkran({ dane }: { dane: Statystyki }) {
                       </button>
                     </span>
                     <span role="cell" className="tn">{w.mecze}</span>
-                    <span role="cell" style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                      <span className="bar" style={{ flex: 1 }}><span style={{ width: p === "—" ? "0%" : p }} /></span>
-                      <span className="tn" style={{ width: 44, textAlign: "right", fontSize: 14 }}>{p}</span>
+                    <span role="cell" className="rk-udz">
+                      <span className="bar"><span style={{ width: p === "—" ? "0%" : p }} /></span>
+                      <span className="tn">{p}</span>
                     </span>
                     <span role="cell" className="tn" style={{ textAlign: "right" }}>{w.mvp}</span>
                   </div>
