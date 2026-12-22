@@ -16,7 +16,7 @@ export default function PolitykaPrywatnosci() {
     <StronaDokumentu tytul="Polityka prywatności">
       <section aria-labelledby="pp-zgl" style={{ display: "grid", gap: 10, fontSize: 15 }}>
         <h2 id="pp-zgl" className="h3" style={{ margin: 0 }}>Zgłoszenie grupy na darmowy miesiąc</h2>
-        <p style={{ margin: 0 }}><b>Jakie dane:</b> imię, adres e-mail, nazwa grupy i liczba zawodników z formularza „Wypróbuj za darmo”.</p>
+        <p style={{ margin: 0 }}><b>Jakie dane:</b> imię, adres e-mail, liczba zawodników i nazwa grupy, jeśli ją podasz, z formularza „Wypróbuj za darmo”.</p>
         <p style={{ margin: 0 }}><b>Po co:</b> żeby odpowiedzieć na zgłoszenie i uruchomić appkę dla Twojej grupy.</p>
         <p style={{ margin: 0 }}><b>Jak długo:</b> do {OKRES_ZGLOSZEN} od wysłania zgłoszenia.</p>
       </section>
