@@ -6,7 +6,7 @@
  * Co to jest: ekran „Ustawienia” z prototypu (Main.dc.html, widok „ust”): profil z autozapisem
  * po wyjściu z pola, zmiana hasła z miernikiem siły, powiadomienia, wygląd (motyw + tło hali)
  * i depozyt z eksportem moich meczów do CSV.
- * Eksportuje: UstawieniaEkran({ poczatkowe, idGracza, trybAdmina, kawa }).
+ * Eksportuje: UstawieniaEkran({ poczatkowe, idGracza, trybAdmina, kawa, kalendarz }).
  * Używany przez: app/ustawienia/page.tsx, app/admin/ustawienia/page.tsx (trybAdmina).
  * Uwagi:
  * - Sekcja hasła ma id="haslo": z nakładki „Ustaw własne hasło” (components/vm/wymus-zmiane-hasla.tsx)
@@ -22,6 +22,7 @@
  *   od „Administrator”. Powiadomienia te same co u
  *   zawodnika — 4 admińskich przełączników z prototypu nie ma w bazie ani w wysyłce (decyzja Mateusza).
  * - Po zapisie profilu wysyłamy zdarzenie ZDARZENIE_SESJI, żeby nagłówek odświeżył imię.
+ * - `kalendarz` → karta „Mecze w kalendarzu” (components/vm/kalendarz-meczow.tsx), tylko w widoku zawodnika.
  * - `kawa` (numer BLIK z env, patrz app/ustawienia/page.tsx) → karta „Postaw kawę” na samym dole,
  *   tylko w widoku zawodnika.
  */
@@ -36,6 +37,8 @@ import { useMotyw, type WyborMotywu } from "@/components/vm/use-motyw"
 import { ZDARZENIE_SESJI } from "@/components/vm/use-sesja"
 import { KLUCZ_TLA, ZDARZENIE_TLA } from "@/components/vm/app-shell"
 import { MONG } from "@/components/vm/mecz-format"
+import type { StanKalendarza } from "@/lib/kalendarz-meczow"
+import { KalendarzMeczow } from "@/components/vm/kalendarz-meczow"
 import { PostawKawe } from "@/components/vm/postaw-kawe"
 
 type Profil = { nazwa: string; email: string; telefon: string }
@@ -51,8 +54,8 @@ function useZapisano(): [ReactNode, () => void] {
   ]
 }
 
-export function UstawieniaEkran({ poczatkowe, idGracza, trybAdmina = false, kawa = null }: {
-  poczatkowe: Ustawienia; idGracza: string; trybAdmina?: boolean; kawa?: { telefon: string; odbiorca: string | null } | null
+export function UstawieniaEkran({ poczatkowe, idGracza, trybAdmina = false, kawa = null, kalendarz = null }: {
+  poczatkowe: Ustawienia; idGracza: string; trybAdmina?: boolean; kawa?: { telefon: string; odbiorca: string | null } | null; kalendarz?: StanKalendarza | null
 }) {
   const toast = useToast()
   const { wybor, ustaw } = useMotyw()
@@ -294,6 +297,8 @@ export function UstawieniaEkran({ poczatkowe, idGracza, trybAdmina = false, kawa
           </div>
           <Przelacznik wlaczony={tlo} onZmiana={przelaczTlo} etykieta="Grafika hali w tle" opis="Po wyłączeniu tło strony jest jednolite." gornaLinia />
         </section>
+
+        {!trybAdmina && kalendarz ? <KalendarzMeczow poczatkowy={kalendarz} /> : null}
 
         {trybAdmina ? null : <section className="card" aria-labelledby="u5" style={{ padding: 24, display: "flex", flexWrap: "wrap", alignItems: "center", gap: "16px 24px" }}>
           <div style={{ flex: "1 1 200px" }}>
