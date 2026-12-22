@@ -11,22 +11,25 @@
  * lib/admin-zawodnicy.ts), `widok` (on/off/pend z adresu strony), `zawodnik` (id — od razu otwiera jego kartę, link z Finansów admina i z wyszukiwarki).
  * Używany przez: app/admin/zawodnicy/page.tsx.
  * Uwagi:
- * - Każda zmiana idzie przez okno potwierdzenia (OknoPotwierdzenia z ekranu Mecze), hasło
+ * - Stały skład, rezerwa i pozostali: wiersze przeciąga się między sekcjami (use-przeciaganie.ts), są też przyciski
+ *   plus i krzyżyk oraz strzałki na uchwycie. Zapis od razu, bez okna: to tylko szablon nowych meczów i łatwo go cofnąć.
+ *   Stały skład to zawsze pierwsze 12 miejsc kolejki, więc wstawienie kogoś wyżej spycha dwunastego do rezerwy.
+ * - Każda inna zmiana idzie przez okno potwierdzenia (OknoPotwierdzenia z ekranu Mecze), hasło
  *   startowe pokazuje się raz w osobnym oknie (OknoHasla).
- * - Bez przeciągania kolejki i „Zaznacz kilka” z prototypu — miejsce w kolejce zmienia się
- *   w edycji karty (Konto → Kolejka powołań). Usuwanie (anonimizacja) jest w karcie zawodnika.
+ * - Bez „Zaznacz kilka” z prototypu. Kolejkę można też zmienić w edycji karty (Konto → Kolejka powołań). Usuwanie (anonimizacja) jest w karcie zawodnika.
  * - Stan wysyłania trafia też do karty, żeby zamknięcie potwierdzenia nie odblokowało doładowania.
  * - Po zapisie API odsyła świeże dane, a router.refresh() odświeża licznik przy zakładce.
  */
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState, type KeyboardEvent } from "react"
 import { useRouter } from "next/navigation"
-import { Check, Download, Plus, Search } from "lucide-react"
+import { Check, Download, GripVertical, Plus, Search, X } from "lucide-react"
 import { PrzyciskOdRazu, useAkcja } from "@/components/vm/przycisk-akcji"
 import { Awatar, PrzyciskGlowny, useBlokadaPrzewijania, useToast } from "@/components/vm/ui"
 import { fmtD } from "@/components/vm/mecz-format"
 import type { DaneZawodnikowAdmina, ZawodnikAdmina } from "@/lib/admin-zawodnicy"
 import { OknoPotwierdzenia, dfull, norm, plural, type Potwierdzenie } from "../mecze/formularz-meczu"
 import { KartaZawodnika } from "./karta-zawodnika"
+import { usePrzeciaganie, type Cel } from "./use-przeciaganie"
 
 type Widok = "on" | "off" | "pend" | "add"
 export type Wyslij = (url: string, body: Record<string, unknown>, ok: (j: Record<string, unknown>) => void, method?: string) => Promise<void>
@@ -91,6 +94,66 @@ export function ZawodnicyAdminaEkran({ poczatkowe, widok: widokStart, zawodnik =
       zapis.koniec()
     }
   }
+
+  // ───── Kolejka powołań: przestawianie, dodawanie i zdejmowanie ─────
+  const [zapisKolejki, setZapisKolejki] = useState(false)
+  const [przesuniety, setPrzesuniety] = useState<string | null>(null) // krótkie podświetlenie wiersza
+  const doFokusu = useRef<string | null>(null)
+  const kolejka = dane.zawodnicy.filter((z) => z.miejsce !== null).sort((a, b) => a.miejsce! - b.miejsce!).map((z) => z.id)
+
+  async function ulozKolejke(ids: string[], id: string) {
+    if (zapisKolejki || ids.join() === kolejka.join()) return
+    const przedtem = dane
+    const k = ids.indexOf(id)
+    const gdzie = k < 0 ? "poza składem" : k < STALY ? `stały skład, miejsce ${k + 1}` : `rezerwa, miejsce ${k - STALY + 1}`
+    // Wiersz ma zostać tam, gdzie go upuszczono, a nie wracać na czas zapisu.
+    setDane((d) => ({ ...d, zawodnicy: d.zawodnicy.map((z) => ({ ...z, miejsce: ids.includes(z.id) ? ids.indexOf(z.id) + 1 : null })) }))
+    setPrzesuniety(id)
+    setZapisKolejki(true)
+    try {
+      const r = await fetch("/api/admin/zawodnicy/kolejka", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids, przed: kolejka }) })
+      const j = await r.json().catch(() => ({}))
+      if (!r.ok) throw new Error(j.blad || "Nie udało się zapisać kolejności.")
+      setDane(j.dane)
+      pokaz("ok", `${dane.zawodnicy.find((z) => z.id === id)?.nazwa}: ${gdzie}`)
+    } catch (e) {
+      setDane(przedtem)
+      pokaz("err", e instanceof TypeError ? "Brak połączenia. Spróbuj ponownie." : (e as Error).message)
+    } finally {
+      setZapisKolejki(false)
+    }
+  }
+  function upusc(id: string, cel: Cel) {
+    const bez = kolejka.filter((x) => x !== id)
+    if (cel.sekcja === "oth") { void ulozKolejke(bez, id); return }
+    let k = cel.id ? bez.indexOf(cel.id) + (cel.za ? 1 : 0) : cel.sekcja === "core" ? Math.min(STALY - 1, bez.length) : bez.length
+    // Dolna krawędź ostatniego wiersza stałego składu to dalej stały skład, a nie początek rezerwy.
+    if (cel.sekcja === "core") k = Math.min(k, STALY - 1)
+    void ulozKolejke([...bez.slice(0, k), id, ...bez.slice(k)], id)
+  }
+  function strzalka(e: KeyboardEvent, id: string) {
+    const krok = e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0
+    if (!krok) return
+    e.preventDefault()
+    const k = kolejka.indexOf(id), cel = k + krok
+    if (zapisKolejki || cel < 0 || cel >= kolejka.length) return
+    const ids = kolejka.slice()
+    ids[k] = ids[cel]
+    ids[cel] = id
+    doFokusu.current = id // przejście między sekcjami montuje wiersz od nowa i gubi fokus
+    void ulozKolejke(ids, id)
+  }
+  useEffect(() => {
+    if (!doFokusu.current) return
+    document.querySelector<HTMLElement>(`[data-zid="${doFokusu.current}"] [data-uchwyt]`)?.focus()
+    doFokusu.current = null
+  }, [dane])
+  useEffect(() => {
+    if (!przesuniety) return
+    const t = setTimeout(() => setPrzesuniety(null), 1200)
+    return () => clearTimeout(t)
+  }, [przesuniety, dane])
+  const ciag = usePrzeciaganie(upusc, zapisKolejki || zajety)
 
   const zq = norm(q).trim()
   const wszyscy = dane.zawodnicy
@@ -164,15 +227,26 @@ export function ZawodnicyAdminaEkran({ poczatkowe, widok: widokStart, zawodnik =
     pokaz("ok", `Plik zawodnicy.csv (${aktywni.length} aktywnych, ${nieaktywni.length} nieaktywnych) został pobrany.`)
   }
 
-  const wiersz = (z: ZawodnikAdmina, nr: string, jc: string) => (
-    <div role="listitem" className="zr" key={z.id}>
-      <span className={`tno ${jc}`}>{nr}</span>
-      <button type="button" className="zrb" onClick={() => setKarta(z.id)}>
-        <Awatar nazwa={z.nazwa} rozmiar="sm" />
-        <span className="trn"><b>{z.nazwa}</b><small>{(z.admin ? "Administrator, " : "") + meczeTxt(z.mecze) + " w sezonie"}</small></span>
-      </button>
-    </div>
-  )
+  const pelny = wKolejce.length >= STALY
+  const wiersz = (z: ZawodnikAdmina, nr: string, jc: string) => {
+    const wKol = z.miejsce !== null
+    const cel = ciag.id && ciag.id !== z.id && ciag.cel?.id === z.id && ciag.cel.sekcja !== "oth" ? (ciag.cel.za ? "za" : "przed") : undefined
+    return (
+      <div role="listitem" className={`zr zr-c${ciag.id === z.id ? " zr-ciag" : ""}${przesuniety === z.id ? " zr-ok" : ""}`} key={z.id} data-zid={z.id} data-cel={cel} onPointerDown={(e) => ciag.chwyc(e, z.id)}>
+        {wKol
+          ? <button type="button" className="grip" data-uchwyt aria-label={`Przestaw: ${z.nazwa}, miejsce ${nr}. Strzałki w górę i w dół`} title="Przeciągnij" onKeyDown={(e) => strzalka(e, z.id)}><GripVertical className="i" aria-hidden="true" /></button>
+          : <span className="grip" data-uchwyt title="Przeciągnij" aria-hidden="true"><GripVertical className="i" /></span>}
+        {wKol ? <span className={`tno ${jc}`}>{nr}</span> : null}
+        <button type="button" className="zrb" onClick={() => setKarta(z.id)}>
+          <Awatar nazwa={z.nazwa} rozmiar="sm" />
+          <span className="trn"><b>{z.nazwa}</b><small>{(z.admin ? "Administrator, " : "") + meczeTxt(z.mecze) + " w sezonie"}</small></span>
+        </button>
+        {wKol
+          ? <button type="button" className="zr-x" data-bez-ciagniecia disabled={zapisKolejki} aria-label={`Zdejmij ze składu: ${z.nazwa}`} title="Zdejmij ze składu" onClick={() => void ulozKolejke(kolejka.filter((x) => x !== z.id), z.id)}><X className="i i18" aria-hidden="true" /></button>
+          : <button type="button" className="zr-x zr-plus" data-bez-ciagniecia disabled={zapisKolejki} aria-label={`${pelny ? "Dodaj do rezerwy" : "Dodaj do stałego składu"}: ${z.nazwa}`} title={pelny ? "Dodaj do rezerwy" : "Dodaj do stałego składu"} onClick={() => void ulozKolejke([...kolejka, z.id], z.id)}><Plus className="i i18" aria-hidden="true" /></button>}
+      </div>
+    )
+  }
   const pusto = (t: string) => <p className="mut3 emp">{t}</p>
   const zKarty = karta ? wszyscy.find((z) => z.id === karta) ?? null : null
 
@@ -204,14 +278,12 @@ export function ZawodnicyAdminaEkran({ poczatkowe, widok: widokStart, zawodnik =
 
         {widok === "on" ? (
           <div className="azg">
-            {/* Bez tego „Stały skład / Rezerwa” wyglądały jak zapisy na mecz (przegląd UX 2026-12-15). */}
-            <p className="mut3 zhint">Stały skład i Rezerwa to szablon nowego meczu: kreator „Nowy mecz” wpisuje te osoby w tej kolejności (najpierw skład, potem rezerwa). To nie są zapisy na konkretny mecz. Kolejkę zmienisz w karcie zawodnika → Edytuj → Kolejka powołań.</p>
             {sekcje.map((g) => (
-              <div className={`zsec ${g.cls}`} key={g.cls}>
+              <div className={`zsec ${g.cls}`} key={g.cls} data-zsek={g.cls} data-nad={ciag.id && ciag.cel?.sekcja === g.cls ? "" : undefined}>
                 <div className="zsh"><span className={`lbl ${g.lcls}`}>{g.l}</span><span className="mut3 tn">{g.rows.length}</span></div>
                 <div role="list" aria-label={g.l}>
                   {g.rows.map((z) => wiersz(z, g.nr(z), g.jc))}
-                  {!g.rows.length ? <div className="zr emp">Nikogo w tej sekcji</div> : null}
+                  {!g.rows.length ? <div className="zr emp">{zq ? "Nikt nie pasuje do wpisanego tekstu" : g.cls === "core" ? "Przeciągnij tu zawodnika albo użyj plusa" : g.cls === "res" && !pelny ? `Rezerwa zacznie się od ${STALY + 1}. osoby` : "Nikogo w tej sekcji"}</div> : null}
                 </div>
               </div>
             ))}
@@ -270,6 +342,7 @@ export function ZawodnicyAdminaEkran({ poczatkowe, widok: widokStart, zawodnik =
         ) : null}
       </section>
 
+      {ciag.id ? <div className="zr-dymek" ref={ciag.dymek} aria-hidden="true">{wszyscy.find((z) => z.id === ciag.id)?.nazwa}</div> : null}
       {zKarty ? (
         <KartaZawodnika
           key={zKarty.id} z={zKarty} rozegrane={dane.rozegrane} ja={dane.ja} zajety={zajety} ukryta={!!okno || !!haslo}
