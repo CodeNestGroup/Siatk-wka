@@ -5,7 +5,8 @@
  *
  * Co to jest: zakładka „Mecze” z prototypu: karta „Najbliższy mecz” (tytuł, data, odliczanie, hala
  * z linkiem do map, składka, liczba miejsc i kalendarz) z zapisem z boiska i skrótem do drużyn
- * oraz „Terminarz” z zakładkami Kolejne / Rozegrane / Odwołane i wyborem okresu.
+ * oraz mecze w dwóch widokach: „Kalendarz” (domyślny, components/vm/kalendarz-meczow.tsx) i „Terminarz”
+ * z zakładkami Kolejne / Rozegrane / Odwołane i wyborem okresu.
  * Eksportuje: PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty?, nieobecnosci?, glosyMvp? }),
  *   KartaNajblizszego (bilet najbliższego meczu — też w pokazie na stronie promocyjnej, components/vm/oferta/pokaz-zapisu.tsx).
  * Używany przez: app/pulpit/page.tsx (dane pierwszego widoku liczy serwer).
@@ -16,8 +17,9 @@
  *   nie pokazywał bzdur. „Dziś/jutro” i zakresy terminarza liczone w strefie Europe/Warsaw.
  * - Kliknięcie wiersza terminarza otwiera szczegóły meczu (components/vm/szczegoly-meczu.tsx);
  *   otwarty mecz jest w adresie jako ?mecz=<id>.
+ * - Wybór widoku (Kalendarz / Terminarz) pamięta przeglądarka (localStorage KLUCZ_WIDOKU), jak motyw.
  * - „Zapłać” przy rozegranym, nieopłaconym meczu prowadzi do /finanse?zaplac=<id> (okno płatności).
- * - Nieobecność: „Zgłoś nieobecność” (czerwony tekst po prawej nad terminarzem) otwiera okno z okresem (okno-nieobecnosci.tsx),
+ * - Nieobecność: „Zgłoś nieobecność” (czerwony tekst po prawej nad kalendarzem i terminarzem) otwiera okno z okresem (okno-nieobecnosci.tsx),
  *   „Nie będę” i „Cofnij nieobecność” usunięte (są „Wypisz się” / „Zapisz się”). Wszystko idzie do
  *   /api/mecze/nieobecnosc; toast „Cofnij” kasuje zgłoszenie i zapisuje z powrotem na mecze, z których
  *   zgłoszenie wypisało (wtedy na koniec listy — przy pełnym składzie na rezerwę). Bez migracji
@@ -35,6 +37,7 @@ import Link from "next/link"
 import { ArrowUpRight, CalendarPlus, CalendarX, Check, ChevronDown, CircleAlert, CreditCard, Info, MapPin, Star, UserMinus, UserPlus, Users, Wallet } from "lucide-react"
 import type { MeczPulpitu } from "@/lib/mecze"
 import { useMeczeZWypisami } from "@/components/vm/use-mecze-z-wypisami"
+import { KalendarzMeczow, type Odznaka } from "@/components/vm/kalendarz-meczow"
 import { SkladBoisko } from "@/components/vm/sklad-boisko"
 import { SzczegolyMeczu } from "@/components/vm/szczegoly-meczu"
 import { OknoNieobecnosci, plural } from "@/components/vm/okno-nieobecnosci"
@@ -49,6 +52,10 @@ const ZAKRESY: Zakres[] = [
   { id: "year", n: "Rok", s: "rok", m: 12 },
 ]
 type Rodzaj = "next" | "past" | "cancel"
+type Widok = "kalendarz" | "terminarz"
+const WIDOKI: { id: Widok; l: string }[] = [{ id: "kalendarz", l: "Kalendarz" }, { id: "terminarz", l: "Terminarz" }]
+/** Klucz localStorage z wybranym widokiem meczów — wygoda jednej przeglądarki, nie ustawienie konta. */
+const KLUCZ_WIDOKU = "vm_widok_meczow"
 
 export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty = null, nieobecnosci = false, glosyMvp = [] }: { poczatkoweMecze: MeczPulpitu[]; terazSerwera: string; poczatkowoOtwarty?: string | null; nieobecnosci?: boolean; glosyMvp?: string[] }) {
   const toast = useToast()
@@ -62,6 +69,16 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
   function pokazZapisano(id: string, rezerwa: boolean) {
     setZapisano({ id, rezerwa })
     window.setTimeout(() => setZapisano((z) => (z?.id === id ? null : z)), 1800)
+  }
+  const [widok, setWidok] = useState<Widok>("kalendarz")
+  // Dopiero po hydratacji: serwer nie zna localStorage, a inny pierwszy render dałby błąd niezgodności.
+  useLayoutEffect(() => {
+    try { if (localStorage.getItem(KLUCZ_WIDOKU) === "terminarz") setWidok("terminarz") } catch { /* tryb prywatny — zostaje kalendarz */ }
+  }, [])
+  function zmienWidok(w: Widok) {
+    setWidok(w)
+    setZakresOtwarty(false)
+    try { localStorage.setItem(KLUCZ_WIDOKU, w) } catch { /* tryb prywatny — wybór działa do odświeżenia */ }
   }
   const [rodzaj, setRodzaj] = useState<Rodzaj>("next")
   const [zakres, setZakres] = useState<Zakres["id"]>("month")
@@ -191,6 +208,17 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
     })
     .sort((a, b) => (a.poczatekIso < b.poczatekIso ? 1 : -1))
 
+  const trwaTeraz = (m: MeczPulpitu) => czyPrzeszly(m) && !czyZakonczony(m)
+  // Ten sam wiersz w terminarzu i pod kalendarzem.
+  const wiersz = (m: MeczPulpitu, i: number) => (
+    <WierszTerminarza key={m.id} m={m} pierwszy={i === 0} przeszly={czyPrzeszly(m)} wToku={trwaTeraz(m)} trwa={trwa === m.id} ok={zapisano?.id === m.id ? zapisano : null} onPrzelacz={() => void przelacz(m)} onOtworz={() => otworz(m.id)} />
+  )
+  const zglosNieobecnosc = nieobecnosci ? (
+    <button type="button" className="nieob-lk" onClick={() => setOknoNieob(true)}>
+      <CalendarX className="i" aria-hidden="true" />Zgłoś nieobecność
+    </button>
+  ) : null
+
   function zamknijZakres(wroc: boolean) {
     setZakresOtwarty(false)
     if (wroc) window.setTimeout(() => przyciskZakresu.current?.focus(), 0)
@@ -206,7 +234,7 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
       ) : <BrakNajblizszego />}
 
       {doGlosowania.length ? (
-        <section className="card" aria-labelledby="uw" style={{ marginTop: 40 }}>
+        <section className="card uwaga" aria-labelledby="uw">
           <h2 id="uw" className="h2" style={{ fontSize: 28 }}>Wymaga Twojej uwagi</h2>
           <ul style={{ listStyle: "none", margin: "20px 0 0", padding: 0, display: "grid", gap: 16 }}>
             {doGlosowania.map((m) => (
@@ -231,8 +259,15 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
 
       <section id="terminarz" className="card" aria-labelledby="km" style={{ marginTop: 40, padding: 0, overflow: "hidden" }}>
         <div className="tmh">
-          <h2 id="km" className="h2" style={{ fontSize: 28 }}>Terminarz</h2>
-          <div className="tbar">
+          <div className="tmh-gora">
+            <h2 id="km" className="h2" style={{ fontSize: 28 }}>{widok === "kalendarz" ? "Kalendarz" : "Terminarz"}</h2>
+            <div className="seg" role="group" aria-label="Widok meczów">
+              {WIDOKI.map((x) => (
+                <button key={x.id} type="button" className={`sg ${x.id === widok ? "on" : ""}`} aria-pressed={x.id === widok} onClick={() => zmienWidok(x.id)}>{x.l}</button>
+              ))}
+            </div>
+          </div>
+          {widok === "terminarz" ? <div className="tbar">
             <div role="tablist" aria-label="Rodzaj meczów" className="ttabs">
               {RODZAJE.map((x) => (
                 <button key={x.id} type="button" role="tab" aria-selected={x.id === rodzaj} className={`ttab ${x.id === rodzaj ? "on" : ""}`} onClick={() => setRodzaj(x.id)}>
@@ -240,14 +275,12 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
                 </button>
               ))}
             </div>
-            {nieobecnosci ? (
-              <button type="button" className="nieob-lk" onClick={() => setOknoNieob(true)}>
-                <CalendarX className="i" aria-hidden="true" />Zgłoś nieobecność
-              </button>
-            ) : null}
-          </div>
+            {zglosNieobecnosc}
+          </div> : null}
         </div>
-        <div className="tsc" style={{ minHeight: zakresOtwarty ? 300 : undefined }}>
+        {widok === "kalendarz" ? (
+          <KalendarzMeczow mecze={mecze} dzis={DZIS} start={naKarcie?.data ?? null} zakonczony={czyZakonczony} odznaka={(m) => odznakaMeczu(m, czyPrzeszly(m), trwaTeraz(m))} wiersz={wiersz} akcja={zglosNieobecnosc} />
+        ) : <div className="tsc" style={{ minHeight: zakresOtwarty ? 300 : undefined }}>
           <div role="table" aria-label="Terminarz meczów" style={{ minWidth: 760 }}>
             <div role="row" className="tmr tmhd">
               <span role="columnheader" className="thd">
@@ -293,12 +326,10 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
               <span role="columnheader">Status</span>
               <span role="columnheader">Zapis</span>
             </div>
-            {lista.map((m, i) => (
-              <WierszTerminarza key={m.id} m={m} pierwszy={i === 0} przeszly={czyPrzeszly(m)} wToku={czyPrzeszly(m) && !czyZakonczony(m)} trwa={trwa === m.id} ok={zapisano?.id === m.id ? zapisano : null} onPrzelacz={() => void przelacz(m)} onOtworz={() => otworz(m.id)} />
-            ))}
+            {lista.map(wiersz)}
             {lista.length === 0 ? <p className="mut3" style={{ margin: 0, padding: "20px 24px" }}>{biezacy.e}</p> : null}
           </div>
-        </div>
+        </div>}
       </section>
 
       {otwartyMecz ? (
@@ -444,19 +475,24 @@ function BrakNajblizszego() {
   )
 }
 
+/** Status zalogowanego przy meczu — wspólny dla terminarza i kalendarza. */
+function odznakaMeczu(m: MeczPulpitu, przeszly: boolean, wToku: boolean): Odznaka {
+  const wSkladzie = m.sklad.find((z) => z.ja)
+  if (m.odwolany) return ["Odwołany", "bd-off", null]
+  if (wToku) return ["Trwa", "bd-in bd-trwa", null]
+  if (przeszly) return !wSkladzie ? ["Nieobecność", "bd-abs", null] : wSkladzie.zaplacone || m.skladka <= 0 ? ["Opłacone", "bd-paid", "ok"] : wSkladzie.wyslane ? ["Wpłata wysłana", "bd-sent", null] : ["Do zapłaty", "bd-due", "alert"]
+  if (m.moj === "sklad") return ["Zapisany", "bd-in", "ok"]
+  if (m.moj === "rezerwa") return ["Rezerwa R" + (m.rezerwa.findIndex((z) => z.ja) + 1), "bd-res", null]
+  if (m.nieobecny) return ["Nieobecność", "bd-abs", null]
+  return ["Niezapisany", "bd-none", null]
+}
+
 function WierszTerminarza({ m, pierwszy, przeszly, wToku, trwa, ok, onPrzelacz, onOtworz }: { m: MeczPulpitu; pierwszy: boolean; przeszly: boolean; wToku: boolean; trwa: boolean; ok: { rezerwa: boolean } | null; onPrzelacz: () => void; onOtworz: () => void }) {
   const w = dzienTyg(m.data)
   const d = new Date(m.data + "T12:00:00")
   const moj = m.moj !== null
   const wSkladzie = m.sklad.find((z) => z.ja)
-  let odznaka: [string, string, "ok" | "alert" | null]
-  if (m.odwolany) odznaka = ["Odwołany", "bd-off", null]
-  else if (wToku) odznaka = ["Trwa", "bd-in", null]
-  else if (przeszly) odznaka = !wSkladzie ? ["Nieobecność", "bd-abs", null] : wSkladzie.zaplacone || m.skladka <= 0 ? ["Opłacone", "bd-paid", "ok"] : wSkladzie.wyslane ? ["Wpłata wysłana", "bd-sent", null] : ["Do zapłaty", "bd-due", "alert"]
-  else if (m.moj === "sklad") odznaka = ["Zapisany", "bd-in", "ok"]
-  else if (m.moj === "rezerwa") odznaka = ["Rezerwa R" + (m.rezerwa.findIndex((z) => z.ja) + 1), "bd-res", null]
-  else if (m.nieobecny) odznaka = ["Nieobecność", "bd-abs", null]
-  else odznaka = ["Niezapisany", "bd-none", null]
+  const odznaka = odznakaMeczu(m, przeszly, wToku)
   const mozna = !m.odwolany && !przeszly && !m.rozliczony
   const doZaplaty = !m.odwolany && przeszly && !!wSkladzie && !wSkladzie.zaplacone && !wSkladzie.wyslane && m.skladka > 0
   const { blokada, tekst: tglTxt } = stanZapisu(m)
