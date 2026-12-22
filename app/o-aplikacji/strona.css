@@ -888,6 +888,9 @@ html:has(.os) { background: #0e1742; scroll-behavior: smooth; } /* góra otwarci
 /* ---------- Gwiazdy i pola formularza (też na /wyprobuj) ---------- */
 .os-gwiazdy { position: absolute; inset: auto 0 0; width: 100%; height: 52%; fill: #fff; }
 .os-gwiazdy g { opacity: .75; }
+/* Gwiazdy tylko pod przyciskiem: między słowami tytułu wyglądały jak kropka („Tym.razem”). */
+.os-proba .os-gwiazdy { -webkit-mask: linear-gradient(to top, #000 28svh, transparent 35svh); mask: linear-gradient(to top, #000 28svh, transparent 35svh); }
+@media (max-aspect-ratio: 4/5) { .os-proba .os-gwiazdy { -webkit-mask: linear-gradient(to top, #000 19svh, transparent 25svh); mask: linear-gradient(to top, #000 19svh, transparent 25svh); } }
 
 .os-zap-obszar { position: relative; min-width: 0; }
 .os-zap {

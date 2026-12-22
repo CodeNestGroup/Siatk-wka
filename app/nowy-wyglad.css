@@ -1143,6 +1143,8 @@
 .vm .stsz{grid-template-columns:repeat(2,minmax(0,1fr))}
 .vm .stsz>div:first-child{grid-column:1/-1}
 .vm .podl>div{font-size:12px}
+/* Równe kolumny: w wąskiej środkowej dłuższe nazwisko zwycięzcy łamało się w środku słowa. */
+.vm .pod:not(.p2) .podl{grid-template-columns:repeat(3,minmax(0,1fr))}
 .vm .pdn{font-size:13px}}
 
 /* ───────── Ustawienia (app/ustawienia) ───────── */
@@ -1864,6 +1866,8 @@
    a globals.css ustawia mu zawsze jasne tło i color-scheme: light — w ciemnym motywie była tam jasna smuga. */
 html[data-motyw="light"], html[data-motyw="light"] body { background: #FFFFFF; color-scheme: light; }
 html[data-motyw="dark"], html[data-motyw="dark"] body { background: #121A3A; color-scheme: dark; }
+/* Logowanie jest zawsze ciemne: Safari na iPhonie maluje paski u góry i u dołu tłem strony, więc w jasnym motywie hala miała białe pasy. */
+html[data-motyw]:has(.glog), html[data-motyw]:has(.glog) body { background: #0A1240; }
 
 /* Okno szczegółów meczu: na szerokim ekranie przycisk zamykania stoi tuż obok okna, a nie w rogu
    monitora (na ultrawide łatwo go było przeoczyć). 1180px = max szerokość .mdw, 64px = 48 + odstęp. */
