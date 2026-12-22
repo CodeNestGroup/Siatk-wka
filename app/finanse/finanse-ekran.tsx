@@ -63,6 +63,8 @@ export function FinanseEkran({ poczatkowe, dzisSerwera, poczatkowoZaplac }: { po
     return { od: o.od ?? "", do: o.do ?? "" }
   }
   const z = zakres(okres)
+  // Bez danych do płatności okno nie miałoby czego pokazać; informuje o tym karta „Sposób płatności”.
+  const mozeZaplacic = dane.sposoby.length > 0
   const zlyZakres = !z.od || !z.do || z.od > z.do
   const OPCJE: { id: string; l: string; d: string; o: Okres }[] = [
     { id: "m1", l: "Miesiąc", d: fR(addM(DZIS, -1)) + " – " + fR(DZIS), o: { tryb: "m1" } },
@@ -255,7 +257,7 @@ export function FinanseEkran({ poczatkowe, dzisSerwera, poczatkowoZaplac }: { po
             </div>
           ))}
           {dane.sposoby.length === 0 ? <p className="mut" style={{ margin: 0, fontSize: 14 }}>Dane do płatności poda administrator.</p> : null}
-          <p className="mut3" style={{ margin: 0, fontSize: 13 }}>W tytule przelewu należy podać imię i nazwisko oraz datę meczu.</p>
+          {mozeZaplacic ? <p className="mut3" style={{ margin: 0, fontSize: 13 }}>W tytule przelewu należy podać imię i nazwisko oraz datę meczu.</p> : null}
         </section>
       </div>
 
@@ -264,7 +266,7 @@ export function FinanseEkran({ poczatkowe, dzisSerwera, poczatkowoZaplac }: { po
         <div className="fhw">
           <div role="table" aria-label="Historia wpłat" className="fht">
             <div role="row" className="lbl fhist" style={{ borderBottom: "1px solid var(--ln)" }}>
-              <span role="columnheader">Mecz</span><span role="columnheader" style={{ textAlign: "right" }}>Kwota</span><span role="columnheader">Status</span><span role="columnheader">Akcja</span>
+              <span role="columnheader">Mecz</span><span role="columnheader" style={{ textAlign: "right" }}>Kwota</span><span role="columnheader">Status</span><span role="columnheader">{mozeZaplacic ? "Akcja" : ""}</span>
             </div>
             {wOkresie.map((w, i) => (
               <div key={w.idMeczu} role="row" className="rw fhist" style={{ borderTop: i === 0 ? "0" : "1px solid var(--ln)" }}>
@@ -275,9 +277,9 @@ export function FinanseEkran({ poczatkowe, dzisSerwera, poczatkowoZaplac }: { po
                   <span>{opisStatusu(w)}</span>
                 </span>
                 <span role="cell">
-                  {w.status === "nieoplacone" ? (
+                  {w.status === "nieoplacone" && mozeZaplacic ? (
                     <PrzyciskGlowny className="bez" style={{ height: 40 }} onClick={() => otworzPlatnosc(w.idMeczu)} aria-label={`Zapłać za mecz ${dl(w.data)}`}>Zapłać</PrzyciskGlowny>
-                  ) : <span className="mut3">—</span>}
+                  ) : null}
                 </span>
               </div>
             ))}
@@ -286,7 +288,7 @@ export function FinanseEkran({ poczatkowe, dzisSerwera, poczatkowoZaplac }: { po
         </div>
       </section>
 
-      {wybrana && wybrana.status === "nieoplacone" ? (
+      {wybrana && wybrana.status === "nieoplacone" && mozeZaplacic ? (
         <OknoPlatnosci
           w={wybrana}
           dane={dane}
@@ -355,31 +357,25 @@ function OknoPlatnosci({ w, dane, onZamknij, onKopiuj, onWyslane }: {
             <X className="i i18" aria-hidden="true" />
           </button>
         </div>
-        {dane.sposoby.length ? (
-          <>
-            <div role="radiogroup" aria-label="Sposób płatności" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(200px,100%),1fr))", gap: 10 }}>
-              {dane.sposoby.map((x) => (
-                <button key={x.id} type="button" role="radio" aria-checked={sposob === x.id} className={`cat ${sposob === x.id ? "on" : ""}`} style={{ height: "auto", padding: "14px 16px", flexDirection: "column", alignItems: "flex-start", justifyContent: "flex-start", gap: 2, border: "1px solid var(--ln2)", textAlign: "left" }} onClick={() => setSposob(x.id)}>
-                  <span style={{ fontWeight: 500 }}>{x.l}</span>
-                  <span style={{ fontSize: 13, opacity: 0.75 }}>{x.s}</span>
-                </button>
-              ))}
-            </div>
-            {s ? (
-              <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", padding: "14px 16px", borderRadius: 10, background: "var(--sk)" }}>
-                <span className="mut" style={{ fontSize: 14 }}>{s.lab}</span>
-                <span className="tn" style={{ font: "500 18px Inter,system-ui,sans-serif" }}>{s.val}</span>
-                {s.kopiuj ? (
-                  <button type="button" className="lk" style={{ marginLeft: "auto" }} onClick={() => void onKopiuj(s.lab, s.val)}>
-                    <Copy className="i" aria-hidden="true" />Kopiuj
-                  </button>
-                ) : null}
-              </div>
+        <div role="radiogroup" aria-label="Sposób płatności" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(200px,100%),1fr))", gap: 10 }}>
+          {dane.sposoby.map((x) => (
+            <button key={x.id} type="button" role="radio" aria-checked={sposob === x.id} className={`cat ${sposob === x.id ? "on" : ""}`} style={{ height: "auto", padding: "14px 16px", flexDirection: "column", alignItems: "flex-start", justifyContent: "flex-start", gap: 2, border: "1px solid var(--ln2)", textAlign: "left" }} onClick={() => setSposob(x.id)}>
+              <span style={{ fontWeight: 500 }}>{x.l}</span>
+              <span style={{ fontSize: 13, opacity: 0.75 }}>{x.s}</span>
+            </button>
+          ))}
+        </div>
+        {s ? (
+          <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", padding: "14px 16px", borderRadius: 10, background: "var(--sk)" }}>
+            <span className="mut" style={{ fontSize: 14 }}>{s.lab}</span>
+            <span className="tn" style={{ font: "500 18px Inter,system-ui,sans-serif" }}>{s.val}</span>
+            {s.kopiuj ? (
+              <button type="button" className="lk" style={{ marginLeft: "auto" }} onClick={() => void onKopiuj(s.lab, s.val)}>
+                <Copy className="i" aria-hidden="true" />Kopiuj
+              </button>
             ) : null}
-          </>
-        ) : (
-          <p className="mut" style={{ margin: 0 }}>Dane do płatności poda administrator.</p>
-        )}
+          </div>
+        ) : null}
         <p className="mut3" style={{ margin: 0, fontSize: 13 }}>W tytule przelewu należy podać imię i nazwisko oraz datę meczu. Wpłatę potwierdza administrator.</p>
         {dane.zgloszenia && sposob ? (
           <div>

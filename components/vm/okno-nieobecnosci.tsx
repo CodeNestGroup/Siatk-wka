@@ -19,6 +19,7 @@
 import { useState } from "react"
 import type { MeczPulpitu } from "@/lib/mecze"
 import { MON, WD, WDS, addDays, dzienTyg, fmtD, godziny, tytulMeczu } from "./mecz-format"
+import { tracisMiejsce } from "./potwierdzenie-wypisu"
 import { Okno, PrzyciskGlowny, Segmenty } from "./ui"
 
 type Dlugosc = "7" | "14" | "30" | "0"
@@ -73,6 +74,7 @@ function Tresc({ mecze, dzis, teraz, trwa, onZglos, onZamknij }: Props) {
   const doZgloszenia = wOkresie.filter((m) => !m.nieobecny && !zostaja[m.id])
   const n = doZgloszenia.length
   const wypisy = doZgloszenia.filter((m) => m.moj !== null).length
+  const przepada = doZgloszenia.filter(tracisMiejsce)
   const dni = Math.round((new Date(doD + "T12:00:00").getTime() - new Date(od + "T12:00:00").getTime()) / 864e5) + 1
 
   return (
@@ -116,6 +118,7 @@ function Tresc({ mecze, dzis, teraz, trwa, onZglos, onZamknij }: Props) {
         {wOkresie.length === 0 ? <p className="mut3" style={{ margin: 0 }}>W wybranym okresie nie ma meczów, na które można zgłosić nieobecność.</p> : null}
       </div>
       <div className="absf">
+        {przepada.length ? <p className="abs-uw">Stracisz miejsce: {przepada.map((m) => fmtD(m.data)).join(", ")}. Przy ponownym zapisie trafisz na koniec kolejki.</p> : null}
         <button type="button" className="b2" onClick={onZamknij}>Anuluj</button>
         <PrzyciskGlowny disabled={n === 0 || trwa} onClick={() => onZglos(doZgloszenia.map((m) => m.id))}>
           {trwa ? "Zgłaszanie…" : n ? `Zgłoś nieobecność (${n} ${plural(n, "mecz", "mecze", "meczów")})` : "Brak meczów do zgłoszenia"}

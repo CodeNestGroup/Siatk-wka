@@ -9,13 +9,14 @@
  * Eksportuje: OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera, admin? }).
  * Używany przez: app/ogloszenia/page.tsx.
  * Uwagi:
- * - Ogłoszenie oglądane przez ~1,2 s zostaje oznaczone jako przeczytane (jak w prototypie) przez
+ * - Ogłoszenie widoczne na ekranie przez ~1,2 s zostaje oznaczone jako przeczytane (jak w prototypie) przez
  *   /api/ogloszenia/[id]/przeczytane; potem router.refresh() odświeża licznik przy zakładce.
  * - Blok „Zapisy” jest tylko przy ogłoszeniu powiązanym z meczem, który jeszcze się nie zaczął
  *   i nie jest odwołany. Zapis/wypis idzie tym samym API co na pulpicie (/api/mecze/[id]/zapis).
  * - Wybrane ogłoszenie jest w adresie jako ?o=<id>, żeby dało się podać link do ogłoszenia.
  * - Daty formatujemy w strefie Europe/Warsaw, żeby serwer i przeglądarka pokazały to samo.
- * - Na wąskim ekranie (jedna kolumna) lista nie jest przyklejona i po wyborze przewijamy do szczegółów.
+ * - Na wąskim ekranie widać albo listę, albo treść (`tresc` → data-widok, resztę robi CSS). Otwarcie dodaje wpis
+ *   do historii, więc „wstecz” telefonu wraca do listy, a nie wychodzi z Ogłoszeń.
  * - Kropka w kolorze kategorii (lista, filtr, szczegóły); ogłoszenie o odwołanym spotkaniu ma czerwony
  *   podpis „Spotkanie odwołane: pn 14.12” (meczOdwolany).
  * - Ankiet z prototypu nie ma — baza nie ma na nie tabel (dojdą z panelem admina).
@@ -23,12 +24,13 @@
  *   (z potwierdzeniem w tym samym wierszu) → /api/ogloszenia/[id]/komentarze/[kid], który zwraca świeżą listę.
  *   Admin ma „Usuń” także pod cudzymi komentarzami (moderacja), „Edytuj” tylko pod swoimi.
  */
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
-import { CalendarX, ChevronRight, Pencil, Pin, Send, Trash2 } from "lucide-react"
+import { CalendarX, ChevronLeft, ChevronRight, Pencil, Pin, Send, Trash2 } from "lucide-react"
 import type { Komentarz, KodKategorii, Ogloszenia, Ogloszenie } from "@/lib/ogloszenia"
 import type { MeczPulpitu } from "@/lib/mecze"
 import { useMeczeZWypisami } from "@/components/vm/use-mecze-z-wypisami"
+import { PotwierdzenieWypisu, miejscePrzepadlo, tracisMiejsce } from "@/components/vm/potwierdzenie-wypisu"
 import { Awatar, PrzyciskGlowny, TrescZapisano, useToast } from "@/components/vm/ui"
 import { stanZapisu, MONG, WD, WDS, fmtD, godziny, zl } from "@/components/vm/mecz-format"
 
@@ -124,6 +126,9 @@ function Tablica({ a, klasa }: { a: Ogloszenie; klasa: string }) {
   )
 }
 
+/** Szerokość, od której lista i treść mieszczą się obok siebie — ta sama co w CSS (.ogl). */
+const WASKO = "(max-width: 900px)"
+
 const otwartyDoZapisu = (m: MeczPulpitu | undefined): m is MeczPulpitu => !!m && !m.odwolany && !m.rozpoczety && !m.rozliczony
 
 export function OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera, admin = false }: { poczatkowe: Ogloszenia; poczatkowoWybrane: string | null; terazSerwera: string; admin?: boolean }) {
@@ -136,7 +141,8 @@ export function OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera, a
   const [kat, setKat] = useState<number | "all">("all")
   const [filtrOtwarty, setFiltrOtwarty] = useState(false)
   const [wybrane, setWybrane] = useState<string | null>(poczatkowoWybrane)
-  const [szkic, setSzkic] = useState("")
+  // Osobny szkic dla każdego ogłoszenia, żeby komentarz nie trafił pod inne po „wstecz” albo zmianie wyboru.
+  const [szkice, setSzkice] = useState<Record<string, string>>({})
   const [klucz, setKlucz] = useState(0) // przełącza animację szczegółów i kartki przy zmianie ogłoszenia
   const [przeczytane, setPrzeczytane] = useState<Set<string>>(() => new Set())
   const [wysylam, setWysylam] = useState(false)
@@ -151,6 +157,12 @@ export function OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera, a
     window.setTimeout(() => setZapisano((z) => (z?.id === id ? null : z)), 1800)
   }
   const szczegoly = useRef<HTMLElement>(null)
+  const listaRef = useRef<HTMLDivElement>(null)
+  const wrocPrzycisk = useRef<HTMLButtonElement>(null)
+  const [doWypisu, setDoWypisu] = useState<MeczPulpitu | null>(null)
+  const przewiniecie = useRef(0)
+  const ostatnie = useRef<string | null>(poczatkowoWybrane)
+  const zListy = useRef(false) // czy treść otwarto stąd — wtedy powrót to krok wstecz w historii
 
   // ── Filtr kategorii ──
   const OPCJE = [
@@ -163,14 +175,43 @@ export function OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera, a
   const pokazane = lista.find((a) => a.id === wybrane) ?? lista[0] ?? null
   const czyNowe = (a: Ogloszenie) => a.nowe && !przeczytane.has(a.id)
 
-  function ustawAdres(id: string | null) {
+  // Telefon: treść jest na wierzchu tylko po wybraniu ogłoszenia. Na komputerze obie kolumny widać zawsze.
+  const tresc = !!wybrane && pokazane?.id === wybrane
+  const poprzedniaTresc = useRef(tresc)
+  useLayoutEffect(() => {
+    if (poprzedniaTresc.current === tresc) return
+    poprzedniaTresc.current = tresc
+    if (!window.matchMedia(WASKO).matches) return
+    if (tresc) {
+      window.scrollTo(0, 0)
+      wrocPrzycisk.current?.focus({ preventScroll: true })
+    } else {
+      window.scrollTo(0, przewiniecie.current)
+      listaRef.current?.querySelector<HTMLElement>("[data-ostatnie]")?.focus({ preventScroll: true })
+    }
+  }, [tresc])
+  useEffect(() => {
+    const naWstecz = () => {
+      zListy.current = !!window.history.state?.vmZListy
+      setDoWypisu(null)
+      setWybrane(new URL(window.location.href).searchParams.get("o"))
+    }
+    window.addEventListener("popstate", naWstecz)
+    return () => window.removeEventListener("popstate", naWstecz)
+  }, [])
+
+  function ustawAdres(id: string | null, nowyWpis = false) {
     const url = new URL(window.location.href)
     if (id) url.searchParams.set("o", id)
     else url.searchParams.delete("o")
-    // null (a nie history.state) — tak Next synchronizuje swój router z nowym adresem; inaczej
-    // router.refresh() po oznaczeniu jako przeczytane przywracał adres bez ?o=.
-    window.history.replaceState(null, "", url.pathname + url.search + url.hash)
+    // history.state (nie null): router Nexta nie może znać tego adresu, bo wtedy router.refresh() po zapisie
+    // (też z siec.tsx) przeładowywał całą stronę i kasował zaczęty komentarz oraz „Cofnij”.
+    window.history[nowyWpis ? "pushState" : "replaceState"]({ ...window.history.state, vmZListy: !!id && zListy.current }, "", url.pathname + url.search + url.hash)
   }
+  // router.refresh() przywraca adres znany Nextowi, więc po świeżych danych dopisujemy ?o= z powrotem.
+  const wybraneTeraz = useRef(wybrane)
+  useEffect(() => { wybraneTeraz.current = wybrane }, [wybrane])
+  useEffect(() => ustawAdres(wybraneTeraz.current), [poczatkowe])
 
   function wybierzKategorie(id: number | "all") {
     setKat(id)
@@ -181,15 +222,22 @@ export function OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera, a
   }
 
   function wybierz(a: Ogloszenie) {
-    if (a.id === pokazane?.id) return
-    setWybrane(a.id)
-    setSzkic("")
-    setKlucz((k) => k + 1)
-    ustawAdres(a.id)
-    // Jedna kolumna (telefon): szczegóły są pod listą — przewijamy do nich, inaczej klik „nic nie robi”.
-    if (window.matchMedia("(max-width: 900px)").matches) {
-      requestAnimationFrame(() => szczegoly.current?.scrollIntoView({ behavior: "smooth", block: "start" }))
+    const wasko = window.matchMedia(WASKO).matches
+    if (a.id === pokazane?.id && !wasko) return
+    if (a.id !== pokazane?.id) setKlucz((k) => k + 1)
+    if (wasko) {
+      przewiniecie.current = window.scrollY
+      zListy.current = true
     }
+    ostatnie.current = a.id
+    setWybrane(a.id)
+    ustawAdres(a.id, wasko)
+  }
+
+  function wrocDoListy() {
+    if (zListy.current) { window.history.back(); return }
+    setWybrane(null)
+    ustawAdres(null)
   }
 
   // ── Oznaczanie jako przeczytane po ~1,2 s oglądania ──
@@ -198,17 +246,19 @@ export function OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera, a
   useEffect(() => {
     if (!idPokazanego || !nowePokazane) return
     const t = setTimeout(() => {
+      // Na telefonie treść jest schowana, dopóki ktoś jej nie otworzy.
+      if (!szczegoly.current?.getClientRects().length) return
       setPrzeczytane((s) => new Set(s).add(idPokazanego))
       void fetch(`/api/ogloszenia/${idPokazanego}/przeczytane`, { method: "POST" })
         .then((r) => { if (r.ok) router.refresh() })
         .catch(() => {})
     }, 1200)
     return () => clearTimeout(t)
-  }, [idPokazanego, nowePokazane, router])
+  }, [idPokazanego, nowePokazane, tresc, router])
 
   // ── Komentarze ──
   async function dodajKomentarz() {
-    const t = szkic.trim()
+    const t = (szkice[pokazane?.id ?? ""] ?? "").trim()
     if (!t || !pokazane || wysylam) return
     setWysylam(true)
     try {
@@ -221,7 +271,7 @@ export function OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera, a
       }
       const nowe = dane.komentarze
       setOgloszenia((lista) => lista.map((a) => (a.id === pokazane.id ? { ...a, komentarze: nowe } : a)))
-      setSzkic("")
+      setSzkice((s) => ({ ...s, [pokazane.id]: "" }))
       toast("ok", "Komentarz został dodany.")
     } catch {
       toast("err", "Brak połączenia z serwerem. Sprawdź internet i spróbuj ponownie.")
@@ -259,7 +309,12 @@ export function OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera, a
   }
 
   // ── Zapis na powiązany mecz ──
-  async function przelacz(m: MeczPulpitu, cofanie = false) {
+  function przelacz(m: MeczPulpitu) {
+    if (tracisMiejsce(m)) setDoWypisu(m)
+    else void zmienZapis(m)
+  }
+
+  async function zmienZapis(m: MeczPulpitu, cofanie = false) {
     if (trwaZapis) return
     const wypis = m.moj !== null
     setTrwaZapis(true)
@@ -279,11 +334,12 @@ export function OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera, a
       if (!wypis) pokazZapisano(m.id, dane.wynik?.miejsce === "rezerwa")
       const po = swieze.find((x) => x.id === m.id)
       const kiedy = fmtD(m.data)
+      const przepadlo = wypis && miejscePrzepadlo(m, po)
       let tekst: string
       if (wypis) tekst = `Wypisanie z meczu ${kiedy} zostało zarejestrowane.` + (dane.wynik?.zwrot ? " Składka wróciła do depozytu." : "")
       else if (dane.wynik?.miejsce === "rezerwa") tekst = `Jesteś na rezerwie R${(po?.rezerwa.findIndex((z) => z.ja) ?? -1) + 1} meczu ${kiedy}.`
       else tekst = `Zapis na mecz ${kiedy} został przyjęty.` + (dane.wynik?.zDepozytu ? " Składkę pokrył depozyt." : "")
-      toast("ok", tekst, po && !stanZapisu(po).blokada ? { cofnij: () => void przelacz(po, true) } : undefined)
+      toast("ok", tekst, po && !przepadlo && !stanZapisu(po).blokada ? { cofnij: () => void zmienZapis(po, true) } : undefined)
     } catch {
       toast("err", "Brak połączenia z serwerem. Sprawdź internet i spróbuj ponownie.")
     } finally {
@@ -306,7 +362,10 @@ export function OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera, a
   const pinKlasa = klucz % 2 ? "pa" : "pb"
 
   return (
-    <>
+    <div className="ogl-ekran" data-widok={tresc ? "tresc" : "lista"}>
+      <button ref={wrocPrzycisk} type="button" className="lk ogl-wroc" onClick={wrocDoListy}>
+        <ChevronLeft className="i" aria-hidden="true" />Ogłoszenia
+      </button>
       <div className="ohd">
         <h2 className="h2">Ogłoszenia</h2>
         <div className={`ofl ${filtrOtwarty ? "open" : ""}`}>
@@ -336,14 +395,14 @@ export function OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera, a
       </div>
 
       <div className="ogl">
-        <div className="olist" role="list" aria-label="Lista ogłoszeń">
+        <div ref={listaRef} className="olist" role="list" aria-label="Lista ogłoszeń">
           {lista.map((a) => {
             const n = a.komentarze.length
             const wl = a.id === pokazane?.id
             const odw = meczOdwolany(a)
             return (
               <div key={a.id} role="listitem">
-                <button type="button" className={`orow ${wl ? "on" : ""}`} aria-current={wl ? "true" : undefined} onClick={() => wybierz(a)}>
+                <button type="button" data-ostatnie={ostatnie.current === a.id || undefined} className={`orow ${wl ? "on" : ""}`} aria-current={wl ? "true" : undefined} onClick={() => wybierz(a)}>
                   <span className="orh">
                     <Kropka kod={a.kategoria.kod} />
                     <span>{a.kategoria.nazwa}</span>
@@ -402,7 +461,7 @@ export function OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera, a
                   </span>
                 </div>
                 <div className="hact">
-                  <button type="button" className={`tgl ${zapisano?.id === zapisy.id ? "tgl-ok" : zapisy.moj ? "tgl-out" : "tgl-in"}`} onClick={() => void przelacz(zapisy)} disabled={trwaZapis || zapisano?.id === zapisy.id || przyciskZapisu?.blokada} aria-live="polite">
+                  <button type="button" className={`tgl ${zapisano?.id === zapisy.id ? "tgl-ok" : zapisy.moj ? "tgl-out" : "tgl-in"}`} onClick={() => przelacz(zapisy)} disabled={trwaZapis || zapisano?.id === zapisy.id || przyciskZapisu?.blokada} aria-live="polite">
                     {zapisano?.id === zapisy.id ? <TrescZapisano rezerwa={zapisano.rezerwa} /> : <span>{przyciskZapisu?.tekst}</span>}
                   </button>
                   <button type="button" className="lk" onClick={() => router.push(`/pulpit?mecz=${zapisy.id}`)}>Pokaż listę zapisanych</button>
@@ -467,8 +526,8 @@ export function OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera, a
               <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
                 <input
                   className="in"
-                  value={szkic}
-                  onChange={(e) => setSzkic(e.target.value)}
+                  value={szkice[pokazane.id] ?? ""}
+                  onChange={(e) => { const v = e.target.value; setSzkice((s) => ({ ...s, [pokazane.id]: v })) }}
                   onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); void dodajKomentarz() } }}
                   placeholder="Napisz komentarz"
                   aria-label="Treść komentarza"
@@ -480,6 +539,7 @@ export function OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera, a
           </article>
         ) : null}
       </div>
-    </>
+      <PotwierdzenieWypisu mecz={doWypisu} onWypisz={(m) => void zmienZapis(m)} onZamknij={() => setDoWypisu(null)} />
+    </div>
   )
 }

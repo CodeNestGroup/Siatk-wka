@@ -13,7 +13,7 @@
  * są zdefiniowane tokeny. Okno przenosi fokus na przycisk zamknięcia i zamyka się klawiszem Esc,
  * tak jak okna w prototypie.
  */
-import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react"
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type KeyboardEvent, type ReactNode } from "react"
 import { ArrowRight, Check, CircleCheck, Info, X, type LucideIcon } from "lucide-react"
 import { inicjaly } from "./use-sesja"
 
@@ -116,11 +116,24 @@ export function Okno({ otwarte, onZamknij, tytul, children, szerokosc = 600 }: {
     }
   }, [otwarte])
 
+  // Tab krąży w oknie. Bez tego wychodził na stronę (albo okno) pod spodem i dało się tam klikać.
+  function naKlawisz(e: KeyboardEvent<HTMLDivElement>) {
+    if (e.key === "Escape") { e.stopPropagation(); onZamknij(); return }
+    if (e.key !== "Tab") return
+    const pola = [...e.currentTarget.querySelectorAll<HTMLElement>(".dlg :is(a[href],button,input,select,textarea,[tabindex])")]
+      .filter((el) => el.tabIndex >= 0 && !el.matches(":disabled") && el.getClientRects().length > 0)
+    const kraniec = e.shiftKey ? pola[0] : pola[pola.length - 1]
+    if (document.activeElement !== kraniec && document.activeElement !== e.currentTarget.querySelector(".dlg")) return
+    e.preventDefault()
+    ;(e.shiftKey ? pola[pola.length - 1] : pola[0])?.focus()
+  }
+
   if (!otwarte) return null
   return (
-    <div className="ov" role="dialog" aria-modal="true" aria-labelledby={idTytulu} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); onZamknij() } }}>
+    <div className="ov" role="dialog" aria-modal="true" aria-labelledby={idTytulu} onKeyDown={naKlawisz}>
       <button type="button" className="ovb" aria-label="Zamknij okno" tabIndex={-1} onClick={onZamknij} />
-      <section className="dlg" style={{ width: `min(${szerokosc}px, 100%)` }}>
+      {/* tabIndex: po kliknięciu w tekst fokus zostaje w oknie, więc Esc i Tab dalej działają. */}
+      <section className="dlg" tabIndex={-1} style={{ width: `min(${szerokosc}px, 100%)`, outline: "none" }}>
         <button ref={zamknij} type="button" className="xb xbc" onClick={onZamknij} aria-label="Zamknij okno (Esc)" title="Zamknij (Esc)">
           <X className="i i24" aria-hidden="true" />
         </button>
@@ -134,7 +147,7 @@ export function Okno({ otwarte, onZamknij, tytul, children, szerokosc = 600 }: {
 // ───────── Toast (komunikat na dole ekranu, z opcjonalnym „Cofnij”) ─────────
 
 type RodzajToastu = "ok" | "info" | "err"
-type Toast = { id: number; rodzaj: RodzajToastu; tekst: string; cofnij?: () => void; akcja?: { etykieta: string; wykonaj: () => void } }
+type Toast = { id: number; rodzaj: RodzajToastu; tekst: string; czas: number; cofnij?: () => void; akcja?: { etykieta: string; wykonaj: () => void } }
 type PokazToast = (rodzaj: RodzajToastu, tekst: string, opcje?: { cofnij?: () => void; akcja?: Toast["akcja"] }) => void
 
 const ToastKontekst = createContext<PokazToast>(() => {})
@@ -174,11 +187,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const pokaz = useCallback<PokazToast>((rodzaj, tekst, opcje) => {
     if (timer.current) clearTimeout(timer.current)
-    setToast({ id: ++numer.current, rodzaj, tekst, cofnij: opcje?.cofnij, akcja: opcje?.akcja })
+    const czas = rodzaj === "err" || opcje?.cofnij || opcje?.akcja ? 12000 : 6000
+    setToast({ id: ++numer.current, rodzaj, tekst, czas, cofnij: opcje?.cofnij, akcja: opcje?.akcja })
     // Błąd wisi dłużej (12 s), żeby dało się go przeczytać, ale też znika sam — wcześniej
     // zostawał na stałe (np. „Mecz jest już rozliczony”) i zasłaniał ekran.
     // Toast z „Cofnij”/akcją też 12 s — po 6 s ludzie nie zdążali cofnąć przypadkowego zapisu/wypisu.
-    timer.current = setTimeout(schowaj, rodzaj === "err" || opcje?.cofnij || opcje?.akcja ? 12000 : 6000)
+    timer.current = setTimeout(schowaj, czas)
   }, [schowaj])
 
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
@@ -202,7 +216,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <button type="button" className="vmtc" onClick={schowaj} aria-label="Zamknij powiadomienie">
             <X className="i i18" aria-hidden="true" />
           </button>
-          {toast.rodzaj !== "err" ? <span className="vmtp" aria-hidden="true" style={{ background: kolor }} /> : null}
+          {toast.rodzaj !== "err" ? <span className="vmtp" aria-hidden="true" style={{ background: kolor, animationDuration: `${toast.czas}ms` }} /> : null}
         </div>
       ) : null}
     </ToastKontekst.Provider>
