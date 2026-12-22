@@ -1623,74 +1623,43 @@
 /* Pulpit: „Wymaga Twojej uwagi” — .card sama nie ma odstępów; te same co w nagłówku terminarza (.tmh) */
 .vm .uwaga{margin-top:40px;padding:22px 24px 24px}
 .vm .uwaga li>.bw{background:var(--sk);color:var(--ink)}
-/* Pulpit: przełącznik Kalendarz / Terminarz i siatka miesiąca (components/vm/kalendarz-meczow.tsx) */
+/* Pulpit: przełącznik Najbliższe / Terminarz i kartki meczów (components/vm/kartki-meczow.tsx) */
 .vm .tmh-gora{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px 20px}
-/* Kreska należy do zakładek terminarza; nad kalendarzem przyklejałaby się do przełącznika */
-.vm .tmh:has(>.tmh-gora:last-child){border-bottom:0}
-.vm .kal-pasek{display:flex;align-items:center;flex-wrap:wrap;gap:4px 20px;min-height:56px;padding:8px 24px}
-.vm .kal-nav{display:flex;align-items:center;gap:4px;margin-left:-10px}
-.vm .kal-mies{min-width:150px;text-align:center}
-.vm .kal-nav .b2{margin-left:8px}
-.vm .kal{width:calc(100% - 48px);margin:0 24px;border-collapse:separate;border-spacing:0;table-layout:fixed}
-.vm .kal th{padding:8px 10px;text-align:left;font-size:13px;font-weight:500;color:var(--tx3)}
-.vm .kal td{padding:2px;vertical-align:top}
-.vm .kal-kr{display:none}
-.vm .kal-d{display:flex;flex-direction:column;gap:6px;width:100%;min-height:52px;padding:8px;border-radius:12px;color:var(--tx3);text-align:left}
-.vm button.kal-d{padding:8px;color:var(--tx);transition:background-color .15s,box-shadow .15s}
-.vm button.kal-d:hover{background:var(--sk)}
-.vm button.kal-d.on{background:var(--sf2);box-shadow:inset 0 0 0 2px var(--ink)}
-.vm .kal-nr{display:grid;place-items:center start;height:24px;font-size:14px;line-height:1;font-variant-numeric:tabular-nums}
-.vm button.kal-d .kal-nr{font-size:15px;font-weight:600}
-.vm .kal-d.dzis .kal-nr{width:24px;place-items:center;border-radius:999px;background:var(--ink);color:var(--onink);font-weight:600}
-.vm .kal-ms{display:flex;flex-direction:column;gap:4px;width:100%;min-width:0}
-/* Kafelek meczu: najpierw godzina, potem status. Pełny kolor = nadchodzący z zapisem, obrys = można się zapisać, szary = historia */
-.vm .kal-m{display:flex;flex-direction:column;gap:4px;min-width:0;padding:8px 10px;border-radius:8px;background:var(--sk);color:var(--tx2)}
-.vm .kal-gora{display:flex;align-items:center;justify-content:space-between;gap:6px}
-.vm .kal-g{font-size:18px;line-height:1.1;font-weight:600;font-variant-numeric:tabular-nums}
-.vm .kal-ile{display:inline-flex;align-items:center;gap:4px;font-size:13px;line-height:1;font-variant-numeric:tabular-nums}
-.vm .kal-ile .i{width:14px;height:14px}
-.vm .kal-st{display:flex;align-items:center;gap:5px;min-width:0;font-size:13px;line-height:1.3;font-weight:500}
-.vm .kal-st .i{width:14px;height:14px;stroke-width:2.25}
-.vm .km-in{background:var(--ok);color:var(--onink)}
-.vm .km-trwa{background:var(--ink);color:var(--onink)}
-.vm .km-res{background:var(--resd);color:#fff}
-.vm .km-none{background:var(--sf);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink)}
-.vm .km-due{background:color-mix(in srgb,var(--bad) 12%,var(--sf));color:var(--bad)}
-.vm .km-off .kal-g{text-decoration:line-through}
-.vm .kal-wiecej{font-size:12px;line-height:1.2;font-weight:600;color:var(--tx2)}
-.vm .kal-leg{display:none}
-/* Poniżej 1280px kafelek jest za wąski na licznik miejsc i słowo statusu: zostaje ikona, a znaczenie podaje legenda */
-@media (max-width:1279px){
-  .vm .kal-ile,.vm .kal-st .ell{display:none}
-  .vm .kal-leg{display:flex;flex-wrap:wrap;gap:8px 16px;margin:12px 0 0;padding:0 24px;list-style:none;font-size:13px;color:var(--tx2)}
-  .vm .kal-leg li{display:flex;align-items:center;gap:6px}
-  .vm .kal-lz{display:grid;place-items:center;width:20px;height:20px;border-radius:5px}
-  .vm .kal-lz:not(.km-in,.km-trwa,.km-res,.km-none,.km-due){background:var(--sk);color:var(--tx2)}
-  .vm .kal-lz .i{width:13px;height:13px;stroke-width:2.25}
-}
-.vm .kal-dz{margin-top:16px;border-top:1px solid var(--ln)}
-.vm .kal-brak{margin:16px 0 0;padding:20px 24px;border-top:1px solid var(--ln)}
+.vm .tmh.bez-kreski{border-bottom:0}
+.vm .mk{padding:0 24px 24px}
+.vm .mk-lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:16px;margin:0;padding:0;list-style:none}
+.vm .mk-k{position:relative;display:flex;flex-direction:column;align-items:center;min-width:0;padding:0 14px 14px;border:1px solid var(--ln2);border-radius:12px;overflow:hidden;text-align:center;transition:border-color .15s}
+.vm .mk-k:not(.mk-brak):hover{border-color:var(--ink)}
+.vm .mk-pas{align-self:stretch;margin:0 -14px 14px;padding:8px;background:var(--ink);color:var(--onink);font-size:14px;font-weight:600}
+.vm .mk-dzien{font:500 54px/1 var(--vm-display);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.vm .mk-wd{margin-top:4px;font-size:14px;color:var(--tx2)}
+.vm .mk-godz{margin-top:10px;font-size:20px;line-height:1.2;font-weight:600;font-variant-numeric:tabular-nums}
+.vm .mk-tyt{max-width:100%;margin-top:2px;font-size:14px;color:var(--tx2)}
+.vm .mk-st,.vm .mk-ile{display:inline-flex;align-items:center;gap:5px;margin-top:6px;font-size:14px;font-weight:500;color:var(--tx2)}
+.vm .mk-ile{margin-top:2px;font-size:13px;font-weight:400;font-variant-numeric:tabular-nums}
+.vm .mk-st .i,.vm .mk-ile .i{width:15px;height:15px}
+.vm .mk-s-in{color:var(--ok)}
+.vm .mk-s-trwa{color:var(--ink)}
+.vm .mk-s-res{color:var(--restx)}
+.vm .mk-s-due{color:var(--bad)}
+/* Przycisk na dole kartki, nad niewidocznym przyciskiem szczegółów (.tmo); „Zapisz się na rezerwę” może się złamać */
+.vm .mk-akcja{position:relative;z-index:2;align-self:stretch;margin-top:auto;padding-top:14px}
+.vm .mk-akcja .tgl.sm{height:auto;min-height:44px;padding:6px 8px;line-height:1.2;white-space:normal}
+.vm .mk-odw .mk-pas,.vm .mk-brak .mk-pas{background:var(--sk);color:var(--tx2)}
+.vm .mk-odw .mk-dzien,.vm .mk-odw .mk-godz{color:var(--tx3);text-decoration:line-through;text-decoration-thickness:2px}
+.vm .mk-brak{border-style:dashed;color:var(--tx3)}
+.vm .mk-nic{margin:auto;padding:14px 0;font-size:15px}
+.vm .mk-pusto{margin:0;padding:8px 0}
+.vm .mk-wiecej{margin-top:20px}
 @media (max-width:760px){
   .vm .uwaga{padding:18px 16px 20px}
-  .vm .kal-pasek{padding:8px 16px}
-  .vm .kal-mies{min-width:128px}
-  .vm .kal{width:calc(100% - 16px);margin:0 8px}
-  .vm .kal th{padding:6px 0;text-align:center}
-  .vm .kal td{padding:1px}
-  .vm .kal-dl{display:none}
-  .vm .kal-kr{display:inline}
-  .vm .kal-d,.vm button.kal-d{min-height:44px;padding:4px 2px;gap:3px;align-items:center;border-radius:10px}
-  .vm .kal-nr{place-items:center}
-  .vm .kal-ms{gap:2px;align-items:center}
-  .vm .kal-m{width:100%;padding:5px 0;gap:3px;align-items:center;border-radius:7px}
-  .vm .kal-m ~ .kal-m{display:none}
-  .vm .kal-g{font-size:13px}
-  .vm .kal-leg{padding:0 16px}
-  /* Wiersz meczu bez przewijania w bok: przycisk zapisu musi być widoczny od razu */
-  .vm .kal-dz .tmr{grid-template-columns:auto minmax(0,1fr);gap:8px 14px;padding:16px}
-  .vm .kal-dz .tmr>.tmd{grid-row:1 / span 2;align-self:start}
-  .vm .kal-dz .tmr>.za{grid-column:1 / -1}
-  .vm .kal-dz .tmr>.za:has(>.mut3){display:none}
+  .vm .mk{padding:0 16px 18px}
+  .vm .mk-lista{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .vm .mk-k{padding:0 10px 10px}
+  .vm .mk-pas{margin:0 -10px 12px}
+  .vm .mk-dzien{font-size:46px}
+  .vm .mk-godz{font-size:18px}
+  .vm .mk-wiecej{width:100%;justify-content:center}
 }
 @media (prefers-reduced-motion:reduce){
   .vm .glog-scena{animation:none;transform:scale(1.03)}
