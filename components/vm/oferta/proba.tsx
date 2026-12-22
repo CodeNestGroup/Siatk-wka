@@ -30,7 +30,7 @@ export function Proba() {
       </div>
       <div className="os-proba-tekst">
         <Slowa id="h-proba" tekst="W piątek znów gracie. Tym razem bez zeszytu." />
-        <p data-wejdz=""><strong>Pierwszy miesiąc jest za darmo.</strong> Potem decydujesz, czy zostajesz.</p>
+        <p data-wejdz=""><strong>Pierwszy miesiąc za darmo.</strong> Potem decydujesz, czy zostajesz.</p>
         <a className="os-btn os-btn-zolty os-btn-duzy" href="#cena" data-wejdz="">
           Wypróbuj za darmo <span className="os-btn-ikona"><ArrowUpRight aria-hidden="true" /></span>
         </a>
