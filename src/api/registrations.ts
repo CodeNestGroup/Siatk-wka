@@ -1,10 +1,18 @@
 import { db } from './client';
 import { ApiError, toApiError } from './errors';
 
-// Zapisuje gracza na mecz w bazie danych.
-export async function signUpForMatch(matchId: string, playerId: string): Promise<void> {
-  const { error } = await db.from('match_registrations').insert({ match_id: matchId, player_id: playerId });
+// Zapisuje gracza na mecz w bazie danych. Zwraca nowy zapis (id do wypisu, created_at do kolejności składu),
+// żeby ekran mógł go pokazać, gdy odświeżenie po zapisie się nie uda.
+export async function signUpForMatch(
+  matchId: string,
+  playerId: string
+): Promise<{ id: string; created_at: string } | null> {
+  const { data, error } = await db
+    .from('match_registrations')
+    .insert({ match_id: matchId, player_id: playerId })
+    .select('id, created_at');
   if (error) throw toApiError(error, 'zapis na mecz');
+  return data?.[0] ?? null;
 }
 
 // Anuluje zapisy gracza na podstawie ID.

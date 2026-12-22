@@ -88,17 +88,19 @@ export async function getCurrentPlayer(): Promise<Player | null> {
     if (inFlight === request && state.playerId === id) cachedPlayer = { player: player!, at: Date.now() };
     return player;
   };
+  // Błąd daje null także ekranom, które w tym czasie czekają na to samo pobranie
+  // (dotąd dostawały wyjątek, a np. Start albo Terminarz kręciły się bez końca).
   const request: { id: string; promise: Promise<Player | null> } = { id, promise: Promise.resolve(null) };
-  request.promise = load();
+  request.promise = load()
+    .catch((err): null => {
+      logError('Sesja: pobieranie gracza', err);
+      return null;
+    })
+    .finally(() => {
+      if (inFlight === request) inFlight = null;
+    });
   inFlight = request;
-  try {
-    return await request.promise;
-  } catch (err) {
-    logError('Sesja: pobieranie gracza', err);
-    return null;
-  } finally {
-    if (inFlight === request) inFlight = null;
-  }
+  return request.promise;
 }
 
 // Zwraca identyfikator aktualnie zapisanej sesji użytkownika bez ładowania pełnych danych.

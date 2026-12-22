@@ -16,7 +16,7 @@ import { useAlert } from '@/hooks/use-alert';
 import { useItemBadges } from '@/hooks/use-badges';
 import { openInGoogleMaps } from '@/lib/maps';
 import { showToast } from '@/lib/toast';
-import { createResponseOrder } from '@/lib/response-order';
+import { createPendingChanges, createResponseOrder } from '@/lib/response-order';
 import { type PillVariant } from './ui/Pill';
 import { canCancelMatch, cancelDeadline as getCancelDeadline, hasMatchStarted, isCancelledStatus, isMatchFinished, squadByOrder, squadSize, totalLimit, squadStatus, cancelPromotesReserve } from '@/lib/match-rules';
 import { formatWarsawDayTime, matchInstant } from '@/lib/matchTime';
@@ -205,8 +205,12 @@ export default function MatchView({
   // Odświeżenie po wejściu na ekran i po zapisie/wypisie mogą się nałożyć: spóźniona starsza odpowiedź
   // (np. sprzed zapisu, bez gracza w składzie i z przyciskiem „Zapisz się”) nie nadpisuje nowszej.
   const [order] = useState(createResponseOrder);
+  // Zapis albo wypis, którego nie potwierdziło jeszcze udane odświeżenie: gdy odświeżenie po nim się nie uda,
+  // skład pokazuje jego wynik (po zapisie wracało „Zapisz się” i drugie stuknięcie zapisywało gracza drugi raz).
+  const [pending] = useState(() => createPendingChanges<Registration[]>());
   const loadData = useCallback(async (silent?: boolean) => {
     const seq = order.start();
+    const mark = pending.mark();
     if (!silent) setLoading(true);
     // Pierwsze wczytanie Startu bierze dane pobrane już przy starcie aplikacji.
     const viewPromise = matchId
@@ -228,7 +232,8 @@ export default function MatchView({
     if (!result.ok) {
       setLoading(false);
       if (loadedOnceRef.current) {
-        // Ciche odświeżenie bez sieci: zostaje to, co już widać.
+        // Ciche odświeżenie bez sieci: zostaje to, co już widać, z wynikiem ostatniego zapisu albo wypisu.
+        setRegistrations(pending.apply);
         showToast('Nie udało się odświeżyć meczu. Sprawdź połączenie.', 'alert-circle');
       } else if (matchId) {
         showAlert('Błąd', 'Nie udało się pobrać szczegółów meczu.', () => router.back());
@@ -241,12 +246,15 @@ export default function MatchView({
 
     const view = result.view;
     if (!view) {
+      pending.clear();
       setMatch(null);
       setLoading(false);
       loadedOnceRef.current = true;
       return;
     }
 
+    if (view.match.id === shownMatchIdRef.current) pending.confirm(mark);
+    else pending.clear();
     setMatch(view.match);
     setIsNearestMatch(view.isNearest);
     setRegistrations(view.participants);
@@ -256,7 +264,7 @@ export default function MatchView({
     setLoading(false);
     loadedOnceRef.current = true;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [matchId, order]);
+  }, [matchId, order, pending]);
 
   // Ładowanie danych przy wejściu na ekran. useIsFocused (kontekst renderu) zamiast useFocusEffect z expo-router:
   // przy zimnym starcie zdarzenie „focus” karty Start przychodzi, zanim useFocusEffect zacznie go słuchać,
@@ -396,9 +404,10 @@ export default function MatchView({
     actionBusy.current = true;
     setActionLoading(true);
     let failed = false;
+    let created: Awaited<ReturnType<typeof signUpForMatch>> = null;
     try {
       // Rejestracja gracza na mecz.
-      await signUpForMatch(match.id, currentPlayer.id);
+      created = await signUpForMatch(match.id, currentPlayer.id);
     } catch {
       failed = true;
     } finally {
@@ -409,6 +418,17 @@ export default function MatchView({
     if (failed) {
       showAlert('Błąd', 'Nie udało się zapisać na mecz. Spróbuj ponownie.');
       return;
+    }
+    if (created) {
+      const mine: Registration = {
+        id: created.id,
+        match_id: match.id,
+        player_id: currentPlayer.id,
+        is_paid: false,
+        created_at: created.created_at,
+        players: { full_name: currentPlayer.full_name, roles: currentPlayer.roles ?? null, is_core_roster: null, core_order: null },
+      };
+      pending.add((regs) => (regs.some((r) => String(r.id) === String(mine.id)) ? regs : [...regs, mine]));
     }
 
     setSignUpOk(isFull ? 'reserve' : 'main');
@@ -453,6 +473,10 @@ export default function MatchView({
       showAlert('Błąd', 'Nie udało się wypisać z meczu. Spróbuj ponownie.');
       return;
     }
+    const cancelledId = String(myRegistration.id);
+    pending.add((regs) =>
+      regs.some((r) => String(r.id) === cancelledId) ? regs.filter((r) => String(r.id) !== cancelledId) : regs
+    );
 
     triggerCourtFx('out');
     loadData(true);

@@ -17,7 +17,7 @@ import { logWarn } from '@/lib/log';
 import { getCurrentPlayer, getSessionPlayerId, type Player } from '@/lib/player';
 import { afterBulkCancel, afterCancel } from '@/services/registrationService';
 import { showToast } from '@/lib/toast';
-import { createResponseOrder } from '@/lib/response-order';
+import { createPendingChanges, createResponseOrder } from '@/lib/response-order';
 import { useAppTheme } from '@/hooks/use-theme';
 import { useAlert } from '@/hooks/use-alert';
 import { space, radius, fontSize, type Palette, fonts, touch } from '@/constants/app-theme';
@@ -152,6 +152,12 @@ function RegistrationCard({
   );
 }
 
+// Zmiana listy po udanym wypisie: bez wypisanych zapisów (ta sama lista, gdy już ich nie ma).
+function withoutRegs(ids: string[]): (regs: MyRegistration[]) => MyRegistration[] {
+  const gone = new Set(ids);
+  return (regs) => (regs.some((r) => gone.has(r.id)) ? regs.filter((r) => !gone.has(r.id)) : regs);
+}
+
 // Komponent wyświetlający listę zapisów gracza na mecze.
 export default function MojeZapisyScreen() {
   const router = useRouter();
@@ -179,10 +185,14 @@ export default function MojeZapisyScreen() {
   // Wejście na kartę, odświeżanie i wypis mogą się nałożyć: spóźniona starsza lista
   // (np. sprzed wypisu, z meczem i przyciskiem „Wypisz się”) nie nadpisuje nowszej.
   const [order] = useState(createResponseOrder);
+  // Wypis, którego nie potwierdziło jeszcze udane odświeżenie: gdy odświeżenie po nim się nie uda,
+  // mecz znika z listy (zostawał z przyciskiem „Wypisz się”, choć zapisu już nie ma).
+  const [pending] = useState(() => createPendingChanges<MyRegistration[]>());
 
   // Funkcja pobierająca dane zapisów i przetwarzająca je dla bieżącego użytkownika.
   const loadData = async () => {
     const seq = order.start();
+    const mark = pending.mark();
     try {
       // Gracz i zapisy pobierają się równolegle; bez potwierdzonego gracza dane są odrzucane.
       const sessionId = getSessionPlayerId();
@@ -199,6 +209,7 @@ export default function MojeZapisyScreen() {
       // Bez sieci gracz też jest null: najpierw błąd pobrania, a lista i gracz zostają jak były
       // (zamiast pustej listy i „Nie znaleziono Twojego profilu gracza”).
       if (result && !result.ok) {
+        setRegistrations(pending.apply);
         setErrorMsg('Nie udało się pobrać zapisów. Spróbuj ponownie później.');
         setLoading(false);
         return;
@@ -212,6 +223,7 @@ export default function MojeZapisyScreen() {
         return;
       }
       const { registrations: userRegs, order: allRegs } = result.data;
+      pending.confirm(mark);
 
       if (userRegs.length === 0) {
         setRegistrations([]);
@@ -283,6 +295,7 @@ export default function MojeZapisyScreen() {
       showAlert('Błąd', 'Nie udało się wypisać z meczu. Spróbuj ponownie.');
       return;
     }
+    pending.add(withoutRegs([reg.id]));
 
     // Lista odświeża się od razu, równolegle z kalendarzem.
     const refresh = loadData();
@@ -423,6 +436,7 @@ export default function MojeZapisyScreen() {
       return;
     }
 
+    pending.add(withoutRegs(allowedIds));
     const matches = registrations.filter((r) => allowedIds.includes(r.id) && r.matches).map((r) => r.matches!);
     setIsSelectionMode(false);
     setSelectedRegIds([]);
