@@ -9,7 +9,7 @@
  * wszystkie wcześniejsze sesje tego konta przestają działać. Wcześniej skradzione ciasteczko
  * działało do 30 dni nawet po zmianie hasła.
  * Eksportuje: NAZWA_CIASTECZKA, utworzTokenSesji, poprawnyPodpis, ustawSesje, usunSesje,
- * pobierzZalogowanego (zawodnik z bazy albo null), czyAdminRola.
+ * pobierzZalogowanego (zawodnik z bazy albo null), czyAdminRola, klucz.
  * Używany przez: app/api/auth/* i kolejne endpointy nowego API.
  * Uwagi:
  * - Dane zawodnika (rola, imię) zawsze czytamy świeżo z bazy, nie z ciasteczka — zmiana roli
@@ -42,7 +42,8 @@ export function czyAdminRola(roleId: number | null | undefined) {
   return roleId === 1
 }
 
-function klucz(): string {
+/** Klucz podpisów. Używa go też link kalendarza (lib/kalendarz-meczow.ts), z własnym przedrostkiem. */
+export function klucz(): string {
   const s = process.env.SESSION_SECRET
   if (!s || s.length < 32) throw new Error("Brak SESSION_SECRET (min. 32 znaki) w zmiennych środowiskowych.")
   return s
