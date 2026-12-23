@@ -137,6 +137,8 @@ export async function pobierzHistorie(id: string): Promise<WpisHistorii[]> {
 // ───────── akcje ─────────
 
 async function konto(tx: Tx, id: string) {
+  // Zmiany kolejki powołań dotykają też wierszy innych osób. Bez wspólnej blokady dwa usunięcia naraz czekały na siebie w kółko.
+  await tx`select pg_advisory_xact_lock(hashtext('kolejka-powolan'))`
   const [k] = await tx<{ id: string; nazwa: string; status_id: number | null; role_id: number | null }[]>`
     select id::text, coalesce(nullif(trim(full_name), ''), 'zawodnik') as nazwa, player_status_id as status_id, role_id
     from players where id = ${id} for update`

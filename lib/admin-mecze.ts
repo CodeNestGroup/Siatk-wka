@@ -281,6 +281,13 @@ async function zapisy(tx: Tx, id: string) {
 }
 
 /** Ustawia wpłaty gotówką podanym osobom: na liście `oplacone` = zapłacone, reszta = cofnięte. Depozytu nie rusza. */
+/** Aktywne konta z listy, zablokowane do końca transakcji: usuwane w tej samej chwili konto nie trafi już do składu. */
+async function aktywneKonta(tx: Tx, ids: string[]) {
+  if (!ids.length) return []
+  return (await tx<{ id: string }[]>`
+    select id::text from players where player_status_id = 1 and id = any(${ids}::uuid[]) order by id for key share`).map((x) => x.id)
+}
+
 async function zapiszGotowke(tx: Tx, id: string, osoby: string[], oplacone: string[]) {
   if (!osoby.length) return
   // Cofnięta wpłata kasuje też zgłoszenie przelewu. Zostawało na zawsze: składki nie dało się już zmienić,
@@ -375,8 +382,6 @@ const wyslij = (p: Parameters<typeof sendPushToAll>[0]) => {
  * Miejsce nieobecnego zajmuje następna osoba z listy. Zwraca też, ile osób ze składu pominięto choć raz.
  */
 export async function dodajMecze(n: NowyMecz, idAdmina: string) {
-  const aktywni = await sql<{ id: string }[]>`select id from players where player_status_id = 1 and id = any(${n.osoby}::uuid[])`
-  const osoby = n.osoby.filter((id) => aktywni.some((a) => a.id === id))
   const pominieci = new Set<string>(), dopisani = new Set<string>()
   const ids = await sql.begin(async (tx) => {
     await zablokujSezon(tx)
@@ -393,7 +398,9 @@ export async function dodajMecze(n: NowyMecz, idAdmina: string) {
     const out: string[] = []
     // Nowe mecze są niewidoczne dla innych transakcji. Blokujemy raz na całą serię całą listę, nie tylko
     // pierwsze miejsca: przy nieobecnościach do składu wchodzi też ktoś z dalszej części.
-    await zablokujDepozyty(tx, osoby)
+    await zablokujDepozyty(tx, n.osoby)
+    const aktywni = await aktywneKonta(tx, n.osoby)
+    const osoby = n.osoby.filter((id) => aktywni.includes(id))
     const salda = new Map((await tx<{ id: string; saldo: number }[]>`
       select id::text, coalesce(balance, 0)::float8 as saldo from player_balances where id = any(${osoby}::uuid[])`).map((s) => [s.id, s.saldo]))
     for (const data of n.daty.sort()) {
@@ -439,7 +446,10 @@ export async function zapiszZmianyMeczu(id: string, z: ZmianyMeczu, idAdmina: st
     const istotne = czystyTytul(m.tytul, m.data) !== z.tytul || m.data !== z.data || przed.start !== z.start || przed.koniec !== z.koniec || przed.hala !== z.hala || m.skladka !== z.skladka
 
     const nowaSkladka = m.skladka !== z.skladka
-    if (nowaSkladka) {
+    const [t0] = await tx<{ przyszly: boolean }[]>`select (${z.data}::date + ${z.start}::time) > (now() at time zone 'Europe/Warsaw') as przyszly`
+    // Przed meczem zawodnik może się sam wypisać, a razem z zapisem zniknęłaby gotówka, którą admin już przyjął.
+    const wPrzod = m.rozpoczety && t0.przyszly
+    if (nowaSkladka || wPrzod) {
       // Kwoty wpłaty nie ma w bazie, liczymy ją ze składki meczu. Po zmianie składki gotówka już oddana i przelew
       // już wysłany miałyby inną wartość niż naprawdę. Depozyty przeliczamy niżej, bo ich kwoty są w historii.
       const kolZgloszenia = zeZgloszeniem ? tx`r.payment_reported_at is not null` : tx`false`
@@ -450,6 +460,7 @@ export async function zapiszZmianyMeczu(id: string, z: ZmianyMeczu, idAdmina: st
           and ((coalesce(r.is_paid, false) and r.player_id <> all(${z.cofnietaGotowka}::uuid[])) or (not coalesce(r.is_paid, false) and ${kolZgloszenia}))
         order by 1`
       if (poStarej.length) {
+        if (wPrzod) throw new BladZapisu(400, `Nie można przełożyć rozegranego meczu na przyszłość, bo są przy nim wpłaty: ${poStarej.map((x) => x.nazwa).join(", ")}. Najpierw je cofnij i zapisz. Zgłoszony przelew najpierw potwierdź, potem cofnij.`)
         throw new BladZapisu(400, `Nie można zmienić składki, bo wpłacono już po ${kwotaPl(m.skladka)} zł: ${poStarej.map((x) => x.nazwa).join(", ")}. Cofnij te wpłaty i zapisz, potem zmień składkę. Zgłoszony przelew najpierw potwierdź, potem cofnij.`)
       }
     }
@@ -482,6 +493,7 @@ export async function zapiszZmianyMeczu(id: string, z: ZmianyMeczu, idAdmina: st
     }
     const zDepozytem = nowaSkladka ? zostaja.slice(0, z.pojemnosc).filter((pid) => wiersze.some((w) => w.player_id === pid && w.z_depozytu)) : []
     await zablokujDepozyty(tx, nowi.concat(awansujacy, zDepozytem))
+    if ((await aktywneKonta(tx, nowi)).length < nowi.length) throw new BladZapisu(409, "Konto dopisywanej osoby właśnie usunięto. Odśwież mecz.")
     for (const pid of zDepozytem) await przeliczDepozyt(tx, id, pid, z, idAdmina)
 
     if (usunieci.length) {
@@ -603,6 +615,7 @@ export async function zapiszDruzyny(id: string, body: Record<string, unknown>) {
 
 /** Rozliczenie: zapisuje wpłaty z ekranu, blokuje mecz i księguje gotówkę zebraną za ten mecz jako przychód. */
 export async function rozliczMecz(id: string, admin: { id: string; nazwa: string }, w: WplatyRozliczenia) {
+  await czyJestZgloszenie() // zapamiętane przed transakcją, żeby zapiszGotowke nie czekało w niej na drugie połączenie
   const wynik = await sql.begin(async (tx) => {
     const m = await meczZBlokada(tx, id)
     if (m.odwolany) throw new BladZapisu(409, "Mecz jest odwołany.")

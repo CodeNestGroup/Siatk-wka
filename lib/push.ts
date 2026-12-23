@@ -63,7 +63,10 @@ export async function subscribeToPush(): Promise<boolean> {
     })
   }
 
-  return zapiszSubskrypcje(subscription)
+  const ok = await zapiszSubskrypcje(subscription).catch(() => false)
+  // Subskrypcja, której serwer nie przyjął, wyglądałaby później jak włączone powiadomienia.
+  if (!ok) await subscription.unsubscribe().catch(() => {})
+  return ok
 }
 
 async function zapiszSubskrypcje(subscription: PushSubscription): Promise<boolean> {
