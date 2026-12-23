@@ -1,8 +1,10 @@
 import { useCallback, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, FlatList, ActivityIndicator, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter, useFocusEffect } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
+import { useRefreshWhenStale } from '@/hooks/use-refresh-when-stale';
+import { LIST_TTL_MS, markFresh } from '@/lib/freshness';
+import Ionicons from '@expo/vector-icons/Ionicons';
 
 import {
   cancelRegistrations,
@@ -11,7 +13,7 @@ import {
 } from '@/api/api';
 
 import { formatDateDots, formatMatchDate, formatTime } from '@/lib/format';
-import { cancelPromotesReserve, canCancelMatch, groupByMatch, isCancelledStatus, isMatchFinished, squadByOrder, squadStatus } from '@/lib/match-rules';
+import { cancelPromotesReserve, canCancelMatch, groupByMatch, isCancelledStatus, isMatchFinished, matchSquad, matchStatusLabel, matchTitle } from '@/lib/match-rules';
 import { matchInstant } from '@/lib/matchTime';
 import { logWarn } from '@/lib/log';
 import { getCurrentPlayer, getSessionPlayerId, type Player } from '@/lib/player';
@@ -77,21 +79,13 @@ function RegistrationCard({
   const styles = getCardStyles(c);
 
   const match = reg.matches;
-  const title = match.title?.trim() || 'Trening Siatkówki';
+  const title = matchTitle(match);
   const isWaitlist = reg.registrationStatus === 'reserve';
   const isCancelled = isCancelledStatus(match.status_id);
   const finished = isMatchFinished(match.date, match.time_end, match.time_start);
   const { weekday } = formatMatchDate(match.date);
 
-  let statusLabel = 'Nadchodzący';
-  let statusColor = c.accent;
-  if (isCancelled) {
-    statusLabel = 'Odwołany';
-    statusColor = c.redInk;
-  } else if (finished) {
-    statusLabel = 'Zakończony';
-    statusColor = c.ink3;
-  }
+  const { label: statusLabel, color: statusColor } = matchStatusLabel(isCancelled, finished, c);
   const mainColor = isWaitlist ? c.reserveInk : c.greenInk;
   const paidColor = reg.is_paid ? c.greenInk : c.redInk;
 
@@ -190,85 +184,81 @@ export default function MojeZapisyScreen() {
   const [pending] = useState(() => createPendingChanges<MyRegistration[]>());
 
   // Funkcja pobierająca dane zapisów i przetwarzająca je dla bieżącego użytkownika.
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     const seq = order.start();
     const mark = pending.mark();
+    const startedAt = performance.now();
+    // Gracz i zapisy pobierają się równolegle; bez potwierdzonego gracza dane są odrzucane.
+    const sessionId = getSessionPlayerId();
+    const [player, result] = await Promise.all([
+      getCurrentPlayer(),
+      sessionId
+        ? fetchMyRegistrationsWithOrder(sessionId).then(
+            (data) => ({ ok: true as const, data }),
+            () => ({ ok: false as const })
+          )
+        : Promise.resolve(null),
+    ]);
+    if (!order.accept(seq)) {
+      setLoading(false);
+      return;
+    }
+    // Bez sieci gracz też jest null: najpierw błąd pobrania, a lista i gracz zostają jak były
+    // (zamiast pustej listy i „Nie znaleziono Twojego profilu gracza”).
+    if (result && !result.ok) {
+      setRegistrations(pending.apply);
+      setErrorMsg('Nie udało się pobrać zapisów. Spróbuj ponownie później.');
+      setLoading(false);
+      return;
+    }
+
+    setCurrentPlayer(player);
+
+    if (!player || !result || player.id !== sessionId) {
+      setRegistrations([]);
+      setLoading(false);
+      return;
+    }
+    const { registrations: userRegs, order: allRegs } = result.data;
+    pending.confirm(mark);
+    markFresh('my-registrations', startedAt);
+
+    if (userRegs.length === 0) {
+      setRegistrations([]);
+      setErrorMsg(null);
+      setLoading(false);
+      return;
+    }
+
+    let processed: MyRegistration[];
     try {
-      // Gracz i zapisy pobierają się równolegle; bez potwierdzonego gracza dane są odrzucane.
-      const sessionId = getSessionPlayerId();
-      const [player, result] = await Promise.all([
-        getCurrentPlayer(),
-        sessionId
-          ? fetchMyRegistrationsWithOrder(sessionId).then(
-              (data) => ({ ok: true as const, data }),
-              () => ({ ok: false as const })
-            )
-          : Promise.resolve(null),
-      ]);
-      if (!order.accept(seq)) return;
-      // Bez sieci gracz też jest null: najpierw błąd pobrania, a lista i gracz zostają jak były
-      // (zamiast pustej listy i „Nie znaleziono Twojego profilu gracza”).
-      if (result && !result.ok) {
-        setRegistrations(pending.apply);
-        setErrorMsg('Nie udało się pobrać zapisów. Spróbuj ponownie później.');
-        setLoading(false);
-        return;
-      }
-
-      setCurrentPlayer(player);
-
-      if (!player || !result || player.id !== sessionId) {
-        setRegistrations([]);
-        setLoading(false);
-        return;
-      }
-      const { registrations: userRegs, order: allRegs } = result.data;
-      pending.confirm(mark);
-
-      if (userRegs.length === 0) {
-        setRegistrations([]);
-        setErrorMsg(null);
-        setLoading(false);
-        return;
-      }
-
       const regsByMatch = groupByMatch(allRegs);
-      const processed: MyRegistration[] = userRegs.map((reg) => {
+      processed = userRegs.map((reg) => {
         const match = reg.matches;
         if (!match) return reg;
 
-        const matchAllRegs = regsByMatch.get(match.id) ?? [];
-        const squad = squadByOrder(
-          matchAllRegs,
-          match.max_players,
-          (r) => ({ createdAt: r.created_at, id: String(r.id) }),
-          (r) => r.player_id
-        );
+        const squad = matchSquad(regsByMatch.get(match.id) ?? [], match.max_players, player.id);
 
         return {
           ...reg,
-          registrationStatus: squadStatus(squad, (r) => r.player_id === player.id) ?? 'reserve',
+          registrationStatus: squad.status ?? 'reserve',
           reserveCount: squad.reserve.length,
         };
       });
-
-      setErrorMsg(null);
-      setRegistrations(processed);
     } catch (e: any) {
       logWarn('Moje zapisy: nieoczekiwany błąd', e?.message);
       setErrorMsg('Wystąpił nieznany błąd');
-    } finally {
       setLoading(false);
+      return;
     }
-  };
 
-  // Hook wywoływany po wejściu do ekranu do odświeżania danych.
-  useFocusEffect(
-    useCallback(() => {
-      loadData();
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [])
-  );
+    setErrorMsg(null);
+    setRegistrations(processed);
+    setLoading(false);
+  }, [order, pending]);
+
+  // Lista pobiera się przy wejściu, gdy jest starsza niż minuta (także po powrocie z tła).
+  useRefreshWhenStale('my-registrations', LIST_TTL_MS, loadData);
 
   // Obsługa przycisku odświeżenia listy zapisów przy pociąganiu.
   const onRefresh = async () => {

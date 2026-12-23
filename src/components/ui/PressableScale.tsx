@@ -42,13 +42,13 @@ export default function PressableScale({
       android_ripple={{ color: 'rgba(124,147,255,0.14)' }}
       // Obsługa początku naciśnięcia: animacja zmniejszenia i wibracja.
       onPressIn={(e) => {
-        scale.value = reduced ? 1 : withTiming(scaleTo, { duration: motion.pressDuration, easing: Easing.out(Easing.quad) });
+        scale.set(reduced ? 1 : withTiming(scaleTo, { duration: motion.pressDuration, easing: Easing.out(Easing.quad) }));
         if (!disableHaptic) tapHaptic();
         onPressIn?.(e);
       }}
       // Obsługa końca naciśnięcia: powrót do normalnej wielkości.
       onPressOut={(e) => {
-        scale.value = reduced ? 1 : withTiming(1, { duration: motion.pressDuration, easing: Easing.out(Easing.quad) });
+        scale.set(reduced ? 1 : withTiming(1, { duration: motion.pressDuration, easing: Easing.out(Easing.quad) }));
         onPressOut?.(e);
       }}
       {...rest}

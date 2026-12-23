@@ -1,19 +1,23 @@
 import { useEffect, useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { fonts, fontSize, type Palette } from '@/constants/app-theme';
+import { pad2 } from '@/lib/matchTime';
 
-// Formatuje liczbę na dwa znaki z wiodącym zerem.
-const pad2 = (n: number) => String(n).padStart(2, '0');
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 // Wyświetla odliczanie do czasu rozpoczęcia meczu.
 export default function MatchCountdown({ c, target }: { c: Palette; target: Date }) {
   // Inicjalizuje stan aktualnego czasu przy montażu komponentu.
   const [now, setNow] = useState(() => Date.now());
-  // Uruchamia interwał aktualizujący czas co sekundę.
+  // Ponad dobę przed meczem odświeża na początku każdej minuty, w ostatniej dobie co sekundę.
   useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, []);
+    const left = target.getTime() - now;
+    if (left <= 0 || Number.isNaN(left)) return;
+
+    const delay = left > DAY_MS ? 60000 - (Date.now() % 60000) : 1000;
+    const t = setTimeout(() => setNow(Date.now()), delay);
+    return () => clearTimeout(t);
+  }, [now, target]);
 
   // Oblicza całkowitą liczbę sekund do celu.
   const r = Math.max(0, Math.floor((target.getTime() - now) / 1000));

@@ -1,7 +1,8 @@
 import { useCallback, useRef, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, ActivityIndicator, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useFocusEffect } from 'expo-router';
+import { useRefreshWhenStale } from '@/hooks/use-refresh-when-stale';
+import { invalidate, markFresh, SLOW_TTL_MS } from '@/lib/freshness';
 import { useAppTheme } from '@/hooks/use-theme';
 import { getCurrentPlayer } from '@/lib/player';
 import { fetchSeasons, fetchSeasonStats, type StatSeason } from '@/services/statsService';
@@ -26,12 +27,8 @@ export default function StatystykiScreen() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const cache = useRef(new Map<string, SeasonStats>());
-  const loadedOnce = useRef(false);
   const selectedIdRef = useRef(selectedId);
   const meIdRef = useRef(meId);
-
-  selectedIdRef.current = selectedId;
-  meIdRef.current = meId;
 
   // Wczytuje dane statystyczne dla wybranego sezonu z użyciem cache'a.
   const loadSeason = useCallback(async (season: StatSeason, force = false) => {
@@ -42,68 +39,69 @@ export default function StatystykiScreen() {
       return;
     }
     setLoading(true);
-    try {
-      const data = await fetchSeasonStats(season, meIdRef.current);
-      cache.current.set(season.id, data);
-      // Wynik dla sezonu, który w międzyczasie przestał być wybrany, trafia tylko do pamięci.
-      if (selectedIdRef.current !== season.id) return;
-      setStats(data);
-      setErrorMsg(null);
-    } catch {
+    const data = await fetchSeasonStats(season, meIdRef.current).catch(() => null);
+    if (!data) {
       // Po błędzie (np. bez sieci) następne wejście na kartę wczytuje dane od nowa.
-      loadedOnce.current = false;
+      invalidate('stats');
       if (selectedIdRef.current !== season.id) return;
       setErrorMsg('Nie udało się wczytać statystyk.');
-    } finally {
-      if (selectedIdRef.current === season.id) setLoading(false);
+      setLoading(false);
+      return;
     }
+    cache.current.set(season.id, data);
+    // Wynik dla sezonu, który w międzyczasie przestał być wybrany, trafia tylko do pamięci.
+    if (selectedIdRef.current !== season.id) return;
+    setStats(data);
+    setErrorMsg(null);
+    setLoading(false);
   }, []);
 
   // Inicjalizuje dane gracza i listę sezonów przy pierwszym uruchomieniu lub odświeżeniu.
   const init = useCallback(async (force: boolean) => {
-    try {
-      const [gracz, lista] = await Promise.all([getCurrentPlayer(), fetchSeasons(force)]);
-      const id = gracz?.id ? String(gracz.id) : null;
-      setMeId(id);
-      meIdRef.current = id;
-      setSeasons(lista);
-
-      const prevId = selectedIdRef.current;
-      const wybór = lista.find(s => s.id === prevId) ?? lista.find(s => s.current) ?? lista[0];
-
-      if (!wybór) {
-        setLoading(false);
-        setStats(null);
-        setErrorMsg(null);
-        return;
-      }
-
-      setSelectedId(wybór.id);
-      selectedIdRef.current = wybór.id;
-      await loadSeason(wybór, force);
-    } catch {
-      loadedOnce.current = false;
+    const startedAt = performance.now();
+    const wynik = await Promise.all([getCurrentPlayer(), fetchSeasons(force)]).catch(() => null);
+    if (!wynik) {
       setErrorMsg('Nie udało się wczytać statystyk.');
       setLoading(false);
+      return;
     }
+    const [gracz, lista] = wynik;
+    markFresh('stats', startedAt);
+    const id = gracz?.id ? String(gracz.id) : null;
+    setMeId(id);
+    meIdRef.current = id;
+    setSeasons(lista);
+
+    const prevId = selectedIdRef.current;
+    const wybór = lista.find(s => s.id === prevId) ?? lista.find(s => s.current) ?? lista[0];
+
+    if (!wybór) {
+      setLoading(false);
+      setStats(null);
+      setErrorMsg(null);
+      return;
+    }
+
+    setSelectedId(wybór.id);
+    selectedIdRef.current = wybór.id;
+    await loadSeason(wybór, force);
   }, [loadSeason]);
 
-  useFocusEffect(
-    useCallback(() => {
-      if (!loadedOnce.current) {
-        loadedOnce.current = true;
-        init(false);
-      }
-    }, [init])
-  );
-
-  // Obsługuje ręczne odświeżanie danych, czyści cache i ponownie ładuje statystyki.
-  const onRefresh = useCallback(async () => {
-    setRefreshing(true);
+  // Odświeżenie bez pamięci sezonów i statystyk (pociągnięcie w dół albo dane starsze niż 5 minut).
+  const refreshStats = useCallback(async () => {
     cache.current.clear();
     await init(true);
-    setRefreshing(false);
   }, [init]);
+
+  // Dane pobierają się przy wejściu, gdy są starsze niż 5 minut (także po powrocie z tła).
+  useRefreshWhenStale('stats', SLOW_TTL_MS, refreshStats);
+
+  // Obsługuje ręczne odświeżanie danych.
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    await refreshStats();
+    setRefreshing(false);
+  }, [refreshStats]);
 
   // Przełącza aktywny sezon i wczytuje dla niego odpowiednie statystyki.
   const onSelectSeason = useCallback((id: string) => {

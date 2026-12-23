@@ -3,6 +3,7 @@ import { db } from './client';
 import { ApiError, toApiError } from './errors';
 import { one } from './shared';
 import type { Comment } from './types';
+import { invalidate } from '@/lib/freshness';
 
 // Maksymalna długość treści komentarza w znakach.
 export const COMMENT_MAX_LENGTH = 1000;
@@ -45,6 +46,8 @@ export async function addComment(announcementId: string, authorId: string, conte
     }
     throw apiError;
   }
+  // Liczba komentarzy jest na liście ogłoszeń, a treść w szczegółach.
+  invalidate('announcement');
   return normalize(data);
 }
 
@@ -58,4 +61,5 @@ export async function deleteComment(commentId: string, authorId: string): Promis
     .select('id');
   if (error) throw toApiError(error, 'usunięcie komentarza');
   if (!data?.length) throw new ApiError('not_found', 'Nie udało się usunąć komentarza — nie istnieje albo brak uprawnień.');
+  invalidate('announcement');
 }

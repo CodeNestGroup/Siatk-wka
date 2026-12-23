@@ -3,7 +3,7 @@ import { formatShortDate } from '@/lib/format';
 import { successHaptic } from '@/lib/haptics';
 import { showToast } from '@/lib/toast';
 import type { Player } from '@/lib/player';
-import { resyncNotificationsForPlayer } from './notificationService';
+import { addMatchReminder, removeMatchReminders } from './notificationService';
 import {
   addMatchToCalendar,
   isCalendarAutoSyncEnabled,
@@ -23,7 +23,7 @@ export async function afterSignUp(
   player: Player,
   opts: { isFull: boolean }
 ): Promise<void> {
-  void resyncNotificationsForPlayer(player);
+  void addMatchReminder(match, player);
   successHaptic();
 
   const dateLbl = formatShortDate(match.date);
@@ -45,7 +45,7 @@ export async function afterCancel(
   player: Player,
   opts: { willPromote: boolean }
 ): Promise<void> {
-  void resyncNotificationsForPlayer(player);
+  void removeMatchReminders([match.id], player);
   successHaptic();
 
   const removed = await removeMatchFromCalendar(match.id);
@@ -62,7 +62,7 @@ export async function afterCancel(
 
 // Po wypisie zbiorczym: usuwa mecze z kalendarza i podsumowuje w jednym komunikacie.
 export async function afterBulkCancel(matches: MatchForCalendar[], player: Player, skipped: number): Promise<void> {
-  void resyncNotificationsForPlayer(player);
+  void removeMatchReminders(matches.map((m) => m.id), player);
   successHaptic();
   const results = await Promise.all(matches.map((m) => removeMatchFromCalendar(m.id)));
   const failed = results.filter((r) => !r.ok).length;

@@ -3,37 +3,41 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
-  TextInput,
+  Pressable,
   StyleSheet,
   ScrollView,
   KeyboardAvoidingView,
   ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useRefreshWhenStale } from '@/hooks/use-refresh-when-stale';
+import { LIST_TTL_MS, markFresh } from '@/lib/freshness';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import Animated, { FadeInDown, LinearTransition, ZoomIn, FadeOut } from 'react-native-reanimated';
 
-import { formatMatchDate, formatTime } from '@/lib/format';
+import { FALLBACK_AUTHOR, FALLBACK_PLAYER, formatMatchDate, formatTime } from '@/lib/format';
 import { getCategoryMeta } from '@/lib/announcement-category';
-import { isCancelledStatus } from '@/lib/match-rules';
+import { isCancelledStatus, matchTitle } from '@/lib/match-rules';
 import { getCurrentPlayer, type Player } from '@/lib/player';
 import {
   fetchComments,
   addComment,
   deleteComment,
   fetchAnnouncementById,
-  COMMENT_MAX_LENGTH,
   ApiError,
   type Comment,
   type AnnouncementDetail,
 } from '@/api/api';
 import { logWarn } from '@/lib/log';
 import { showToast } from '@/lib/toast';
+import { sendCommentReport, type ReportReason } from '@/lib/report';
 import { createResponseOrder } from '@/lib/response-order';
 import { useAppTheme } from '@/hooks/use-theme';
 import { radius, space, touch, fontSize, type Palette, fonts } from '@/constants/app-theme';
 import CustomAlert from '@/components/CustomAlert';
+import CommentComposer from '@/components/CommentComposer';
+import ReportCommentModal from '@/components/ReportCommentModal';
 import { useAlert } from '@/hooks/use-alert';
 import PressableScale from '@/components/ui/PressableScale';
 // Komponent wyświetla szczegóły ogłoszenia z komentarzami.
@@ -41,14 +45,17 @@ import DateChip from '@/components/ui/DateChip';
 import Pill from '@/components/ui/Pill';
 import ToastHost from '@/components/ui/Toast';
 
+// Jeden formater na moduł: tworzenie go przy każdym komentarzu jest kosztowne.
+const dateTimeFormat = new Intl.DateTimeFormat('pl-PL', {
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+
 function formatDateTime(iso: string): string {
-  return new Date(iso).toLocaleString('pl-PL', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+  return dateTimeFormat.format(new Date(iso));
 }
 
 function Avatar({ name, size, c }: { name: string; size: number; c: Palette }) {
@@ -69,6 +76,41 @@ function Avatar({ name, size, c }: { name: string; size: number; c: Palette }) {
   );
 }
 
+const COMMENT_PREVIEW_LINES = 6;
+
+// Długi komentarz (ponad 6 linii) pokazuje początek i przycisk „Pokaż więcej”.
+function CommentText({ content, styles }: { content: string; styles: ReturnType<typeof getStyles> }) {
+  const [lineCount, setLineCount] = useState(0);
+  const [expanded, setExpanded] = useState(false);
+
+  const collapsible = lineCount > COMMENT_PREVIEW_LINES;
+
+  return (
+    <>
+      <Text
+        style={styles.commentContent}
+        numberOfLines={collapsible && !expanded ? COMMENT_PREVIEW_LINES : undefined}
+        onTextLayout={lineCount === 0 ? (e) => setLineCount(e.nativeEvent.lines.length) : undefined}
+      >
+        {content}
+      </Text>
+
+      {collapsible && (
+        <Pressable
+          onPress={() => setExpanded((v) => !v)}
+          style={styles.showMoreBtn}
+          hitSlop={8}
+          accessibilityRole="button"
+        >
+          <Text style={styles.showMoreText}>
+            {expanded ? 'Pokaż mniej' : 'Pokaż więcej'}
+          </Text>
+        </Pressable>
+      )}
+    </>
+  );
+}
+
 export default function AnnouncementDetailScreen() {
   const { id, fromMatch } = useLocalSearchParams<{ id: string; fromMatch?: string }>();
   const router = useRouter();
@@ -80,9 +122,8 @@ export default function AnnouncementDetailScreen() {
   const [currentPlayer, setCurrentPlayer] = useState<Player | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const [draft, setDraft] = useState('');
-  const [sending, setSending] = useState(false);
-  const [composerFocused, setComposerFocused] = useState(false);
+  // Komentarz, który użytkownik zgłasza (otwarte okno zgłoszenia).
+  const [reportTarget, setReportTarget] = useState<Comment | null>(null);
   const [composerHeight, setComposerHeight] = useState(0);
 
   const { showAlert, showConfirm, alertProps } = useAlert();
@@ -95,6 +136,7 @@ export default function AnnouncementDetailScreen() {
   const loadAll = useCallback(async () => {
     if (!id) return;
     const seq = order.start();
+    const startedAt = performance.now();
     // Pierwsze wczytanie ze spinnerem, każde kolejne po cichu.
     const silent = loadedOnceRef.current;
     if (!silent) setLoading(true);
@@ -129,15 +171,11 @@ export default function AnnouncementDetailScreen() {
 
     setLoading(false);
     loadedOnceRef.current = true;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, order]);
+    markFresh(`announcement:${id}`, startedAt);
+  }, [id, order, router, showAlert]);
 
-  // Ładuje dane po wejściu na ekran.
-  useFocusEffect(
-    useCallback(() => {
-      loadAll();
-    }, [loadAll])
-  );
+  // Dane pobierają się przy wejściu, gdy są starsze niż minuta (także po powrocie z tła).
+  useRefreshWhenStale(id ? `announcement:${id}` : null, LIST_TTL_MS, loadAll);
 
   if (loading || !announcement) {
     return (
@@ -151,7 +189,7 @@ export default function AnnouncementDetailScreen() {
   const category = announcement.announcements_category;
   const meta = getCategoryMeta(category?.name);
   const author = announcement.players;
-  const authorName = author?.full_name || 'Administrator';
+  const authorName = author?.full_name || FALLBACK_AUTHOR;
   const linkedMatch = announcement.matches;
 
   const matchIsCancelled = isCancelledStatus(linkedMatch?.status_id);
@@ -159,23 +197,38 @@ export default function AnnouncementDetailScreen() {
 
   const myComment = comments.find((cm) => cm.author_id === currentPlayer?.id);
 
-  // Dodaje nowy komentarz do listy i wyświetla powiadomienie.
-  const handleSend = async () => {
-    if (!currentPlayer || !draft.trim() || sending) return;
-    setSending(true);
-    try {
-      const created = await addComment(id, currentPlayer.id, draft.trim());
-      if (created) {
-        order.accept(order.start());
-        setComments((prev) => [...prev, created]);
-        setDraft('');
-        showToast('Dodano komentarz.', 'chatbubble-ellipses');
-      }
-    } catch (e: any) {
+  // Dodaje komentarz; true, gdy się udało (pole pisania wtedy się czyści).
+  const handleSend = async (text: string): Promise<boolean> => {
+    if (!currentPlayer) return false;
+    const created = await addComment(id, currentPlayer.id, text).catch((e: any) => {
       logWarn('Komentarz: błąd dodawania', e?.message);
       showAlert('Błąd', e instanceof ApiError && e.code === 'duplicate' ? e.message : 'Nie udało się dodać komentarza.');
-    } finally {
-      setSending(false);
+      return null;
+    });
+    if (!created) return false;
+    order.accept(order.start());
+    setComments((prev) => [...prev, created]);
+    showToast('Dodano komentarz.', 'chatbubble-ellipses');
+    return true;
+  };
+
+  // Otwiera gotowy e-mail ze zgłoszeniem komentarza do administratora.
+  const handleReport = async (reason: ReportReason, note: string) => {
+    const cm = reportTarget;
+    setReportTarget(null);
+    if (!cm) return;
+    const opened = await sendCommentReport({
+      announcementTitle: announcement.title,
+      author: cm.players?.full_name || FALLBACK_PLAYER,
+      date: formatDateTime(cm.created_at),
+      content: cm.content,
+      reason,
+      note,
+    });
+    if (opened) {
+      showToast('Dziękujemy. Administrator sprawdzi komentarz.', 'flag-outline');
+    } else {
+      showAlert('Zgłoś komentarz', 'Nie udało się otworzyć poczty. Przekaż osobie, która prowadzi Twoją drużynę, który komentarz zgłaszasz i dlaczego.');
     }
   };
 
@@ -207,7 +260,7 @@ export default function AnnouncementDetailScreen() {
     const commentRole = commentAuthor ? commentAuthor.roles : undefined;
     const isCommentAdmin = commentRole?.name === 'admin';
     const kind: 'own' | 'admin' | 'other' = isMe ? 'own' : isCommentAdmin ? 'admin' : 'other';
-    const name = commentAuthor?.full_name || 'Użytkownik';
+    const name = commentAuthor?.full_name || FALLBACK_PLAYER;
 
     return (
       <Animated.View
@@ -233,7 +286,7 @@ export default function AnnouncementDetailScreen() {
             </View>
             <Text style={styles.commentDate}>{formatDateTime(cm.created_at)}</Text>
           </View>
-          {kind === 'own' && (
+          {kind === 'own' ? (
             <PressableScale
               onPress={() => confirmDeleteComment(cm)}
               style={[styles.trashBtn, { backgroundColor: c.tintR }]}
@@ -242,9 +295,19 @@ export default function AnnouncementDetailScreen() {
             >
               <Ionicons name="trash-outline" size={18} color={c.redInk} />
             </PressableScale>
+          ) : (
+            <PressableScale
+              onPress={() => setReportTarget(cm)}
+              style={styles.reportBtn}
+              accessibilityRole="button"
+              accessibilityLabel={`Zgłoś komentarz: ${name}`}
+            >
+              <Ionicons name="flag-outline" size={16} color={c.ink3} />
+              <Text style={styles.reportText}>Zgłoś</Text>
+            </PressableScale>
           )}
         </View>
-        <Text style={styles.commentContent}>{cm.content}</Text>
+        <CommentText content={cm.content} styles={styles} />
       </Animated.View>
     );
   };
@@ -252,6 +315,7 @@ export default function AnnouncementDetailScreen() {
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom', 'left', 'right']}>
       <CustomAlert {...alertProps} />
+      <ReportCommentModal visible={reportTarget !== null} onCancel={() => setReportTarget(null)} onSubmit={handleReport} />
 
       <View style={styles.topBar}>
         <PressableScale onPress={() => router.back()} style={styles.backBtn} accessibilityRole="button" accessibilityLabel="Wróć">
@@ -321,7 +385,7 @@ export default function AnnouncementDetailScreen() {
                         style={[styles.miniTicketTitle, matchIsCancelled && styles.miniTicketTitleCancelled]}
                         numberOfLines={1}
                       >
-                        {linkedMatch.title?.trim() || 'Trening Siatkówki'}
+                        {matchTitle(linkedMatch)}
                       </Text>
                       <Text style={styles.miniTicketMeta} numberOfLines={1}>
                         {matchWeekday} · {formatTime(linkedMatch.time_start)}–{formatTime(linkedMatch.time_end)}
@@ -358,31 +422,7 @@ export default function AnnouncementDetailScreen() {
               </Text>
             </View>
           ) : (
-            <View style={styles.composerRow}>
-              <TextInput
-                style={[
-                  styles.composerInput,
-                  { backgroundColor: c.card2, borderColor: composerFocused ? c.accent : c.field, color: c.ink },
-                ]}
-                placeholder="Napisz komentarz..."
-                placeholderTextColor={c.ink3}
-                value={draft}
-                maxLength={COMMENT_MAX_LENGTH}
-                onChangeText={setDraft}
-                onFocus={() => setComposerFocused(true)}
-                onBlur={() => setComposerFocused(false)}
-                multiline
-              />
-              <PressableScale
-                onPress={handleSend}
-                disabled={sending || !draft.trim()}
-                style={[styles.sendBtn, (sending || !draft.trim()) && styles.sendBtnDisabled]}
-                accessibilityRole="button"
-                accessibilityLabel="Wyślij komentarz"
-              >
-                {sending ? <ActivityIndicator color={c.onAccent} /> : <Ionicons name="paper-plane-outline" size={20} color={c.onAccent} />}
-              </PressableScale>
-            </View>
+            <CommentComposer c={c} onSend={handleSend} />
           )}
         </View>
       </KeyboardAvoidingView>
@@ -459,6 +499,10 @@ const getStyles = (c: Palette) =>
     commentDate: { fontSize: fontSize.small, fontFamily: fonts.sans, color: c.ink3 },
     trashBtn: { width: touch.min, height: touch.min, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
     commentContent: { fontSize: fontSize.button, fontFamily: fonts.sans, color: c.ink, lineHeight: 22, marginTop: 10 },
+    reportBtn: { minHeight: touch.min, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, borderRadius: radius.md },
+    reportText: { fontSize: fontSize.small, fontFamily: fonts.sansMedium, color: c.ink3 },
+    showMoreBtn: { alignSelf: 'flex-start', paddingVertical: 6 },
+    showMoreText: { fontSize: fontSize.small, fontFamily: fonts.sansMedium, color: c.accent },
 
     composerOuter: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12, borderTopWidth: 1 },
     myCommentBar: {
@@ -471,25 +515,4 @@ const getStyles = (c: Palette) =>
       paddingHorizontal: 14,
     },
     myCommentText: { fontSize: fontSize.body, lineHeight: 20, fontFamily: fonts.sans, flexShrink: 1 },
-    composerRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 10 },
-    composerInput: {
-      flex: 1,
-      minHeight: 48,
-      maxHeight: 120,
-      borderRadius: radius.sm,
-      borderWidth: 1,
-      paddingHorizontal: 12,
-      paddingVertical: 12,
-      fontFamily: fonts.sans,
-      fontSize: fontSize.bodyLg,
-    },
-    sendBtn: {
-      width: 48,
-      height: 48,
-      borderRadius: radius.pill,
-      backgroundColor: c.accent,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    sendBtnDisabled: { opacity: 0.4 },
   });

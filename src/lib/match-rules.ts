@@ -1,5 +1,6 @@
 // Moduł z funkcjami pomocniczymi do obliczeń czasowych i grupowania danych meczu.
 import { matchInstant, matchRange } from './matchTime';
+import type { Palette } from '@/constants/app-theme';
 
 const CANCEL_LIMIT_MS = 2 * 60 * 60 * 1000;
 
@@ -123,6 +124,34 @@ export function squadStatus<T>(squad: { main: T[]; reserve: T[] }, isMine: (reg:
 }
 
 // Czy wypis gracza ze składu przesunie pierwszą osobę z rezerwy.
+
+// Skład i rezerwa meczu według kolejności zapisów oraz miejsce gracza (null, gdy nie jest zapisany).
+export function matchSquad<T extends { id: string; player_id: string; created_at: string }>(
+  regs: T[],
+  maxPlayers: number | null | undefined,
+  playerId: string | null
+): { main: T[]; reserve: T[]; status: 'main' | 'reserve' | null } {
+  const squad = squadByOrder(
+    regs,
+    maxPlayers,
+    (r) => ({ createdAt: r.created_at, id: String(r.id) }),
+    (r) => r.player_id
+  );
+  const status = playerId ? squadStatus(squad, (r) => r.player_id === playerId) : null;
+  return { main: squad.main, reserve: squad.reserve, status };
+}
+
+// Tytuł meczu; gdy w bazie go nie ma, „Trening Siatkówki”.
+export function matchTitle(match: { title?: string | null }): string {
+  return match.title?.trim() || 'Trening Siatkówki';
+}
+
+// Etykieta i kolor stanu meczu na listach; odwołanie ma pierwszeństwo przed zakończeniem.
+export function matchStatusLabel(isCancelled: boolean, finished: boolean, c: Palette): { label: string; color: string } {
+  if (isCancelled) return { label: 'Odwołany', color: c.redInk };
+  if (finished) return { label: 'Zakończony', color: c.ink3 };
+  return { label: 'Nadchodzący', color: c.accent };
+}
 export function cancelPromotesReserve(status: 'main' | 'reserve' | null, reserveCount: number): boolean {
   return status === 'main' && reserveCount > 0;
 }

@@ -1,5 +1,5 @@
 // Renderuje koszulkę zawodnika na boisku z animacjami wejścia.
-import { useEffect, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, Animated, Easing } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { fonts } from '@/constants/app-theme';
@@ -35,23 +35,24 @@ export default function CourtJersey(props: {
   const top = (y / 100) * courtH - h * 0.9;
 
   // Inicjuje wartości animacji dla efektów drop i pop w zależności od fx.
-  const dropY = useRef(new Animated.Value(fx === 'drop' ? -h * 1.5 : 0)).current;
-  const opacity = useRef(new Animated.Value(fx ? 0 : 1)).current;
-  const scale = useRef(new Animated.Value(fx === 'pop' ? 0.5 : 1)).current;
+  const [startFx] = useState(fx);
+  const [startH] = useState(h);
+  const [dropY] = useState(() => new Animated.Value(startFx === 'drop' ? -startH * 1.5 : 0));
+  const [opacity] = useState(() => new Animated.Value(startFx ? 0 : 1));
+  const [scale] = useState(() => new Animated.Value(startFx === 'pop' ? 0.5 : 1));
   useEffect(() => {
-    if (!fx) return;
-    Animated.timing(opacity, { toValue: 1, duration: fx === 'drop' ? 300 : 900, useNativeDriver: true }).start();
-    if (fx === 'drop') {
+    if (!startFx) return;
+    Animated.timing(opacity, { toValue: 1, duration: startFx === 'drop' ? 300 : 900, useNativeDriver: true }).start();
+    if (startFx === 'drop') {
       Animated.sequence([
-        Animated.timing(dropY, { toValue: h * 0.12, duration: 420, easing: Easing.in(Easing.quad), useNativeDriver: true }),
-        Animated.timing(dropY, { toValue: -h * 0.1, duration: 140, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+        Animated.timing(dropY, { toValue: startH * 0.12, duration: 420, easing: Easing.in(Easing.quad), useNativeDriver: true }),
+        Animated.timing(dropY, { toValue: -startH * 0.1, duration: 140, easing: Easing.out(Easing.quad), useNativeDriver: true }),
         Animated.timing(dropY, { toValue: 0, duration: 140, easing: Easing.in(Easing.quad), useNativeDriver: true }),
       ]).start();
     } else {
       Animated.timing(scale, { toValue: 1, duration: 1100, easing: Easing.out(Easing.back(1.6)), useNativeDriver: true }).start();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [startFx, startH, dropY, opacity, scale]);
 
   // Oblicza kolory koszulki (wypełnienie i obrys) na podstawie statusu zawodnika.
   const isDark = c.bg === '#0A0F24';

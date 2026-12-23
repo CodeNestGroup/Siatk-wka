@@ -2,6 +2,7 @@
 import { db } from './client';
 import { toApiError } from './errors';
 import type { MvpVote } from '@/lib/mvp';
+import { invalidate } from '@/lib/freshness';
 
 // Pobiera listę głosów oddanych dla danego meczu z bazy danych.
 export async function fetchMatchVotes(matchId: string): Promise<MvpVote[]> {
@@ -23,4 +24,5 @@ export async function castMvpVote(matchId: string, voterId: string, votedForId: 
     .from('match_mvp_votes')
     .upsert({ match_id: matchId, voter_id: voterId, voted_for_id: votedForId }, { onConflict: 'match_id,voter_id' });
   if (error) throw toApiError(error, 'MVP: zapis głosu', 'Nie udało się zapisać głosu. Spróbuj ponownie.');
+  invalidate('stats');
 }

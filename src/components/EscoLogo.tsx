@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react';
-import { Animated, Easing } from 'react-native';
+import { useEffect } from 'react';
+import Animated, { cancelAnimation, Easing, interpolate, useAnimatedProps, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import Svg, { Path, Circle, Defs, LinearGradient, Stop, ClipPath, G, Rect } from 'react-native-svg';
 import type { Palette } from '@/constants/app-theme';
 
@@ -11,21 +11,22 @@ const AnimatedRect = Animated.createAnimatedComponent(Rect);
 
 // Komponent wyświetlający logo z animacją błysku i kolorami motywu.
 export default function EscoLogo({ c, width = 104 }: { c: Palette; width?: number }) {
-  const t = useRef(new Animated.Value(0)).current;
+  const t = useSharedValue(0);
   useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.delay(4060),
-        Animated.timing(t, { toValue: 1, duration: 2100, easing: Easing.inOut(Easing.ease), useNativeDriver: false }),
-        Animated.delay(840),
-        Animated.timing(t, { toValue: 0, duration: 0, useNativeDriver: false }),
-      ])
+    t.set(
+      withRepeat(
+        withSequence(
+          withDelay(4060, withTiming(1, { duration: 2100, easing: Easing.inOut(Easing.ease) })),
+          withDelay(840, withTiming(0, { duration: 0 }))
+        ),
+        -1
+      )
     );
-    loop.start();
-    return () => loop.stop();
+    return () => cancelAnimation(t);
   }, [t]);
-  // Oblicza pozycję X błysku na podstawie wartości animacji.
-  const shineX = t.interpolate({ inputRange: [0, 1], outputRange: [-55, 235] });
+
+  // Pozycja X błysku liczona na wątku UI.
+  const shineProps = useAnimatedProps(() => ({ x: interpolate(t.get(), [0, 1], [-55, 235]) }));
 
   return (
     <Svg width={width} height={(width * 77) / 210} viewBox="-2 -3 210 77" accessibilityLabel="ESCO">
@@ -41,7 +42,7 @@ export default function EscoLogo({ c, width = 104 }: { c: Palette; width?: numbe
       </Defs>
       <Path d={WORD} fill={c.wordmark} fillRule="evenodd" />
       <G clipPath="url(#escoClip)">
-        <AnimatedRect x={shineX} y={-5} width={26} height={85} fill="url(#escoShine)" transform="skewX(-18)" />
+        <AnimatedRect animatedProps={shineProps} y={-5} width={26} height={85} fill="url(#escoShine)" transform="skewX(-18)" />
       </G>
       <Circle cx={182.81} cy={7.23} r={7.28} fill="#005189" />
       <Circle cx={170.91} cy={19.12} r={7.28} fill="#4DB58B" />

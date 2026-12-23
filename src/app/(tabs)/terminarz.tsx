@@ -6,15 +6,17 @@ import { useRouter, useFocusEffect } from 'expo-router';
 import { fetchSchedule, type Match, type ScheduleData } from '@/api/api';
 
 import { formatMatchDate, formatTime } from '@/lib/format';
-import { groupByMatch, isCancelledStatus, isMatchFinished, squadByOrder, squadSize, squadStatus } from '@/lib/match-rules';
+import { groupByMatch, isCancelledStatus, isMatchFinished, matchSquad, matchStatusLabel, matchTitle, squadSize } from '@/lib/match-rules';
 import { getCurrentPlayer, type Player } from '@/lib/player';
 import { matchInstant, warsawToday } from '@/lib/matchTime';
 import { startReminderSnapshot, syncMatchNotifications } from '@/services/notificationService';
 import { createResponseOrder } from '@/lib/response-order';
 import { useAppTheme } from '@/hooks/use-theme';
 import { useAlert } from '@/hooks/use-alert';
+import { useRefreshWhenStale } from '@/hooks/use-refresh-when-stale';
+import { LIST_TTL_MS, markFresh } from '@/lib/freshness';
 import { useItemBadges } from '@/hooks/use-badges';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { fonts, fontSize, space, type Palette } from '@/constants/app-theme';
 import CustomAlert from '@/components/CustomAlert';
 import PressableScale from '@/components/ui/PressableScale';
@@ -33,6 +35,22 @@ type MatchItem = Match & {
 
 type TabType = 'upcoming' | 'past';
 
+// Mecze z liczbą osób w składzie i rezerwie oraz miejscem gracza (skład albo rezerwa).
+function toMatchItems({ matches, registrations }: ScheduleData, player: Player | null): MatchItem[] {
+  const regsByMatch = groupByMatch(registrations);
+  return matches.map((match) => {
+    const squad = matchSquad(regsByMatch.get(match.id) ?? [], match.max_players, player?.id ?? null);
+
+    return {
+      ...match,
+      mainCount: squad.main.length,
+      reserveCount: squad.reserve.length,
+      isRegistered: squad.status !== null,
+      registrationStatus: squad.status ?? undefined,
+    };
+  });
+}
+
 // Główny ekran terminarza meczów.
 export default function ScheduleScreen() {
   const router = useRouter();
@@ -50,16 +68,17 @@ export default function ScheduleScreen() {
   // Wejście na kartę i odświeżanie mogą się nałożyć: spóźniona starsza lista nie nadpisuje nowszej.
   const [order] = useState(createResponseOrder);
 
-  // Ładuje harmonogram i dane rejestracji z API.
+  // Ładuje nadchodzące mecze (od wczoraj) i dane rejestracji z API.
   const loadSchedule = useCallback(async () => {
     const seq = order.start();
+    const startedAt = performance.now();
     const snapshot = startReminderSnapshot();
     const playerPromise = getCurrentPlayer();
 
     const fromDate = warsawToday(new Date(Date.now() - 24 * 60 * 60 * 1000));
     let schedule: ScheduleData;
     try {
-      schedule = await fetchSchedule(fromDate);
+      schedule = await fetchSchedule(fromDate, 'recent');
     } catch {
       const player = await playerPromise;
       if (!order.accept(seq)) return;
@@ -68,35 +87,16 @@ export default function ScheduleScreen() {
       setLoading(false);
       return;
     }
-    const { matches: matchesData, registrations } = schedule;
 
     const player = await playerPromise;
     if (!order.accept(seq)) return;
     setCurrentPlayer(player);
 
-    const regsByMatch = groupByMatch(registrations);
-    const processedMatches: MatchItem[] = matchesData.map((match) => {
-      const matchRegs = regsByMatch.get(match.id) ?? [];
-      const squad = squadByOrder(
-        matchRegs,
-        match.max_players,
-        (r) => ({ createdAt: r.created_at, id: String(r.id) }),
-        (r) => r.player_id
-      );
-
-      const regStatus = player ? squadStatus(squad, (r) => r.player_id === player.id) : null;
-
-      return {
-        ...match,
-        mainCount: squad.main.length,
-        reserveCount: squad.reserve.length,
-        isRegistered: regStatus !== null,
-        registrationStatus: regStatus ?? undefined,
-      };
-    });
+    const processedMatches = toMatchItems(schedule, player);
 
     setMatches(processedMatches);
     setLoading(false);
+    markFresh('schedule', startedAt);
 
     // Bez gracza (np. chwilowy błąd sieci) nie synchronizujemy: każdy mecz wyglądałby na niezapisany.
     if (player) {
@@ -108,18 +108,43 @@ export default function ScheduleScreen() {
     }
   }, [showAlert, order]);
 
-  // Odświeża dane przy powrocie na ekran.
+  // Zakończone mecze sprzed wczoraj; null, dopóki nie pobrano ich po wybraniu zakładki „Zakończone”.
+  const [olderMatches, setOlderMatches] = useState<MatchItem[] | null>(null);
+  const [pastOrder] = useState(createResponseOrder);
+  const loadPast = useCallback(async () => {
+    const seq = pastOrder.start();
+    const startedAt = performance.now();
+    const playerPromise = getCurrentPlayer();
+    const fromDate = warsawToday(new Date(Date.now() - 24 * 60 * 60 * 1000));
+    let schedule: ScheduleData;
+    try {
+      schedule = await fetchSchedule(fromDate, 'older');
+    } catch {
+      if (!pastOrder.accept(seq)) return;
+      setOlderMatches((prev) => prev ?? []);
+      showAlert('Błąd', 'Nie udało się pobrać zakończonych meczów. Spróbuj ponownie później.');
+      return;
+    }
+    const player = await playerPromise;
+    if (!pastOrder.accept(seq)) return;
+    setOlderMatches(toMatchItems(schedule, player));
+    markFresh('past-schedule', startedAt);
+  }, [showAlert, pastOrder]);
+
+  // Wejście na kartę zeruje jej odznakę. Listy pobierają się, gdy są starsze niż minuta (także po powrocie z tła),
+  // zakończone dopiero po wybraniu zakładki „Zakończone”.
+  const enterBadges = badges.enter;
   useFocusEffect(
     useCallback(() => {
-      badges.enter();
-      loadSchedule();
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [loadSchedule])
+      enterBadges();
+    }, [enterBadges])
   );
+  useRefreshWhenStale('schedule', LIST_TTL_MS, loadSchedule);
+  useRefreshWhenStale(activeTab === 'past' ? 'past-schedule' : null, LIST_TTL_MS, loadPast);
 
   const onRefresh = async () => {
     setRefreshing(true);
-    await loadSchedule();
+    await Promise.all([loadSchedule(), activeTab === 'past' ? loadPast() : undefined]);
     setRefreshing(false);
   };
 
@@ -128,7 +153,8 @@ export default function ScheduleScreen() {
     router.push(`/(match)/${item.id}?from=terminarz`);
   };
 
-  const filteredMatches = matches
+  const source = activeTab === 'past' && olderMatches ? [...matches, ...olderMatches] : matches;
+  const filteredMatches = source
     .filter((match) => {
       const finished = isMatchFinished(match.date, match.time_end, match.time_start);
       return activeTab === 'upcoming' ? !finished : finished;
@@ -174,33 +200,26 @@ export default function ScheduleScreen() {
             </View>
           </View>
         }
-        ListEmptyComponent={
+        ListEmptyComponent={activeTab === 'past' && olderMatches === null ? undefined : (
           <View style={styles.emptyState}>
             <EmptyBox c={c} />
             <Text style={styles.emptyText}>
               {activeTab === 'upcoming' ? 'Brak nadchodzących meczów.' : 'Brak zakończonych meczów.'}
             </Text>
           </View>
-        }
+        )}
+        ListFooterComponent={activeTab === 'past' && olderMatches === null ? <ActivityIndicator color={c.accent} style={styles.pastLoader} /> : undefined}
         // Generuje widok pojedynczego elementu listy meczu.
         renderItem={({ item }) => {
           const isCancelled = isCancelledStatus(item.status_id);
           const finished = isMatchFinished(item.date, item.time_end, item.time_start);
-          const title = item.title?.trim() || 'Trening Siatkówki';
+          const title = matchTitle(item);
           const capacity = squadSize(item.max_players);
           const mainCount = item.mainCount ?? 0;
           const reserveCount = item.reserveCount ?? 0;
           const { weekday } = formatMatchDate(item.date);
 
-          let statusLabel = 'Nadchodzący';
-          let statusColor = c.accent;
-          if (isCancelled) {
-            statusLabel = 'Odwołany';
-            statusColor = c.redInk;
-          } else if (finished) {
-            statusLabel = 'Zakończony';
-            statusColor = c.ink3;
-          }
+          const { label: statusLabel, color: statusColor } = matchStatusLabel(isCancelled, finished, c);
 
           const isNew = badges.isNew(item.id, item.created_at);
           const onReserve = item.registrationStatus === 'reserve';
@@ -248,6 +267,9 @@ export default function ScheduleScreen() {
                       )}
                     </View>
                   )}
+                  {!isCancelled && !finished && onReserve && (
+                    <Text style={styles.hint}>Jesteś w kolejce. Zagrasz i zapłacisz tylko, jeśli ktoś ze składu się wypisze.</Text>
+                  )}
                 </View>
                 <View style={styles.countCol}>
                   <Text style={styles.countValue}>
@@ -288,6 +310,7 @@ const getStyles = (c: Palette) =>
     badgesRow: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 4, marginTop: 8 },
     badge: { flexDirection: 'row', alignItems: 'center', gap: 6 },
     badgeText: { fontFamily: fonts.sansSemiBold, fontSize: fontSize.body },
+    hint: { fontFamily: fonts.sans, fontSize: fontSize.small, lineHeight: 18, color: c.ink3, marginTop: 4 },
     countCol: { alignItems: 'flex-end' },
     countValue: { fontFamily: fonts.display, fontSize: 22, color: c.ink },
     countLabel: { fontFamily: fonts.sans, fontSize: fontSize.caption, color: c.ink3, marginTop: 2 },
@@ -295,5 +318,6 @@ const getStyles = (c: Palette) =>
     barFill: { height: 4, borderRadius: 2, backgroundColor: c.accent },
 
     emptyState: { alignItems: 'center', gap: 14, paddingVertical: 32, paddingHorizontal: 12 },
+    pastLoader: { paddingVertical: 24 },
     emptyText: { fontFamily: fonts.sans, fontSize: fontSize.bodyLg, lineHeight: 24, color: c.ink2, textAlign: 'center' },
   });

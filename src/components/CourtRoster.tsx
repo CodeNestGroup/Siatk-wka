@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import Svg, { Path, Defs, LinearGradient, RadialGradient, Stop, Rect } from 'react-native-svg';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { fonts } from '@/constants/app-theme';
 import type { Palette } from '@/constants/app-theme';
 import CourtJersey, { type CourtSeat } from './CourtJersey';
@@ -37,16 +37,14 @@ export default function CourtRoster(props: {
   // Wyznaczanie indeksu aktualnego gracza w obecnym składzie.
   const meIdx = seats.findIndex((x) => x.me || x.kind === 'me');
   const curMe = meIdx >= 0 ? meIdx : -1;
-  const lastMe = React.useRef(-1);
-  React.useEffect(() => {
-    if (curMe >= 0) lastMe.current = curMe;
-  }, [curMe]);
+  const [lastMe, setLastMe] = React.useState(-1);
+  if (curMe >= 0 && curMe !== lastMe) setLastMe(curMe);
 
   // Obliczanie animacji wejścia lub wyjścia zawodnika z boiska.
   const fxFor = (seat: CourtSeat, idx: number): 'drop' | 'pop' | undefined => {
     if (!fx) return undefined;
     if (fx.type === 'in' && (seat.me || seat.kind === 'me')) return 'drop';
-    if (fx.type === 'out' && seat.kind === 'free' && idx === lastMe.current) return 'pop';
+    if (fx.type === 'out' && seat.kind === 'free' && idx === lastMe) return 'pop';
     return undefined;
   };
 

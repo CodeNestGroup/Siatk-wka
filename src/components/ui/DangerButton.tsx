@@ -1,6 +1,6 @@
 // Komponent przycisku akcji niebezpiecznej z obsługą stanu ładowania i ikoną.
 import { Text, View, StyleSheet, ActivityIndicator, type StyleProp, type ViewStyle } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import PressableScale from './PressableScale';
 import { radius, space, touch, fonts, fontSize, type Palette } from '@/constants/app-theme';
 

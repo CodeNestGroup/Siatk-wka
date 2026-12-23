@@ -12,6 +12,7 @@ import CustomAlert from '@/components/CustomAlert';
 import { useAppTheme } from '@/hooks/use-theme';
 import { fonts } from '@/constants/app-theme';
 import { restoreSession, useSession } from '@/lib/player';
+import { ensureReminderChannel } from '@/services/notificationService';
 import { logError } from '@/lib/log';
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
@@ -72,12 +73,7 @@ export default function RootLayout() {
       
       if (status === 'granted') {
         if (Platform.OS === 'android') {
-          await Notifications.setNotificationChannelAsync('default', {
-            name: 'Powiadomienia o meczach',
-            importance: Notifications.AndroidImportance.MAX,
-            vibrationPattern: [0, 250, 250, 250],
-            lockscreenVisibility: Notifications.AndroidNotificationVisibility.PRIVATE,
-          });
+          await ensureReminderChannel();
           
           const hasShownBatteryAlert = await AsyncStorage.getItem('has_shown_battery_alert');
 
@@ -171,6 +167,10 @@ export default function RootLayout() {
             />
             <Stack.Screen
               name="(announcement)"
+              options={{ animation: 'slide_from_right', gestureEnabled: true, gestureDirection: 'horizontal' }}
+            />
+            <Stack.Screen
+              name="licencje"
               options={{ animation: 'slide_from_right', gestureEnabled: true, gestureDirection: 'horizontal' }}
             />
           </Stack.Protected>

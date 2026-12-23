@@ -9,7 +9,7 @@ import Animated, {
   interpolateColor,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { fonts, fontSize, radius, type Palette } from '@/constants/app-theme';
 import { successHaptic } from '@/lib/haptics';
 
@@ -35,7 +35,7 @@ export default function SliderCaptcha({ onVerified, c }: Props) {
   const onLayout = useCallback((e: LayoutChangeEvent) => {
     const width = e.nativeEvent.layout.width;
     setTrackWidth(width);
-    maxTranslate.value = Math.max(0, width - HANDLE_SIZE);
+    maxTranslate.set(Math.max(0, width - HANDLE_SIZE));
   }, [maxTranslate]);
 
   const [iconVerified, setIconVerified] = useState(false);
@@ -52,18 +52,18 @@ export default function SliderCaptcha({ onVerified, c }: Props) {
     activeOffsetX: [-5, 5],
     failOffsetY: [-12, 12],
     onUpdate: (e) => {
-      if (verified.value) return;
-      const next = translateX.value + e.changeX;
-      translateX.value = Math.max(0, Math.min(maxTranslate.value, next));
+      if (verified.get()) return;
+      const next = translateX.get() + e.changeX;
+      translateX.set(Math.max(0, Math.min(maxTranslate.get(), next)));
     },
     onDeactivate: () => {
-      if (verified.value) return;
-      if (maxTranslate.value > 0 && translateX.value >= maxTranslate.value * SUCCESS_THRESHOLD) {
-        translateX.value = withTiming(maxTranslate.value, { duration: 150 });
-        verified.value = true;
+      if (verified.get()) return;
+      if (maxTranslate.get() > 0 && translateX.get() >= maxTranslate.get() * SUCCESS_THRESHOLD) {
+        translateX.set(withTiming(maxTranslate.get(), { duration: 150 }));
+        verified.set(true);
         scheduleOnRN(handleVerified);
       } else {
-        translateX.value = withSpring(0, { damping: 16 });
+        translateX.set(withSpring(0, { damping: 16 }));
       }
     },
   });
@@ -71,9 +71,9 @@ export default function SliderCaptcha({ onVerified, c }: Props) {
   // Obsługuje akcję dostępności (dwukrotne kliknięcie) do weryfikacji.
   const onAccessibilityAction = useCallback(
     (e: AccessibilityActionEvent) => {
-      if (e.nativeEvent.actionName !== 'activate' || verified.value) return;
-      translateX.value = withTiming(maxTranslate.value, { duration: 150 });
-      verified.value = true;
+      if (e.nativeEvent.actionName !== 'activate' || verified.get()) return;
+      translateX.set(withTiming(maxTranslate.get(), { duration: 150 }));
+      verified.set(true);
       handleVerified();
     },
     [handleVerified, maxTranslate, translateX, verified]

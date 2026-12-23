@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, Dimensions, ActivityIndicator, Linking, type ScrollViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter, useIsFocused } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
+import { useRefreshWhenStale } from '@/hooks/use-refresh-when-stale';
+import { LIST_TTL_MS, markFresh } from '@/lib/freshness';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import Animated, { FadeInDown, LinearTransition } from 'react-native-reanimated';
 
 import { cancelRegistrations, fetchMatchView, signUpForMatch, takeNearestMatchView, type Match, type MatchAnnouncement, type MatchParticipant } from '@/api/api';
 
-import { formatMatchDate, formatTime } from '@/lib/format';
+import { FALLBACK_AUTHOR, FALLBACK_PLAYER, formatMatchDate, formatTime, formatRelativeDate } from '@/lib/format';
 import { getCurrentPlayer, type Player } from '@/lib/player';
 import { afterSignUp, afterCancel } from '@/services/registrationService';
 import { isMatchInCalendar, addMatchToCalendar, removeMatchFromCalendar, ensureCalendarPermission } from '@/services/calendarService';
@@ -18,7 +20,7 @@ import { openInGoogleMaps } from '@/lib/maps';
 import { showToast } from '@/lib/toast';
 import { createPendingChanges, createResponseOrder } from '@/lib/response-order';
 import { type PillVariant } from './ui/Pill';
-import { canCancelMatch, cancelDeadline as getCancelDeadline, hasMatchStarted, isCancelledStatus, isMatchFinished, squadByOrder, squadSize, totalLimit, squadStatus, cancelPromotesReserve } from '@/lib/match-rules';
+import { canCancelMatch, cancelDeadline as getCancelDeadline, hasMatchStarted, isCancelledStatus, isMatchFinished, squadByOrder, squadSize, totalLimit, squadStatus, cancelPromotesReserve, matchStatusLabel, matchTitle } from '@/lib/match-rules';
 import { formatWarsawDayTime, matchInstant } from '@/lib/matchTime';
 import { radius, space, touch, fontSize, type Palette, fonts, brand } from '@/constants/app-theme';
 import CustomAlert from '@/components/CustomAlert';
@@ -49,13 +51,13 @@ type Announcement = MatchAnnouncement;
 // Pomocnicza funkcja parsująca dane o graczach.
 function getPlayerInfo(playersField: NestedPlayer): { name: string; isAdmin: boolean; isCoreRoster: boolean } {
   const p = playersField;
-  if (!p) return { name: 'Nieznany gracz', isAdmin: false, isCoreRoster: false };
+  if (!p) return { name: FALLBACK_PLAYER, isAdmin: false, isCoreRoster: false };
   const role = p.roles;
-  return { name: p.full_name || 'Nieznany gracz', isAdmin: role?.name === 'admin', isCoreRoster: !!p.is_core_roster };
+  return { name: p.full_name || FALLBACK_PLAYER, isAdmin: role?.name === 'admin', isCoreRoster: !!p.is_core_roster };
 }
 
 function getAuthorName(playersField: NestedPlayer): string {
-  return playersField?.full_name || 'Administrator';
+  return playersField?.full_name || FALLBACK_AUTHOR;
 }
 
 type Props = {
@@ -110,11 +112,10 @@ export default function MatchView({
   }, [loading, isCancelled]);
   const [footerHeight, setFooterHeight] = useState(0);
 
-  const matchBadges = useItemBadges('matches');
+  const { markOpened: markMatchOpened } = useItemBadges('matches');
   useEffect(() => {
-    if (matchId) matchBadges.markOpened(matchId);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [matchId]);
+    if (matchId) markMatchOpened(matchId);
+  }, [matchId, markMatchOpened]);
 
   const { showAlert, alertProps } = useAlert();
 
@@ -146,6 +147,7 @@ export default function MatchView({
       const granted = await ensureCalendarPermission();
       if (!granted) {
         setCalendarDialog('permission');
+        setCalendarBusy(false);
         return;
       }
       const result = await addMatchToCalendar({
@@ -168,9 +170,8 @@ export default function MatchView({
       }
     } catch {
       showToast('Nie udało się dodać do kalendarza', 'alert-circle');
-    } finally {
-      setCalendarBusy(false);
     }
+    setCalendarBusy(false);
   };
 
   const confirmRemoveFromCalendar = async () => {
@@ -181,6 +182,7 @@ export default function MatchView({
       const granted = await ensureCalendarPermission();
       if (!granted) {
         setCalendarDialog('permission');
+        setCalendarBusy(false);
         return;
       }
 
@@ -195,12 +197,13 @@ export default function MatchView({
       }
     } catch {
       showToast('Nie udało się usunąć z kalendarza', 'alert-circle');
-    } finally {
-      setCalendarBusy(false);
     }
+    setCalendarBusy(false);
   };
 
   const loadedOnceRef = useRef(false);
+  // Klucz świeżości danych: Start albo szczegóły konkretnego meczu.
+  const freshKey = matchId ? `match:${matchId}` : 'start';
   const [loadFailed, setLoadFailed] = useState(false);
   // Odświeżenie po wejściu na ekran i po zapisie/wypisie mogą się nałożyć: spóźniona starsza odpowiedź
   // (np. sprzed zapisu, bez gracza w składzie i z przyciskiem „Zapisz się”) nie nadpisuje nowszej.
@@ -211,6 +214,7 @@ export default function MatchView({
   const loadData = useCallback(async (silent?: boolean) => {
     const seq = order.start();
     const mark = pending.mark();
+    const startedAt = performance.now();
     if (!silent) setLoading(true);
     // Pierwsze wczytanie Startu bierze dane pobrane już przy starcie aplikacji.
     const viewPromise = matchId
@@ -250,6 +254,7 @@ export default function MatchView({
       setMatch(null);
       setLoading(false);
       loadedOnceRef.current = true;
+      markFresh(freshKey, startedAt);
       return;
     }
 
@@ -263,16 +268,12 @@ export default function MatchView({
 
     setLoading(false);
     loadedOnceRef.current = true;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [matchId, order, pending]);
+    markFresh(freshKey, startedAt);
+  }, [matchId, order, pending, refreshInCalendar, router, showAlert, freshKey]);
 
-  // Ładowanie danych przy wejściu na ekran. useIsFocused (kontekst renderu) zamiast useFocusEffect z expo-router:
-  // przy zimnym starcie zdarzenie „focus” karty Start przychodzi, zanim useFocusEffect zacznie go słuchać,
-  // a ekran staje się aktywny bez nowego zdarzenia, więc Start kręcił się bez końca.
-  const isFocused = useIsFocused();
-  useEffect(() => {
-    if (isFocused) loadData(loadedOnceRef.current);
-  }, [isFocused, loadData]);
+  // Dane pobierają się przy wejściu, gdy są starsze niż minuta (także po powrocie z tła); kolejne pobrania są ciche.
+  const refreshView = useCallback(() => loadData(loadedOnceRef.current), [loadData]);
+  useRefreshWhenStale(freshKey, LIST_TTL_MS, refreshView);
 
   const PAGE_LABELS = ['Boisko', 'Tabela', 'Ogłoszenia'];
   const minPage = 0;
@@ -338,16 +339,17 @@ export default function MatchView({
   const noSlots = limitAll != null && registrations.length >= limitAll;
   const mvpSquad = mainList;
   const myId = currentPlayer ? String(currentPlayer.id) : null;
+  const isViewerAdmin = currentPlayer?.roles?.name === 'admin';
   const isMeReg = (r: Registration) => String(r.player_id) === myId;
   const myRegistration = registrations.find(isMeReg);
   const myStatus = squadStatus({ main: mainList, reserve: waitlist }, isMeReg);
   const isCancellable = canCancelMatch(match.date, match.time_start);
   const cancelDeadline = getCancelDeadline(match.date, match.time_start);
   const cancelDeadlineText = formatWarsawDayTime(cancelDeadline);
-  const title = match.title?.trim() || (matchId ? 'Szczegóły Meczu' : 'Najbliższy Trening');
+  const title = matchTitle(match);
   const { weekday, day: matchDay, month: matchMonth } = formatMatchDate(match.date);
 
-  const statusColor = isCancelled ? c.redInk : isFinished ? c.ink3 : c.accent;
+  const statusColor = matchStatusLabel(isCancelled, isFinished, c).color;
   const hasCoreRosterMembers = registrations.some((r) => getPlayerInfo(r.players).isCoreRoster);
   const courtSeats: CourtSeat[] = Array.from({ length: Math.min(capacity, 12) }, (_, k) => {
     const reg = mainList[k];
@@ -410,10 +412,9 @@ export default function MatchView({
       created = await signUpForMatch(match.id, currentPlayer.id);
     } catch {
       failed = true;
-    } finally {
-      actionBusy.current = false;
-      setActionLoading(false);
     }
+    actionBusy.current = false;
+    setActionLoading(false);
 
     if (failed) {
       showAlert('Błąd', 'Nie udało się zapisać na mecz. Spróbuj ponownie.');
@@ -464,10 +465,9 @@ export default function MatchView({
       await cancelRegistrations([String(myRegistration.id)], currentPlayer.id);
     } catch {
       failed = true;
-    } finally {
-      actionBusy.current = false;
-      setActionLoading(false);
     }
+    actionBusy.current = false;
+    setActionLoading(false);
 
     if (failed) {
       showAlert('Błąd', 'Nie udało się wypisać z meczu. Spróbuj ponownie.');
@@ -511,7 +511,7 @@ export default function MatchView({
         </View>
         {rowKind === 'own' && <Text style={styles.participantTag}>Ty</Text>}
         {rowKind === 'admin' && <Text style={styles.participantTag}>Admin</Text>}
-        {item.is_paid ? (
+        {item.is_paid && (isMe || isViewerAdmin) ? (
           <Ionicons name="checkmark-circle-outline" size={18} color={c.greenInk} accessibilityLabel={`Opłacone ${Number(match.price_per_player)} PLN`} />
         ) : null}
       </Animated.View>
@@ -547,10 +547,7 @@ export default function MatchView({
               </Text>
               <Text style={styles.notifFooterText} numberOfLines={1}>
                 {authorName} ·{' '}
-                {new Date(item.created_at).toLocaleDateString('pl-PL', {
-                  day: 'numeric',
-                  month: 'short',
-                })}
+                {formatRelativeDate(item.created_at)}
               </Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={c.ink3} />
@@ -639,6 +636,11 @@ export default function MatchView({
                     : 'Wypis zablokowany: do meczu zostały mniej niż 2 godziny.'}
                 </Text>
               </View>
+              {myStatus === 'main' && !isCancelled && (
+                <Text style={styles.lockHint}>
+                  Możesz się wypisać najpóźniej 2 godziny przed meczem. Potem płacisz, nawet jeśli nie przyjdziesz.
+                </Text>
+              )}
             </>
           )}
 
@@ -768,6 +770,11 @@ export default function MatchView({
               <Text style={[styles.sectionHeading, styles.sectionHeadingSpaced]}>
                 Rezerwa ({waitlist.length})
               </Text>
+              {myStatus === 'reserve' && !isFinished && !isCancelled && (
+                <Text style={styles.reserveHint}>
+                  Jesteś w kolejce. Zagrasz i zapłacisz tylko, jeśli ktoś ze składu się wypisze.
+                </Text>
+              )}
               {waitlist.length === 0 ? (
                 <Text style={styles.emptySubText}>Brak osób na rezerwie.</Text>
               ) : (
@@ -875,6 +882,8 @@ const getStyles = (c: Palette, _isDark: boolean) =>
     lockRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 8 },
     lockIcon: { marginTop: 2 },
     lockInfo: { flex: 1, fontSize: fontSize.caption, lineHeight: 19, fontFamily: fonts.sans, color: c.ink3 },
+    lockHint: { fontSize: fontSize.caption, lineHeight: 19, fontFamily: fonts.sans, color: c.ink3, marginTop: 4, marginLeft: 24 },
+    reserveHint: { fontSize: fontSize.small, lineHeight: 18, fontFamily: fonts.sans, color: c.ink3, marginBottom: 8 },
     heroDateRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 10, marginTop: 8 },
     heroDate: { fontFamily: fonts.displayMedium, fontSize: fontSize.lead, color: c.ink },
     heroTime: { fontFamily: fonts.sans, fontSize: fontSize.button, color: c.ink2 },

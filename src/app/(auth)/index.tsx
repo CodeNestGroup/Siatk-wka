@@ -16,7 +16,7 @@ import { usePreventScreenCapture } from 'expo-screen-capture';
 import { ApiError, verifyLogin } from '@/api/api';
 import { loginPlayer } from '@/lib/player';
 import { useAppTheme } from '@/hooks/use-theme';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { radius, space, touch, fontSize, type Palette, fonts } from '@/constants/app-theme';
 import EscoLogo from '@/components/EscoLogo';
 import CustomAlert from '@/components/CustomAlert';
@@ -136,7 +136,7 @@ export default function LoginScreen() {
                 <View style={styles.forgotBox}>
                   <Ionicons name="information-circle-outline" size={18} color={c.accent} style={{ marginTop: 2 }} />
                   <Text style={styles.forgotBoxText}>
-                    Skontaktuj się z administratorem klubu — ustawi Ci nowe hasło startowe, którym się zalogujesz.
+                    Skontaktuj się z administratorem klubu — ustawi Ci nowe hasło startowe, którym się zalogujesz. Po zalogowaniu od razu zmień hasło w Profilu.
                   </Text>
                 </View>
               )}

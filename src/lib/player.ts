@@ -12,6 +12,7 @@ import { removeAllMatchEvents } from '@/services/calendarService';
 import { cancelMatchNotifications, setReminderSession } from '@/services/notificationService';
 import { BADGE_STORAGE_KEYS } from '@/hooks/use-badges';
 import { logError } from './log';
+import { setFreshnessSession } from './freshness';
 
 // Klucz do przechowywania ID aktualnego gracza w pamięci bezpiecznej.
 const SESSION_KEY = 'current_player_id';
@@ -36,6 +37,7 @@ const listeners = new Set<() => void>();
 function setState(next: Partial<SessionState>) {
   state = { ...state, ...next };
   setReminderSession(state.playerId);
+  setFreshnessSession(state.playerId);
   listeners.forEach((l) => l());
 }
 
@@ -73,7 +75,7 @@ export async function getCurrentPlayer(): Promise<Player | null> {
     clearCurrentPlayerCache();
     return null;
   }
-  if (cachedPlayer && cachedPlayer.player.id === id && Date.now() - cachedPlayer.at < PLAYER_CACHE_TTL_MS) {
+  if (cachedPlayer && cachedPlayer.player.id === id && performance.now() - cachedPlayer.at < PLAYER_CACHE_TTL_MS) {
     return cachedPlayer.player;
   }
   if (inFlight && inFlight.id === id) return inFlight.promise;
@@ -85,7 +87,7 @@ export async function getCurrentPlayer(): Promise<Player | null> {
       if (state.playerId === id) await logoutPlayer();
       return null;
     }
-    if (inFlight === request && state.playerId === id) cachedPlayer = { player: player!, at: Date.now() };
+    if (inFlight === request && state.playerId === id) cachedPlayer = { player: player!, at: performance.now() };
     return player;
   };
   // Błąd daje null także ekranom, które w tym czasie czekają na to samo pobranie
@@ -154,7 +156,7 @@ export async function restoreSession(): Promise<void> {
             await logoutPlayer();
             return null;
           }
-          if (inFlight === request) cachedPlayer = { player: player!, at: Date.now() };
+          if (inFlight === request) cachedPlayer = { player: player!, at: performance.now() };
           return player;
         })
         .catch((err): null => {
@@ -172,7 +174,7 @@ export async function restoreSession(): Promise<void> {
         id = null;
       } else {
         // Ten sam gracz nie będzie pobierany drugi raz przez pierwszy ekran.
-        cachedPlayer = { player: result!, at: Date.now() };
+        cachedPlayer = { player: result!, at: performance.now() };
       }
     }
   }

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { View, StyleSheet, Pressable, LayoutChangeEvent, Text, ScrollView, type ScrollViewInstance } from 'react-native';
 import { TopTabs as MaterialTopTabs, type MaterialTopTabBarProps } from 'expo-router/js-top-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import Animated, {
   Easing,
   interpolateColor,

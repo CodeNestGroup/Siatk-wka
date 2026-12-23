@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet, DeviceEventEmitter } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming, ZoomIn } from 'react-native-reanimated';
 import PressableScale from './PressableScale';
 import { brand, dark, fonts, fontSize, motion, radius, shadow, space, touch, type Palette } from '@/constants/app-theme';
@@ -36,9 +36,9 @@ export default function ToastHost({ c, isDark, bottom }: Props) {
     };
   }, [progress]);
 
-  // Obliczanie szerokości paska postępu na podstawie wartości animacji.
+  // Pasek postępu kurczy się transformacją (bez przeliczania układu w każdej klatce).
   const barStyle = useAnimatedStyle(() => ({
-    width: `${progress.value * 100}%`,
+    transform: [{ scaleX: progress.value }],
   }));
 
   if (!toast) return null;
@@ -112,5 +112,7 @@ const styles = StyleSheet.create({
   },
   barFill: {
     height: 3,
+    width: '100%',
+    transformOrigin: 'left',
   },
 });

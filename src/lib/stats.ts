@@ -1,5 +1,5 @@
 // Moduł do obliczania statystyk sezonowych i zarządzania danymi meczowymi.
-import { MONTH_ABBR } from './format';
+import { FALLBACK_PLAYER, MONTH_ABBR } from './format';
 import { groupBy, isCancelledStatus, isMatchFinished, squadByOrder } from './match-rules';
 
 export type StatMatch = {
@@ -197,7 +197,7 @@ export function computeSeason({
 
   const emptyRow = (id: string, p = playerMap.get(id)): RankRow => ({
     id,
-    name: p?.name ?? 'Zawodnik',
+    name: p?.name ?? FALLBACK_PLAYER,
     position: p?.position ?? null,
     matches: 0,
     mvp: 0,

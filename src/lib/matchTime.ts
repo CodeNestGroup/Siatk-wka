@@ -1,6 +1,9 @@
 // Moduł do parsowania i formatowania czasu meczu w strefie Europe/Warsaw.
 const TZ = 'Europe/Warsaw';
 
+// Liczba jako dwie cyfry z wiodącym zerem (godziny, minuty, dni).
+export const pad2 = (n: number) => String(n).padStart(2, '0');
+
 let formatter: Intl.DateTimeFormat | null | undefined;
 function getFormatter(): Intl.DateTimeFormat | null {
   if (formatter === undefined) {
@@ -81,17 +84,15 @@ export function matchRange(date: string, timeStart: string, timeEnd: string | nu
 // Zwraca aktualną datę w formacie YYYY-MM-DD zgodnie z czasem warszawskim.
 export function warsawToday(now: Date = new Date()): string {
   const p = warsawParts(now.getTime());
-  const pad = (n: number) => String(n).padStart(2, '0');
-  if (!p) return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-  return `${p.year}-${pad(p.month)}-${pad(p.day)}`;
+  if (!p) return `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
+  return `${p.year}-${pad2(p.month)}-${pad2(p.day)}`;
 }
 
 // Formatuje datę i godzinę meczu jako DD.MM, godz. HH:mm dla czasu warszawskiego.
 export function formatWarsawDayTime(d: Date): string {
   const ts = d.getTime();
   if (Number.isNaN(ts)) return '';
-  const pad = (n: number) => String(n).padStart(2, '0');
   const p = warsawParts(ts);
-  if (!p) return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}, godz. ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  return `${pad(p.day)}.${pad(p.month)}, godz. ${pad(p.hour)}:${pad(p.minute)}`;
+  if (!p) return `${pad2(d.getDate())}.${pad2(d.getMonth() + 1)}, godz. ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+  return `${pad2(p.day)}.${pad2(p.month)}, godz. ${pad2(p.hour)}:${pad2(p.minute)}`;
 }

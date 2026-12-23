@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import Card from '@/components/ui/Card';
 import Chip from '@/components/ui/Chip';
 import PrimaryButton from '@/components/ui/PrimaryButton';
@@ -8,6 +8,7 @@ import { fonts, type Palette } from '@/constants/app-theme';
 import { mvpPhase, canVote, candidatesFor, validateVote, myVoteOf, tally, type MvpVote } from '@/lib/mvp';
 import { fetchMatchVotes, castMvpVote, ApiError } from '@/api/api';
 import { isMatchFinished } from '@/lib/match-rules';
+import { FALLBACK_PLAYER, formatTime } from '@/lib/format';
 import { courtCaption } from '@/lib/courtCaption';
 import { showToast } from '@/lib/toast';
 
@@ -33,7 +34,7 @@ export default function MvpVoting(props: {
   // Pomocnicza funkcja pobierająca nazwę zawodnika po ID ze składu.
   const nameOf = (id: string) => {
     const member = squad.find((s) => s.id === id);
-    return member ? member.name : 'Zawodnik';
+    return member ? member.name : FALLBACK_PLAYER;
   };
 
   const [votes, setVotes] = useState<MvpVote[]>([]);
@@ -52,9 +53,8 @@ export default function MvpVoting(props: {
       setVotes(data);
     } catch (e: any) {
       setError(e instanceof ApiError ? e.message : 'Nie udało się wczytać głosowania.');
-    } finally {
-      setLoading(false);
     }
+    setLoading(false);
   }, [matchId, phase]);
 
   useEffect(() => {
@@ -85,9 +85,8 @@ export default function MvpVoting(props: {
       await load();
     } catch (e: any) {
       setError(e instanceof ApiError ? e.message : 'Nie udało się zapisać głosu. Spróbuj ponownie.');
-    } finally {
-      setSaving(false);
     }
+    setSaving(false);
   };
 
   if (phase === 'before') {
@@ -99,7 +98,7 @@ export default function MvpVoting(props: {
         </View>
         <Text style={[styles.text, { color: c.ink2 }]}>
           Głosowanie ruszy po zakończeniu meczu
-          {timeEnd ? `, o ${timeEnd.slice(0, 5)}` : ''}. Głosują zawodnicy ze składu głównego.
+          {timeEnd ? `, o ${formatTime(timeEnd)}` : ''}. Głosują zawodnicy ze składu głównego.
         </Text>
       </Card>
     );

@@ -42,6 +42,10 @@ export function formatTime(timeStr: string): string {
 }
 
 // Stała ze skróconymi nazwami miesięcy dla widżetów.
+// Nazwy zastępcze, gdy w bazie brakuje autora albo zawodnika.
+export const FALLBACK_AUTHOR = 'Administrator';
+export const FALLBACK_PLAYER = 'Zawodnik';
+
 export const MONTH_ABBR = ['STY', 'LUT', 'MAR', 'KWI', 'MAJ', 'CZE', 'LIP', 'SIE', 'WRZ', 'PAŹ', 'LIS', 'GRU'];
 
 export function formatDateChip(dateStr: string): { day: number; monthAbbr: string } {

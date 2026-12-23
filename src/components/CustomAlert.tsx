@@ -1,7 +1,7 @@
 // Wspólny komponent okna alertu z obsługą typów i haptiki.
 import { View, Text, TouchableOpacity, StyleSheet, Modal } from 'react-native';
 import { tapHaptic } from '@/lib/haptics';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { paletteFor, fonts, fontSize, radius, space, touch, shadow } from '@/constants/app-theme';
 import { useAppTheme } from '@/hooks/use-theme';
 

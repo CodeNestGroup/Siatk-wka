@@ -45,6 +45,22 @@ function addToSet(key: string, id: string): Promise<boolean> {
   return run;
 }
 
+// Usuwa podane id ze zbioru w pamięci lokalnej (w tej samej kolejce co dopisania, więc żadne dopisanie nie ginie).
+function removeFromSet(key: string, ids: Set<string>): Promise<void> {
+  const run = setQueue.then(async () => {
+    const set = await readSet(key);
+    const rest = Array.from(set).filter((id) => !ids.has(id));
+    if (rest.length === set.size) return;
+    try {
+      await AsyncStorage.setItem(key, JSON.stringify(rest));
+    } catch (e) {
+      logError('Odznaki: przycięcie zbioru otwartych', e);
+    }
+  });
+  setQueue = run.catch(() => undefined);
+  return run;
+}
+
 // Sprawdza, czy element jest nowy względem ostatniego czasu przeglądania i otwarcia.
 function isNewItem(createdAt: string, seenAt: string | null, id: string, opened: Set<string>): boolean {
   if (opened.has(id)) return false;
@@ -61,60 +77,76 @@ const KEYS: Record<Kind, { seen: string; opened: string }> = {
   matches: { seen: SEEN_MATCH_KEY, opened: OPENED_MATCH_KEY },
 };
 
+// Zmiana odznak: wejście na kartę albo pierwsze otwarcie elementu (zdarzenie bez danych: policz wszystko od nowa).
+type BadgeChange = { kind: Kind; entered?: boolean; openedId?: string };
+const OTHER_KIND: Record<Kind, Kind> = { announcements: 'matches', matches: 'announcements' };
+
+// Zwraca id nowych elementów danego rodzaju (nowszych niż znacznik przeczytania i jeszcze nieotwartych).
+async function fetchNewIds(kind: Kind): Promise<[Kind, string[]]> {
+  const { seen, opened } = KEYS[kind];
+  const [seenAt, openedSet] = await Promise.all([AsyncStorage.getItem(seen), readSet(opened)]);
+  const stamps = await fetchCreatedStamps(kind, seenAt);
+  return [kind, stamps.filter((s) => isNewItem(s.created_at, seenAt, s.id, openedSet)).map((s) => s.id)];
+}
+
 // Hook zwracający aktualne liczniki nowych odznak i funkcję odświeżania.
 export function useBadgeCounts() {
-  const [announcementsCount, setAnnouncementsCount] = useState(0);
-  const [matchesCount, setMatchesCount] = useState(0);
-  // Jedno liczenie naraz. Zmiana w trakcie liczenia zleca jedno kolejne po nim: starszy wynik
-  // (sprzed wejścia na kartę) nie przychodzi po nowszym i kropka nie wraca, a zapytania się nie dublują.
+  // Id nowych elementów z ostatniego liczenia; licznik to ich liczba.
+  const [fresh, setFresh] = useState<Record<Kind, string[]>>({ announcements: [], matches: [] });
+  // Jedno liczenie naraz; rodzaje zlecone w trakcie czekają na następne. Wejście na kartę albo otwarcie elementu
+  // w trakcie liczenia unieważnia jego wynik dla tego rodzaju: starszy wynik nie przywraca kropki.
   const running = useRef(false);
-  const again = useRef(false);
+  const queued = useRef(new Set<Kind>());
+  const version = useRef<Record<Kind, number>>({ announcements: 0, matches: 0 });
 
-  // Oblicza liczbę nowych elementów na podstawie stanu lokalnego i danych z API.
-  const refresh = useCallback(async () => {
-    if (running.current) {
-      again.current = true;
-      return;
-    }
+  // Liczy nowe elementy wskazanych rodzajów na podstawie stanu lokalnego i danych z API.
+  const refresh = useCallback(async (kinds: Kind[] = ['announcements', 'matches']) => {
+    for (const k of kinds) queued.current.add(k);
+    if (running.current) return;
     running.current = true;
-    try {
-      do {
-        again.current = false;
-        try {
-          const [seenAnnAt, seenMatchAt, openedAnn, openedMatch] = await Promise.all([
-            AsyncStorage.getItem(SEEN_ANN_KEY),
-            AsyncStorage.getItem(SEEN_MATCH_KEY),
-            readSet(OPENED_ANN_KEY),
-            readSet(OPENED_MATCH_KEY),
-          ]);
-          const [annData, matchData] = await Promise.all([
-            fetchCreatedStamps('announcements', seenAnnAt),
-            fetchCreatedStamps('matches', seenMatchAt),
-          ]);
-          setAnnouncementsCount(annData.filter((a) => isNewItem(a.created_at, seenAnnAt, a.id, openedAnn)).length);
-          setMatchesCount(matchData.filter((m) => isNewItem(m.created_at, seenMatchAt, m.id, openedMatch)).length);
-        } catch (e) {
-          logError('Odznaki: odświeżenie', e);
-        }
-      } while (again.current);
-    } finally {
-      running.current = false;
+    while (queued.current.size > 0) {
+      const batch = Array.from(queued.current);
+      queued.current.clear();
+      const started = { ...version.current };
+      const results = await Promise.all(batch.map(fetchNewIds)).catch((e) => {
+        logError('Odznaki: odświeżenie', e);
+        return [] as [Kind, string[]][];
+      });
+      for (const [k, ids] of results) {
+        if (version.current[k] !== started[k]) queued.current.add(k);
+        else setFresh((prev) => ({ ...prev, [k]: ids }));
+      }
     }
+    running.current = false;
   }, []);
 
-  // Pierwsze liczenie 1,5 s po starcie (nie konkuruje z ekranem Start); zmiany odznak odświeżają od razu.
+  // Pierwsze liczenie 1,5 s po starcie (nie konkuruje z ekranem Start). Wejście na kartę zeruje jej licznik bez
+  // zapytania i liczy od nowa tylko drugą kartę; otwarcie elementu zdejmuje go z licznika.
   useEffect(() => {
     const timer = setTimeout(() => {
       void refresh();
     }, 1500);
-    const sub = DeviceEventEmitter.addListener(BADGES_CHANGED_EVENT, refresh);
+    const sub = DeviceEventEmitter.addListener(BADGES_CHANGED_EVENT, (change?: BadgeChange) => {
+      if (!change) {
+        void refresh();
+        return;
+      }
+      const { kind, entered, openedId } = change;
+      version.current[kind] += 1;
+      if (entered) {
+        setFresh((prev) => ({ ...prev, [kind]: [] }));
+        void refresh([OTHER_KIND[kind]]);
+      } else if (openedId) {
+        setFresh((prev) => ({ ...prev, [kind]: prev[kind].filter((id) => id !== openedId) }));
+      }
+    });
     return () => {
       clearTimeout(timer);
       sub.remove();
     };
   }, [refresh]);
 
-  return { announcementsCount, matchesCount, refresh };
+  return { announcementsCount: fresh.announcements.length, matchesCount: fresh.matches.length, refresh };
 }
 
 // Hook zarządzający stanem przeglądania dla konkretnej kategorii elementów.
@@ -134,9 +166,14 @@ export function useItemBadges(kind: Kind) {
       await AsyncStorage.setItem(seenKey, new Date().toISOString());
     } catch (e) {
       logError('Odznaki: zapis znacznika przeczytania', e);
+      DeviceEventEmitter.emit(BADGES_CHANGED_EVENT);
+      return;
     }
-    DeviceEventEmitter.emit(BADGES_CHANGED_EVENT);
-  }, [seenKey, openedKey]);
+    // Po nowym znaczniku przeczytania wcześniej otwarte id nic już nie znaczą: zbiór nie rośnie bez końca.
+    void removeFromSet(openedKey, openedSet);
+    const change: BadgeChange = { kind, entered: true };
+    DeviceEventEmitter.emit(BADGES_CHANGED_EVENT, change);
+  }, [seenKey, openedKey, kind]);
 
   // Sprawdza, czy konkretny identyfikator jest nowy względem stanu inicjalnego.
   const isNew = useCallback(
@@ -156,10 +193,13 @@ export function useItemBadges(kind: Kind) {
         next.add(id);
         return next;
       });
-      // Mecz już oznaczony (np. przez Terminarz przed otwarciem) nie wysyła drugiego liczenia odznak.
-      if (await addToSet(openedKey, id)) DeviceEventEmitter.emit(BADGES_CHANGED_EVENT);
+      // Element już oznaczony (np. przez Terminarz przed otwarciem meczu) nie zmienia licznika drugi raz.
+      if (await addToSet(openedKey, id)) {
+        const change: BadgeChange = { kind, openedId: id };
+        DeviceEventEmitter.emit(BADGES_CHANGED_EVENT, change);
+      }
     },
-    [openedKey]
+    [openedKey, kind]
   );
 
   return { enter, isNew, markOpened };

@@ -21,27 +21,21 @@ function splitRegs(row: any): { match: Match; regs: RegistrationOrderRow[] } {
   return { match: match as Match, regs: (match_registrations ?? []) as RegistrationOrderRow[] };
 }
 
-// Pobiera terminarz nadchodzących i zakończonych meczów.
-export async function fetchSchedule(fromDate: string): Promise<ScheduleData> {
+// Pobiera mecze terminarza: od podanej daty ('recent') albo 50 ostatnich sprzed niej ('older').
+export async function fetchSchedule(fromDate: string, part: 'recent' | 'older'): Promise<ScheduleData> {
   const select = `${MATCH_COLUMNS}, match_registrations(${ORDER_COLUMNS})`;
   const byCreated = { referencedTable: 'match_registrations', ascending: true };
-  const [recent, older] = await Promise.all([
-    db.from('matches').select(select).gte('date', fromDate).order('created_at', byCreated),
-    db
-      .from('matches')
-      .select(select)
-      .lt('date', fromDate)
-      .order('date', { ascending: false })
-      .limit(50)
-      .order('created_at', byCreated),
-  ]);
-  if (recent.error) throw toApiError(recent.error, 'terminarz: nadchodzące');
-  if (older.error) throw toApiError(older.error, 'terminarz: zakończone');
+  const base = db.from('matches').select(select);
+  const { data, error } =
+    part === 'recent'
+      ? await base.gte('date', fromDate).order('created_at', byCreated)
+      : await base.lt('date', fromDate).order('date', { ascending: false }).limit(50).order('created_at', byCreated);
+  if (error) throw toApiError(error, part === 'recent' ? 'terminarz: nadchodzące' : 'terminarz: zakończone');
 
   const matches: Match[] = [];
   const registrations: RegistrationOrderRow[] = [];
   // Iteruje po wynikach, rozpakowując każdy wiersz do osobnych kolekcji.
-  for (const row of [...(recent.data ?? []), ...(older.data ?? [])]) {
+  for (const row of data ?? []) {
     const { match, regs } = splitRegs(row);
     matches.push(match);
     registrations.push(...regs);

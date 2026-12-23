@@ -2,13 +2,15 @@ import { useCallback, useState } from 'react';
 import { View, Text, StyleSheet, FlatList, ActivityIndicator, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { fetchAnnouncements, type AnnouncementListItem } from '@/api/api';
 
-import { formatRelativeDate } from '@/lib/format';
+import { FALLBACK_AUTHOR, formatRelativeDate } from '@/lib/format';
 import { getCategoryMeta } from '@/lib/announcement-category';
 import { useAppTheme } from '@/hooks/use-theme';
+import { useRefreshWhenStale } from '@/hooks/use-refresh-when-stale';
+import { LIST_TTL_MS, markFresh } from '@/lib/freshness';
 import { useItemBadges } from '@/hooks/use-badges';
 import { fonts, fontSize, radius, space, type Palette } from '@/constants/app-theme';
 import PressableScale from '@/components/ui/PressableScale';
@@ -33,7 +35,7 @@ function AnnouncementCard({
   const styles = getCardStyles(c);
   const category = item.announcements_category;
   const meta = getCategoryMeta(category?.name);
-  const authorName = item.players?.full_name || 'Administrator';
+  const authorName = item.players?.full_name || FALLBACK_AUTHOR;
   const commentCount = item.comment_count;
 
   // Renderuje interfejs karty z nagłówkiem, treścią i stopką zawierającą autora oraz datę.
@@ -97,24 +99,26 @@ export default function AnnouncementsScreen() {
   const [filter, setFilter] = useState<number | 'all'>('all');
 
   // Asynchroniczna funkcja pobierająca dane i aktualizująca stan komponentu.
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
+    const startedAt = performance.now();
     try {
       setAnnouncements(await fetchAnnouncements());
       setErrorMsg(null);
+      markFresh('announcements', startedAt);
     } catch {
       setErrorMsg('Nie udało się pobrać ogłoszeń. Spróbuj ponownie później.');
     }
     setLoading(false);
-  };
+  }, []);
 
-  // Efekt uruchamiany przy powrocie na ekran, ładujący dane i oznaczający widoczność.
+  // Wejście na kartę zeruje jej odznakę; lista pobiera się, gdy jest starsza niż minuta (także po powrocie z tła).
+  const enterBadges = badges.enter;
   useFocusEffect(
     useCallback(() => {
-      badges.enter();
-      loadData();
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [])
+      enterBadges();
+    }, [enterBadges])
   );
+  useRefreshWhenStale('announcements', LIST_TTL_MS, loadData);
 
   // Obsługa gestu odświeżania listy poprzez ponowne pobranie danych.
   const onRefresh = async () => {

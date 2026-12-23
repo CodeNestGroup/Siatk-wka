@@ -11,8 +11,11 @@ import {
   Linking,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useFocusEffect } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
+import { useRefreshWhenStale } from '@/hooks/use-refresh-when-stale';
+import { markFresh, SLOW_TTL_MS } from '@/lib/freshness';
+import { showToast } from '@/lib/toast';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSecureScreen } from '@/hooks/use-secure-screen';
 
 import { changePassword, fetchPlayerProfile, updatePlayerSettings, type PlayerProfile } from '@/api/api';
@@ -26,6 +29,7 @@ import { tapHaptic } from '@/lib/haptics';
 import { useAppTheme, type ThemeMode } from '@/hooks/use-theme';
 import { useAlert } from '@/hooks/use-alert';
 import { radius, space, touch, fontSize, shadow, type Palette, fonts } from '@/constants/app-theme';
+import { DELETE_ACCOUNT_URL, LEGAL_LINKS } from '@/constants/legal';
 import CustomAlert from '@/components/CustomAlert';
 import PressableScale from '@/components/ui/PressableScale';
 import PrimaryButton from '@/components/ui/PrimaryButton';
@@ -100,6 +104,7 @@ function CustomConfirm({
 // Komponent ekranu profilu z danymi użytkownika i ustawieniami.
 export default function ProfilScreen() {
   useSecureScreen('profil');
+  const router = useRouter();
   const { themeMode, setThemeMode, c } = useAppTheme();
   const styles = useMemo(() => getStyles(c), [c]);
 
@@ -122,7 +127,7 @@ export default function ProfilScreen() {
   const [notifMatchReminders, setNotifMatchReminders] = useState(true);
   const [calendarSyncEnabled, setCalendarSyncEnabled] = useState(false);
 
-  const { showAlert, alertProps } = useAlert();
+  const { showAlert, showConfirm, alertProps } = useAlert();
 
   const [logoutConfirmVisible, setLogoutConfirmVisible] = useState(false);
   const [deleteConfirmVisible, setDeleteConfirmVisible] = useState(false);
@@ -132,52 +137,48 @@ export default function ProfilScreen() {
     isCalendarAutoSyncEnabled().then(setCalendarSyncEnabled);
   }, []);
 
-  // Dane profilu wczytują się przy pierwszym wejściu na kartę, a nie przy starcie aplikacji.
-  const loadedOnce = useRef(false);
-  useFocusEffect(
-    useCallback(() => {
-      if (loadedOnce.current) return;
-      loadedOnce.current = true;
-      loadPlayerData();
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [])
-  );
+  // Czy dane były już na ekranie: nieudane odświeżenie w tle zostawia je i pokazuje tylko krótki komunikat.
+  const loadedOnceRef = useRef(false);
 
   // Funkcja pobierająca dane użytkownika z bazy danych.
-  const loadPlayerData = async () => {
-    setLoadingUser(true);
-    try {
-      const storedPlayerId = getSessionPlayerId();
-      if (!storedPlayerId) return;
-
-      setPlayerId(storedPlayerId);
-
-      let data: PlayerProfile;
-      try {
-        data = await fetchPlayerProfile(storedPlayerId);
-      } catch {
-        loadedOnce.current = false;
-        showAlert('Błąd', 'Nie udało się pobrać danych profilu.');
-        return;
-      }
-
-      setFullName(data.full_name ?? '');
-      setEmail(data.email ?? '');
-      setPhone(data.phone ?? '');
-
-      const fetchedRole = data.roles?.name || 'user';
-      setRoleName(fetchedRole.toUpperCase());
-
-      const fetchedStatus = data.player_status?.name || 'aktywny';
-      setPlayerStatusName(fetchedStatus);
-
-      setNotifMatchReminders(data.notif_match_reminders ?? true);
-    } catch (e) {
-      logWarn('Profil: wczytywanie', e);
-    } finally {
+  const loadPlayerData = useCallback(async () => {
+    const startedAt = performance.now();
+    const storedPlayerId = getSessionPlayerId();
+    if (!storedPlayerId) {
       setLoadingUser(false);
+      return;
     }
-  };
+
+    setPlayerId(storedPlayerId);
+
+    let data: PlayerProfile;
+    try {
+      data = await fetchPlayerProfile(storedPlayerId);
+    } catch {
+      if (loadedOnceRef.current) showToast('Nie udało się odświeżyć profilu. Sprawdź połączenie.', 'alert-circle');
+      else showAlert('Błąd', 'Nie udało się pobrać danych profilu.');
+      setLoadingUser(false);
+      return;
+    }
+
+    setFullName(data.full_name ?? '');
+    setEmail(data.email ?? '');
+    setPhone(data.phone ?? '');
+
+    const fetchedRole = data.roles?.name || 'user';
+    setRoleName(fetchedRole.toUpperCase());
+
+    const fetchedStatus = data.player_status?.name || 'aktywny';
+    setPlayerStatusName(fetchedStatus);
+
+    setNotifMatchReminders(data.notif_match_reminders ?? true);
+    loadedOnceRef.current = true;
+    markFresh('profile', startedAt);
+    setLoadingUser(false);
+  }, [showAlert]);
+
+  // Dane pobierają się przy wejściu, gdy są starsze niż 5 minut (także po powrocie z tła).
+  useRefreshWhenStale('profile', SLOW_TTL_MS, loadPlayerData);
 
   // Przełącznik powiadomień o nadchodzących meczach siatkówki.
   const toggleMatchReminders = async () => {
@@ -284,7 +285,15 @@ export default function ProfilScreen() {
     await logoutPlayer();
   };
 
-  // Wysyła prośbę o usunięcie konta.
+  // Otwiera dokument albo e-mail z sekcji „Dokumenty i kontakt”.
+  const openLegalLink = (url: string) => {
+    Linking.openURL(url).catch((e) => {
+      logWarn('Profil: nie udało się otworzyć linku', e);
+      showAlert('Błąd', 'Nie udało się otworzyć linku. Spróbuj ponownie później.');
+    });
+  };
+
+  // Otwiera e-mail z prośbą o usunięcie konta.
   const executeDeleteRequest = async () => {
     setDeleteConfirmVisible(false);
     const adminEmail = process.env.EXPO_PUBLIC_ADMIN_EMAIL?.trim();
@@ -300,10 +309,19 @@ export default function ProfilScreen() {
         logWarn('Usuń konto: brak aplikacji poczty', e);
       }
     }
-    showAlert(
-      'Usunięcie konta',
-      'Napisz do administratora klubu z prośbą o usunięcie konta, podając imię i nazwisko oraz e-mail konta. Administrator usunie konto i Twoje dane.'
-    );
+    const message = 'Napisz do osoby, która prowadzi Twoją drużynę, z prośbą o usunięcie konta. Podaj imię i nazwisko oraz e-mail konta.';
+    const deleteUrl = DELETE_ACCOUNT_URL;
+    if (deleteUrl) {
+      showConfirm(
+        'Usunięcie konta',
+        `${message} Możesz też poprosić o usunięcie konta przez stronę.`,
+        'Otwórz stronę',
+        () => openLegalLink(deleteUrl),
+        'Zamknij'
+      );
+    } else {
+      showAlert('Usunięcie konta', message);
+    }
   };
 
   if (loadingUser) {
@@ -337,9 +355,9 @@ export default function ProfilScreen() {
       <CustomConfirm
         visible={deleteConfirmVisible}
         title="Usunięcie konta"
-        message="Wyślemy do administratora prośbę o usunięcie Twojego konta i danych. Kontynuować?"
+        message="Otworzymy e-mail do osoby, która prowadzi Twoją drużynę. Wyślij go, aby poprosić o usunięcie konta. Kontynuować?"
         cancelText="Anuluj"
-        confirmText="Wyślij prośbę"
+        confirmText="Otwórz e-mail"
         destructive
         onCancel={() => setDeleteConfirmVisible(false)}
         onConfirm={executeDeleteRequest}
@@ -495,6 +513,29 @@ export default function ProfilScreen() {
             />
           </View>
           <Text style={styles.prefHint}>Zapis na mecz doda go do kalendarza, a wypis usunie.</Text>
+        </View>
+
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>Dokumenty i kontakt</Text>
+          {LEGAL_LINKS.map((link) => (
+            <PressableScale
+              key={link.label}
+              style={[styles.prefRow, styles.prefRowDivider]}
+              onPress={() => openLegalLink(link.url)}
+              accessibilityRole="link"
+            >
+              <Text style={styles.prefLabel}>{link.label}</Text>
+              <Ionicons name={link.url.startsWith('mailto:') ? 'mail-outline' : 'open-outline'} size={18} color={c.ink3} />
+            </PressableScale>
+          ))}
+          <PressableScale
+            style={styles.prefRow}
+            onPress={() => router.push('/licencje')}
+            accessibilityRole="button"
+          >
+            <Text style={styles.prefLabel}>Licencje open source</Text>
+            <Ionicons name="chevron-forward" size={18} color={c.ink3} />
+          </PressableScale>
         </View>
 
         <DangerButton label="Wyloguj się" onPress={handleLogoutPress} c={c} style={styles.logoutButton} />
