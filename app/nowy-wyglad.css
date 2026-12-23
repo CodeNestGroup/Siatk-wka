@@ -228,7 +228,6 @@
 .vm .bd-paid { background: color-mix(in srgb, var(--ok) 14%, transparent); color: var(--tx); }
 .vm .bd-paid svg { color: var(--ok); }
 .vm .bd-due { background: var(--bad); color: var(--onink); }
-.vm .bd-x { background: color-mix(in srgb, var(--bad) 12%, transparent); color: var(--bad); }
 
 .vm .nlb {
   display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
@@ -536,14 +535,11 @@
 .vm .tkd{margin:6px 0 0;display:flex;flex-wrap:wrap;align-items:baseline;column-gap:12px;row-gap:2px;font:500 26px/1.2 'Instrument Sans',system-ui,sans-serif;letter-spacing:-.015em;color:var(--tx)}
 .vm .tkd .tm{font-size:22px;font-weight:400;color:var(--tx2);font-variant-numeric:tabular-nums;white-space:nowrap}
 .vm .tkd .tm::before{content:'·';margin-right:12px;color:var(--tx3)}
-.vm .tk.nt .tkd{margin-top:12px;font-size:29px}
-.vm .tk.nt .tkd .tm{font-size:24px}
 .vm .hdc .big.txt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .vm .rlist{display:grid;grid-auto-flow:column;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px;max-height:348px;overflow-y:auto;padding:0 4px 2px 0;scrollbar-width:thin}
 .vm .trw{position:relative;display:flex;align-items:center;gap:10px;height:40px;padding:0 10px 0 6px;border-radius:10px;border:1px solid transparent;min-width:0}
 .vm .trw.me{background:color-mix(in srgb,#4DB58B 16%,transparent)}
 .vm .trw.res{background:var(--ressf)}
-.vm .trw.up{background:var(--sk)}
 .vm .trw.emp{border:1.5px dashed var(--ln2);color:var(--tx3)}
 .vm .trw .av.sm{width:26px;height:26px;border-radius:8px}
 .vm .trw .avi{font-size:11px}
@@ -1059,7 +1055,6 @@
 .vm .bj.pl .jb{fill:#FFFFFF;stroke:rgba(10,18,64,.3)}
 .vm .bj.me .jb{fill:#4DB58B;stroke:#2B7F5E}
 .vm .bj.res .jb{fill:var(--res);stroke:var(--resd)}
-.vm .bj.off .jb{fill:#C3C9DD;stroke:rgba(10,18,64,.3)}
 .vm .bj .jn{fill:#0E1433;font-family:Inter,system-ui,sans-serif;font-weight:700;text-anchor:middle}
 /* Telefon: 4 statystyki w rzędzie nachodziły na siebie przy 375 px — układ 2×2 */
 @media (max-width:520px){.vm .zst{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -1175,7 +1170,6 @@
 
 .vm .cnt{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:color-mix(in srgb,var(--bad) 13%,transparent);color:var(--bad);font:600 12px/1 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums}
 .vm .hseg .sg{height:30px;font-size:13px;text-decoration:none}
-.vm .wl{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid var(--ln);font-size:14px}
 /* Przełącznik zostaje (jedyne wejście do panelu admina), tylko mniejszy. */
 @media (max-width:1060px){
   .vm .hseg{padding:2px}
