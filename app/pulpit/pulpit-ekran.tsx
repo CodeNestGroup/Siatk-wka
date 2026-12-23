@@ -298,6 +298,7 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
         <KartaNajblizszego
           onDruzyny={() => otworz(naKarcie.id)} wToku={naKarcie === wToku}
           m={naKarcie} teraz={teraz} roznica={roznica} dzis={DZIS} trwa={trwa === naKarcie.id} ok={zapisano?.id === naKarcie.id ? zapisano : null} onPrzelacz={() => przelacz(naKarcie)}
+          onZapis={() => void zmienZapis(naKarcie)}
         />
       ) : <BrakNajblizszego />}
 
@@ -515,7 +516,7 @@ function LicznikMeczu({ cel, teraz, roznica, wToku }: { cel: number; teraz: numb
   )
 }
 
-export function KartaNajblizszego({ m, teraz, roznica, dzis, trwa, ok, onPrzelacz, onDruzyny, wToku }: { onDruzyny: () => void; wToku: boolean; m: MeczPulpitu; teraz: number; roznica: number; dzis: string; trwa: boolean; ok: { rezerwa: boolean; wypis?: boolean } | null; onPrzelacz: () => void }) {
+export function KartaNajblizszego({ m, teraz, roznica, dzis, trwa, ok, onPrzelacz, onZapis = onPrzelacz, onDruzyny, wToku }: { /** Zapis z okna wolnego miejsca: ono już zapytało, więc bez drugiego potwierdzenia. */ onZapis?: () => void; onDruzyny: () => void; wToku: boolean; m: MeczPulpitu; teraz: number; roznica: number; dzis: string; trwa: boolean; ok: { rezerwa: boolean; wypis?: boolean } | null; onPrzelacz: () => void }) {
   const licznik = useRef<HTMLElement>(null)
   const poprzedni = useRef(m)
   useLayoutEffect(() => {
@@ -597,7 +598,7 @@ export function KartaNajblizszego({ m, teraz, roznica, dzis, trwa, ok, onPrzelac
           </div>}
         </div>
       </div>
-      <SkladBoisko mecz={m} trwa={trwa || wToku} onZapis={onPrzelacz} />
+      <SkladBoisko mecz={m} trwa={trwa || wToku} onZapis={onZapis} />
     </section>
   )
 }

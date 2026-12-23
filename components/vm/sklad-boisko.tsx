@@ -313,7 +313,7 @@ function OknoMiejsca({ mecz, wzor, wybrane, onZapis, onZamknij }: OknoMiejscaPro
         ) : (
           <>
             <h3 className="h2" id={wzor + "-tytul"}>Zapis na mecz</h3>
-            <p>O miejscu decyduje kolejność zapisów. Składka za mecz wynosi {zl(mecz.skladka)} zł.</p>
+            <p>O miejscu decyduje kolejność zapisów. Składka za mecz wynosi {zl(mecz.skladka)} zł.{mecz.wypisZamkniety ? " Wypisy są już zamknięte, więc po zapisie nie da się wycofać." : ""}</p>
             <button type="button" className="tgl tgl-in" disabled={!onZapis} onClick={() => { okno.current?.close(); onZapis?.() }}>
               Zapisz się
             </button>
