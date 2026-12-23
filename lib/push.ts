@@ -47,42 +47,41 @@ export async function getExistingPushSubscription(): Promise<PushSubscription | 
 // i zapisuje subskrypcję w bazie pod danym graczem. Zwraca false gdy użytkownik
 // odmówił zgody albo przeglądarka nie wspiera Web Push (np. Safari bez dodania do
 // ekranu głównego) — appka ma wtedy jasno pokazać komunikat zamiast cichej porażki.
-export async function subscribeToPush(limitMs = 20000): Promise<boolean> {
+export async function subscribeToPush(): Promise<boolean> {
   if (!isPushSupported()) return false
 
   const permission = await Notification.requestPermission()
   if (permission !== "granted") return false
 
-  // Limit dopiero po zgodzie (na pytanie systemu można patrzeć dowolnie długo). Bez niego, gdy usługa powiadomień
-  // telefonu nie odpowiadała, przełącznik czekał bez końca i bez żadnego komunikatu.
-  let poCzasie = false
-  const limit = new Promise<boolean>((ok) => setTimeout(() => { poCzasie = true; ok(false) }, limitMs))
-  return Promise.race([subskrybuj(() => poCzasie), limit])
-}
+  const subscription = await zLimitem(subskrypcjaTelefonu(), 20000).catch(() => null)
+  if (!subscription) return false
 
-async function subskrybuj(poCzasie: () => boolean): Promise<boolean> {
-  const registration = await navigator.serviceWorker.ready
-  let subscription = await registration.pushManager.getSubscription()
-
-  if (!subscription) {
-    subscription = await registration.pushManager.subscribe({
-      userVisibleOnly: true,
-      applicationServerKey: urlBase64ToUint8Array(process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY!)
-    })
-  }
-
-  // Po czasie ekran pokazał już „nie udało się”, więc spóźniona subskrypcja nie może włączyć się po cichu.
-  const ok = !poCzasie() && (await zapiszSubskrypcje(subscription).catch(() => false))
+  const ok = await zapiszSubskrypcje(subscription).catch(() => false)
   // Subskrypcja, której serwer nie przyjął, wyglądałaby później jak włączone powiadomienia.
   if (!ok) await subscription.unsubscribe().catch(() => {})
   return ok
+}
+
+async function subskrypcjaTelefonu(): Promise<PushSubscription> {
+  const registration = await navigator.serviceWorker.ready
+  return (await registration.pushManager.getSubscription()) ?? registration.pushManager.subscribe({
+    userVisibleOnly: true,
+    applicationServerKey: urlBase64ToUint8Array(process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY!)
+  })
+}
+
+// Usługa powiadomień telefonu potrafi nie odpowiedzieć wcale. Bez limitu przełącznik czekał bez końca, bez komunikatu
+// i ignorował stuknięcia. Spóźnioną subskrypcję przypisze odnowPush przy następnym otwarciu (zgoda już jest).
+function zLimitem<T>(praca: Promise<T>, ms: number): Promise<T> {
+  return Promise.race([praca, new Promise<T>((_, nie) => setTimeout(() => nie(new Error("limit czasu")), ms))])
 }
 
 async function zapiszSubskrypcje(subscription: PushSubscription): Promise<boolean> {
   const res = await fetch("/api/push/subscribe", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ subscription: subscription.toJSON() })
+    body: JSON.stringify({ subscription: subscription.toJSON() }),
+    signal: AbortSignal.timeout?.(15000)
   })
   if (res.status >= 500) throw new Error("serwer")
   return res.ok
@@ -91,14 +90,9 @@ async function zapiszSubskrypcje(subscription: PushSubscription): Promise<boolea
 // Przeglądarka może mieć zgodę i subskrypcję, której serwer nie zna: baza była czyszczona albo poprzednia osoba nie
 // wylogowała się (wygasła sesja). Przełącznik pokazywał wtedy „włączone”, a telefon nic nie dostawał albo dostawał
 // cudze powiadomienia. Dlatego przy otwarciu appki przypisujemy urządzenie do zalogowanego. Zwraca, czy push działa.
-// Limit: gdy usługa powiadomień telefonu milczy, ustawienia czekałyby bez końca i ignorowały stuknięcia w przełącznik.
-export async function odnowPush(limitMs = 8000): Promise<boolean> {
+export async function odnowPush(): Promise<boolean> {
   if (!isPushSupported() || Notification.permission !== "granted") return false
-  return Promise.race([odnow(), new Promise<boolean>((ok) => setTimeout(() => ok(false), limitMs))])
-}
-
-async function odnow(): Promise<boolean> {
-  const sub = await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription()
+  const sub = await zLimitem(navigator.serviceWorker.getRegistration().then((r) => r?.pushManager.getSubscription()), 8000)
   if (!sub) return false
   // Bez zasięgu nie wiemy nic nowego: urządzenie najpewniej jest zapisane, więc nie pokazujemy „wyłączone”.
   return zapiszSubskrypcje(sub).catch(() => true)
