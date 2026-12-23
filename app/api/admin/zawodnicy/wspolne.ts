@@ -9,6 +9,7 @@
  *   Ten sam wzorzec co app/api/admin/mecze/wspolne.ts, tylko z innymi danymi w odpowiedzi.
  */
 import { NextResponse } from "next/server"
+import { swiezeDane } from "../swieze-dane"
 import { pobierzDaneZawodnikowAdmina } from "@/lib/admin-zawodnicy"
 import { BladZapisu } from "@/lib/mecze"
 import { pobierzZalogowanego, type Zalogowany } from "@/lib/sesja"
@@ -28,7 +29,7 @@ export async function obsluzAdmina(
     }
     const wynik = (await akcja(ja, body)) ?? {}
     if (req.method === "GET") return NextResponse.json(wynik)
-    return NextResponse.json({ ...wynik, dane: await pobierzDaneZawodnikowAdmina(ja.id) })
+    return NextResponse.json({ ...wynik, dane: await swiezeDane(() => pobierzDaneZawodnikowAdmina(ja.id)) })
   } catch (e) {
     if (e instanceof BladZapisu) return NextResponse.json({ blad: e.message }, { status: e.status })
     console.error(`[admin/zawodnicy/${nazwa}]`, e instanceof Error ? e.message : e)

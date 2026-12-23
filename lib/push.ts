@@ -47,29 +47,55 @@ export async function getExistingPushSubscription(): Promise<PushSubscription | 
 // i zapisuje subskrypcję w bazie pod danym graczem. Zwraca false gdy użytkownik
 // odmówił zgody albo przeglądarka nie wspiera Web Push (np. Safari bez dodania do
 // ekranu głównego) — appka ma wtedy jasno pokazać komunikat zamiast cichej porażki.
-export async function subscribeToPush(playerId: string): Promise<boolean> {
+export async function subscribeToPush(): Promise<boolean> {
   if (!isPushSupported()) return false
 
   const permission = await Notification.requestPermission()
   if (permission !== "granted") return false
 
+  const subscription = await zLimitem(subskrypcjaTelefonu(), 20000).catch(() => null)
+  if (!subscription) return false
+
+  const ok = await zapiszSubskrypcje(subscription).catch(() => false)
+  // Subskrypcja, której serwer nie przyjął, wyglądałaby później jak włączone powiadomienia.
+  if (!ok) await subscription.unsubscribe().catch(() => {})
+  return ok
+}
+
+async function subskrypcjaTelefonu(): Promise<PushSubscription> {
   const registration = await navigator.serviceWorker.ready
-  let subscription = await registration.pushManager.getSubscription()
+  return (await registration.pushManager.getSubscription()) ?? registration.pushManager.subscribe({
+    userVisibleOnly: true,
+    applicationServerKey: urlBase64ToUint8Array(process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY!)
+  })
+}
 
-  if (!subscription) {
-    subscription = await registration.pushManager.subscribe({
-      userVisibleOnly: true,
-      applicationServerKey: urlBase64ToUint8Array(process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY!)
-    })
-  }
+// Usługa powiadomień telefonu potrafi nie odpowiedzieć wcale. Bez limitu przełącznik czekał bez końca, bez komunikatu
+// i ignorował stuknięcia. Spóźnioną subskrypcję przypisze odnowPush przy następnym otwarciu (zgoda już jest).
+function zLimitem<T>(praca: Promise<T>, ms: number): Promise<T> {
+  return Promise.race([praca, new Promise<T>((_, nie) => setTimeout(() => nie(new Error("limit czasu")), ms))])
+}
 
+async function zapiszSubskrypcje(subscription: PushSubscription): Promise<boolean> {
   const res = await fetch("/api/push/subscribe", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ playerId, subscription: subscription.toJSON() })
+    body: JSON.stringify({ subscription: subscription.toJSON() }),
+    signal: AbortSignal.timeout?.(15000)
   })
-
+  if (res.status >= 500) throw new Error("serwer")
   return res.ok
+}
+
+// Przeglądarka może mieć zgodę i subskrypcję, której serwer nie zna: baza była czyszczona albo poprzednia osoba nie
+// wylogowała się (wygasła sesja). Przełącznik pokazywał wtedy „włączone”, a telefon nic nie dostawał albo dostawał
+// cudze powiadomienia. Dlatego przy otwarciu appki przypisujemy urządzenie do zalogowanego. Zwraca, czy push działa.
+export async function odnowPush(): Promise<boolean> {
+  if (!isPushSupported() || Notification.permission !== "granted") return false
+  const sub = await zLimitem(navigator.serviceWorker.getRegistration().then((r) => r?.pushManager.getSubscription()), 8000)
+  if (!sub) return false
+  // Bez zasięgu nie wiemy nic nowego: urządzenie najpewniej jest zapisane, więc nie pokazujemy „wyłączone”.
+  return zapiszSubskrypcje(sub).catch(() => true)
 }
 
 export async function unsubscribeFromPush(): Promise<void> {

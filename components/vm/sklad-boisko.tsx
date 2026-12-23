@@ -313,7 +313,7 @@ function OknoMiejsca({ mecz, wzor, wybrane, onZapis, onZamknij }: OknoMiejscaPro
         ) : (
           <>
             <h3 className="h2" id={wzor + "-tytul"}>Zapis na mecz</h3>
-            <p>O miejscu decyduje kolejność zapisów. Składka za mecz wynosi {zl(mecz.skladka)} zł.</p>
+            <p>O miejscu decyduje kolejność zapisów. Składka za mecz wynosi {zl(mecz.skladka)} zł.{mecz.wypisZamkniety ? " Wypisy są już zamknięte, więc po zapisie nie da się wycofać." : ""}</p>
             <button type="button" className="tgl tgl-in" disabled={!onZapis} onClick={() => { okno.current?.close(); onZapis?.() }}>
               Zapisz się
             </button>
@@ -362,7 +362,7 @@ export function ListaSkladu({ mecz, etykieta, podpisy, platnosci = false, mvp = 
                 )}
                 <span className="trn"><b title={podpisy && w.z.nazwa}>{podpisy?.get(w.z.id) ?? w.z.nazwa}</b>{w.z.ja ? <small>{mvp === w.z.id && !w.rez ? "Ty · MVP meczu" : "Ty"}</small> : mvp === w.z.id && !w.rez ? <small>MVP meczu</small> : null}</span>
                 {platnosci && !w.rez ? (
-                  w.z.zaplacone
+                  w.z.zaplacone || mecz.skladka <= 0
                     ? <CircleCheck className="i ok" role="img" aria-label="Opłacone" />
                     : <CircleX className="i bad" role="img" aria-label="Niezapłacone" />
                 ) : null}

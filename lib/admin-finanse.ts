@@ -23,7 +23,7 @@
  * - Hala i składki (`miesiace`): halę płacimy zbiorczo za miesiąc, więc koszt to wydatki z kategorii „hala” z datą
  *   w tym miesiącu, a składki liczymy z MECZÓW miesiąca (nie z wpływów w kasie): wpływ ma datę rozliczenia, często
  *   z innego miesiąca, a składka z depozytu w ogóle nie tworzy wpływu. To tylko porównanie, niczego nie księguje.
- * - Mecze i składy z pobierzDaneMeczowAdmina, żeby skład/rezerwa/status liczyły się jak na ekranie Mecze.
+ * - Mecze i składy z pobierzMeczeAdmina, żeby skład/rezerwa/status liczyły się jak na ekranie Mecze.
  * - „Kto zbierał/płacił”: od migracji supabase/kto-placil-po-id.sql zapisujemy id gracza
  *   (transactions.collected_by_player_id) i — jako zapas — jego nazwę w collected_by. Wyświetlamy aktualną
  *   nazwę gracza, a gdy id nie ma (stare wpisy, „Przelew na konto”, usunięte konto) — tekst z collected_by.
@@ -35,8 +35,9 @@
  */
 import type postgres from "postgres"
 import { sql } from "@/lib/db"
-import { BladZapisu, czyUuid, zablokujMecz } from "@/lib/mecze"
-import { pobierzDaneMeczowAdmina, type ZgloszenieWplaty } from "@/lib/admin-mecze"
+import { BladZapisu, czyData, czyUuid, zablokujMecz } from "@/lib/mecze"
+import { odmiana } from "@/lib/odmiana"
+import { pobierzMeczeAdmina, type ZgloszenieWplaty } from "@/lib/admin-mecze"
 import { sendPushToAll } from "@/lib/push-server"
 import { czyJestZgloszenie } from "@/lib/zgloszenia"
 
@@ -68,7 +69,7 @@ export async function pobierzDaneFinansowAdmina(): Promise<DaneFinansowAdmina> {
       coalesce(nullif(trim(p.full_name), ''), p.email, t.collected_by, '') as kto, p.id::text as "idKto"
     from transactions t left join players p on p.id = t.collected_by_player_id
     order by t.date desc nulls last, t.created_at desc nulls last`
-  const { mecze } = await pobierzDaneMeczowAdmina()
+  const mecze = await pobierzMeczeAdmina()
   const depozyty = await sql<{ id: string; nazwa: string; saldo: number }[]>`
     select b.id::text, coalesce(nullif(trim(p.full_name), ''), p.email, 'Bez nazwy') as nazwa, b.balance::float8 as saldo
     from player_balances b join players p on p.id = b.id
@@ -88,6 +89,7 @@ export async function pobierzDaneFinansowAdmina(): Promise<DaneFinansowAdmina> {
     for (const o of nie) zalegle.push({ idMeczu: m.id, idGracza: o.id, nazwa: o.nazwa, data: m.data, kwota: m.skladka, rozliczony: m.status === "done", zgloszenie: o.zgloszenie })
   }
   const dzis = dzisWarszawa()
+  const rokTemu = `${Number(dzis.slice(0, 4)) - 1}${dzis.slice(4, 7)}`
   const mies = new Map<string, MiesiacHali>()
   const miesiac = (data: string) => {
     const m = data.slice(0, 7), w = mies.get(m) ?? { m, hala: null, mecze: 0, przed: 0, zebrane: 0, doZebrania: 0 }
@@ -115,7 +117,8 @@ export async function pobierzDaneFinansowAdmina(): Promise<DaneFinansowAdmina> {
     zalegle,
     depozyty,
     osoby,
-    miesiace: [...mies.values()].filter((w) => w.m <= dzis.slice(0, 7) && (w.mecze || w.hala !== null))
+    // Mecze mamy z ostatnich 366 dni (zakresMeczow). Starszy miesiąc pokazywał koszt hali bez składek, więc go pomijamy.
+    miesiace: [...mies.values()].filter((w) => w.m > rokTemu && w.m <= dzis.slice(0, 7) && (w.mecze || w.hala !== null))
       .map((w) => ({ ...w, hala: w.hala === null ? null : gr(w.hala), zebrane: gr(w.zebrane), doZebrania: gr(w.doZebrania) }))
       .sort((a, b) => (a.m < b.m ? 1 : -1)),
     dzis,
@@ -133,7 +136,7 @@ export async function sprawdzOperacje(b: Record<string, unknown>): Promise<PolaO
   if (!typ) throw new BladZapisu(400, "Wybierz rodzaj operacji: wpływ albo wydatek.")
   if (!tytul || tytul.length > 120) throw new BladZapisu(400, "Podaj tytuł operacji (do 120 znaków).")
   if (!(kwota > 0) || kwota > 100000) throw new BladZapisu(400, "Podaj kwotę od 0,01 do 100 000 zł.")
-  if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(data) || Number.isNaN(Date.parse(data + "T12:00:00Z"))) throw new BladZapisu(400, "Podaj poprawną datę.")
+  if (!czyData(data)) throw new BladZapisu(400, "Podaj poprawną datę.")
   if (!kat) throw new BladZapisu(400, "Wybierz kategorię.")
   if (idKto) {
     const [p] = await sql<{ nazwa: string }[]>`
@@ -141,8 +144,12 @@ export async function sprawdzOperacje(b: Record<string, unknown>): Promise<PolaO
     if (!p) throw new BladZapisu(400, "Tej osoby nie ma już w bazie. Wybierz inną.")
     kto = p.nazwa
   }
-  return { typ, tytul, kwota, data, kat, kto: kto || null, idKto }
+  // Pusty tekst, nie null: kolumna collected_by nie przyjmuje null, a ekran pokazuje wtedy „nie podano”.
+  return { typ, tytul, kwota, data, kat, kto, idKto }
 }
+
+/** Tyle składek naraz przyjmuje też zgłoszenie zawodnika (app/api/finanse/zgloszenie). */
+const MAKS_SKLADEK = 200
 
 const typDb = (t: PolaOperacji["typ"]) => (t === "in" ? "income" : "expense")
 
@@ -169,15 +176,16 @@ export async function usunOperacje(id: string) {
 
 /**
  * Oznacza składki jednego zawodnika jako zapłacone: jeden mecz albo cały przelew za kilka. `kwota` = suma widziana przez
- * admina; gdy przestała się zgadzać, nic nie zapisujemy. Zwraca, ile od razu wpłynęło do kasy (mecze już rozliczone).
+ * admina; gdy przestała się zgadzać, nic nie zapisujemy. `zgloszenie` = chwila przelewu, który admin potwierdza: zawodnik
+ * mógł go cofnąć przy otwartym oknie, a wtedy pieniędzy nie ma. Zwraca, ile od razu wpłynęło do kasy (mecze już rozliczone).
  */
-export async function oznaczZaplacone(mecze: string[], idGracza: string, admin: { id: string; nazwa: string }, kwota?: number) {
+export async function oznaczZaplacone(mecze: string[], idGracza: string, admin: { id: string; nazwa: string }, kwota?: number, zgloszenie?: string) {
   const ids = [...new Set(mecze.map((id) => id.toLowerCase()))].sort() // stała kolejność blokad, jak w lib/admin-mecze.ts
-  if (!ids.length || ids.length > 60 || !ids.every(czyUuid) || !czyUuid(idGracza)) throw new BladZapisu(400, "Nieprawidłowe dane.")
+  if (!ids.length || ids.length > MAKS_SKLADEK || !ids.every(czyUuid) || !czyUuid(idGracza)) throw new BladZapisu(400, "Nieprawidłowe dane.")
   return sql.begin(async (tx) => {
     let nazwa = "Zawodnik", wplyw = 0, suma = 0
     for (const id of ids) {
-      const w = await oznaczJedna(tx, id, idGracza, admin)
+      const w = await oznaczJedna(tx, id, idGracza, admin, zgloszenie)
       nazwa = w.nazwa
       wplyw += w.wplyw
       suma += w.skladka
@@ -188,7 +196,7 @@ export async function oznaczZaplacone(mecze: string[], idGracza: string, admin: 
 }
 
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
-async function oznaczJedna(tx: postgres.TransactionSql<{}>, idMeczu: string, idGracza: string, admin: { id: string; nazwa: string }) {
+async function oznaczJedna(tx: postgres.TransactionSql<{}>, idMeczu: string, idGracza: string, admin: { id: string; nazwa: string }, zgloszenie?: string) {
   await zablokujMecz(tx, idMeczu)
   const [m] = await tx<{ rozliczony: boolean; skladka: number; data: string; pojemnosc: number; odwolany: boolean; rozpoczety: boolean }[]>`
     select coalesce(m.is_settled, false) as rozliczony, coalesce(m.price_per_player, 0)::float8 as skladka, to_char(m.date, 'YYYY-MM-DD') as data,
@@ -206,6 +214,11 @@ async function oznaczJedna(tx: postgres.TransactionSql<{}>, idMeczu: string, idG
     select player_id::text from match_registrations where match_id::text = ${idMeczu} order by created_at nulls last, id`
   if (![...new Set(zapisani.map((z) => z.player_id))].slice(0, m.pojemnosc).includes(idGracza)) {
     throw new BladZapisu(409, `Zawodnik nie jest już w składzie tego meczu${ktory} — odśwież listę.`)
+  }
+  if (zgloszenie && !(await tx`
+    select 1 from match_registrations where match_id::text = ${idMeczu} and player_id::text = ${idGracza}
+      and (coalesce(is_paid, false) or payment_reported_at::text = ${zgloszenie})`).count) {
+    throw new BladZapisu(409, `Zawodnik cofnął albo zmienił zgłoszenie tej wpłaty${ktory} — odśwież listę.`)
   }
   const r = await tx`
     update match_registrations set is_paid = true
@@ -246,8 +259,8 @@ export async function przypomnijOZaleglych(): Promise<{ osoby: number; dotarlo: 
   }
   let dotarlo = 0
   for (const [id, g] of wgGracza) {
-    const zl = g.kwota.toLocaleString("pl-PL", { maximumFractionDigits: 2 }) + " zł"
-    const mecze = g.daty.length === 1 ? `za mecz ${g.daty[0]}` : `za ${g.daty.length} mecze (${g.daty.join(", ")})`
+    const zl = g.kwota.toLocaleString("pl-PL", { minimumFractionDigits: Number.isInteger(g.kwota) ? 0 : 2, maximumFractionDigits: 2 }) + " zł"
+    const mecze = g.daty.length === 1 ? `za mecz ${g.daty[0]}` : `za ${g.daty.length} ${odmiana(g.daty.length, "mecz", "mecze", "meczów")} (${g.daty.join(", ")})`
     const { sent } = await sendPushToAll({
       title: "Zaległa składka",
       body: `Masz do zapłaty ${zl} ${mecze}. Szczegóły i dane do wpłaty w Finansach.`,

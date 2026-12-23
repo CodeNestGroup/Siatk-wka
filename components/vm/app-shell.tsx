@@ -318,6 +318,7 @@ export function AppShell({
 }) {
   const sciezka = usePathname()
   const sesja = useSesja()
+  const [bladWylogowania, setBladWylogowania] = useState(false)
   const gracz = graczPodgladu ?? sesja.gracz
   const wczytano = !!graczPodgladu || sesja.wczytano
   const admin = tryb === "admin"
@@ -440,9 +441,9 @@ export function AppShell({
                           <span className="ddl"><span className="ddt">Zgłoszenia grup</span></span>
                         </Link>
                       ) : null}
-                      <button type="button" className="ddi out" onClick={() => { setMenuKonta(false); if (!graczPodgladu) sesja.wyloguj() }}>
+                      <button type="button" className="ddi out" onClick={() => { if (graczPodgladu) return setMenuKonta(false); setBladWylogowania(false); void sesja.wyloguj().then((ok) => (ok ? setMenuKonta(false) : setBladWylogowania(true))) }}>
                         <LogOut className="i i18" aria-hidden="true" />
-                        <span className="ddl"><span className="ddt">Wyloguj się</span></span>
+                        <span className="ddl"><span className="ddt">Wyloguj się</span>{bladWylogowania ? <span className="ddd" role="alert">Brak połączenia. Dalej jesteś zalogowany.</span> : null}</span>
                       </button>
                     </div>
                   ) : null}

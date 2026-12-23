@@ -11,7 +11,7 @@
  * Uwagi:
  * - Zmiany w formularzu idą przez okno potwierdzenia (jak w prototypie): zapis pokazuje listę zmian
  *   i kto dostanie powiadomienie; odrzucenie niezapisanych zmian też pyta.
- * - Po zapisie API odsyła świeże dane, a router.refresh() odświeża licznik „Do rozliczenia”
+ * - Po zapisie API odsyła świeże dane, a router.refresh() z components/vm/siec.tsx odświeża licznik „Do rozliczenia”
  *   przy zakładce w AppShell.
  * - Szkic zachowuje odcisk z chwili otwarcia. Po konflikcie admin może sprawdzić swoje
  *   zmiany przed odrzuceniem szkicu i ponownym wczytaniem meczu.
@@ -29,7 +29,6 @@
  *   gotówce, która blokuje usunięcie ze składu (reguły serwera w lib/admin-mecze.ts).
  */
 import { useMemo, useRef, useState } from "react"
-import { useRouter } from "next/navigation"
 import { Ban, CalendarDays, ChevronLeft, Pencil, Plus, Search, SlidersHorizontal, Trash2 } from "lucide-react"
 import { useAkcja } from "@/components/vm/przycisk-akcji"
 import { Okno as Dialog, PrzyciskGlowny, useToast } from "@/components/vm/ui"
@@ -37,6 +36,7 @@ import { WD, WDS, addDays, fmtD, krotkieMiejsce, zl } from "@/components/vm/mecz
 import type { DaneMeczowAdmina, MeczAdmina, StatusMeczu } from "@/lib/admin-mecze"
 import { DodawanieZawodnikow, Rozliczenie, SkladAdmina } from "./sklad-admina"
 import { LosowanieDruzyn } from "./losowanie-druzyn"
+import { useWstecz } from "@/components/vm/use-wstecz"
 import { KreatorMeczu, nowyKreator, type StanKreatora } from "./kreator-meczu"
 import { FormularzMeczu, OknoPotwierdzenia, dfull, zajeteDaty, mdl, norm, plural, polaPoprawne, type PolaMeczu, type Potwierdzenie } from "./formularz-meczu"
 
@@ -109,7 +109,6 @@ function poMiesiacach(mecze: MeczAdmina[]) {
 }
 
 export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatkowe: DaneMeczowAdmina; mecz: string; edycja: boolean; filtr: string }) {
-  const router = useRouter()
   const pokaz = useToast()
   const [dane, setDane] = useState(poczatkowe)
   const wskazany = poczatkowe.mecze.find((m) => m.id === mecz)
@@ -178,7 +177,7 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
     const odbiorcy = wszyscy ? ludzie : ludzie.filter((id) =>
       przed.includes(id) !== d.osoby.includes(id) ||
       (m.status === "up" && przed.indexOf(id) >= m.pojemnosc && d.osoby.indexOf(id) < Number(p.pojemnosc)))
-    const note = odbiorcy.length ? `Powiadomienie dostanie ${odbiorcy.length} ${plural(odbiorcy.length, "osoba", "osoby", "osób")}.` : "Ta zmiana nie wysyła powiadomień."
+    const note = odbiorcy.length ? `Zmiana dotyczy ${odbiorcy.length} ${plural(odbiorcy.length, "osoby", "osób", "osób")}. Powiadomienie dojdzie do tych, które mają je włączone.` : "Ta zmiana nie wysyła powiadomień."
     const wypisaniZDep = m.osoby.filter((o) => o.zDepozytu && !d.osoby.includes(o.id)).length
     // Te same reguły co na serwerze (lib/admin-mecze.ts) — uprzedzamy, zanim admin zatwierdzi.
     const skladPo = d.osoby.slice(0, Number(p.pojemnosc) || 0)
@@ -209,9 +208,9 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
       }
       if (!r.ok) { pokaz("err", j.blad || "Nie udało się zapisać zmian."); await akcja.blad(); return }
       await akcja.potwierdz() // okno zamyka się dopiero po potwierdzeniu na przycisku
+      if (!j.dane) return window.location.reload() // zapis się udał, nie udał się tylko odczyt świeżych danych
       setDane(j.dane)
       ok(j)
-      router.refresh()
     } catch {
       pokaz("err", "Brak połączenia. Spróbuj ponownie.")
       await akcja.blad()
@@ -231,6 +230,8 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
       prawa.current?.scrollTo(0, 0)
     })
   }
+  const zaznacz = (id: string, tak: boolean) => setChk((c) => (tak ? c.concat([id]) : c.filter((x) => x !== id)))
+
   function wybierz(id: string) {
     if (dirty && msel !== id) { setDlg({ k: "mdiscard", next: id }); return }
     otworz(id)
@@ -239,6 +240,10 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
     setMobilne(false); setMedit(false); setDraft(null)
     requestAnimationFrame(() => window.scrollTo(0, pozycja.current))
   }
+  const naListe = () => { if (dlg || dodawanie || zajety) return; if (dirty) setDlg({ k: "mdiscard", powrot: true }); else powrot() }
+  // Na telefonie szczegóły i kreator zajmują cały ekran: „wstecz” wraca do listy i pyta o niezapisane dane.
+  useWstecz(mobilne && !kreator && !!m0, naListe, { ekran: "(max-width: 900px)" })
+  useWstecz(!!kreator, () => zamknijKreator())
   function otworzKreator() {
     if (dirty) { setDlg({ k: "mdiscard", kreator: true }); return }
     setKreatorStan(nowyKreator(dane)); setMedit(false); setDraft(null)
@@ -287,13 +292,13 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
         tytul: jeden ? `${del ? "Usunąć" : "Odwołać"} mecz ${fmtD(jeden.data)}?` : del ? "Usunąć zaznaczone mecze?" : "Odwołać zaznaczone mecze?",
         linie: del
           ? ["Usunięte zostaną też zapisy i powiązane ogłoszenia."].concat(rozegrane ? ["Rozegrane mecze znikną też z frekwencji i statystyk sezonu."] : [], ["Tej operacji nie można cofnąć."])
-          : ["Zapisani dostaną powiadomienie z powodem.", jeden ? "Składka za ten termin nie będzie naliczana." : "Składki za te terminy nie będą naliczane."],
+          : ["Powiadomienie z powodem dojdzie do zapisanych, którzy mają je włączone.", jeden ? "Składka za ten termin nie będzie naliczana." : "Składki za te terminy nie będą naliczane."],
         pole: del ? undefined : { l: "Powód (zobaczą go zawodnicy)", ph: "Np. przerwa świąteczna" },
         nie: "Zostaw", tak: (del ? "Usuń " : "Odwołaj ") + (jeden ? "mecz" : "mecze"), gotowe: del ? "Usunięto" : "Odwołano", usuwa: del, niebezpieczne: true,
         onTak: (powod) => wyslij("/api/admin/mecze/zbiorczo", "POST", { akcja: del ? "usun" : "odwolaj", ids, powod }, () => {
           setDlg(null); setChk((c) => c.filter((x) => !ids.includes(x)))
           if (msel && ids.includes(msel)) { setMsel(null); setMobilne(false); setMedit(false); setDraft(null) }
-          pokaz("ok", del ? `Usunięto ${n} ${plural(n, "mecz", "mecze", "meczów")}.` : `Odwołano ${n} ${plural(n, "mecz", "mecze", "meczów")}. Zapisani dostali powiadomienie.`)
+          pokaz("ok", del ? `Usunięto ${n} ${plural(n, "mecz", "mecze", "meczów")}.` : `Odwołano ${n} ${plural(n, "mecz", "mecze", "meczów")}. Powiadomienie dojdzie do osób, które mają je włączone.`)
         }),
       }
     }
@@ -339,7 +344,8 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
             if (zapisany && !wFiltrze(zapisany, mf)) {
               setMf(filtrMeczu(zapisany)); setChk([]); setZakladka(null)
             }
-            zamknijEdycje(); pokaz("ok", `Zapisano zmiany w meczu ${fmtD(cur.pola.data)}.`)
+            const urlop = (j.nieobecniWSkladzie as string[] | undefined) ?? []
+            zamknijEdycje(); pokaz("ok", `Zapisano zmiany w meczu ${fmtD(cur.pola.data)}.` + (urlop.length ? ` Nieobecność w tym dniu zgłosili wcześniej: ${urlop.join(", ")}.` : ""))
           }),
         }
       }
@@ -356,7 +362,7 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
           kicker, tytul: `${dirty ? "Zapisać wpłaty i rozliczyć" : "Rozliczyć"} mecz ${fmtD(m0.data)}?`,
           diff: dirty ? df?.rows : undefined,
           linie: [
-            `Wpływ do kasy: ${zlote(zGotowki * m0.skladka)} (zapłaciło ${zGotowki + dep} z ${sklad.length} ${plural(sklad.length, "osoby", "osób", "osób")}${dep ? `, w tym ${dep} z depozytu` : ""}).`,
+            `Wpływ do kasy: ${zlote(zGotowki * m0.skladka)} (wpłaty: ${zGotowki + dep} z ${sklad.length} ${plural(sklad.length, "osoby", "osób", "osób")}${dep ? `, w tym ${dep} z depozytu` : ""}).`,
             bez.length ? `Bez wpłaty (${bez.length}): ${bez.map((o) => o.nazwa).join(", ")}. Zaległe ${zlote(bez.length * m0.skladka)} zostanie w Finansach, w sekcji Do załatwienia.`
               : m0.skladka > 0 ? "Wszyscy zapłacili." : "Mecz był bez składki.",
           ],
@@ -372,10 +378,10 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
         const n = m0.osoby.length
         return {
           kicker, tytul: `Odwołać mecz ${fmtD(m0.data)}?`,
-          linie: [`Zapisanych osób: ${n}. Każda dostanie powiadomienie z powodem odwołania.`, "Składka za ten termin nie będzie naliczana."],
+          linie: [`Zapisanych osób: ${n}. Powiadomienie z powodem dojdzie do tych, które mają je włączone.`, "Składka za ten termin nie będzie naliczana."],
           pole: { l: "Powód (zobaczą go zawodnicy)", ph: "Np. hala zamknięta z powodu awarii" }, nie: "Zostaw", tak: "Odwołaj mecz", gotowe: "Odwołano", niebezpieczne: true,
           onTak: (powod) => wyslij("/api/admin/mecze/zbiorczo", "POST", { akcja: "odwolaj", ids: [m0.id], powod }, () => {
-            zamknijEdycje(); setMf("past"); setChk([]); setZakladka("Rozliczenie"); pokaz("ok", `Mecz ${fmtD(m0.data)} został odwołany. Zapisani dostali powiadomienie.`)
+            zamknijEdycje(); setMf("past"); setChk([]); setZakladka("Rozliczenie"); pokaz("ok", `Mecz ${fmtD(m0.data)} został odwołany. Powiadomienie dojdzie do osób, które mają je włączone.`)
           }),
         }
       }
@@ -454,8 +460,8 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
                         const dt = new Date(m.data + "T12:00:00"), on = m.id === msel
                         return (
                           <div role="listitem" className="mli" key={m.id}>
-                            {bulk ? <input type="checkbox" className="mcb" checked={chk.includes(m.id)} onChange={(e) => setChk((c) => (e.target.checked ? c.concat([m.id]) : c.filter((x) => x !== m.id)))} aria-label={`Zaznacz mecz ${fmtD(m.data)}`} /> : null}
-                            <button type="button" className={`mrw ${on ? "on" : ""} ${m.status === "cancel" ? "cx" : ""}`} aria-current={on ? "true" : undefined} onClick={() => wybierz(m.id)}>
+                            {bulk ? <input type="checkbox" className="mcb" checked={chk.includes(m.id)} onChange={(e) => zaznacz(m.id, e.target.checked)} aria-label={`Zaznacz mecz ${fmtD(m.data)}`} /> : null}
+                            <button type="button" className={`mrw ${on ? "on" : ""} ${m.status === "cancel" ? "cx" : ""}`} aria-current={on ? "true" : undefined} aria-pressed={bulk ? chk.includes(m.id) : undefined} onClick={() => (bulk ? zaznacz(m.id, !chk.includes(m.id)) : wybierz(m.id))}>
                               <span className="mdn"><span className="num">{dt.getDate()}</span><span className="mdw">{WDS[dt.getDay()]}</span></span>
                               <span className="mtt"><b>{mlabel(m)}</b><small>{m.start}–{m.koniec} · {krotkieMiejsce(m.miejsce)}</small>
                                 <span className="ma-stan" data-stan={m.status}>{opisWiersza(m)}</span>
@@ -491,7 +497,7 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
         <div className="rc" ref={prawa}>
           {m0 && cur && st ? (
             <section className="card ed" aria-labelledby="mdh">
-              <button type="button" className="lk ma-wroc" onClick={() => dirty ? setDlg({ k: "mdiscard", powrot: true }) : powrot()}>
+              <button type="button" className="lk ma-wroc" onClick={naListe}>
                 <ChevronLeft className="i" aria-hidden="true" /> Terminarz
               </button>
               <header className="ma-bar ma-header">
@@ -601,7 +607,7 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
               setKreatorStan(null); setMq(""); setBulk(false); setChk([])
               const pierwszy = (j.dane as DaneMeczowAdmina).mecze.find((m) => m.id === ids[0])
               if (pierwszy) { setMf(filtrMeczu(pierwszy)); otworz(pierwszy.id) }
-              pokaz("ok", (n === 1 ? `Dodano spotkanie ${fmtD(d0)}` : `Dodano ${n} ${plural(n, "spotkanie", "spotkania", "spotkań")} od ${fmtD(d0)}`) + ". Zawodnicy w składzie dostali powiadomienie." + (pom ? ` Pominięto nieobecnych: ${pom}.` : ""))
+              pokaz("ok", (n === 1 ? `Dodano spotkanie ${fmtD(d0)}` : `Dodano ${n} ${plural(n, "spotkanie", "spotkania", "spotkań")} od ${fmtD(d0)}`) + ". Powiadomienie dojdzie do osób, które mają je włączone." + (pom ? ` Pominięto nieobecnych: ${pom}.` : ""))
             })}
           />
         )}

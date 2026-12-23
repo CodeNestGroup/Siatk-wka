@@ -23,13 +23,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { Check, ChevronDown, CircleCheck, CircleX, Clock, Copy, Download, X } from "lucide-react"
 import type { Finanse, KodSposobu, Wplata } from "@/lib/finanse"
+import { odmiana } from "@/lib/odmiana"
 import { PrzyciskAkcji, PrzyciskOdRazu, useAkcja, type Faza } from "@/components/vm/przycisk-akcji"
 import { PrzyciskGlowny, useBlokadaPrzewijania, useToast } from "@/components/vm/ui"
 import { MON, WD, addM, fmtD, pad2 } from "@/components/vm/mecz-format"
 
 const MONN = ["styczeń", "luty", "marzec", "kwiecień", "maj", "czerwiec", "lipiec", "sierpień", "wrzesień", "październik", "listopad", "grudzień"]
 const NAZWA_SPOSOBU: Record<KodSposobu, string> = { blik: "BLIK", przelew: "przelew", gotowka: "gotówka" }
-const odm = (n: number, a: string, b: string, c: string) => (n === 1 ? a : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? b : c)
 const zl = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace(".", ",")) + " zł"
 const dl = (iso: string) => WD[new Date(iso + "T12:00:00").getDay()] + " " + fmtD(iso)
 const fR = (iso: string) => { const d = new Date(iso + "T12:00:00"); return d.getDate() + " " + MON[d.getMonth()] }
@@ -159,11 +159,9 @@ export function FinanseEkran({ poczatkowe, dzisSerwera, poczatkowoZaplac, nazwa 
   // ── Dane w okresie ──
   const wOkresie = zlyZakres ? [] : dane.wplaty.filter((w) => (okres.tryb === "sezon" ? w.sezon === okres.sezon : w.data >= z.od && w.data <= z.do))
   const suma = (f: (w: Wplata) => boolean) => wOkresie.filter(f).reduce((a, w) => a + w.kwota, 0)
-  const doZaplaty = suma((w) => w.status === "nieoplacone")
   const wyslane = suma((w) => w.status === "wyslane")
   const oplacone = suma((w) => w.status === "oplacone")
-  const ileDoZaplaty = wOkresie.filter((w) => w.status === "nieoplacone").length
-  const ileZaplaconych = wOkresie.length - ileDoZaplaty
+  const ileZaplaconych = wOkresie.filter((w) => w.status !== "nieoplacone").length
 
   // Wykres: w obrębie jednego miesiąca — kolumna na mecz; dłużej — kolumna na miesiąc.
   const rosnaco = wOkresie.slice().reverse()
@@ -198,6 +196,7 @@ export function FinanseEkran({ poczatkowe, dzisSerwera, poczatkowoZaplac, nazwa 
   const nieoplacone = dane.wplaty.filter((w) => w.status === "nieoplacone").reverse()
   async function zglos(mecze: string[], wplacane: { sposob: KodSposobu; kwota: number } | null) {
     const r = await fetch("/api/finanse/zgloszenie", { method: wplacane ? "POST" : "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mecze, ...wplacane }) })
+      .catch(() => { throw new Error("Brak połączenia. Odśwież stronę i sprawdź, czy zmiana się zapisała, zanim spróbujesz ponownie.") })
     const j = (await r.json().catch(() => null)) as (Finanse & { blad?: string }) | null
     if (!r.ok || !j || j.blad) throw new Error(j?.blad ?? "Nie udało się zapisać zgłoszenia wpłaty.")
     return j
@@ -229,9 +228,16 @@ export function FinanseEkran({ poczatkowe, dzisSerwera, poczatkowoZaplac, nazwa 
     }
   }
 
+  // Zaległości liczymy zawsze w całości. Po starcie nowego sezonu dług ze starego znikał, a ekran pisał „Wszystkie składki są opłacone”.
+  const doZaplaty = sumaWplat(nieoplacone)
+  const spozaOkresu = nieoplacone.filter((w) => !wOkresie.includes(w))
+  const opisZaleglosci = `${nieoplacone.length} ${odmiana(nieoplacone.length, "mecz", "mecze", "meczów")} bez wpłaty`
+    + (spozaOkresu.length ? `, w tym spoza wybranego okresu: ${spozaOkresu.map((w) => fR(w.data)).join(", ")}` : "")
+  const czekaWplata = dane.wplaty.some((w) => w.status === "wyslane")
+
   const kafelki = [
-    { l: "Do zapłaty", v: doZaplaty, s: doZaplaty ? `${ileDoZaplaty} ${odm(ileDoZaplaty, "mecz", "mecze", "meczów")} bez wpłaty` : "Wszystkie składki są opłacone", zly: doZaplaty > 0, dobrze: doZaplaty === 0 && wOkresie.length > 0 },
-    { l: "Zapłacone", v: oplacone + wyslane, s: `${ileZaplaconych} ${odm(ileZaplaconych, "składka", "składki", "składek")}` + (wyslane ? `, w tym ${zl(wyslane)} czeka na potwierdzenie` : ""), zly: false, dobrze: false },
+    { l: "Do zapłaty", v: doZaplaty, s: doZaplaty ? opisZaleglosci : czekaWplata ? "Czekasz tylko na potwierdzenie wpłaty" : "Wszystkie składki są opłacone", zly: doZaplaty > 0, dobrze: doZaplaty === 0 && wOkresie.length > 0 },
+    { l: "Zapłacone", v: oplacone + wyslane, s: `${ileZaplaconych} ${odmiana(ileZaplaconych, "składka", "składki", "składek")}` + (wyslane ? `, w tym ${zl(wyslane)} czeka na potwierdzenie` : ""), zly: false, dobrze: false },
     { l: "Mój depozyt", v: dane.depozyt, s: "Stan na dziś", zly: false, dobrze: false },
   ]
 
@@ -280,8 +286,8 @@ export function FinanseEkran({ poczatkowe, dzisSerwera, poczatkowoZaplac, nazwa 
             </div>
             <div className="num fktv"><Kwota v={t.v} /></div>
             <div className="mut3 fkts">{t.s}</div>
-            {t.zly && nieoplacone.length > 1 && mozeZaplacic ? (
-              <button type="button" className="b2 sm fktb" onClick={() => otworzPlatnosc(nieoplacone.map((w) => w.idMeczu))}>Zapłać wszystko: {zl(sumaWplat(nieoplacone))}</button>
+            {t.zly && (nieoplacone.length > 1 || spozaOkresu.length > 0) && mozeZaplacic ? (
+              <button type="button" className="b2 sm fktb" onClick={() => otworzPlatnosc(nieoplacone.map((w) => w.idMeczu))}>{nieoplacone.length > 1 ? "Zapłać wszystko" : "Zapłać"}: {zl(sumaWplat(nieoplacone))}</button>
             ) : null}
           </div>
         ))}
@@ -379,7 +385,7 @@ export function FinanseEkran({ poczatkowe, dzisSerwera, poczatkowoZaplac, nazwa 
               zmieniona.current = { ids, cofnieta: false }
               setDane(j)
               otworzPlatnosc(null)
-              toast("ok", `Zgłoszono wpłatę ${zl(kwota)}` + (ids.length > 1 ? ` za ${ids.length} ${odm(ids.length, "mecz", "mecze", "meczów")}.` : "."), {
+              toast("ok", `Zgłoszono wpłatę ${zl(kwota)}` + (ids.length > 1 ? ` za ${ids.length} ${odmiana(ids.length, "mecz", "mecze", "meczów")}.` : "."), {
                 cofnij: () => { void zglos(ids, null).then((d) => { zmieniona.current = { ids, cofnieta: true }; setDane(d); toast("info", "Cofnięto zgłoszenie wpłaty.") }).catch((e: Error) => toast("err", e.message)) },
               })
             } catch (e) {
@@ -408,7 +414,7 @@ const sumaWplat = (w: Wplata[]) => Math.round(w.reduce((a, x) => a + x.kwota, 0)
 function tytulPrzelewu(nazwa: string, w: Wplata[]) {
   const daty = w.map((x) => fmtD(x.data)), pre = nazwa ? nazwa + ", " : ""
   const pelny = pre + (w.length === 1 ? "mecz " : "mecze ") + daty.join(", ")
-  return pelny.length <= 140 ? pelny : `${pre}${w.length} ${odm(w.length, "mecz", "mecze", "meczów")} ${daty[0]}-${daty[daty.length - 1]}`
+  return pelny.length <= 140 ? pelny : `${pre}${w.length} ${odmiana(w.length, "mecz", "mecze", "meczów")} ${daty[0]}-${daty[daty.length - 1]}`
 }
 
 function OknoPlatnosci({ nieoplacone, zaznaczone, nazwa, dane, faza, onZamknij, onKopiuj, onWyslane }: {
@@ -450,7 +456,7 @@ function OknoPlatnosci({ nieoplacone, zaznaczone, nazwa, dane, faza, onZamknij, 
       <button type="button" className="ovb" aria-label="Zamknij okno płatności" tabIndex={-1} onClick={onZamknij} />
       <section className="dlg fpd">
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-          <h2 id="pp" className="hh" style={{ fontSize: 28, paddingRight: 48 }}>{placone.length === 1 ? `Płatność za mecz ${dl(placone[0].data)}` : placone.length ? `Płatność za ${placone.length} ${odm(placone.length, "mecz", "mecze", "meczów")}` : "Płatność"}: {zl(kwota)}</h2>
+          <h2 id="pp" className="hh" style={{ fontSize: 28, paddingRight: 48 }}>{placone.length === 1 ? `Płatność za mecz ${dl(placone[0].data)}` : placone.length ? `Płatność za ${placone.length} ${odmiana(placone.length, "mecz", "mecze", "meczów")}` : "Płatność"}: <span style={{ whiteSpace: "nowrap" }}>{zl(kwota)}</span></h2>
           <button ref={zamknij} type="button" className="xb xbc" onClick={onZamknij} aria-label="Zamknij okno (Esc)" title="Zamknij (Esc)">
             <X className="i i18" aria-hidden="true" />
           </button>
@@ -488,7 +494,7 @@ function OknoPlatnosci({ nieoplacone, zaznaczone, nazwa, dane, faza, onZamknij, 
           <div style={{ display: "flex", alignItems: "center", gap: "4px 12px", flexWrap: "wrap", padding: "14px 16px", borderRadius: 10, background: "var(--sk)" }}>
             <span className="mut" style={{ fontSize: 14 }}>Tytuł</span>
             <span style={{ flex: "1 1 200px", fontWeight: 500, overflowWrap: "anywhere" }}>{tytul}</span>
-            <PrzyciskOdRazu key={tytul} wariant="lk" ikona={Copy} gotowe="Skopiowano" onWykonaj={() => onKopiuj("Tytuł przelewu", tytul, true)} aria-label="Kopiuj tytuł przelewu">Kopiuj</PrzyciskOdRazu>
+            <PrzyciskOdRazu key={tytul} wariant="lk" ikona={Copy} gotowe="Skopiowano" style={{ marginLeft: "auto" }} onWykonaj={() => onKopiuj("Tytuł przelewu", tytul, true)} aria-label="Kopiuj tytuł przelewu">Kopiuj</PrzyciskOdRazu>
           </div>
         ) : null}
         <p className="mut3" style={{ margin: 0, fontSize: 13 }}>{placone.length > 1 && s?.kopiuj ? "Wyślij całą kwotę jednym przelewem. " : ""}Wpłatę potwierdza administrator.</p>

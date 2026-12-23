@@ -6,7 +6,7 @@
  * Co to jest: komponenty React dla elementów, które mają więcej niż samą klasę CSS
  * (zachowanie, dostępność, powtarzalny układ). Proste elementy — karta, przycisk drugorzędny,
  * chip, odznaka statusu — to po prostu klasy z app/nowy-wyglad.css (`card`, `b2`, `chip`, `bd bd-in`…).
- * Eksportuje: zamknijPoAnimacji, TrescZapisano, slowoZapisu, klasaZapisu, Awatar, PrzyciskGlowny, Przelacznik, Segmenty, Okno, ToastProvider, useToast,
+ * Eksportuje: zamknijPoAnimacji, TrescZapisano, slowoZapisu, klasaZapisu, Awatar, PrzyciskGlowny, Przelacznik, Segmenty, Okno, tabWOknie, ToastProvider, useToast,
  * useBlokadaPrzewijania.
  * Używany przez: components/vm/app-shell.tsx, nowe ekrany.
  * Uwagi: komponenty działają tylko wewnątrz elementu z klasą `vm` (daje go AppShell), bo tam
@@ -109,6 +109,17 @@ export function Segmenty<T extends string>({ opcje, wartosc, onZmiana, etykieta 
 
 // ───────── Okno dialogowe ─────────
 
+/** Tab krąży w oknie. Bez tego wychodził na stronę (albo okno) pod spodem i dało się tam klikać. */
+export function tabWOknie(e: KeyboardEvent<HTMLElement>) {
+  if (e.key !== "Tab") return
+  const pola = [...e.currentTarget.querySelectorAll<HTMLElement>(":is(a[href],button,input,select,textarea,[tabindex])")]
+    .filter((el) => el.tabIndex >= 0 && !el.matches(":disabled") && el.getClientRects().length > 0)
+  const kraniec = e.shiftKey ? pola[0] : pola[pola.length - 1]
+  if (document.activeElement !== kraniec && document.activeElement !== e.currentTarget.querySelector(".dlg")) return
+  e.preventDefault()
+  ;(e.shiftKey ? pola[pola.length - 1] : pola[0])?.focus()
+}
+
 export function Okno({ otwarte, onZamknij, tytul, children, szerokosc = 600 }: { otwarte: boolean; onZamknij: () => void; tytul: string; children: ReactNode; szerokosc?: number }) {
   const zamknij = useRef<HTMLButtonElement>(null)
   const idTytulu = `okno-${useId().replace(/:/g, "")}`
@@ -125,16 +136,9 @@ export function Okno({ otwarte, onZamknij, tytul, children, szerokosc = 600 }: {
     }
   }, [otwarte])
 
-  // Tab krąży w oknie. Bez tego wychodził na stronę (albo okno) pod spodem i dało się tam klikać.
   function naKlawisz(e: KeyboardEvent<HTMLDivElement>) {
     if (e.key === "Escape") { e.stopPropagation(); onZamknij(); return }
-    if (e.key !== "Tab") return
-    const pola = [...e.currentTarget.querySelectorAll<HTMLElement>(".dlg :is(a[href],button,input,select,textarea,[tabindex])")]
-      .filter((el) => el.tabIndex >= 0 && !el.matches(":disabled") && el.getClientRects().length > 0)
-    const kraniec = e.shiftKey ? pola[0] : pola[pola.length - 1]
-    if (document.activeElement !== kraniec && document.activeElement !== e.currentTarget.querySelector(".dlg")) return
-    e.preventDefault()
-    ;(e.shiftKey ? pola[pola.length - 1] : pola[0])?.focus()
+    tabWOknie(e)
   }
 
   if (!otwarte) return null

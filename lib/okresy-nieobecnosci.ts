@@ -3,7 +3,7 @@
  *
  * Co to jest: zapis, odczyt i cofanie okresów z tabeli player_absence_periods (supabase/okresy-nieobecnosci.sql).
  * Eksportuje: typ Okres, sprawdzOkres(dane), pobierzOkresy(idGracza), zapiszOkres(idGracza, okres),
- *   usunOkres(id, idGracza, zMeczami), oznaczNieobecnychNaMeczu(tx, idMeczu, data).
+ *   meczeWOkresie(idGracza, okres, znane), usunOkres(id, idGracza, zMeczami), oznaczNieobecnychNaMeczu(tx, idMeczu, data).
  * Używany przez: app/api/mecze/nieobecnosc/route.ts, app/pulpit/page.tsx, lib/admin-mecze.ts (nowe mecze).
  * Uwagi:
  * - match_absences dalej mówi, na których meczach zawodnika nie będzie. Okres jest po to, żeby taki wpis
@@ -62,6 +62,18 @@ export async function zapiszOkres(idGracza: string, o: Omit<Okres, "id">): Promi
     on conflict (player_id, date_from, date_to) do nothing
     returning id`
   return n?.id ?? null
+}
+
+/** Nadchodzące mecze w okresie, bez podanych i bez już zgłoszonych — te, których zawodnik nie widział, bo doszły przy otwartym oknie. */
+export async function meczeWOkresie(idGracza: string, o: Omit<Okres, "id">, znane: string[]): Promise<string[]> {
+  const w = await sql<{ id: string }[]>`
+    select m.id::text from matches m left join matches_status s on s.id = m.status_id
+    where m.date between ${o.od}::date and ${o.do}::date and m.id <> all(${znane}::uuid[])
+      and not coalesce(m.is_settled, false) and not coalesce(s.name ilike '%odwo%', false)
+      and (m.date + coalesce(m.time_start, time '00:00')) > (now() at time zone 'Europe/Warsaw')
+      and not exists (select 1 from match_absences a where a.match_id = m.id and a.player_id = ${idGracza})
+    order by m.date`
+  return w.map((x) => x.id)
 }
 
 /**

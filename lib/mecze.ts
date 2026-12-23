@@ -3,13 +3,13 @@
  *
  * Co to jest: zapytania SQL do pulpitu (lista meczów ze składami i drużynami) oraz zapis i wypis zawodnika
  * w transakcji.
- * Eksportuje: typy MeczPulpitu/ZawodnikWSkladzie, pobierzMeczePulpitu(idGracza), kolumnyMeczu/WierszMeczu (też dla lib/oferta-mecz.ts),
+ * Eksportuje: typy MeczPulpitu/ZawodnikWSkladzie, pobierzMeczePulpitu(idGracza, ids?), kolumnyMeczu/WierszMeczu (też dla lib/oferta-mecz.ts),
  * zapiszNaMecz(idMeczu, idGracza), wypiszZMeczu(idMeczu, idGracza), zglosNieobecnosc(idMeczu, idGracza),
  * cofnijNieobecnosc(idMeczu, idGracza), kwotaZwrotuDepozytu(tx, idMeczu, idGracza, skladka),
  * pobierzDepozytPrzyAwansie(tx, mecz, skladPrzed, skladPo, kto), powiadomOAwansie(awans), terminWypisu,
  * zablokujDepozyty, zablokujMecz, BladZapisu.
  * Używany przez: app/api/pulpit/route.ts, app/api/mecze/[id]/zapis/route.ts,
- * app/api/mecze/nieobecnosc/route.ts, app/pulpit/page.tsx.
+ * app/api/mecze/nieobecnosc/route.ts, app/pulpit/page.tsx, lib/ogloszenia.ts.
  * Uwagi (reguły przeniesione ze starego kodu, starej appki (usunięty components/dashboard/match-detail.tsx)):
  * - Zmiany płatności i rozliczenie biorą tę samą blokadę co zapisy, żeby wpłata
  *   trafiła do rozliczenia albo została zaksięgowana po nim.
@@ -73,6 +73,14 @@ export class BladZapisu extends Error {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 export const czyUuid = (s: string) => UUID.test(s)
 
+/** RRRR-MM-DD istniejącego dnia, lata 2000–2099. „2027-02-31” pasuje do wzorca, ale baza odpowiadała na niego
+ *  błędem 500, a literówka w roku („0026”, „9026”) zakładała mecz albo wpis w kasie w innym tysiącleciu. */
+export function czyData(v: unknown): v is string {
+  if (typeof v !== "string" || !/^20\d{2}-\d{2}-\d{2}$/.test(v)) return false
+  const d = new Date(v + "T00:00:00Z")
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v
+}
+
 // Tytuł z bazy bywa po prostu datą (stary formularz wpisywał ją domyślnie) — wtedy traktujemy
 // mecz jako „bez tytułu”, a ekran pokazuje np. „Mecz piątkowy”, jak w prototypie.
 function czystyTytul(tytul: string | null, data: string): string | null {
@@ -129,13 +137,16 @@ export const kolumnyMeczu = (t: typeof sql | Tx) => t`
 `
 
 /** Mecze od roku wstecz w przód, ze składem i rezerwą, z perspektywy zalogowanego zawodnika. */
-export async function pobierzMeczePulpitu(idGracza: string): Promise<MeczPulpitu[]> {
+export async function pobierzMeczePulpitu(idGracza: string, ids?: string[]): Promise<MeczPulpitu[]> {
+  // Pulpit pomija filtr, a ogłoszenia bez powiązań nie potrzebują nawet listy meczów.
+  if (ids?.length === 0) return []
   // poczatek_iso: godzina meczu w Polsce przeliczona jawnie na UTC ("Z"), niezależnie od strefy sesji bazy.
   const mecze = await sql<WierszMeczu[]>`
     select ${kolumnyMeczu(sql)}
     from matches m
     left join matches_status s on s.id = m.status_id
     where m.date >= (now() at time zone 'Europe/Warsaw')::date - 366
+      ${ids ? sql`and m.id = any(${ids}::uuid[])` : sql``}
     order by m.date, m.time_start nulls last
   `
   if (mecze.length === 0) return []
@@ -229,6 +240,11 @@ export async function zapiszNaMecz(idMeczu: string, idGracza: string) {
       zDepozytu = (saldo?.balance ?? 0) >= m.skladka
     }
 
+    // Admin mógł w tej samej chwili usunąć konto (lib/admin-zawodnicy.ts blokuje wiersz zawodnika): czekamy na wynik,
+    // bo usunięta osoba zostałaby w składzie i zajmowała miejsce.
+    if (!(await tx`select 1 from players where id = ${idGracza} and player_status_id is distinct from 2 for key share`).count) {
+      throw new BladZapisu(403, "To konto jest nieaktywne.")
+    }
     await tx`
       insert into match_registrations (match_id, player_id, is_paid, paid_from_credit)
       values (${idMeczu}, ${idGracza}, ${zDepozytu}, ${zDepozytu})
@@ -292,7 +308,7 @@ export async function pobierzDepozytPrzyAwansie(
   return oplaceni
 }
 
-export type Awans = { osoby: string[]; zDepozytu: string[]; data: string; wiazacy: boolean } | null
+export type Awans = { osoby: string[]; zDepozytu: string[]; data: string; wiazacy: boolean; platny: boolean } | null
 
 /**
  * Push do osób, które awansowały z rezerwy do składu. Wysyłany przez after(), czyli po zatwierdzeniu
@@ -303,7 +319,7 @@ export type Awans = { osoby: string[]; zDepozytu: string[]; data: string; wiazac
 export function powiadomOAwansie(a: Awans) {
   if (!a || a.osoby.length === 0) return
   const koniec = a.wiazacy
-    ? " Wypisy są już zamknięte, więc awans jest wiążący: grasz i płacisz składkę."
+    ? " Wypisy są już zamknięte, więc awans jest wiążący: grasz" + (a.platny ? " i płacisz składkę." : ".")
     : ` Jeśli nie możesz grać, wypisz się najpóźniej ${GODZ_WYPISU} godz. przed meczem.`
   const grupy = [
     { osoby: a.osoby.filter((id) => a.zDepozytu.includes(id)), dop: " Składkę pobraliśmy z depozytu." },
@@ -325,11 +341,11 @@ async function skladMeczu(tx: Tx, idMeczu: string, pojemnosc: number) {
   return [...new Set(w.map((z) => z.player_id))].slice(0, pojemnosc)
 }
 
-async function wypiszWTransakcji(tx: Tx, m: WierszMeczu & { data_pl: string }, idMeczu: string, idGracza: string) {
+async function wypiszWTransakcji(tx: Tx, m: WierszMeczu & { data_pl: string }, idMeczu: string, idGracza: string, poTerminie = false) {
   // Wspólna ścieżka wypisu i zgłoszenia nieobecności. Termin dotyczy tylko składu — rezerwowy
   // może zejść z listy do rozpoczęcia meczu, bo nikomu nie psuje składu (decyzja Mateusza).
   const skladPrzed = await skladMeczu(tx, idMeczu, m.pojemnosc)
-  if (m.wypis_zamkniety && skladPrzed.includes(idGracza)) throw new BladZapisu(409, `Wypisy ze składu zamykają się ${GODZ_WYPISU} godz. przed meczem.`)
+  if (!poTerminie && m.wypis_zamkniety && skladPrzed.includes(idGracza)) throw new BladZapisu(409, `Wypisy ze składu zamykają się ${GODZ_WYPISU} godz. przed meczem.`)
   const usuniete = await tx<{ paid_from_credit: boolean }[]>`
     delete from match_registrations where match_id = ${idMeczu} and player_id = ${idGracza}
     returning coalesce(paid_from_credit, false) as paid_from_credit
@@ -350,9 +366,40 @@ async function wypiszWTransakcji(tx: Tx, m: WierszMeczu & { data_pl: string }, i
     const osoby = skladPo.filter((id) => !skladPrzed.includes(id))
     await zablokujDepozyty(tx, osoby)
     const zDepozytu = await pobierzDepozytPrzyAwansie(tx, { id: idMeczu, skladka: m.skladka, dataTxt: m.data_pl }, skladPrzed, skladPo, idGracza)
-    awans = { osoby, zDepozytu, data: Number(m.data_pl.slice(0, 2)) + "." + m.data_pl.slice(3, 5), wiazacy: m.wypis_zamkniety }
+    awans = { osoby, zDepozytu, data: Number(m.data_pl.slice(0, 2)) + "." + m.data_pl.slice(3, 5), wiazacy: m.wypis_zamkniety, platny: Number(m.skladka) > 0 }
   }
   return { zwrot, usunieto: true, awans }
+}
+
+/**
+ * Wypis z wszystkich nadchodzących meczów, także po terminie wypisów — przy usuwaniu konta. Mecze rozpoczęte zostają,
+ * bo to historia i ewentualna zaległość. Wywołujący po zatwierdzeniu transakcji woła powiadomOAwansie dla każdego wyniku.
+ */
+export async function wypiszZNadchodzacych(tx: Tx, idGracza: string): Promise<Awans[]> {
+  const mecze = await tx<{ id: string }[]>`
+    select m.id::text from matches m left join matches_status s on s.id = m.status_id
+    where exists (select 1 from match_registrations r where r.match_id = m.id and r.player_id = ${idGracza})
+      and not coalesce(m.is_settled, false) and not coalesce(s.name ilike '%odwo%', false)
+      and (m.date + coalesce(m.time_start, time '00:00')) > (now() at time zone 'Europe/Warsaw')
+    order by m.id::text`
+  if (!mecze.length) return []
+  // Najpierw wszystkie mecze, potem wszystkie depozyty. Na przemian zakleszczało się z adminem, który trzyma drugi mecz
+  // i czeka na depozyt osoby awansującej z pierwszego.
+  const ids = mecze.map((m) => m.id)
+  const wiersze: (WierszMeczu & { data_pl: string })[] = []
+  for (const id of ids) wiersze.push(await meczDoZmiany(tx, id))
+  const zapisani = await tx<{ match_id: string; player_id: string; gotowka: boolean }[]>`
+    select match_id::text, player_id::text, coalesce(is_paid, false) and not coalesce(paid_from_credit, false) as gotowka
+    from match_registrations where match_id = any(${ids}::uuid[])`
+  // Mecz przełożony po przyjęciu gotówki: razem z zapisem zniknęłaby wpłata, której kasa jeszcze nie zna.
+  const oplacone = wiersze.filter((m) => zapisani.some((z) => z.match_id === m.id && z.player_id === idGracza && z.gotowka))
+  if (oplacone.length) {
+    throw new BladZapisu(409, `Zawodnik ma potwierdzoną wpłatę za nadchodzący mecz: ${oplacone.map((m) => m.data_pl.slice(0, 5)).join(", ")}. Oddaj ją, wypisz zawodnika z tego meczu i usuń konto ponownie.`)
+  }
+  await zablokujDepozyty(tx, [...new Set(zapisani.map((z) => z.player_id))])
+  const awanse: Awans[] = []
+  for (const m of wiersze) awanse.push((await wypiszWTransakcji(tx, m, m.id, idGracza, true)).awans)
+  return awanse
 }
 
 /** Zgłoszenie nieobecności na mecz: wypis (jeśli był zapis, ze zwrotem depozytu) + ślad dla admina. */

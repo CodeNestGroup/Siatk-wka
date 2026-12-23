@@ -21,7 +21,9 @@ import { NextResponse } from "next/server"
 import { sql } from "@/lib/db"
 import { ipKlienta } from "@/lib/ip-klienta"
 import { policzProbe } from "@/lib/limit-prob"
-import { MAIL, BLAD_MAILA, REGULY_HASLA } from "@/lib/reguly-hasla"
+import { BladZapisu } from "@/lib/mecze"
+import { zajeteNaBlad } from "@/lib/zajete"
+import { MAIL, BLAD_MAILA, BLAD_TELEFONU, REGULY_HASLA, TELEFON } from "@/lib/reguly-hasla"
 
 const OKNO_MS = 60 * 60 * 1000
 const MAX_PROB = 5
@@ -51,8 +53,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ blad: "Wpisz imię i nazwisko." }, { status: 400 })
   }
   if (!MAIL.test(email) || email.length > 254) return NextResponse.json({ blad: BLAD_MAILA }, { status: 400 })
-  if (telefon && !/^\+?[\d\s-]{7,20}$/.test(telefon)) {
-    return NextResponse.json({ blad: "Numer telefonu może mieć tylko cyfry, spacje, „-” i „+” na początku." }, { status: 400 })
+  if (telefon && !TELEFON.test(telefon)) {
+    return NextResponse.json({ blad: BLAD_TELEFONU }, { status: 400 })
   }
   if (haslo.length > 200 || !REGULY_HASLA.every((r) => r.test(haslo))) {
     return NextResponse.json({ blad: "Hasło nie spełnia wymagań." }, { status: 400 })
@@ -72,8 +74,9 @@ export async function POST(request: Request) {
 
     await sql`
       insert into players (full_name, email, phone, password, role_id, player_status_id, privacy_accepted_at)
-      values (${imie}, ${email}, ${telefon || null}, ${haslo}, 3, 3, now())`
+      values (${imie}, ${email}, ${telefon || null}, ${haslo}, 3, 3, now())`.catch(zajeteNaBlad)
   } catch (e) {
+    if (e instanceof BladZapisu) return NextResponse.json({ blad: e.message }, { status: e.status })
     console.error("[auth/rejestracja]", e instanceof Error ? e.message : e)
     return NextResponse.json({ blad: "Nie udało się założyć konta. Spróbuj ponownie za chwilę." }, { status: 500 })
   }

@@ -28,9 +28,10 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { CalendarX, ChevronLeft, ChevronRight, Pencil, Pin, Send, Trash2 } from "lucide-react"
 import type { Komentarz, KodKategorii, Ogloszenia, Ogloszenie } from "@/lib/ogloszenia"
+import { odmiana } from "@/lib/odmiana"
 import type { MeczPulpitu } from "@/lib/mecze"
 import { useMeczeZWypisami } from "@/components/vm/use-mecze-z-wypisami"
-import { PotwierdzenieWypisu, miejscePrzepadlo, tracisMiejsce } from "@/components/vm/potwierdzenie-wypisu"
+import { PotwierdzenieWypisu, miejscePrzepadlo, tracisMiejsce, zapisWiazacy } from "@/components/vm/potwierdzenie-wypisu"
 import { drgnij, PrzyciskAkcji, useAkcja } from "@/components/vm/przycisk-akcji"
 import { Awatar, TrescZapisano, klasaZapisu, useToast } from "@/components/vm/ui"
 import { stanZapisu, MONG, WD, WDS, fmtD, godziny, zl } from "@/components/vm/mecz-format"
@@ -38,10 +39,9 @@ import { stanZapisu, MONG, WD, WDS, fmtD, godziny, zl } from "@/components/vm/me
 const KOLOR: Record<KodKategorii, string> = { imp: "#EF4444", gen: "var(--ink)", cancel: "#8F99C6", inv: "#F59E0B" }
 const ETYKIETA_FILTRA: Partial<Record<KodKategorii, string>> = { imp: "Ważne", cancel: "Odwołane", inv: "Zaproszenia" }
 const NA_KARTCE: Record<KodKategorii, string> = { imp: "WAŻNE", gen: "OGÓLNE", cancel: "ODWOŁANE", inv: "ZAPROSZENIE" }
-const odm = (n: number, a: string, b: string, c: string) => (n === 1 ? a : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? b : c)
 // Kropka w kolorze kategorii przy każdym ogłoszeniu i w filtrze (prośba Mateusza: jak w panelu admina).
 const Kropka = ({ kod }: { kod: KodKategorii }) => <span className="ofld" style={{ background: KOLOR[kod] }} aria-hidden="true" />
-const lKom = (n: number) => n + " " + odm(n, "komentarz", "komentarze", "komentarzy")
+const lKom = (n: number) => n + " " + odmiana(n, "komentarz", "komentarze", "komentarzy")
 
 // ── Daty w strefie Europe/Warsaw ──
 const czesciDaty = new Intl.DateTimeFormat("pl-PL", { timeZone: "Europe/Warsaw", year: "numeric", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
@@ -81,8 +81,10 @@ const BRD = (() => {
   const piny = [[4.2, 8.72], [9.8, 9], [10.25, 5.3], [3.2, 3.92]].map((c) => { const v = p(c[0], N, c[1]); return { x: r1(v[0]), y: r1(v[1]) } })
   return {
     sh: pg([[-0.3, -1.1, 0], [W + 0.3, -1.1, 0], [W + 0.3, 1.1, 0], [-0.3, 1.1, 0]]),
-    legs: fy(1.2, 1.8, 0, Z0, 0) + fy(W - 1.8, W - 1.2, 0, Z0, 0) + foot(0.6, 2.4) + foot(W - 2.4, W - 0.6),
-    legsR: fx(-T, 0, 0, Z0, 1.8) + fx(-T, 0, 0, Z0, W - 1.2),
+    // Stopy osobno od nóg: w jednej ścieżce nałożone kształty się znosiły i zostawała jasna dziura.
+    feet: foot(0.6, 2.4) + foot(W - 2.4, W - 0.6),
+    legs: fy(1.2, 1.8, 0.28, Z0, 0) + fy(W - 1.8, W - 1.2, 0.28, Z0, 0),
+    legsR: fx(-T, 0, 0.28, Z0, 1.8) + fx(-T, 0, 0.28, Z0, W - 1.2),
     side: fx(-T, 0, Z0, Z1, W), top: fz(0, W, -T, 0, Z1), frame: fy(0, W, Z0, Z1, 0), cork: fy(F, W - F, Z0 + F, Z1 - F, 0.02),
     n1: fy(1.3, 7.1, 4.4, 8.9, N), n1s: fy(1.3, 7.1, 8.5, 8.9, N),
     t: [tm(1.75, 7.75, N), tm(1.75, 6.95, N), tm(1.75, 6.2, N), tm(1.75, 5.45, N), tm(1.75, 4.75, N)],
@@ -103,6 +105,7 @@ function Tablica({ a, klasa }: { a: Ogloszenie; klasa: string }) {
     <figure className={`obrd ${klasa}`} aria-hidden="true">
       <svg viewBox="0 0 232 292">
         <path d={BRD.sh} className="bsh" />
+        <path d={BRD.feet} className="bwd" />
         <path d={BRD.legsR} className="bdk" />
         <path d={BRD.legs} className="bwd" />
         <path d={BRD.side} className="bdk" />
@@ -329,7 +332,7 @@ export function OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera, a
 
   // ── Zapis na powiązany mecz ──
   function przelacz(m: MeczPulpitu) {
-    if (tracisMiejsce(m)) setDoWypisu(m)
+    if (tracisMiejsce(m) || zapisWiazacy(m)) setDoWypisu(m)
     else void zmienZapis(m)
   }
 

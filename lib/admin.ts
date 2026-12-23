@@ -46,7 +46,7 @@ export async function pobierzPulpitAdmina(idAdmina: string): Promise<PulpitAdmin
     // pobierzMeczePulpitu bierze tylko ostatni rok, więc gubił stare nierozliczone mecze.
     // Skład = pierwsze `capacity` zapisów wg created_at, jak w lib/admin-mecze.ts.
     () => sql<{ id: string; data: string; rozliczony: boolean; nie: number; zgl: number }[]>`
-      with z as (select r.match_id, r.is_paid, ${kolZgloszona} as zgloszona, row_number() over (partition by r.match_id order by r.created_at, r.id) as poz from match_registrations r)
+      with z as (select r.match_id, r.is_paid, ${kolZgloszona} as zgloszona, row_number() over (partition by r.match_id order by r.created_at nulls last, r.id) as poz from match_registrations r)
       select m.id::text, to_char(m.date, 'YYYY-MM-DD') as data, coalesce(m.is_settled, false) as rozliczony,
         (count(z.match_id) filter (where z.poz <= coalesce(m.capacity, m.max_players, 12) and not coalesce(z.is_paid, false)
           and coalesce(m.price_per_player, 0) > 0))::int as nie,

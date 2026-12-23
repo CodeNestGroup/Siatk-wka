@@ -61,7 +61,7 @@ export async function sendPushToAll(payload: {
       where (${payload.excludePlayerId ?? null}::uuid is null or player_id is distinct from ${payload.excludePlayerId ?? null}::uuid)
         and (${payload.onlyPlayerIds ?? null}::uuid[] is null or player_id = any(${payload.onlyPlayerIds ?? null}::uuid[]))
         and exists (select 1 from players a where a.id = push_subscriptions.player_id
-          and a.player_status_id is distinct from 2 and a.role_id is distinct from 3)
+          and coalesce(a.player_status_id, 1) not in (2, 3) and a.role_id is distinct from 3)
         and (${payload.rodzaj ?? null}::text is null or exists (
           select 1 from players p where p.id = push_subscriptions.player_id and case ${payload.rodzaj ?? null}::text
             when 'ogloszenia' then coalesce(p.notif_announcements, true)
@@ -73,6 +73,7 @@ export async function sendPushToAll(payload: {
 
   const message = JSON.stringify({ title: payload.title, body: payload.body, url: payload.url || "/" })
   const expiredEndpoints: string[] = []
+  let sent = 0
 
   await Promise.all(
     subscriptions.map(async (sub) => {
@@ -82,9 +83,13 @@ export async function sendPushToAll(payload: {
           message,
           { timeout: LIMIT_CZASU_MS }
         )
+        sent++
       } catch (err: any) {
         if (err?.statusCode === 404 || err?.statusCode === 410) {
           expiredEndpoints.push(sub.endpoint)
+        } else {
+          // Bez adresu urządzenia w logu — pozwalałby wysyłać na nie powiadomienia.
+          console.error("[push-server] nieudana wysyłka:", err?.statusCode ?? (err instanceof Error ? err.message : err))
         }
       }
     })
@@ -94,5 +99,5 @@ export async function sendPushToAll(payload: {
     await sql`delete from push_subscriptions where endpoint = any(${expiredEndpoints}::text[])`.catch(() => {})
   }
 
-  return { sent: subscriptions.length - expiredEndpoints.length }
+  return { sent }
 }

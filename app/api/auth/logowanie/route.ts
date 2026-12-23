@@ -47,6 +47,7 @@ export async function POST(request: Request) {
   }
 
   try {
+    const [przed] = await sql<{ odcisk: string }[]>`select md5(coalesce(password, '')) as odcisk from players where email = ${email}`
     const [wiersz] = await sql<{ wynik: WynikVerify }[]>`select verify_login(${email}, ${haslo}) as wynik`
     const w = wiersz?.wynik
 
@@ -68,11 +69,14 @@ export async function POST(request: Request) {
     // verify_login nie sprawdza statusu — dezaktywowane konto (player_status_id = 2) zatrzymujemy tutaj,
     // dopiero po poprawnym haśle, żeby nie zdradzać, kto ma konto.
     const [st] = await sql<{ status: number | null }[]>`select player_status_id as status from players where id = ${w.id}`
+    if (st?.status === 3) {
+      return NextResponse.json({ blad: "Twoje konto czeka na zatwierdzenie przez administratora." }, { status: 403 })
+    }
     if (st?.status === 2) {
       return NextResponse.json({ blad: "To konto jest nieaktywne. Skontaktuj się z administratorem." }, { status: 403 })
     }
 
-    await ustawSesje(w.id)
+    await ustawSesje(w.id, przed?.odcisk)
     return NextResponse.json({
       zawodnik: { id: w.id, full_name: w.full_name ?? null, email: w.email ?? null, phone: w.phone ?? null, role_id: w.role_id ?? null, admin: czyAdminRola(w.role_id) },
     })

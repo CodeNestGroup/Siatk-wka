@@ -15,6 +15,6 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
   return obsluzAdmina(req, "zmiany", async (ja, body) => {
     const { id } = await ctx.params
     if (!czyUuid(id)) throw new BladZapisu(400, "Nieprawidłowy mecz.")
-    await zapiszZmianyMeczu(id, sprawdzZmiany(body), ja.id)
+    return zapiszZmianyMeczu(id, sprawdzZmiany(body), ja.id)
   })
 }

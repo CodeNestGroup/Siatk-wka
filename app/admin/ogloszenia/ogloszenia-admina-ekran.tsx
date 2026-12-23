@@ -14,7 +14,7 @@
  * - Do 900 px widać albo listę, albo ogłoszenie (`szczegoly`); „Lista ogłoszeń” wraca w to samo miejsce listy.
  * - Przełącznik push domyślnie włączony dla nowego ogłoszenia, przy edycji wyłączony (decyzja Mateusza).
  * - Przypięte może być jedno ogłoszenie — okno potwierdzenia mówi, które zostanie odpięte.
- * - Po zapisie API odsyła świeże dane; router.refresh() odświeża liczniki w AppShell.
+ * - Po zapisie API odsyła świeże dane; router.refresh() z components/vm/siec.tsx odświeża liczniki w AppShell.
  * - Admin usuwa komentarz zawodnika (np. obraźliwy) ikoną kosza przy komentarzu — przez to samo API co
  *   w widoku zawodnika (DELETE /api/ogloszenia/[id]/komentarze/[kid]), które rolę admina bierze z sesji.
  */
@@ -38,9 +38,12 @@ type Szkic = { t: string; kat: number | null; body: string; mecz: string; pin: b
 type Okno = { k: "pub" } | { k: "del" } | { k: "cdel"; id: string } | { k: "discard"; dalej: string; doListy: boolean }
 const POLA: [keyof Szkic, string][] = [["t", "tytuł"], ["kat", "kategoria"], ["body", "treść"], ["mecz", "mecz"], ["pin", "przypięcie"]]
 
+// Zawsze czas polski: serwer Vercela działa w UTC, więc ekran wczytywał się z godziną cofniętą o 1–2 h i po chwili
+// przeskakiwał, a przy wpisach z okolic północy pokazywał też zły dzień.
+const CZAS = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Warsaw", dateStyle: "short", timeStyle: "short" })
 const lokalnie = (iso: string) => {
-  const d = new Date(iso), p = (n: number) => String(n).padStart(2, "0")
-  return { d, data: `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`, godz: `${p(d.getHours())}:${p(d.getMinutes())}` }
+  const [data, godz] = CZAS.format(new Date(iso)).split(" ")
+  return { d: new Date(data + "T12:00:00"), data, godz }
 }
 const kiedy = (iso: string) => { const l = lokalnie(iso); return fmtD(l.data) + ", " + l.godz }
 const inicjaly = (s: string) => s.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("") || "?"
@@ -134,9 +137,9 @@ export function OgloszeniaAdminaEkran({ poczatkowe, og }: { poczatkowe: DaneOglo
       const j = await r.json().catch(() => ({}))
       if (!r.ok) { pokaz("err", j.blad || "Nie udało się zapisać zmian."); await akcja.blad(); return }
       await akcja.potwierdz() // okno zamyka się dopiero po potwierdzeniu na przycisku
+      if (!j.dane) return window.location.reload() // zapis się udał, nie udał się tylko odczyt świeżych danych
       setDane(j.dane)
       ok(j, j.dane)
-      router.refresh()
     } catch {
       pokaz("err", "Brak połączenia. Spróbuj ponownie.")
       await akcja.blad()
@@ -210,13 +213,13 @@ export function OgloszeniaAdminaEkran({ poczatkowe, og }: { poczatkowe: DaneOglo
     return {
       kicker: aS ? "Edycja ogłoszenia" : "Nowe ogłoszenie", tytul: aS ? "Opublikować zmiany?" : "Opublikować ogłoszenie?", diff: rows,
       linie: odpinane ? [`Ogłoszenie „${odpinane.tytul}” przestanie być przypięte.`] : undefined,
-      uwaga: aC.push ? "Powiadomienie push dostaną wszyscy aktywni zawodnicy." : "Bez powiadomienia push.",
+      uwaga: aC.push ? "Powiadomienie push dostaną osoby, które mają je włączone." : "Bez powiadomienia push.",
       nie: "Wróć do edycji", tak: "Opublikuj", gotowe: "Opublikowano",
       onTak: () => aS
         ? wyslij(`/api/admin/ogloszenia/${aS.id}`, "PATCH", body, () => { setDlg(null); przejdz(aS.id); pokaz("ok", "Zapisano zmiany w ogłoszeniu.") })
         : wyslij("/api/admin/ogloszenia", "POST", body, (j) => {
           setDlg(null); przejdz(String(j.id)); setKat("all"); setQ("")
-          pokaz("ok", "Ogłoszenie zostało opublikowane" + (aC.push ? ". Zawodnicy dostali powiadomienie." : "."))
+          pokaz("ok", "Ogłoszenie zostało opublikowane" + (aC.push ? ". Powiadomienie dojdzie do osób, które mają je włączone." : "."))
         }),
     }
   }

@@ -14,11 +14,10 @@
  * - Okno ma dwa pola (nazwa + data), więc jest tu własne zamiast OknoPotwierdzenia (to ma jedno pole);
  *   klasy CSS te same (ov, dlg, dgd, dfl, nf, dft).
  * - Bez aktywnego sezonu pokazujemy kartę „Rozpocznij sezon” (to samo okno, bez zamykania starego).
- * - Po zapisie API odsyła świeże dane; router.refresh() odświeża resztę AppShell.
+ * - Po zapisie API odsyła świeże dane; router.refresh() z components/vm/siec.tsx odświeża resztę AppShell.
  */
 import { useEffect, useRef, useState, type CSSProperties } from "react"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
 import { ArrowRight, ChevronDown, Info, Pencil, Search } from "lucide-react"
 import { PrzyciskAkcji, useAkcja, type Faza } from "@/components/vm/przycisk-akcji"
 import { Awatar, PrzyciskGlowny, useBlokadaPrzewijania, useToast } from "@/components/vm/ui"
@@ -26,7 +25,7 @@ import { MON, MONG, WDS, dzienTyg, fmtD } from "@/components/vm/mecz-format"
 import type { DaneSezonuAdmina, StatusMeczuSezonu } from "@/lib/admin-sezon"
 import { norm, plural } from "../mecze/formularz-meczu"
 
-const kw = (n: number) => (n < 0 ? "−" : "") + Math.abs(n).toLocaleString("pl-PL", { maximumFractionDigits: 2 }) + " zł"
+const kw = (n: number) => (n < 0 ? "−" : "") + Math.abs(n).toLocaleString("pl-PL", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 }) + " zł"
 const dfull = (iso: string) => { const d = new Date(iso + "T12:00:00"); return d.getDate() + " " + MONG[d.getMonth()] + " " + d.getFullYear() }
 const KLASA: Record<StatusMeczuSezonu, string> = { done: "in", due: "due", cancel: "cx", up: "fut" }
 // „Sezon 2026/27” → „Sezon 2027/28”, „Sezon 2026” → „Sezon 2027”.
@@ -39,7 +38,6 @@ const nastepnaNazwa = (n: string, dzis: string) => {
 type Dlg = { k: "sname" } | { k: "season" }
 
 export function SezonAdminaEkran({ poczatkowe }: { poczatkowe: DaneSezonuAdmina }) {
-  const router = useRouter()
   const pokaz = useToast()
   const [dane, setDane] = useState(poczatkowe)
   const [rq, setRq] = useState("")
@@ -93,10 +91,10 @@ export function SezonAdminaEkran({ poczatkowe }: { poczatkowe: DaneSezonuAdmina 
       const j = await r.json().catch(() => ({}))
       if (!r.ok) { pokaz("err", j.blad || "Nie udało się zapisać zmian."); await akcja.blad(); return }
       await akcja.potwierdz() // okno zamyka się dopiero po potwierdzeniu na przycisku
+      if (!j.dane) return window.location.reload() // zapis się udał, nie udał się tylko odczyt świeżych danych
       setDane(j.dane)
       setDlg(null)
       ok(j)
-      router.refresh()
     } catch {
       pokaz("err", "Brak połączenia. Spróbuj ponownie.")
       await akcja.blad()
@@ -280,14 +278,14 @@ function OknoSezonu({ dlg, dane, faza, onZamknij, onNazwa, onNowy }: {
       ...(d ? [{ l: "Mecze od " + fmtD(d), b: przejda + " " + plural(przejda, "mecz przejdzie", "mecze przejdą", "meczów przejdzie") + " do nowego sezonu" }] : []),
     ]
     linie = due ? ["Mecze do rozliczenia (" + due + ") zostaną w Finansach, w sekcji Do załatwienia."] : []
-    uwaga = "Zawodnicy dostaną powiadomienie o nowym sezonie. Ranking frekwencji zacznie się od zera."
+    uwaga = "Osoby z włączonymi powiadomieniami dowiedzą się o nowym sezonie. Ranking frekwencji zacznie się od zera."
     tak = "Zakończ i rozpocznij nowy"
     niebezp = true
     dis = !nn || !d || d <= akt.od || nn.toLowerCase() === akt.nazwa.trim().toLowerCase()
     onTak = () => onNowy(nn, d)
   } else {
     tytul = "Rozpocząć nowy sezon?"
-    uwaga = "Zawodnicy dostaną powiadomienie o nowym sezonie."
+    uwaga = "Osoby z włączonymi powiadomieniami dowiedzą się o nowym sezonie."
     tak = "Rozpocznij sezon"
     dis = !nn || !d
     onTak = () => onNowy(nn, d)

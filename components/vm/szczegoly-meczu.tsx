@@ -25,8 +25,8 @@ import { GlosowanieMvp } from "./glosowanie-mvp"
 import { PodzialDruzyn } from "./podzial-druzyn"
 import { ListaSkladu } from "./sklad-boisko"
 import { PrzyciskOdRazu } from "./przycisk-akcji"
-import { zamknijPoAnimacji, TrescZapisano, klasaZapisu, useBlokadaPrzewijania } from "./ui"
-import { GODZ_WYPISU, INFO_AWANS_PO_TERMINIE, koniecWypisu, stanZapisu, MONG, WD, godziny, krotkieMiejsce, mapy, doKalendarza, tekstSkladu, tytulMeczu, zl } from "./mecz-format"
+import { tabWOknie, zamknijPoAnimacji, TrescZapisano, klasaZapisu, useBlokadaPrzewijania } from "./ui"
+import { GODZ_WYPISU, infoAwansPoTerminie, koniecWypisu, stanZapisu, MONG, WD, godziny, krotkieMiejsce, mapy, doKalendarza, tekstSkladu, tytulMeczu, zl } from "./mecz-format"
 
 type Props = {
   mecz: MeczPulpitu
@@ -88,11 +88,11 @@ export function SzczegolyMeczu({ mecz: m, najblizszy, przeszly, trwa, ok = null,
       : (m.wypisZamkniety
         ? "Wypisy ze składu zamknięte. Zapis i wypis z rezerwy do rozpoczęcia meczu."
         : `Wypisanie ze składu możliwe do ${koniecWypisu(m.wypisDoMs)} (${GODZ_WYPISU} godz. przed meczem), zapis do rozpoczęcia meczu.`)
-        + (dotyczyRezerwy ? ` ${INFO_AWANS_PO_TERMINIE}` : "")
+        + (dotyczyRezerwy ? ` ${infoAwansPoTerminie(m.skladka)}` : "")
   const moj = m.moj !== null
   const aktywny = !m.odwolany && !przeszly && !m.rozliczony
   const { blokada, tekst: tglTxt } = stanZapisu(m)
-  const oplaceni = m.sklad.filter((z) => z.zaplacone).length
+  const oplaceni = m.skladka <= 0 ? m.sklad.length : m.sklad.filter((z) => z.zaplacone).length
   const ja = m.sklad.find((z) => z.ja)
   const doZaplaty = platnosci && przeszly && !m.odwolany && !!ja && !ja.zaplacone && !ja.wyslane && m.skladka > 0
   const tytul = tytulMeczu(m)
@@ -104,6 +104,7 @@ export function SzczegolyMeczu({ mecz: m, najblizszy, przeszly, trwa, ok = null,
       role="dialog"
       aria-modal="true"
       aria-labelledby="mdh"
+      onKeyDown={tabWOknie}
     >
       <button type="button" className="ovb" aria-label="Zamknij szczegóły meczu" tabIndex={-1} onClick={zakoncz} style={{ position: "fixed" }} />
       <button ref={zamknij} type="button" className="xb xbf" onClick={zakoncz} aria-label="Zamknij szczegóły meczu (Esc)" title="Zamknij (Esc)">
@@ -201,7 +202,7 @@ export function SzczegolyMeczu({ mecz: m, najblizszy, przeszly, trwa, ok = null,
                 </div>
               </div>
             )}
-            {przeszly && !m.odwolany ? <GlosowanieMvp idMeczu={m.id} onLider={setLider} onGlos={onGlosMvp} /> : null}
+            {przeszly && !m.odwolany ? <GlosowanieMvp idMeczu={m.id} wToku={wToku} onLider={setLider} onGlos={onGlosMvp} /> : null}
           </section>
         </div>
       </div>

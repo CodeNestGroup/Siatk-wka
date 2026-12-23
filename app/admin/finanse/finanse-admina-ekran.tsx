@@ -22,11 +22,10 @@
  * - „Hala i składki” (karta-hali.tsx): czy składki z meczów miesiąca pokryły halę. „Dodaj koszt hali” otwiera to samo
  *   okno operacji z wypełnioną kategorią, tytułem i datą z tego miesiąca — data decyduje, do którego miesiąca trafi koszt.
  * - Zamknięcie edytowanej operacji ze zmianami pyta o ich odrzucenie (jak w prototypie; nowej — nie).
- * - Po zapisie API odsyła świeże dane; router.refresh() odświeża liczniki w AppShell.
+ * - Po zapisie API odsyła świeże dane; router.refresh() z components/vm/siec.tsx odświeża liczniki w AppShell.
  */
 import { useState } from "react"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
 import { Check, ChevronRight, Download, Plus, Search, X } from "lucide-react"
 import { PrzyciskOdRazu, useAkcja } from "@/components/vm/przycisk-akcji"
 import { Awatar, PrzyciskGlowny, useBlokadaPrzewijania, useToast } from "@/components/vm/ui"
@@ -43,7 +42,7 @@ const katL = (k: KodKategorii) => KAT.find((c) => c.id === k)?.l ?? "Inne"
 const MIESIAC_MIEJSCOWNIK = ["styczniu", "lutym", "marcu", "kwietniu", "maju", "czerwcu", "lipcu", "sierpniu", "wrześniu", "październiku", "listopadzie", "grudniu"]
 const PRZELEW = "Przelew na konto"
 
-const kw = (n: number) => (n < 0 ? "−" : "") + Math.abs(n).toLocaleString("pl-PL", { maximumFractionDigits: 2 }) + " zł"
+const kw = (n: number) => (n < 0 ? "−" : "") + Math.abs(n).toLocaleString("pl-PL", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 }) + " zł"
 const dzienMeczu = (iso: string, dzis: string) => `${WD[dzienTyg(iso)]}, ${Number(iso.slice(8))} ${MONG[Number(iso.slice(5, 7)) - 1]}${iso.slice(0, 4) === dzis.slice(0, 4) ? "" : " " + iso.slice(0, 4)}`
 const dataPelna = (iso: string) => iso.split("-").reverse().join(".")
 
@@ -86,7 +85,6 @@ type OknoOp = { id: string | null; f: Formularz }
 type Dlg = { k: "opsave" } | { k: "opdel" } | { k: "odiscard" } | { k: "paid"; idMeczu: string; idGracza: string } | { k: "przelew"; klucz: string } | { k: "remind" }
 
 export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinansowAdmina; ja: { id: string; nazwa: string } }) {
-  const router = useRouter()
   const pokaz = useToast()
   const [dane, setDane] = useState(poczatkowe)
   const [ff, setFf] = useState<Typ>("all")
@@ -191,9 +189,9 @@ export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinanso
       const j = await r.json().catch(() => ({}))
       if (!r.ok) { pokaz("err", j.blad || "Nie udało się zapisać zmian."); await akcja.blad(); setDlg(null); return }
       await akcja.potwierdz() // okno zamyka się dopiero po potwierdzeniu na przycisku
+      if (!j.dane) return window.location.reload() // zapis się udał, nie udał się tylko odczyt świeżych danych
       setDane(j.dane)
       ok(j)
-      router.refresh()
     } catch {
       pokaz("err", "Brak połączenia. Spróbuj ponownie.")
       await akcja.blad()
@@ -213,7 +211,7 @@ export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinanso
         linie: [`${u.nazwa}, mecz ${dataPelna(u.data)}, ${kw(u.kwota)}.`].concat(u.zgloszenie ? [`Zawodnik zgłosił wpłatę (${opisZgloszenia(u.zgloszenie)}). Sprawdź, czy pieniądze doszły.`] : []),
         uwaga: u.rozliczony ? `Mecz jest już rozliczony, więc ${kw(u.kwota)} trafi do kasy jako nowy wpływ.` : "Kwota trafi do kasy przy rozliczeniu meczu.",
         nie: "Anuluj", tak: "Oznacz wpłatę", gotowe: "Oznaczono",
-        onTak: () => wyslij("/api/admin/finanse/zaplacone", "POST", { mecze: [u.idMeczu], idGracza: u.idGracza, kwota: u.kwota }, (j) => {
+        onTak: () => wyslij("/api/admin/finanse/zaplacone", "POST", { mecze: [u.idMeczu], idGracza: u.idGracza, kwota: u.kwota, zgloszenie: u.zgloszenie?.chwila }, (j) => {
           setDlg(null)
           pokaz("ok", `${u.nazwa}: składka opłacona.` + (Number(j.wplyw) > 0 ? ` Do kasy wpłynęło ${kw(Number(j.wplyw))}.` : ""))
         }),
@@ -230,7 +228,7 @@ export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinanso
         uwaga: !potem ? `Mecze są już rozliczone, więc ${kw(odRazu)} trafi do kasy jako nowe wpływy.` : !odRazu ? "Kwota trafi do kasy przy rozliczeniu meczów."
           : `Do kasy od razu trafi ${kw(odRazu)} za rozliczone mecze, a ${kw(potem)} przy rozliczeniu pozostałych.`,
         nie: "Anuluj", tak: "Oznacz wpłatę", gotowe: "Oznaczono",
-        onTak: () => wyslij("/api/admin/finanse/zaplacone", "POST", { mecze: p.skladki.map((u) => u.idMeczu), idGracza: p.idGracza, kwota: p.suma }, (j) => {
+        onTak: () => wyslij("/api/admin/finanse/zaplacone", "POST", { mecze: p.skladki.map((u) => u.idMeczu), idGracza: p.idGracza, kwota: p.suma, zgloszenie: p.skladki[0].zgloszenie?.chwila }, (j) => {
           setDlg(null)
           pokaz("ok", `${p.nazwa}: opłacono ${p.skladki.length} ${plural(p.skladki.length, "mecz", "mecze", "meczów")}.` + (Number(j.wplyw) > 0 ? ` Do kasy wpłynęło ${kw(Number(j.wplyw))}.` : ""))
         }),
@@ -239,13 +237,13 @@ export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinanso
     if (dlg.k === "remind") {
       return {
         kicker: "Do załatwienia", tytul: "Wysłać przypomnienie o składce?",
-        linie: [`Powiadomienie z kwotą do zapłaty dostanie ${dluznicy.length} ${plural(dluznicy.length, "osoba", "osoby", "osób")}: ${dluznicy.join(", ")}.`],
+        linie: [`Osoby z zaległością (${dluznicy.length}): ${dluznicy.join(", ")}.`],
         uwaga: "Pomijamy dzisiejsze mecze i składki, przy których zawodnik zgłosił już wpłatę. Dotrze do osób z włączonymi powiadomieniami.",
         nie: "Anuluj", tak: "Wyślij", gotowe: "Wysłano",
         onTak: () => wyslij("/api/admin/finanse/przypomnij", "POST", {}, (j) => {
           setDlg(null)
           const osoby = Number(j.osoby), dotarlo = Number(j.dotarlo)
-          pokaz("ok", !osoby ? "Nikogo nie trzeba przypominać." : !dotarlo ? `Nikt z ${osoby} ${plural(osoby, "osoby", "osób", "osób")} nie ma włączonych powiadomień. Przypomnij osobiście.` : `Przypomnienie dotarło do ${dotarlo} z ${osoby} ${plural(osoby, "osoby", "osób", "osób")}.` + (dotarlo < osoby ? " Pozostali nie mają włączonych powiadomień." : ""))
+          pokaz("ok", !osoby ? "Nikogo nie trzeba przypominać." : !dotarlo ? `Nikt z ${osoby} ${plural(osoby, "osoby", "osób", "osób")} nie ma włączonych powiadomień. Przypomnij osobiście.` : `Wysłano przypomnienie do ${dotarlo} z ${osoby} ${plural(osoby, "osoby", "osób", "osób")}.` + (dotarlo < osoby ? " Pozostałym przypomnij osobiście." : ""))
         }),
       }
     }

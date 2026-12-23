@@ -9,13 +9,15 @@
  * components/vm/kartki-meczow.tsx) i „Terminarz”
  * z zakładkami Kolejne / Rozegrane / Odwołane i wyborem okresu.
  * Eksportuje: PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty?, nieobecnosci?, poczatkoweOkresy?, glosyMvp? }),
- *   KartaNajblizszego (bilet najbliższego meczu — też w pokazie na stronie promocyjnej, components/vm/oferta/pokaz-zapisu.tsx).
+ *   KartaNajblizszego (bilet najbliższego meczu).
  * Używany przez: app/pulpit/page.tsx (dane pierwszego widoku liczy serwer).
  * Uwagi:
  * - Zapis/wypis idzie do /api/mecze/[id]/zapis, który zwraca świeżą listę meczów — ekran nie
  *   zgaduje składu, tylko pokazuje to, co zapisała baza. Toast ma „Cofnij” (odwrotna operacja).
  * - Odliczanie liczy od czasu serwera (różnica zegarów), żeby źle ustawiony zegar w telefonie
  *   nie pokazywał bzdur. „Dziś/jutro” i zakresy terminarza liczone w strefie Europe/Warsaw.
+ * - Co sekundę odświeża się tylko LicznikMeczu. Terminarz budzimy na najbliższy termin,
+ *   a wypisy zamyka useMeczeZWypisami według wypisDoMs z bazy.
  * - Kliknięcie wiersza terminarza otwiera szczegóły meczu (components/vm/szczegoly-meczu.tsx);
  *   otwarty mecz jest w adresie jako ?mecz=<id>.
  * - Wybór widoku (Najbliższe / Terminarz) pamięta przeglądarka (localStorage KLUCZ_WIDOKU), jak motyw.
@@ -45,12 +47,13 @@ import { useMeczeZWypisami } from "@/components/vm/use-mecze-z-wypisami"
 import { KartkiMeczow, type Odznaka } from "@/components/vm/kartki-meczow"
 import { SkladBoisko } from "@/components/vm/sklad-boisko"
 import { SzczegolyMeczu } from "@/components/vm/szczegoly-meczu"
+import { useWstecz } from "@/components/vm/use-wstecz"
 import { OknoNieobecnosci, plural } from "@/components/vm/okno-nieobecnosci"
 import type { Okres } from "@/lib/okresy-nieobecnosci"
-import { PotwierdzenieWypisu, miejscePrzepadlo, tracisMiejsce } from "@/components/vm/potwierdzenie-wypisu"
+import { PotwierdzenieWypisu, miejscePrzepadlo, tracisMiejsce, zapisWiazacy } from "@/components/vm/potwierdzenie-wypisu"
 import { drgnij, PrzyciskOdRazu, useAkcja } from "@/components/vm/przycisk-akcji"
 import { TrescZapisano, klasaZapisu, slowoZapisu, useToast } from "@/components/vm/ui"
-import { koniecWypisu, stanZapisu, GODZ_WYPISU, INFO_AWANS_PO_TERMINIE, MON, MONG, WD, WDS, addDays, addM, dzienTyg, dzisWarszawa, fmtD, godziny, krotkieMiejsce, mapy, pad2, doKalendarza, tytulMeczu, zl } from "@/components/vm/mecz-format"
+import { koniecWypisu, stanZapisu, GODZ_WYPISU, infoAwansPoTerminie, MON, MONG, WD, WDS, addDays, addM, dzienTyg, dzisWarszawa, fmtD, godziny, krotkieMiejsce, mapy, pad2, doKalendarza, tytulMeczu, zl } from "@/components/vm/mecz-format"
 
 type Zakres = { id: "week" | "month" | "quarter" | "year"; n: string; s: string; d?: number; m?: number }
 const ZAKRESY: Zakres[] = [
@@ -69,9 +72,19 @@ const KLUCZ_WIDOKU = "vm_widok_meczow"
 export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty = null, nieobecnosci = false, poczatkoweOkresy = [], glosyMvp = [], platnosci = false }: { poczatkoweMecze: MeczPulpitu[]; terazSerwera: string; poczatkowoOtwarty?: string | null; nieobecnosci?: boolean; poczatkoweOkresy?: Okres[]; glosyMvp?: string[]; platnosci?: boolean }) {
   const toast = useToast()
   const [mojeGlosy, setMojeGlosy] = useState(() => new Set(glosyMvp))
-  const [roznica, setRoznica] = useState(() => new Date(terazSerwera).getTime() - Date.now())
-  const [mecze, setMecze] = useMeczeZWypisami(poczatkoweMecze, roznica)
-  const [teraz, setTeraz] = useState(() => Date.now() + roznica)
+  // Serwer i pierwszy render w przeglądarce muszą pokazać tę samą sekundę.
+  const [teraz, setTeraz] = useState(() => Date.parse(terazSerwera))
+  const [roznica, setRoznica] = useState(() => teraz - Date.now())
+  const [daneMeczow, setMecze] = useMeczeZWypisami(poczatkoweMecze, roznica)
+
+  function odswiezMecze(lista: MeczPulpitu[], czasSerwera?: string) {
+    setMecze(lista)
+    const terazMs = Date.now()
+    const czas = czasSerwera ? Date.parse(czasSerwera) : terazMs + roznica
+    setTeraz(czas)
+    setRoznica(czas - terazMs)
+  }
+
   const [trwa, setTrwa] = useState<string | null>(null)
   // Ptaszek „Zapisano” na klikniętym przycisku przez chwilę po udanym zapisie, wypisie i cofnięciu.
   const [zapisano, setZapisano] = useState<{ id: string; rezerwa: boolean; wypis: boolean } | null>(null)
@@ -108,29 +121,41 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
   const [doWypisu, setDoWypisu] = useState<MeczPulpitu | null>(null)
   const [otwarty, setOtwarty] = useState<string | null>(() => (poczatkowoOtwarty && poczatkoweMecze.some((m) => m.id === poczatkowoOtwarty) ? poczatkowoOtwarty : null))
 
-  // Otwarty mecz w adresie (?mecz=<id>): odświeżenie strony albo link z powiadomienia/wyszukiwarki
-  // otwiera te same szczegóły. replaceState — „Wstecz” nie przeskakuje po każdym otwarciu okna.
-  function otworz(id: string | null) {
-    setOtwarty(id)
-    const url = new URL(window.location.href)
-    if (id) url.searchParams.set("mecz", id)
-    else url.searchParams.delete("mecz")
-    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash)
-  }
+  // Otwarty mecz jest w adresie (?mecz=<id>): odświeżenie strony albo link z powiadomienia/wyszukiwarki
+  // otwiera te same szczegóły, a „wstecz” je zamyka.
+  useWstecz(!!otwarty, () => setOtwarty(null), { adres: ["mecz", otwarty ?? ""] })
+  useWstecz(!!doWypisu, () => setDoWypisu(null))
+
+  const { dzis: DZIS, mecze, czyPrzeszly, czyZakonczony, trwaTeraz, wToku, naKarcie, doGlosowania, termin } = useMemo(
+    () => stanMeczow(daneMeczow, teraz, mojeGlosy),
+    [daneMeczow, teraz, mojeGlosy],
+  )
 
   useEffect(() => {
-    const t = window.setInterval(() => setTeraz(Date.now() + roznica), 1000)
-    return () => window.clearInterval(t)
-  }, [roznica])
+    // Po uśpieniu telefonu można minąć kilka terminów naraz.
+    let zegar: number
+    function sprawdz() {
+      const czas = Date.now() + roznica
+      if (czas >= termin) setTeraz(czas)
+      else zegar = window.setTimeout(sprawdz, termin - czas)
+    }
+    function poPowrocie() {
+      if (document.hidden) return
+      window.clearTimeout(zegar)
+      sprawdz()
+    }
+    sprawdz()
+    document.addEventListener("visibilitychange", poPowrocie)
+    return () => {
+      window.clearTimeout(zegar)
+      document.removeEventListener("visibilitychange", poPowrocie)
+    }
+  }, [termin, roznica])
 
-  const DZIS = dzisWarszawa(teraz)
   const otwartyMecz = otwarty ? mecze.find((m) => m.id === otwarty) ?? null : null
-  const najblizszy = useMemo(() => mecze.find((m) => !m.odwolany && new Date(m.poczatekIso).getTime() > teraz) ?? null, [mecze, teraz])
-  const wToku = useMemo(() => mecze.find((m) => !m.odwolany && new Date(m.poczatekIso).getTime() <= teraz && teraz < koniecMeczuMs(m)) ?? null, [mecze, teraz])
-  const naKarcie = wToku ?? najblizszy
 
   function przelacz(m: MeczPulpitu) {
-    if (tracisMiejsce(m)) setDoWypisu(m)
+    if (tracisMiejsce(m) || zapisWiazacy(m)) setDoWypisu(m)
     else void zmienZapis(m)
   }
 
@@ -146,8 +171,7 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
         if (r.status === 401) window.location.assign("/logowanie?dalej=/pulpit")
         return
       }
-      setMecze(dane.mecze)
-      if (dane.teraz) setRoznica(new Date(dane.teraz).getTime() - Date.now())
+      odswiezMecze(dane.mecze, dane.teraz)
       const po = dane.mecze.find((x) => x.id === m.id)
       const kiedy = fmtD(m.data)
       pokazZapisano(m.id, dane.wynik?.miejsce === "rezerwa", wypis)
@@ -169,7 +193,7 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
 
   // Zgłoszenie (cofnij = false, z okresem) albo cofnięcie nieobecności; `zapisz` = mecze, na które wrócić z zapisem,
   // `zMeczami` = zdejmij nieobecność ze wszystkich meczów w cofanym okresie.
-  async function nieobecnosc(ids: string[], cofnij: false | { zapisz: string[]; okres?: string; zMeczami?: boolean }, okres?: { od: string; do: string }) {
+  async function nieobecnosc(ids: string[], cofnij: false | { zapisz: string[]; okres?: string; zMeczami?: boolean }, okres?: { od: string; do: string }, zostaja?: string[]) {
     if (trwa || (ids.length === 0 && !okres && !(cofnij && cofnij.okres))) return
     setTrwa(ids.length === 1 ? ids[0] : "nieobecnosc")
     if (!cofnij) zglaszanie.start()
@@ -177,9 +201,9 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
       const r = await fetch("/api/mecze/nieobecnosc", {
         method: cofnij ? "DELETE" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(cofnij ? { mecze: ids, zapisz: cofnij.zapisz, okres: cofnij.okres, zMeczami: cofnij.zMeczami } : { mecze: ids, okres }),
+        body: JSON.stringify(cofnij ? { mecze: ids, zapisz: cofnij.zapisz, okres: cofnij.okres, zMeczami: cofnij.zMeczami } : { mecze: ids, okres, zostaja }),
       })
-      const dane = (await r.json().catch(() => null)) as { blad?: string; mecze?: MeczPulpitu[]; teraz?: string; wypisane?: string[]; pominiete?: string[]; zwroty?: number; okresy?: Okres[]; nowyOkres?: string | null } | null
+      const dane = (await r.json().catch(() => null)) as { blad?: string; mecze?: MeczPulpitu[]; teraz?: string; wypisane?: string[]; dodane?: string[]; pominiete?: string[]; zwroty?: number; okresy?: Okres[]; nowyOkres?: string | null } | null
       if (!r.ok || !dane?.mecze) {
         toast("err", dane?.blad ?? "Nie udało się zapisać zmiany. Spróbuj ponownie.")
         if (r.status === 401) window.location.assign("/logowanie?dalej=/pulpit")
@@ -189,9 +213,8 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
       const pominiete = dane.pominiete ?? []
       // Najpierw potwierdzenie na przycisku, potem nowa lista — inaczej okno od razu pokazałoby „Brak meczów”.
       if (!cofnij) await (!okres && ids.every((id) => pominiete.includes(id)) ? zglaszanie.blad() : zglaszanie.potwierdz())
-      setMecze(dane.mecze)
+      odswiezMecze(dane.mecze, dane.teraz)
       if (dane.okresy) setOkresy(dane.okresy)
-      if (dane.teraz) setRoznica(new Date(dane.teraz).getTime() - Date.now())
       const brak = pominiete.length ? ` ${pominiete.length} ${plural(pominiete.length, "meczu", "meczów", "meczów")} nie dało się już zmienić.` : ""
       if (cofnij) {
         // Zwolnione miejsce mógł już zająć ktoś z rezerwy, wtedy powrót jest na koniec kolejki.
@@ -201,7 +224,8 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
         return
       }
       setOknoNieob(false)
-      const zgloszone = ids.filter((id) => !pominiete.includes(id))
+      // `dodane` = mecze z okresu, które admin dodał przy otwartym oknie; „Cofnij” ma je też objąć.
+      const zgloszone = ids.concat(dane.dodane ?? []).filter((id) => !pominiete.includes(id))
       const wypisane = dane.wypisane ?? []
       if (zgloszone.length === 0 && !okres) { toast("err", "Nie udało się zgłosić nieobecności — te mecze są już zamknięte."); return }
       const tekst = (okres ? `Zapisano nieobecność ${okresTxt(okres)}.` : zgloszone.length === 1 ? `Zgłoszono nieobecność ${fmtD(mecze.find((m) => m.id === zgloszone[0])?.data ?? "")}.` : `Zgłoszono nieobecność na ${zgloszone.length} meczach.`)
@@ -221,17 +245,28 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
   const zk = ZAKRESY.find((z) => z.id === zakres) ?? ZAKRESY[1]
   const wPrzod = (z: Zakres) => (z.d ? addDays(DZIS, z.d) : addM(DZIS, z.m ?? 1))
   const wTyl = (z: Zakres) => (z.d ? addDays(DZIS, -z.d) : addM(DZIS, -(z.m ?? 1)))
-  const czyPrzeszly = (m: MeczPulpitu) => new Date(m.poczatekIso).getTime() <= teraz
-  const czyZakonczony = (m: MeczPulpitu) => koniecMeczuMs(m) <= teraz
-  const RODZAJE: { id: Rodzaj; l: string; e: string; od: string; do: string; f: (m: MeczPulpitu) => boolean }[] = [
-    { id: "next", l: "Kolejne", e: "Brak meczów w wybranym okresie. Wybierz dłuższy zakres.", od: DZIS, do: wPrzod(zk), f: (m) => !m.odwolany && !czyZakonczony(m) },
-    { id: "past", l: "Rozegrane", e: "Brak rozegranych meczów w wybranym okresie.", od: wTyl(zk), do: DZIS, f: (m) => !m.odwolany && czyZakonczony(m) },
-    { id: "cancel", l: "Odwołane", e: "Brak odwołanych meczów w wybranym okresie.", od: wTyl(zk), do: wPrzod(zk), f: (m) => m.odwolany },
-  ]
-  const wZakresie = (x: (typeof RODZAJE)[number], m: MeczPulpitu) => x.f(m) && m.data >= x.od && m.data <= x.do
+  const od = wTyl(zk)
+  const doDnia = wPrzod(zk)
+  const RODZAJE = useMemo(() => {
+    const kolejne: MeczPulpitu[] = []
+    const rozegrane: MeczPulpitu[] = []
+    const odwolane: MeczPulpitu[] = []
+    for (const m of mecze) {
+      if (m.data < od || m.data > doDnia) continue
+      if (m.odwolany) odwolane.push(m)
+      else if (czyZakonczony(m)) {
+        if (m.data <= DZIS) rozegrane.push(m)
+      } else if (m.data >= DZIS) kolejne.push(m)
+    }
+    const poDacie = (a: MeczPulpitu, b: MeczPulpitu) => a.poczatekIso.localeCompare(b.poczatekIso)
+    return [
+      { id: "next", l: "Kolejne", e: "Brak meczów w wybranym okresie. Wybierz dłuższy zakres.", lista: kolejne.sort(poDacie) },
+      { id: "past", l: "Rozegrane", e: "Brak rozegranych meczów w wybranym okresie.", lista: rozegrane.sort(poDacie).reverse() },
+      { id: "cancel", l: "Odwołane", e: "Brak odwołanych meczów w wybranym okresie.", lista: odwolane.sort(poDacie) },
+    ] as const
+  }, [mecze, czyZakonczony, DZIS, od, doDnia])
   const biezacy = RODZAJE.find((x) => x.id === rodzaj) ?? RODZAJE[0]
-  const lista = mecze.filter((m) => wZakresie(biezacy, m)).sort((a, b) => (a.poczatekIso < b.poczatekIso ? -1 : 1))
-  if (rodzaj === "past") lista.reverse()
+  const lista = biezacy.lista
   const fmtR = (iso: string) => {
     const d = new Date(iso + "T12:00:00")
     return d.getDate() + " " + MON[d.getMonth()] + (iso.slice(0, 4) !== DZIS.slice(0, 4) ? " " + iso.slice(0, 4) : "")
@@ -239,18 +274,8 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
   const naglowekZakresu = { next: "Pokaż mecze z najbliższego", past: "Pokaż mecze z ostatniego", cancel: "Pokaż odwołane z ostatniego i najbliższego" }[rodzaj]
   const zakresAB = (z: Zakres) => (rodzaj === "next" ? [DZIS, wPrzod(z)] : rodzaj === "past" ? [wTyl(z), DZIS] : [wTyl(z), wPrzod(z)])
 
-  // ── Wymaga Twojej uwagi: głosowanie MVP po meczu, w którym zalogowany był w składzie ──
-  const doGlosowania = mecze
-    .filter((m) => {
-      if (m.odwolany || m.moj !== "sklad" || mojeGlosy.has(m.id)) return false
-      const poKoncu = teraz - koniecMeczuMs(m)
-      return poKoncu >= 0 && poKoncu < OKNO_MVP_DNI * 864e5
-    })
-    .sort((a, b) => (a.poczatekIso < b.poczatekIso ? 1 : -1))
-
-  const trwaTeraz = (m: MeczPulpitu) => czyPrzeszly(m) && !czyZakonczony(m)
   const wiersz = (m: MeczPulpitu, i: number) => (
-    <WierszTerminarza key={m.id} m={m} pierwszy={i === 0} przeszly={czyPrzeszly(m)} wToku={trwaTeraz(m)} trwa={trwa === m.id} ok={zapisano?.id === m.id ? zapisano : null} platnosci={platnosci} onPrzelacz={() => przelacz(m)} onOtworz={() => otworz(m.id)} />
+    <WierszTerminarza key={m.id} m={m} pierwszy={i === 0} przeszly={czyPrzeszly(m)} wToku={trwaTeraz(m)} trwa={trwa === m.id} ok={zapisano?.id === m.id ? zapisano : null} platnosci={platnosci} onPrzelacz={() => przelacz(m)} onOtworz={() => setOtwarty(m.id)} />
   )
   const zglosNieobecnosc = nieobecnosci ? (
     <button type="button" className="nieob-lk" onClick={() => setOknoNieob(true)}>
@@ -267,8 +292,9 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
     <>
       {naKarcie ? (
         <KartaNajblizszego
-          onDruzyny={() => otworz(naKarcie.id)} wToku={naKarcie === wToku}
-          m={naKarcie} teraz={teraz} dzis={DZIS} trwa={trwa === naKarcie.id} ok={zapisano?.id === naKarcie.id ? zapisano : null} onPrzelacz={() => przelacz(naKarcie)}
+          onDruzyny={() => setOtwarty(naKarcie.id)} wToku={naKarcie === wToku}
+          m={naKarcie} teraz={teraz} roznica={roznica} dzis={DZIS} trwa={trwa === naKarcie.id} ok={zapisano?.id === naKarcie.id ? zapisano : null} onPrzelacz={() => przelacz(naKarcie)}
+          onZapis={() => void zmienZapis(naKarcie)}
         />
       ) : <BrakNajblizszego />}
 
@@ -287,7 +313,7 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
                     {WD[dzienTyg(m.data)]} {fmtD(m.data)} · {krotkieMiejsce(m.miejsce)}. Głos można oddać na zawodnika ze składu.
                   </div>
                 </div>
-                <button type="button" className="b1" style={{ height: 40 }} onClick={() => otworz(m.id)} aria-label={`Zagłosuj na MVP meczu ${WD[dzienTyg(m.data)]} ${fmtD(m.data)}`}>
+                <button type="button" className="b1" style={{ height: 40 }} onClick={() => setOtwarty(m.id)} aria-label={`Zagłosuj na MVP meczu ${WD[dzienTyg(m.data)]} ${fmtD(m.data)}`}>
                   Zagłosuj<span className="bw" style={{ width: 32, height: 32 }}><Star className="i" aria-hidden="true" /></span>
                 </button>
               </li>
@@ -310,7 +336,7 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
             <div role="tablist" aria-label="Rodzaj meczów" className="ttabs">
               {RODZAJE.map((x) => (
                 <button key={x.id} type="button" role="tab" aria-selected={x.id === rodzaj} className={`ttab ${x.id === rodzaj ? "on" : ""}`} onClick={() => setRodzaj(x.id)}>
-                  {x.l}<span className="sgn">{mecze.filter((m) => wZakresie(x, m)).length}</span>
+                  {x.l}<span className="sgn">{x.lista.length}</span>
                 </button>
               ))}
             </div>
@@ -330,7 +356,7 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
           <KartkiMeczow
             mecze={mecze} dzis={DZIS} zakonczony={czyZakonczony} odznaka={(m) => odznakaMeczu(m, czyPrzeszly(m), trwaTeraz(m))}
             akcja={(m) => <AkcjaMeczu m={m} przeszly={czyPrzeszly(m)} trwa={trwa === m.id} ok={zapisano?.id === m.id ? zapisano : null} platnosci={platnosci} onPrzelacz={() => przelacz(m)} />}
-            onOtworz={otworz} onTerminarz={pokazTerminarz}
+            onOtworz={setOtwarty} onTerminarz={pokazTerminarz}
           />
         ) : <div className="tsc" style={{ minHeight: zakresOtwarty ? 300 : undefined }}>
           <div role="table" aria-label="Terminarz meczów">
@@ -389,24 +415,32 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
           mecz={otwartyMecz}
           najblizszy={otwartyMecz.id === naKarcie?.id}
           przeszly={czyPrzeszly(otwartyMecz)}
-          wToku={otwartyMecz.id === wToku?.id}
+          wToku={trwaTeraz(otwartyMecz)}
           trwa={trwa === otwartyMecz.id}
           ok={zapisano?.id === otwartyMecz.id ? zapisano : null}
           platnosci={platnosci}
           onPrzelacz={() => przelacz(otwartyMecz)}
           onGlosMvp={() => setMojeGlosy((s) => new Set(s).add(otwartyMecz.id))}
-          onZamknij={() => otworz(null)}
+          onZamknij={() => setOtwarty(null)}
         />
       ) : null}
 
       <PotwierdzenieWypisu mecz={doWypisu} onWypisz={(m) => void zmienZapis(m)} onZamknij={() => setDoWypisu(null)} />
-      <OknoNieobecnosci otwarte={oknoNieob} mecze={mecze} dzis={DZIS} teraz={teraz} faza={zglaszanie.faza} onZglos={(ids, okres) => void nieobecnosc(ids, false, okres)} onZamknij={() => setOknoNieob(false)} />
+      <OknoNieobecnosci otwarte={oknoNieob} mecze={mecze} dzis={DZIS} teraz={teraz} faza={zglaszanie.faza} onZglos={(ids, okres, zostaja) => void nieobecnosc(ids, false, okres, zostaja)} onZamknij={() => setOknoNieob(false)} />
     </>
   )
 }
 
 /** Przez tyle dni od końca meczu pulpit przypomina o głosowaniu MVP. */
 const OKNO_MVP_DNI = 3
+
+// O północy UTC w Warszawie jest 01:00 albo 02:00. Sprawdzamy przesunięcie
+// dla nowej daty, bo dzień zmiany czasu może mieć 23 lub 25 godzin.
+function polnocWarszawa(dzis: string) {
+  const utc = Date.parse(addDays(dzis, 1) + "T00:00:00Z")
+  const godzina = new Intl.DateTimeFormat("pl-PL", { timeZone: "Europe/Warsaw", hour: "2-digit", hourCycle: "h23" })
+  return utc - Number(godzina.format(utc)) * 3600000
+}
 
 /** Moment końca meczu: start z poczatekIso + długość z godzin (domyślnie 19:00–21:00, jak w lib/mvp.ts). */
 function koniecMeczuMs(m: MeczPulpitu) {
@@ -419,7 +453,66 @@ function koniecMeczuMs(m: MeczPulpitu) {
   return new Date(m.poczatekIso).getTime() + dl * 60_000
 }
 
-export function KartaNajblizszego({ m, teraz, dzis, trwa, ok, onPrzelacz, onDruzyny, wToku }: { onDruzyny: () => void; wToku: boolean; m: MeczPulpitu; teraz: number; dzis: string; trwa: boolean; ok: { rezerwa: boolean; wypis?: boolean } | null; onPrzelacz: () => void }) {
+// Terminarz, kartki i szczegóły korzystają z tych samych granic czasu.
+function stanMeczow(dane: MeczPulpitu[], teraz: number, mojeGlosy: Set<string>) {
+  const dzis = dzisWarszawa(teraz)
+  let termin = polnocWarszawa(dzis)
+  const rozpoczete = new Set<string>()
+  const zakonczone = new Set<string>()
+  const doGlosowania: MeczPulpitu[] = []
+  const mecze = dane.map((m) => {
+    const start = Date.parse(m.poczatekIso)
+    const koniec = koniecMeczuMs(m)
+    if (start > teraz) termin = Math.min(termin, start)
+    else rozpoczete.add(m.id)
+    if (koniec > teraz) termin = Math.min(termin, koniec)
+    else {
+      zakonczone.add(m.id)
+      const wygasa = koniec + OKNO_MVP_DNI * 864e5
+      if (!m.odwolany && m.moj === "sklad" && !mojeGlosy.has(m.id) && teraz < wygasa) {
+        doGlosowania.push(m)
+        termin = Math.min(termin, wygasa)
+      }
+    }
+    // Także otwarte okno nieobecności musi przestać proponować rozpoczęty mecz.
+    return !m.rozpoczety && start <= teraz ? { ...m, rozpoczety: true } : m
+  })
+  doGlosowania.sort((a, b) => b.poczatekIso.localeCompare(a.poczatekIso))
+  const czyPrzeszly = (m: MeczPulpitu) => rozpoczete.has(m.id)
+  const czyZakonczony = (m: MeczPulpitu) => zakonczone.has(m.id)
+  const trwaTeraz = (m: MeczPulpitu) => czyPrzeszly(m) && !czyZakonczony(m)
+  const wToku = mecze.find((m) => !m.odwolany && trwaTeraz(m))
+  const naKarcie = wToku ?? mecze.find((m) => !m.odwolany && !czyPrzeszly(m))
+  return { dzis, mecze, czyPrzeszly, czyZakonczony, trwaTeraz, wToku, naKarcie, doGlosowania, termin }
+}
+
+function LicznikMeczu({ cel, teraz, roznica, wToku }: { cel: number; teraz: number; roznica: number; wToku: boolean }) {
+  const [czas, setCzas] = useState(teraz)
+  useEffect(() => {
+    const odswiez = () => setCzas(Date.now() + roznica)
+    odswiez()
+    const zegar = window.setInterval(odswiez, 1000)
+    return () => window.clearInterval(zegar)
+  }, [roznica])
+
+  const zostalo = Math.max(0, cel - czas)
+  // Dni osobno — „67 godz.” było nieczytelne przy meczu za kilka dni.
+  const dni = Math.floor(zostalo / 86400000)
+  const h = Math.floor((zostalo % 86400000) / 3600000)
+  const min = Math.floor((zostalo % 3600000) / 60000)
+  const s = Math.floor((zostalo % 60000) / 1000)
+  return (
+    <div className="tkcd" role="timer" aria-live="off">
+      <span>{wToku ? "Do końca" : "Do meczu"}</span>
+      {dni > 0 && <span><span className="num">{dni}</span> {dni === 1 ? "dzień" : "dni"}</span>}
+      {zostalo >= 3600000 && <span><span className="num">{h}</span> godz.</span>}
+      {dni === 0 && zostalo >= 60000 && <span><span className="num">{pad2(min)}</span> min</span>}
+      {zostalo < 3600000 && <span><span className="num">{pad2(s)}</span> s</span>}
+    </div>
+  )
+}
+
+export function KartaNajblizszego({ m, teraz, roznica, dzis, trwa, ok, onPrzelacz, onZapis = onPrzelacz, onDruzyny, wToku }: { /** Zapis z okna wolnego miejsca: ono już zapytało, więc bez drugiego potwierdzenia. */ onZapis?: () => void; onDruzyny: () => void; wToku: boolean; m: MeczPulpitu; teraz: number; roznica: number; dzis: string; trwa: boolean; ok: { rezerwa: boolean; wypis?: boolean } | null; onPrzelacz: () => void }) {
   const licznik = useRef<HTMLElement>(null)
   const poprzedni = useRef(m)
   useLayoutEffect(() => {
@@ -432,13 +525,6 @@ export function KartaNajblizszego({ m, teraz, dzis, trwa, ok, onPrzelacz, onDruz
   const dataDluga = WD[d.getDay()] + ", " + d.getDate() + " " + MONG[d.getMonth()]
   const przedrostek = m.data === dzis ? "Dziś, " : m.data === addDays(dzis, 1) ? "Jutro, " : ""
   const data = przedrostek ? przedrostek + dataDluga.charAt(0).toLowerCase() + dataDluga.slice(1).replace(",", "") : dataDluga
-  // W toku odliczamy do końca meczu (zapis i wypis są już wtedy zamknięte).
-  const zostalo = Math.max(0, (wToku ? koniecMeczuMs(m) : new Date(m.poczatekIso).getTime()) - teraz)
-  // Dni osobno — „67 godz.” było nieczytelne przy meczu za kilka dni.
-  const dni = Math.floor(zostalo / 86400000)
-  const h = Math.floor((zostalo % 86400000) / 3600000)
-  const min = Math.floor((zostalo % 3600000) / 60000)
-  const s = Math.floor((zostalo % 60000) / 1000)
   const moj = m.moj !== null
   const { blokada, tekst: tglTxt } = stanZapisu(m)
   const czas = godziny(m)
@@ -465,18 +551,12 @@ export function KartaNajblizszego({ m, teraz, dzis, trwa, ok, onPrzelacz, onDruz
               {!m.wypisZamkniety
                 ? `Wypisanie ze składu możliwe do ${koniecWypisu(m.wypisDoMs)} (${GODZ_WYPISU} godz. przed meczem).`
                 : "Wypisy ze składu zamknięte. Zapis i wypis z rezerwy do rozpoczęcia meczu."}
-              {m.moj === "rezerwa" ? ` ${INFO_AWANS_PO_TERMINIE}` : null}
+              {m.moj === "rezerwa" ? ` ${infoAwansPoTerminie(m.skladka)}` : null}
             </p>
           ) : null}
           {/* Bez „Zobacz drużyny” (decyzja Mateusza). Przed meczem drużyny są w szczegółach meczu
               (klik w Terminarzu), w trakcie — przycisk „Drużyny i skład” niżej. */}
-          <div className="tkcd" role="timer" aria-live="off">
-            <span>{wToku ? "Do końca" : "Do meczu"}</span>
-            {dni > 0 && <span><span className="num">{dni}</span> {dni === 1 ? "dzień" : "dni"}</span>}
-            {zostalo >= 3600000 && <span><span className="num">{h}</span> godz.</span>}
-            {dni === 0 && zostalo >= 60000 && <span><span className="num">{pad2(min)}</span> min</span>}
-            {zostalo < 3600000 && <span><span className="num">{pad2(s)}</span> s</span>}
-          </div>
+          <LicznikMeczu cel={wToku ? koniecMeczuMs(m) : Date.parse(m.poczatekIso)} teraz={teraz} roznica={roznica} wToku={wToku} />
         </div>
         <dl className="tk-dane">
           <div>
@@ -514,7 +594,7 @@ export function KartaNajblizszego({ m, teraz, dzis, trwa, ok, onPrzelacz, onDruz
           </div>}
         </div>
       </div>
-      <SkladBoisko mecz={m} trwa={trwa || wToku} onZapis={onPrzelacz} />
+      <SkladBoisko mecz={m} trwa={trwa || wToku} onZapis={onZapis} />
     </section>
   )
 }

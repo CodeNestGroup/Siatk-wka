@@ -6,7 +6,7 @@
  * Co to jest: ekran „Ustawienia” z prototypu (Main.dc.html, widok „ust”): profil z autozapisem
  * po wyjściu z pola, zmiana hasła z miernikiem siły, powiadomienia, wygląd (motyw + tło hali)
  * i depozyt z eksportem moich meczów do CSV.
- * Eksportuje: UstawieniaEkran({ poczatkowe, idGracza, trybAdmina, kawa, kalendarz }).
+ * Eksportuje: UstawieniaEkran({ poczatkowe, trybAdmina, kawa, kalendarz }).
  * Używany przez: app/ustawienia/page.tsx, app/admin/ustawienia/page.tsx (trybAdmina).
  * Uwagi:
  * - Sekcja hasła ma id="haslo": z nakładki „Ustaw własne hasło” (components/vm/wymus-zmiane-hasla.tsx)
@@ -31,7 +31,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react"
 import { Check, Circle, CircleAlert, CircleCheck, Download, X } from "lucide-react"
 import type { Ustawienia } from "@/lib/ustawienia"
 import { BLAD_MAILA, MAIL, REGULY_HASLA } from "@/lib/reguly-hasla"
-import { getExistingPushSubscription, getPushPermission, isPushSupported, subscribeToPush, unsubscribeFromPush } from "@/lib/push"
+import { getPushPermission, isPushSupported, odnowPush, subscribeToPush, unsubscribeFromPush } from "@/lib/push"
 import { PrzyciskAkcji, PrzyciskOdRazu, useAkcja } from "@/components/vm/przycisk-akcji"
 import { Awatar, Przelacznik, Segmenty, useToast } from "@/components/vm/ui"
 import { useMotyw, type WyborMotywu } from "@/components/vm/use-motyw"
@@ -55,8 +55,8 @@ function useZapisano(): [ReactNode, () => void] {
   ]
 }
 
-export function UstawieniaEkran({ poczatkowe, idGracza, trybAdmina = false, kawa = null, kalendarz = null }: {
-  poczatkowe: Ustawienia; idGracza: string; trybAdmina?: boolean; kawa?: { telefon: string; odbiorca: string | null } | null; kalendarz?: StanKalendarza | null
+export function UstawieniaEkran({ poczatkowe, trybAdmina = false, kawa = null, kalendarz = null }: {
+  poczatkowe: Ustawienia; trybAdmina?: boolean; kawa?: { telefon: string; odbiorca: string | null } | null; kalendarz?: StanKalendarza | null
 }) {
   const toast = useToast()
   const { wybor, ustaw } = useMotyw()
@@ -161,20 +161,24 @@ export function UstawieniaEkran({ poczatkowe, idGracza, trybAdmina = false, kawa
     let zyje = true
     ;(async () => {
       const wsparcie = isPushSupported()
-      const sub = wsparcie ? await getExistingPushSubscription().catch(() => null) : null
-      if (zyje) setPush({ wsparcie, zgoda: getPushPermission(), wlaczone: !!sub, zajete: false })
+      // „Włączone” dopiero, gdy serwer też zna to urządzenie.
+      const wlaczone = wsparcie && (await odnowPush().catch(() => false))
+      if (zyje) setPush({ wsparcie, zgoda: getPushPermission(), wlaczone, zajete: false })
     })()
     return () => { zyje = false }
   }, [])
+  const [wlaczamPush, setWlaczamPush] = useState(false)
+
   async function przelaczPush(v: boolean) {
     if (!push.wsparcie || push.zajete) return
     setPush((p) => ({ ...p, zajete: true }))
+    setWlaczamPush(v)
     try {
       if (v) {
-        const ok = await subscribeToPush(idGracza)
+        const ok = await subscribeToPush()
         setPush((p) => ({ ...p, wlaczone: ok, zgoda: getPushPermission(), zajete: false }))
         if (ok) { pokazZapisanoPow(); toast("ok", "Powiadomienia na tym urządzeniu są włączone.") }
-        else toast("err", getPushPermission() === "denied" ? "Powiadomienia są zablokowane w ustawieniach przeglądarki." : "Nie udało się włączyć powiadomień.")
+        else toast("err", getPushPermission() === "denied" ? "Powiadomienia są zablokowane w ustawieniach przeglądarki." : "Nie udało się włączyć powiadomień. Zamknij appkę, otwórz ją ponownie i spróbuj jeszcze raz.")
       } else {
         await unsubscribeFromPush()
         setPush((p) => ({ ...p, wlaczone: false, zajete: false }))
@@ -183,13 +187,17 @@ export function UstawieniaEkran({ poczatkowe, idGracza, trybAdmina = false, kawa
     } catch {
       setPush((p) => ({ ...p, zajete: false }))
       toast("err", "Nie udało się zmienić powiadomień na tym urządzeniu.")
+    } finally {
+      setWlaczamPush(false)
     }
   }
   const opisPush = !push.wsparcie
     ? "Ta przeglądarka nie obsługuje powiadomień. Na iPhonie dodaj appkę do ekranu głównego."
     : push.zgoda === "denied"
       ? "Zablokowane w ustawieniach przeglądarki."
-      : "Bez tego to urządzenie nie dostanie żadnych powiadomień."
+      : wlaczamPush
+        ? "Włączam…"
+        : "Bez tego to urządzenie nie dostanie żadnych powiadomień."
 
   // ───── Wygląd: tło hali ─────
   const [tlo, setTlo] = useState(true)

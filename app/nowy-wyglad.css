@@ -27,7 +27,7 @@
   --bg: #F2F4FB; --sf: #FFFFFF; --sf2: #F7F8FD; --sk: #E9EDFB;
   --tx: #0E1433; --tx2: #4A5276; --tx3: #5E6689; --ln: #E2E6F3; --ln2: #CCD3EA;
   --ink: #2442D6; --inkh: #1B34B3; --onink: #FFFFFF; --well: #FFD12A; --wellfg: #0E1433;
-  --ok: #15803D; --bad: #DC2626; --wait: #B45309; --off: #6B7393;
+  --ok: #15803D; --bad: #C92020; --wait: #9F4807; --off: #6B7393;
   --edge: #C9D1EC; --drop: rgba(20, 32, 94, .22);
   --rl: #D3DAF4; --rl2: #7E8FD6; --veil: rgba(242, 244, 251, .6); --tbg: #0E1433; --tfg: #FFFFFF;
   --chart: #2442D6; --bgz: #E6EBFB; --bgs: #2442D6;
@@ -1189,6 +1189,7 @@
 /* Równe kolumny: w wąskiej środkowej dłuższe nazwisko zwycięzcy łamało się w środku słowa. */
 .vm .pod:not(.p2) .podl{grid-template-columns:repeat(3,minmax(0,1fr))}
 .vm .pdn{font-size:13px}}
+@media (max-width:370px){.vm .pdn{font-size:12px}} /* „Papierkowski” łamał się w środku na wąskich telefonach */
 
 /* ───────── Ustawienia (app/ustawienia) ───────── */
 .vm .ust{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:stretch}
@@ -1832,11 +1833,13 @@
 /* ───────── Poprawki po przeglądzie wyglądu (grudzień 2026) ───────── */
 /* Okno nieobecności: input[type=date] ma dużą szerokość własną i na 375 px wypychał pole „Do” poza okno. */
 .vm .absd{grid-template-columns:repeat(2,minmax(0,1fr))}
-.vm .absd .in{min-width:0;width:100%}
-/* iPhone: Safari ignoruje width pola daty z natywnym wyglądem — pola „Od”/„Do” wystawały poza okno
-   (test na telefonie 15.12). Bez natywnego wyglądu pole słucha szerokości; tekst daty do lewej jak w .in. */
-.vm .absd .in{-webkit-appearance:none;appearance:none;display:block;min-height:48px}
-.vm .absd .in::-webkit-date-and-time-value{text-align:left}
+.vm .absd .in{min-width:0;width:100%;min-height:48px}
+/* iPhone: Safari ignoruje width pól daty i godziny z natywnym wyglądem — wystawały poza okno (nieobecność 15.12,
+   kreator meczu 23.12). Bez natywnego wyglądu pole słucha szerokości; flex, bo block przyklejał tekst do góry. */
+@supports (-webkit-touch-callout:none){ /* tylko iOS; w Chrome ten zapis odsuwał ikonę kalendarza od krawędzi */
+  .vm .in[type=date],.vm .in[type=time]{-webkit-appearance:none;appearance:none;display:flex;align-items:center;min-width:0}
+  .vm .in::-webkit-date-and-time-value{text-align:left}
+}
 /* Okna (Okno z ui.tsx) w appce na ekranie głównym zaczynały się pod paskiem statusu: tytuł i X
    rozmywał systemowy efekt krawędzi, a X był trudny do trafienia. Dół wchodził pod pasek gestów. */
 .vm .ov{padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom))}
@@ -2454,6 +2457,19 @@ html[data-motyw]:has(.glog), html[data-motyw]:has(.glog) body { background: #0A1
   .vm .pa-akcje > .b1 { justify-content:space-between; }
   .vm .pa-karty { grid-template-columns:minmax(0,1fr); gap:12px; }
 }
+/* Telefon: na liście zawodników i ogłoszeń mieściło się „Jacek Papierko…”, a całe nazwisko widać było dopiero po wejściu. */
+@media (max-width: 560px) {
+  .vm .zrb .trn b, .vm .zrb .trn small, .vm .mtt b { white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
+  .vm .mtt small { flex-wrap: wrap; row-gap: 0; white-space: normal; }
+}
+
+/* Dotyk: linki w tekście mają 20 px wysokości i trudno w nie trafić palcem. Powiększamy tylko pole kliknięcia, wygląd zostaje. */
+@media (pointer: coarse), (max-width: 560px) {
+  .vm .lk, .vm .hseg .sg { position: relative; }
+  .vm .lk::before { content: ""; position: absolute; inset: -10px -4px; }
+  .vm .hseg .sg::before { content: ""; position: absolute; inset: -8px 0; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .vm *, .vm *::before, .vm *::after { animation: none !important; transition: none !important; }
 }

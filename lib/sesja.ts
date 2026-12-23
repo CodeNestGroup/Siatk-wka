@@ -81,8 +81,10 @@ export function poprawnyPodpis(token: string, odcisk: string): boolean {
 }
 
 /** Ustawia świeże ciasteczko sesji. Wołać po zalogowaniu i po zmianie własnego hasła (stare sesje gasną). */
-export async function ustawSesje(idGracza: string) {
-  const [o] = await sql<{ odcisk: string }[]>`select md5(coalesce(password, '')) as odcisk from players where id = ${idGracza}`
+export async function ustawSesje(idGracza: string, odcisk?: string) {
+  // `odcisk` podaje logowanie: pobrany przed sprawdzeniem hasła. Gdy admin zresetuje je w tej samej chwili,
+  // sesja od razu nie pasuje, zamiast działać dalej po zalogowaniu starym hasłem.
+  const [o] = odcisk !== undefined ? [{ odcisk }] : await sql<{ odcisk: string }[]>`select md5(coalesce(password, '')) as odcisk from players where id = ${idGracza}`
   if (!o) throw new Error("Brak konta dla sesji.")
   const c = await cookies()
   c.set(NAZWA_CIASTECZKA, utworzTokenSesji(idGracza, o.odcisk), {
@@ -111,7 +113,7 @@ export async function pobierzZalogowanego(): Promise<Zalogowany | null> {
       player_status_id as status, md5(coalesce(password, '')) as odcisk
     from players where id = ${id}
   `
-  if (!w || !poprawnyPodpis(token, w.odcisk) || w.role_id === 3 || w.status === 2) return null
+  if (!w || !poprawnyPodpis(token, w.odcisk) || w.role_id === 3 || w.status === 2 || w.status === 3) return null
   const { status: _status, odcisk: _odcisk, ...g } = w
   return { ...g, admin: czyAdminRola(g.role_id) }
 }

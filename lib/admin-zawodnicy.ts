@@ -27,13 +27,15 @@
  * - Bez select * z players — kolumna password nie może opuścić bazy.
  * - „Usuń zawodnika” to anonimizacja, nie DELETE: wszystkie powiązania z players mają ON DELETE
  *   CASCADE, więc DELETE skasowałby zapisy, opłaty starych meczów, depozyt i głosy MVP. Wiersz
- *   zostaje jako „Usunięty zawodnik” bez e-maila, telefonu i hasła (password = null → logowanie
+ *   zostaje jako „Usunięty zawodnik 4f2a” (początek id, bo baza wymaga różnych nazwisk) bez e-maila, telefonu i hasła (password = null → logowanie
  *   niemożliwe) i znika z listy admina (password is null to znacznik usuniętego konta).
  */
 import { randomInt } from "node:crypto"
 import type postgres from "postgres"
 import { sql } from "@/lib/db"
-import { BladZapisu, czyUuid, zablokujDepozyty } from "@/lib/mecze"
+import { BladZapisu, czyUuid, powiadomOAwansie, wypiszZNadchodzacych, zablokujDepozyty } from "@/lib/mecze"
+import { BLAD_TELEFONU, MAIL, TELEFON } from "@/lib/reguly-hasla"
+import { zajeteNaBlad } from "@/lib/zajete"
 
 type Tx = postgres.TransactionSql<{}>
 
@@ -121,7 +123,7 @@ export async function pobierzHistorie(id: string): Promise<WpisHistorii[]> {
     ), num as (
       select j.*, row_number() over (partition by j.match_id order by j.created_at nulls last, j.id) as nr from jedyne j
     )
-    select to_char(g.date, 'YYYY-MM-DD') as data, case when g.title ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' then '' else coalesce(g.title, '') end as tytul, n.nr::int, g.poj::int, n.zapl
+    select to_char(g.date, 'YYYY-MM-DD') as data, case when g.title ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' then '' else coalesce(g.title, '') end as tytul, n.nr::int, g.poj::int, n.zapl or exists (select 1 from matches m where m.id = g.id and coalesce(m.price_per_player, 0) <= 0) as zapl
     from grane g left join num n on n.match_id = g.id and n.player_id = ${id}
     order by g.date desc, g.time_start desc nulls last`
   return w.map((r) => {
@@ -136,6 +138,8 @@ export async function pobierzHistorie(id: string): Promise<WpisHistorii[]> {
 // ───────── akcje ─────────
 
 async function konto(tx: Tx, id: string) {
+  // Zmiany kolejki powołań dotykają też wierszy innych osób. Bez wspólnej blokady dwa usunięcia naraz czekały na siebie w kółko.
+  await tx`select pg_advisory_xact_lock(hashtext('kolejka-powolan'))`
   const [k] = await tx<{ id: string; nazwa: string; status_id: number | null; role_id: number | null }[]>`
     select id::text, coalesce(nullif(trim(full_name), ''), 'zawodnik') as nazwa, player_status_id as status_id, role_id
     from players where id = ${id} for update`
@@ -261,33 +265,38 @@ const noweHaslo = () => Array.from({ length: 10 }, () => ZNAKI[randomInt(ZNAKI.l
 
 export async function usunZawodnika(id: string, idAdmina: string) {
   if (id === idAdmina) throw new BladZapisu(400, "Nie możesz usunąć własnego konta.")
-  return sql.begin(async (tx) => {
+  const { nazwa, awanse } = await sql.begin(async (tx) => {
+    // Zwykły wypis z nadchodzących meczów (zwrot depozytu, awans z rezerwy), a potem saldo — inaczej depozyt za przyszły
+    // mecz wracał na usunięte konto. Najpierw blokady meczów, potem wiersz zawodnika: ta sama kolejność co przy zapisie.
+    const awanse = await wypiszZNadchodzacych(tx, id)
     const k = await konto(tx, id)
+    const [nowy] = await tx`
+      select 1 from match_registrations r join matches m on m.id = r.match_id left join matches_status s on s.id = m.status_id
+      where r.player_id = ${id} and not coalesce(m.is_settled, false) and not coalesce(s.name ilike '%odwo%', false)
+        and (m.date + coalesce(m.time_start, time '00:00')) > (now() at time zone 'Europe/Warsaw') limit 1`
+    if (nowy) throw new BladZapisu(409, "Zawodnik właśnie zapisał się na mecz. Spróbuj ponownie.")
     if (k.status_id === 3 || k.role_id === 3) throw new BladZapisu(409, "To konto czeka na akceptację — użyj „Odrzuć”.")
     const [u] = await tx<{ usuniety: boolean }[]>`select password is null as usuniety from players where id = ${id}`
     if (u?.usuniety) throw new BladZapisu(404, "Ten zawodnik jest już usunięty — odśwież stronę.")
     const [s] = await tx<{ saldo: number }[]>`select coalesce(balance, 0)::float8 as saldo from player_balances where id = ${id}`
     // Depozyt to pieniądze zawodnika (albo jego dług) — najpierw rozliczenie, potem usunięcie.
     if (s && Math.abs(s.saldo) >= 0.01) {
-      throw new BladZapisu(409, `Najpierw rozlicz depozyt zawodnika (saldo ${s.saldo.toFixed(2).replace(".", ",")} zł).`)
+      throw new BladZapisu(409, `Najpierw rozlicz depozyt zawodnika (${s.saldo.toFixed(2).replace(".", ",")} zł, razem ze zwrotem za nadchodzące mecze).`)
     }
-    // Nieopłacone zapisy na nadchodzące mecze zwalniają miejsce w składzie; historia zostaje.
-    await tx`
-      delete from match_registrations r using matches m
-      where r.match_id = m.id and r.player_id = ${id} and not coalesce(r.is_paid, false)
-        and not coalesce(m.is_settled, false) and m.date >= (now() at time zone 'Europe/Warsaw')::date`
     await tx`delete from push_subscriptions where player_id = ${id}`
     await tx`delete from player_devices where player_id = ${id}`
     // Wiersz gracza zostaje (niżej tylko czyścimy dane), więc on delete cascade okresów nie skasuje.
     await tx`delete from player_absence_periods where player_id = ${id}`
     await tx`
-      update players set full_name = 'Usunięty zawodnik', email = null, phone = null, password = null,
+      update players set full_name = 'Usunięty zawodnik ' || left(id::text, 4), email = null, phone = null, password = null,
         role_id = 2, player_status_id = 2, is_core_roster = false, core_order = null, core_added_at = null,
         notif_announcements = false, notif_match_reminders = false, calendar_sync_enabled = false
       where id = ${id}`
     await zapiszKolejke(tx, await kolejka(tx))
-    return k.nazwa
+    return { nazwa: k.nazwa, awanse }
   })
+  awanse.forEach(powiadomOAwansie)
+  return nazwa
 }
 
 export async function resetujHaslo(id: string) {
@@ -300,13 +309,13 @@ export async function resetujHaslo(id: string) {
 export type Karta = { nazwa: string; email: string; telefon: string; rola: "a" | "p"; kolejka: Kolejka }
 export type NowyZawodnik = { nazwa: string; email: string; telefon: string }
 
-const MAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const tekst = (v: unknown, max: number) => String(v ?? "").trim().slice(0, max)
 
 export function sprawdzNowego(b: Record<string, unknown>): NowyZawodnik {
   const n = { nazwa: tekst(b.nazwa, 80), email: tekst(b.email, 120).toLowerCase(), telefon: tekst(b.telefon, 30) }
   if (n.nazwa.split(/\s+/).length < 2) throw new BladZapisu(400, "Podaj imię i nazwisko.")
   if (!MAIL.test(n.email)) throw new BladZapisu(400, "Podaj poprawny e-mail.")
+  if (n.telefon && !TELEFON.test(n.telefon)) throw new BladZapisu(400, BLAD_TELEFONU)
   return n
 }
 
@@ -325,15 +334,16 @@ async function sprawdzMail(tx: Tx, email: string, pomin: string | null) {
 export async function zapiszKarte(id: string, k: Karta, idAdmina: string) {
   if (id === idAdmina && k.rola !== "a") throw new BladZapisu(400, "Nie możesz odebrać sobie roli administratora.")
   return sql.begin(async (tx) => {
+    // Konto do akceptacji zostaje oczekujące: sama poprawka telefonu nadawała mu rolę zawodnika i wpuszczała do appki.
     const o = await konto(tx, id)
     await sprawdzMail(tx, k.email, id)
     await tx`
       update players set full_name = ${k.nazwa}, email = ${k.email}, phone = ${k.telefon || null},
-        role_id = ${k.rola === "a" ? 1 : 2}
+        role_id = ${o.role_id === 3 || o.status_id === 3 ? o.role_id : k.rola === "a" ? 1 : 2}
       where id = ${id}`
     if (o.status_id === 1) await ustawKolejke(tx, id, k.kolejka)
     return k.nazwa
-  })
+  }).catch(zajeteNaBlad)
 }
 
 export async function dodajZawodnika(n: NowyZawodnik) {
@@ -344,6 +354,6 @@ export async function dodajZawodnika(n: NowyZawodnik) {
       insert into players (full_name, email, phone, password, role_id, player_status_id, is_core_roster, must_change_password)
       values (${n.nazwa}, ${n.email}, ${n.telefon || null}, ${haslo}, 2, 1, false, true) returning id::text`
     return w.id
-  })
+  }).catch(zajeteNaBlad)
   return { id, haslo }
 }
