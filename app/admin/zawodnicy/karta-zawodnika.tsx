@@ -124,7 +124,7 @@ export function KartaZawodnika({
       kicker: "Karta zawodnika", tytul: `Usunąć zawodnika: ${z.nazwa}?`, niebezpieczne: true,
       linie: [
         "Imię, e-mail, telefon i hasło zostaną usunięte — tego nie da się cofnąć.",
-        "Historia meczów i rozliczeń zostaje jako „Usunięty zawodnik”. Nieopłacone zapisy na nadchodzące mecze znikną.",
+        "Historia meczów i rozliczeń zostaje jako „Usunięty zawodnik”. Zapisy na nadchodzące mecze znikną, a wolne miejsca zajmie rezerwa.",
       ],
       nie: "Wróć", tak: "Usuń zawodnika", gotowe: "Usunięto", usuwa: true,
       onTak: () => wyslij(url, { akcja: "usun" }, () => { onZamknij(); pokaz("ok", `Zawodnik ${z.nazwa} został usunięty.`) }),
