@@ -81,8 +81,10 @@ const BRD = (() => {
   const piny = [[4.2, 8.72], [9.8, 9], [10.25, 5.3], [3.2, 3.92]].map((c) => { const v = p(c[0], N, c[1]); return { x: r1(v[0]), y: r1(v[1]) } })
   return {
     sh: pg([[-0.3, -1.1, 0], [W + 0.3, -1.1, 0], [W + 0.3, 1.1, 0], [-0.3, 1.1, 0]]),
-    legs: fy(1.2, 1.8, 0, Z0, 0) + fy(W - 1.8, W - 1.2, 0, Z0, 0) + foot(0.6, 2.4) + foot(W - 2.4, W - 0.6),
-    legsR: fx(-T, 0, 0, Z0, 1.8) + fx(-T, 0, 0, Z0, W - 1.2),
+    // Stopy osobno od nóg: w jednej ścieżce nałożone kształty się znosiły i zostawała jasna dziura.
+    feet: foot(0.6, 2.4) + foot(W - 2.4, W - 0.6),
+    legs: fy(1.2, 1.8, 0.28, Z0, 0) + fy(W - 1.8, W - 1.2, 0.28, Z0, 0),
+    legsR: fx(-T, 0, 0.28, Z0, 1.8) + fx(-T, 0, 0.28, Z0, W - 1.2),
     side: fx(-T, 0, Z0, Z1, W), top: fz(0, W, -T, 0, Z1), frame: fy(0, W, Z0, Z1, 0), cork: fy(F, W - F, Z0 + F, Z1 - F, 0.02),
     n1: fy(1.3, 7.1, 4.4, 8.9, N), n1s: fy(1.3, 7.1, 8.5, 8.9, N),
     t: [tm(1.75, 7.75, N), tm(1.75, 6.95, N), tm(1.75, 6.2, N), tm(1.75, 5.45, N), tm(1.75, 4.75, N)],
@@ -103,6 +105,7 @@ function Tablica({ a, klasa }: { a: Ogloszenie; klasa: string }) {
     <figure className={`obrd ${klasa}`} aria-hidden="true">
       <svg viewBox="0 0 232 292">
         <path d={BRD.sh} className="bsh" />
+        <path d={BRD.feet} className="bwd" />
         <path d={BRD.legsR} className="bdk" />
         <path d={BRD.legs} className="bwd" />
         <path d={BRD.side} className="bdk" />

@@ -159,11 +159,9 @@ export function FinanseEkran({ poczatkowe, dzisSerwera, poczatkowoZaplac, nazwa 
   // ── Dane w okresie ──
   const wOkresie = zlyZakres ? [] : dane.wplaty.filter((w) => (okres.tryb === "sezon" ? w.sezon === okres.sezon : w.data >= z.od && w.data <= z.do))
   const suma = (f: (w: Wplata) => boolean) => wOkresie.filter(f).reduce((a, w) => a + w.kwota, 0)
-  const doZaplaty = suma((w) => w.status === "nieoplacone")
   const wyslane = suma((w) => w.status === "wyslane")
   const oplacone = suma((w) => w.status === "oplacone")
-  const ileDoZaplaty = wOkresie.filter((w) => w.status === "nieoplacone").length
-  const ileZaplaconych = wOkresie.length - ileDoZaplaty
+  const ileZaplaconych = wOkresie.filter((w) => w.status !== "nieoplacone").length
 
   // Wykres: w obrębie jednego miesiąca — kolumna na mecz; dłużej — kolumna na miesiąc.
   const rosnaco = wOkresie.slice().reverse()
@@ -230,8 +228,15 @@ export function FinanseEkran({ poczatkowe, dzisSerwera, poczatkowoZaplac, nazwa 
     }
   }
 
+  // Zaległości liczymy zawsze w całości. Po starcie nowego sezonu dług ze starego znikał, a ekran pisał „Wszystkie składki są opłacone”.
+  const doZaplaty = sumaWplat(nieoplacone)
+  const spozaOkresu = nieoplacone.filter((w) => !wOkresie.includes(w))
+  const opisZaleglosci = `${nieoplacone.length} ${odmiana(nieoplacone.length, "mecz", "mecze", "meczów")} bez wpłaty`
+    + (spozaOkresu.length ? `, w tym spoza wybranego okresu: ${spozaOkresu.map((w) => fR(w.data)).join(", ")}` : "")
+  const czekaWplata = dane.wplaty.some((w) => w.status === "wyslane")
+
   const kafelki = [
-    { l: "Do zapłaty", v: doZaplaty, s: doZaplaty ? `${ileDoZaplaty} ${odmiana(ileDoZaplaty, "mecz", "mecze", "meczów")} bez wpłaty` : wyslane ? "Czekasz tylko na potwierdzenie wpłaty" : "Wszystkie składki są opłacone", zly: doZaplaty > 0, dobrze: doZaplaty === 0 && wOkresie.length > 0 },
+    { l: "Do zapłaty", v: doZaplaty, s: doZaplaty ? opisZaleglosci : czekaWplata ? "Czekasz tylko na potwierdzenie wpłaty" : "Wszystkie składki są opłacone", zly: doZaplaty > 0, dobrze: doZaplaty === 0 && wOkresie.length > 0 },
     { l: "Zapłacone", v: oplacone + wyslane, s: `${ileZaplaconych} ${odmiana(ileZaplaconych, "składka", "składki", "składek")}` + (wyslane ? `, w tym ${zl(wyslane)} czeka na potwierdzenie` : ""), zly: false, dobrze: false },
     { l: "Mój depozyt", v: dane.depozyt, s: "Stan na dziś", zly: false, dobrze: false },
   ]
@@ -281,8 +286,8 @@ export function FinanseEkran({ poczatkowe, dzisSerwera, poczatkowoZaplac, nazwa 
             </div>
             <div className="num fktv"><Kwota v={t.v} /></div>
             <div className="mut3 fkts">{t.s}</div>
-            {t.zly && nieoplacone.length > 1 && mozeZaplacic ? (
-              <button type="button" className="b2 sm fktb" onClick={() => otworzPlatnosc(nieoplacone.map((w) => w.idMeczu))}>Zapłać wszystko: {zl(sumaWplat(nieoplacone))}</button>
+            {t.zly && (nieoplacone.length > 1 || spozaOkresu.length > 0) && mozeZaplacic ? (
+              <button type="button" className="b2 sm fktb" onClick={() => otworzPlatnosc(nieoplacone.map((w) => w.idMeczu))}>{nieoplacone.length > 1 ? "Zapłać wszystko" : "Zapłać"}: {zl(sumaWplat(nieoplacone))}</button>
             ) : null}
           </div>
         ))}

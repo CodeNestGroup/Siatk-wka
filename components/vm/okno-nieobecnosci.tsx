@@ -96,7 +96,7 @@ function Tresc({ mecze, dzis, teraz, faza, onZglos, onZamknij }: Props) {
       <dl className="abss" aria-live="polite">
         <div><dt className="lbl">Okres</dt><dd>{fmtD(od)}–{fmtD(doD)}</dd><dd className="mut3">{dni} {plural(dni, "dzień", "dni", "dni")}</dd></div>
         <div><dt className="lbl">Mecze</dt><dd>{wOkresie.length}</dd><dd className="mut3">w wybranym okresie</dd></div>
-        <div><dt className="lbl">Do zgłoszenia</dt><dd>{n}</dd><dd className="mut3">{wypisy ? `w tym wypis z ${wypisy}` : "bez wypisów"}</dd></div>
+        <div><dt className="lbl">Do zgłoszenia</dt><dd>{n}</dd><dd className="mut3">{wypisy ? `w tym wypis z ${wypisy} ${plural(wypisy, "meczu", "meczów", "meczów")}` : "bez wypisów"}</dd></div>
       </dl>
       <div className="absl" role="list" aria-label="Mecze w wybranym okresie">
         {wOkresie.map((m) => {
