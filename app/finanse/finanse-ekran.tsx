@@ -198,7 +198,7 @@ export function FinanseEkran({ poczatkowe, dzisSerwera, poczatkowoZaplac, nazwa 
   const nieoplacone = dane.wplaty.filter((w) => w.status === "nieoplacone").reverse()
   async function zglos(mecze: string[], wplacane: { sposob: KodSposobu; kwota: number } | null) {
     const r = await fetch("/api/finanse/zgloszenie", { method: wplacane ? "POST" : "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mecze, ...wplacane }) })
-      .catch(() => { throw new Error("Brak połączenia. Odśwież stronę i sprawdź, czy wpłata się zapisała, zanim zgłosisz ją ponownie.") })
+      .catch(() => { throw new Error("Brak połączenia. Odśwież stronę i sprawdź, czy zmiana się zapisała, zanim spróbujesz ponownie.") })
     const j = (await r.json().catch(() => null)) as (Finanse & { blad?: string }) | null
     if (!r.ok || !j || j.blad) throw new Error(j?.blad ?? "Nie udało się zapisać zgłoszenia wpłaty.")
     return j
