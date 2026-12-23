@@ -56,10 +56,11 @@ export function sposobyPlatnosci(): SposobPlatnosci[] {
   const e = (k: string) => process.env[k]?.trim() || ""
   const konto = e("PLATNOSC_KONTO")
   const odbiorca = e("PLATNOSC_KONTO_ODBIORCA")
+  // Gotówka pierwsza, bo okno płatności zaznacza pierwszy sposób, a grupa płaci głównie na miejscu.
   const lista: (SposobPlatnosci | null)[] = [
+    e("PLATNOSC_GOTOWKA_ODBIERA") ? { id: "gotowka", l: "Gotówka", s: "Na miejscu, przy okazji meczu", lab: "Odbiera", val: e("PLATNOSC_GOTOWKA_ODBIERA"), kopiuj: false } : null,
     e("PLATNOSC_BLIK_TELEFON") ? { id: "blik", l: "BLIK na telefon", s: "Natychmiast, bez opłat", lab: "Numer telefonu", val: e("PLATNOSC_BLIK_TELEFON"), kopiuj: true } : null,
     konto ? { id: "przelew", l: "Przelew na konto", s: odbiorca ? `Odbiorca: ${odbiorca}` : "Do 1 dnia roboczego", lab: "Numer konta", val: konto, kopiuj: true } : null,
-    e("PLATNOSC_GOTOWKA_ODBIERA") ? { id: "gotowka", l: "Gotówka", s: "U administratora przed meczem", lab: "Odbiera", val: e("PLATNOSC_GOTOWKA_ODBIERA"), kopiuj: false } : null,
   ]
   return lista.filter((x): x is SposobPlatnosci => !!x)
 }

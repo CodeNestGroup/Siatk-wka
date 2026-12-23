@@ -5,7 +5,7 @@
  *
  * Co to jest: zakładka „Finanse” z prototypu (Main.dc.html, widok „fin”): wybór okresu, kafelki
  * (do zapłaty / zapłacone / depozyt), wykres wpłat z monet, sposoby płatności z kopiowaniem,
- * historia wpłat z przyciskiem „Zapłać” i okno płatności z „Oznacz jako wysłane”.
+ * historia wpłat z przyciskiem „Zapłać” i okno płatności z „Oznacz jako wysłane” (przy gotówce „Zapłacono gotówką”).
  * Eksportuje: FinanseEkran({ poczatkowe, dzisSerwera, poczatkowoZaplac, nazwa }); `nazwa` trafia do tytułu przelewu.
  * Używany przez: app/finanse/page.tsx.
  * Uwagi:
@@ -335,7 +335,7 @@ export function FinanseEkran({ poczatkowe, dzisSerwera, poczatkowoZaplac, nazwa 
             </div>
           ))}
           {dane.sposoby.length === 0 ? <p className="mut" style={{ margin: 0, fontSize: 14 }}>Dane do płatności poda administrator.</p> : null}
-          {mozeZaplacic ? <p className="mut3" style={{ margin: 0, fontSize: 13 }}>W tytule przelewu należy podać imię i nazwisko oraz datę meczu.</p> : null}
+          {dane.sposoby.some((w) => w.id !== "gotowka") ? <p className="mut3" style={{ margin: 0, fontSize: 13 }}>W tytule przelewu należy podać imię i nazwisko oraz datę meczu.</p> : null}
         </section>
       </div>
 
@@ -497,10 +497,10 @@ function OknoPlatnosci({ nieoplacone, zaznaczone, nazwa, dane, faza, dzis, onZam
             <PrzyciskOdRazu key={tytul} wariant="lk" ikona={Copy} gotowe="Skopiowano" style={{ marginLeft: "auto" }} onWykonaj={() => onKopiuj("Tytuł przelewu", tytul, true)} aria-label="Kopiuj tytuł przelewu">Kopiuj</PrzyciskOdRazu>
           </div>
         ) : null}
-        <p className="mut3" style={{ margin: 0, fontSize: 13 }}>{placone.length > 1 && s?.kopiuj ? "Wyślij całą kwotę jednym przelewem. " : ""}Wpłatę potwierdza administrator.</p>
+        <p className="mut3" style={{ margin: 0, fontSize: 13 }}>{placone.length > 1 && s?.kopiuj ? "Wyślij całą kwotę jednym przelewem. " : ""}{sposob === "gotowka" ? "Zgłoś dopiero po przekazaniu gotówki. " : ""}Wpłatę potwierdza administrator.</p>
         {dane.zgloszenia && sposob ? (
           <div>
-            <PrzyciskAkcji faza={faza} ikona={Check} gotowe="Zgłoszono" disabled={!placone.length} onClick={() => void onWyslane(sposob, placone)}>Oznacz jako wysłane</PrzyciskAkcji>
+            <PrzyciskAkcji faza={faza} ikona={Check} gotowe="Zgłoszono" disabled={!placone.length} onClick={() => void onWyslane(sposob, placone)}>{sposob === "gotowka" ? "Zapłacono gotówką" : "Oznacz jako wysłane"}</PrzyciskAkcji>
           </div>
         ) : null}
       </section>
