@@ -1,35 +1,15 @@
 /**
- * GET /api/cron/mvp-vote-reminder — przypomnienie o głosowaniu na MVP po dzisiejszym meczu
+ * GET /api/cron/mvp-vote-reminder — przypomnienie o głosowaniu po meczu
  *
- * Co to jest: endpoint wywoływany raz dziennie wieczorem przez Vercel Cron (patrz
- * vercel.json), a nie przez przeglądarkę. Sprawdza, czy dziś (wg czasu Europe/Warsaw) był
- * jakiś nieodwołany mecz, i jeśli tak — wysyła push "Zagłosuj na MVP" tylko do graczy z
- * JEGO głównego składu (nie do rezerwy, nie do reszty klubu — patrz `wasInPlayingRoster`
- * w starej appki (usunięty components/dashboard/match-detail.tsx), ta sama zasada co przy samym głosowaniu).
- * Eksportuje / robi: GET — liczy dzisiejszą datę w polskiej strefie czasowej, pobiera
- * dzisiejsze mecze wraz z ich zapisami (`match_registrations`, posortowane po `created_at`
- * — DOKŁADNIE ten sam sposób wyznaczania składu głównego co `mainRoster()` w lib/data.ts
- * i fetchowanie w app/page.tsx), bierze pierwszych `max_players` zapisanych jako główny
- * skład, i woła `sendPushToAll` z `onlyPlayerIds` ograniczonym do nich.
- * Używany przez: Vercel Cron (harmonogram w vercel.json) — nie jest wołany z appki.
- * Uwagi: Vercel Hobby pozwala na crony maks. raz dziennie o STAŁEJ porze (UTC), więc to
- * "wieczorne przypomnienie o dzisiejszym meczu", a nie precyzyjny wyzwalacz "dokładnie w
- * momencie końca meczu" — 20:00 UTC (~21-22 czasu polskiego, zależnie od czasu letniego)
- * wypada wystarczająco długo po typowej godzinie 19:00-21:00, żeby mecz już się skończył.
- * Link w powiadomieniu (`?match=<id>`) korzysta z deep-linku dodanego dla globalnej
- * wyszukiwarki (app/page.tsx) — klik od razu otwiera szczegóły tego meczu z kartą MVP.
- * Dane: serwerowa baza przez lib/db.ts (nie klucz anon), więc cron działa też po odebraniu
- * praw roli anon. Linki w powiadomieniach prowadzą na ekrany nowego wyglądu.
+ * Co to jest: powiadomienie dla osób ze składu głównego, które jeszcze nie głosowały.
+ * Eksportuje: GET — wybiera zakończone mecze i wysyła link do szczegółów każdego z nich.
+ * Używany przez: Vercel Cron (vercel.json).
+ * Uwagi: cron działa raz dziennie z poślizgiem do godziny. Okno 25 godzin obejmuje też
+ * mecze zakończone po poprzednim uruchomieniu, nawet gdy wypadły poprzedniego dnia.
  */
 import { NextResponse } from "next/server"
 import { sql } from "@/lib/db"
 import { sendPushToAll } from "@/lib/push-server"
-
-// "Dziś" liczone w polskiej strefie czasowej, niezależnie od godziny UTC, o której odpala się
-// Vercel Cron (i od zmiany czasu lato/zima).
-function todayInWarsaw(): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Warsaw" }).format(new Date())
-}
 
 function autoryzowany(request: Request) {
   // Bez ustawionego CRON_SECRET porównanie dawało "Bearer undefined" — każdy mógł odpalić crona.
@@ -41,25 +21,32 @@ const blad = (e: unknown) => NextResponse.json({ error: e instanceof Error ? e.m
 
 export async function GET(request: Request) {
   if (!autoryzowany(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-  const todayStr = todayInWarsaw()
 
   type Wiersz = { id: string; miejsce: string | null; sklad: string[] }
   let mecze: Wiersz[]
   try {
-    // Skład = pierwszych `pojemność` zapisów według created_at (reszta to rezerwa).
+    // Tak jak w lib/mvp.ts liczymy tylko pierwszy zapis każdej osoby. Głosujących
+    // pomijamy dopiero po ustaleniu składu, żeby nie wysłać przypomnienia rezerwie.
     mecze = await sql<Wiersz[]>`
       select m.id, m.location as miejsce,
-        coalesce((
-          select array_agg(r.player_id order by r.created_at)
-          from (
-            select player_id, created_at from match_registrations
-            where match_id = m.id
-            order by created_at
+        array(
+          select sklad.player_id from (
+            select j.player_id from (
+              select distinct on (r.player_id) r.player_id, r.created_at, r.id
+              from match_registrations r where r.match_id = m.id
+              order by r.player_id, r.created_at nulls last, r.id
+            ) j
+            order by j.created_at nulls last, j.id
             limit coalesce(m.capacity, m.max_players, 12)
-          ) r
-        ), '{}') as sklad
+          ) sklad
+          where not exists (
+            select 1 from match_mvp_votes v where v.match_id = m.id and v.voter_id = sklad.player_id
+          )
+        ) as sklad
       from matches m left join matches_status s on s.id = m.status_id
-      where m.date = ${todayStr}::date and not (m.status_id is not distinct from 4 or coalesce(s.name ilike '%odwoł%', false))
+      where ((m.date + coalesce(m.time_end, time '21:00')) at time zone 'Europe/Warsaw')
+        between now() - interval '25 hours' and now()
+        and m.status_id is distinct from 4 and not coalesce(s.name ilike '%odwo%', false)
     `
   } catch (e) {
     return blad(e)
@@ -69,8 +56,8 @@ export async function GET(request: Request) {
   for (const m of mecze) {
     if (m.sklad.length === 0) continue
     const { sent } = await sendPushToAll({
-      title: "Zagłosuj na MVP dzisiejszego meczu! 🏆",
-      body: m.miejsce ? `Kto błyszczał dziś w ${m.miejsce}? Oddaj głos.` : "Kto dziś błyszczał? Oddaj głos.",
+      title: "Zagłosuj na MVP meczu! 🏆",
+      body: m.miejsce ? `Kto błyszczał w ${m.miejsce}? Oddaj głos.` : "Kto błyszczał na boisku? Oddaj głos.",
       url: `/pulpit?mecz=${m.id}`,
       onlyPlayerIds: m.sklad,
     })

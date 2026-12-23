@@ -122,7 +122,7 @@ export async function pobierzHistorie(id: string): Promise<WpisHistorii[]> {
     ), num as (
       select j.*, row_number() over (partition by j.match_id order by j.created_at nulls last, j.id) as nr from jedyne j
     )
-    select to_char(g.date, 'YYYY-MM-DD') as data, case when g.title ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' then '' else coalesce(g.title, '') end as tytul, n.nr::int, g.poj::int, n.zapl
+    select to_char(g.date, 'YYYY-MM-DD') as data, case when g.title ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' then '' else coalesce(g.title, '') end as tytul, n.nr::int, g.poj::int, n.zapl or exists (select 1 from matches m where m.id = g.id and coalesce(m.price_per_player, 0) <= 0) as zapl
     from grane g left join num n on n.match_id = g.id and n.player_id = ${id}
     order by g.date desc, g.time_start desc nulls last`
   return w.map((r) => {

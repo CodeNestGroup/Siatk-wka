@@ -18,10 +18,10 @@ import Link from "next/link"
 import { useState } from "react"
 import { ChevronRight, IdCard, Pencil, Star } from "lucide-react"
 import type { ListaZawodnikow, Zawodnik } from "@/lib/zawodnicy"
+import { odmiana } from "@/lib/odmiana"
 import { KartaZawodnika, przygotujKarte } from "@/components/vm/karta-zawodnika"
 import { Awatar } from "@/components/vm/ui"
 
-const odm = (n: number, a: string, b: string, c: string) => (n === 1 ? a : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? b : c)
 const inicjaly = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((s) => s[0]).join("").toUpperCase()
 const proc = (z: Zawodnik, rozegrane: number) => (rozegrane ? Math.round((z.mecze / rozegrane) * 100) + "%" : "—")
 const tag = (z: Zawodnik) => (z.pozycja != null ? "#" + z.pozycja : "")
@@ -126,7 +126,7 @@ export function ZawodnicyEkran({ dane }: { dane: ListaZawodnikow }) {
                     {z.mvpOstatniego ? <Star className="i" role="img" aria-label="MVP ostatniego meczu" /> : null}
                   </span>
                   <span className="mut3" style={{ display: "block", fontSize: 13 }}>
-                    {rozegrane ? `${z.mecze} z ${rozegrane} ${odm(rozegrane, "meczu", "meczów", "meczów")}, ${proc(z, rozegrane)}` : "Brak rozegranych meczów"}
+                    {rozegrane ? `${z.mecze} z ${rozegrane} ${odmiana(rozegrane, "meczu", "meczów", "meczów")}, ${proc(z, rozegrane)}` : "Brak rozegranych meczów"}
                   </span>
                 </span>
                 <span className="tg2">{tag(z)}</span>

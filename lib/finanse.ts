@@ -70,8 +70,8 @@ type Wiersz = {
 }
 
 function wierszeWplat(db: ISql, idGracza: string, zgloszenia: boolean, idMeczu?: string) {
-  // Skład główny liczony w SQL: duplikaty tej samej osoby pomijane (jak w lib/mecze.ts), potem
-  // numer w kolejności zapisu; składka należy się, gdy numer ≤ pojemność.
+  // Przed numerowaniem ograniczamy tylko mecze. Bez zapisów pozostałych osób
+  // każdy rezerwowy dostałby numer 1 i składkę do zapłaty.
   const kolZgloszenia = zgloszenia
     ? db`r.payment_method as sposob, to_char((r.payment_reported_at at time zone 'Europe/Warsaw')::date, 'YYYY-MM-DD') as zgloszono`
     : db`null::text as sposob, null::text as zgloszono`
@@ -79,7 +79,8 @@ function wierszeWplat(db: ISql, idGracza: string, zgloszenia: boolean, idMeczu?:
     with jedyne as (
       select distinct on (match_id, player_id) *
       from match_registrations
-      ${idMeczu ? db`where match_id = ${idMeczu}` : db``}
+      where match_id in (select match_id from match_registrations where player_id = ${idGracza})
+        ${idMeczu ? db`and match_id = ${idMeczu}` : db``}
       order by match_id, player_id, created_at nulls last, id
     ),
     numerowane as (

@@ -104,7 +104,7 @@ export async function pobierzOgloszenia(idGracza: string): Promise<Ogloszenia> {
 
   // Blok „Zapisy” potrzebuje meczu w tym samym kształcie co pulpit (skład, rezerwa, mój zapis).
   const idMeczow = new Set(wiersze.map((w) => w.match_id).filter((x): x is string => !!x))
-  const mecze = idMeczow.size ? (await pobierzMeczePulpitu(idGracza)).filter((m) => idMeczow.has(m.id)) : []
+  const mecze = await pobierzMeczePulpitu(idGracza, [...idMeczow])
 
   return {
     ogloszenia: wiersze.map((w) => ({

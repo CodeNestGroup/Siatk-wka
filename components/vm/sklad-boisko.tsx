@@ -362,7 +362,7 @@ export function ListaSkladu({ mecz, etykieta, podpisy, platnosci = false, mvp = 
                 )}
                 <span className="trn"><b title={podpisy && w.z.nazwa}>{podpisy?.get(w.z.id) ?? w.z.nazwa}</b>{w.z.ja ? <small>{mvp === w.z.id && !w.rez ? "Ty · MVP meczu" : "Ty"}</small> : mvp === w.z.id && !w.rez ? <small>MVP meczu</small> : null}</span>
                 {platnosci && !w.rez ? (
-                  w.z.zaplacone
+                  w.z.zaplacone || mecz.skladka <= 0
                     ? <CircleCheck className="i ok" role="img" aria-label="Opłacone" />
                     : <CircleX className="i bad" role="img" aria-label="Niezapłacone" />
                 ) : null}
