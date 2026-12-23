@@ -47,11 +47,11 @@ export async function GET(request: Request) {
     mecze = await sql<Wiersz[]>`
       select to_char(m.time_start, 'HH24:MI') as start, m.location as miejsce,
         coalesce((
-          select array_agg(r.player_id order by r.created_at)
+          select array_agg(r.player_id order by r.created_at nulls last, r.id)
           from (
-            select player_id, created_at from match_registrations
+            select id, player_id, created_at from match_registrations
             where match_id = m.id
-            order by created_at
+            order by created_at nulls last, id
             limit coalesce(m.capacity, m.max_players, 12)
           ) r
         ), '{}') as sklad

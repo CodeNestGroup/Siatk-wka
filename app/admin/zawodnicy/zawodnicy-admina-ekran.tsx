@@ -18,10 +18,9 @@
  *   startowe pokazuje się raz w osobnym oknie (OknoHasla).
  * - Bez „Zaznacz kilka” z prototypu. Kolejkę można też zmienić w edycji karty (Konto → Kolejka powołań). Usuwanie (anonimizacja) jest w karcie zawodnika.
  * - Stan wysyłania trafia też do karty, żeby zamknięcie potwierdzenia nie odblokowało doładowania.
- * - Po zapisie API odsyła świeże dane, a router.refresh() odświeża licznik przy zakładce.
+ * - Po zapisie API odsyła świeże dane, a router.refresh() z components/vm/siec.tsx odświeża licznik przy zakładce.
  */
 import { useEffect, useRef, useState, type KeyboardEvent } from "react"
-import { useRouter } from "next/navigation"
 import { Check, Download, GripVertical, Plus, Search, X } from "lucide-react"
 import { PrzyciskOdRazu, useAkcja } from "@/components/vm/przycisk-akcji"
 import { Awatar, PrzyciskGlowny, useBlokadaPrzewijania, useToast } from "@/components/vm/ui"
@@ -62,7 +61,6 @@ export function OknoHasla({ dane, onZamknij }: { dane: { kto: string; haslo: str
 }
 
 export function ZawodnicyAdminaEkran({ poczatkowe, widok: widokStart, zawodnik = "" }: { poczatkowe: DaneZawodnikowAdmina; widok: string; zawodnik?: string }) {
-  const router = useRouter()
   const pokaz = useToast()
   const [dane, setDane] = useState(poczatkowe)
   const [widok, setWidok] = useState<Widok>(widokStart === "off" || widokStart === "pend" ? widokStart : "on")
@@ -83,10 +81,10 @@ export function ZawodnicyAdminaEkran({ poczatkowe, widok: widokStart, zawodnik =
       const j = await r.json().catch(() => ({}))
       if (!r.ok) { pokaz("err", j.blad || "Nie udało się zapisać zmian."); await zapis.blad(); setOkno(null); return }
       await zapis.potwierdz() // okno zamyka się dopiero po potwierdzeniu na przycisku
-      if (j.dane) setDane(j.dane)
+      if (!j.dane) return window.location.reload() // zapis się udał, nie udał się tylko odczyt świeżych danych
+      setDane(j.dane)
       setOkno(null)
       ok(j)
-      router.refresh()
     } catch {
       pokaz("err", "Brak połączenia. Spróbuj ponownie.")
       await zapis.blad()
@@ -114,7 +112,8 @@ export function ZawodnicyAdminaEkran({ poczatkowe, widok: widokStart, zawodnik =
       const r = await fetch("/api/admin/zawodnicy/kolejka", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids, przed: kolejka }) })
       const j = await r.json().catch(() => ({}))
       if (!r.ok) throw new Error(j.blad || "Nie udało się zapisać kolejności.")
-      if (j.dane) setDane(j.dane)
+      if (!j.dane) return window.location.reload() // zapis się udał, nie udał się tylko odczyt świeżych danych
+      setDane(j.dane)
       pokaz("ok", `${dane.zawodnicy.find((z) => z.id === id)?.nazwa}: ${gdzie}`)
     } catch (e) {
       setDane(przedtem)

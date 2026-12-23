@@ -5,7 +5,7 @@
  * Eksportuje: swiezeDane(pobierz) — dane albo undefined, gdy odczyt się nie udał.
  * Używany przez: app/api/admin/{mecze,finanse,ogloszenia,sezon,zawodnicy}/wspolne.ts.
  * Uwagi: zapis jest już wtedy zatwierdzony. Wcześniej błąd samego odczytu dawał „Spróbuj ponownie”,
- *   a ponowienie dodawało drugi wydatek albo drugi mecz. Ekran bez danych odświeża się przez router.refresh().
+ *   a ponowienie dodawało drugi wydatek albo drugi mecz. Ekran bez danych przeładowuje stronę.
  */
 export async function swiezeDane<T>(pobierz: () => Promise<T>): Promise<T | undefined> {
   try {

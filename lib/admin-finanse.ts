@@ -23,7 +23,7 @@
  * - Hala i składki (`miesiace`): halę płacimy zbiorczo za miesiąc, więc koszt to wydatki z kategorii „hala” z datą
  *   w tym miesiącu, a składki liczymy z MECZÓW miesiąca (nie z wpływów w kasie): wpływ ma datę rozliczenia, często
  *   z innego miesiąca, a składka z depozytu w ogóle nie tworzy wpływu. To tylko porównanie, niczego nie księguje.
- * - Mecze i składy z pobierzDaneMeczowAdmina, żeby skład/rezerwa/status liczyły się jak na ekranie Mecze.
+ * - Mecze i składy z pobierzMeczeAdmina, żeby skład/rezerwa/status liczyły się jak na ekranie Mecze.
  * - „Kto zbierał/płacił”: od migracji supabase/kto-placil-po-id.sql zapisujemy id gracza
  *   (transactions.collected_by_player_id) i — jako zapas — jego nazwę w collected_by. Wyświetlamy aktualną
  *   nazwę gracza, a gdy id nie ma (stare wpisy, „Przelew na konto”, usunięte konto) — tekst z collected_by.
@@ -37,7 +37,7 @@ import type postgres from "postgres"
 import { sql } from "@/lib/db"
 import { BladZapisu, czyData, czyUuid, zablokujMecz } from "@/lib/mecze"
 import { odmiana } from "@/lib/odmiana"
-import { pobierzDaneMeczowAdmina, type ZgloszenieWplaty } from "@/lib/admin-mecze"
+import { pobierzMeczeAdmina, type ZgloszenieWplaty } from "@/lib/admin-mecze"
 import { sendPushToAll } from "@/lib/push-server"
 import { czyJestZgloszenie } from "@/lib/zgloszenia"
 
@@ -69,7 +69,7 @@ export async function pobierzDaneFinansowAdmina(): Promise<DaneFinansowAdmina> {
       coalesce(nullif(trim(p.full_name), ''), p.email, t.collected_by, '') as kto, p.id::text as "idKto"
     from transactions t left join players p on p.id = t.collected_by_player_id
     order by t.date desc nulls last, t.created_at desc nulls last`
-  const { mecze } = await pobierzDaneMeczowAdmina()
+  const mecze = await pobierzMeczeAdmina()
   const depozyty = await sql<{ id: string; nazwa: string; saldo: number }[]>`
     select b.id::text, coalesce(nullif(trim(p.full_name), ''), p.email, 'Bez nazwy') as nazwa, b.balance::float8 as saldo
     from player_balances b join players p on p.id = b.id
@@ -89,6 +89,7 @@ export async function pobierzDaneFinansowAdmina(): Promise<DaneFinansowAdmina> {
     for (const o of nie) zalegle.push({ idMeczu: m.id, idGracza: o.id, nazwa: o.nazwa, data: m.data, kwota: m.skladka, rozliczony: m.status === "done", zgloszenie: o.zgloszenie })
   }
   const dzis = dzisWarszawa()
+  const rokTemu = `${Number(dzis.slice(0, 4)) - 1}${dzis.slice(4, 7)}`
   const mies = new Map<string, MiesiacHali>()
   const miesiac = (data: string) => {
     const m = data.slice(0, 7), w = mies.get(m) ?? { m, hala: null, mecze: 0, przed: 0, zebrane: 0, doZebrania: 0 }
@@ -116,7 +117,8 @@ export async function pobierzDaneFinansowAdmina(): Promise<DaneFinansowAdmina> {
     zalegle,
     depozyty,
     osoby,
-    miesiace: [...mies.values()].filter((w) => w.m <= dzis.slice(0, 7) && (w.mecze || w.hala !== null))
+    // Mecze mamy z ostatnich 366 dni (zakresMeczow). Starszy miesiąc pokazywał koszt hali bez składek, więc go pomijamy.
+    miesiace: [...mies.values()].filter((w) => w.m > rokTemu && w.m <= dzis.slice(0, 7) && (w.mecze || w.hala !== null))
       .map((w) => ({ ...w, hala: w.hala === null ? null : gr(w.hala), zebrane: gr(w.zebrane), doZebrania: gr(w.doZebrania) }))
       .sort((a, b) => (a.m < b.m ? 1 : -1)),
     dzis,

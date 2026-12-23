@@ -11,7 +11,7 @@
  * Uwagi:
  * - Zmiany w formularzu idą przez okno potwierdzenia (jak w prototypie): zapis pokazuje listę zmian
  *   i kto dostanie powiadomienie; odrzucenie niezapisanych zmian też pyta.
- * - Po zapisie API odsyła świeże dane, a router.refresh() odświeża licznik „Do rozliczenia”
+ * - Po zapisie API odsyła świeże dane, a router.refresh() z components/vm/siec.tsx odświeża licznik „Do rozliczenia”
  *   przy zakładce w AppShell.
  * - Szkic zachowuje odcisk z chwili otwarcia. Po konflikcie admin może sprawdzić swoje
  *   zmiany przed odrzuceniem szkicu i ponownym wczytaniem meczu.
@@ -29,7 +29,6 @@
  *   gotówce, która blokuje usunięcie ze składu (reguły serwera w lib/admin-mecze.ts).
  */
 import { useMemo, useRef, useState } from "react"
-import { useRouter } from "next/navigation"
 import { Ban, CalendarDays, ChevronLeft, Pencil, Plus, Search, SlidersHorizontal, Trash2 } from "lucide-react"
 import { useAkcja } from "@/components/vm/przycisk-akcji"
 import { Okno as Dialog, PrzyciskGlowny, useToast } from "@/components/vm/ui"
@@ -109,7 +108,6 @@ function poMiesiacach(mecze: MeczAdmina[]) {
 }
 
 export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatkowe: DaneMeczowAdmina; mecz: string; edycja: boolean; filtr: string }) {
-  const router = useRouter()
   const pokaz = useToast()
   const [dane, setDane] = useState(poczatkowe)
   const wskazany = poczatkowe.mecze.find((m) => m.id === mecz)
@@ -209,9 +207,9 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
       }
       if (!r.ok) { pokaz("err", j.blad || "Nie udało się zapisać zmian."); await akcja.blad(); return }
       await akcja.potwierdz() // okno zamyka się dopiero po potwierdzeniu na przycisku
-      if (j.dane) setDane(j.dane)
+      if (!j.dane) return window.location.reload() // zapis się udał, nie udał się tylko odczyt świeżych danych
+      setDane(j.dane)
       ok(j)
-      router.refresh()
     } catch {
       pokaz("err", "Brak połączenia. Spróbuj ponownie.")
       await akcja.blad()
@@ -335,11 +333,12 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
             osoby: cur.osoby, odciskZapisow: cur.odciskZapisow,
             potwierdzonaGotowka: df.potwierdzonaGotowka, cofnietaGotowka: df.cofnietaGotowka,
           }, (j) => {
-            const zapisany = (j.dane as DaneMeczowAdmina | undefined)?.mecze.find((m) => m.id === m0.id)
+            const zapisany = (j.dane as DaneMeczowAdmina).mecze.find((m) => m.id === m0.id)
             if (zapisany && !wFiltrze(zapisany, mf)) {
               setMf(filtrMeczu(zapisany)); setChk([]); setZakladka(null)
             }
-            zamknijEdycje(); pokaz("ok", `Zapisano zmiany w meczu ${fmtD(cur.pola.data)}.`)
+            const urlop = (j.nieobecniWSkladzie as string[] | undefined) ?? []
+            zamknijEdycje(); pokaz("ok", `Zapisano zmiany w meczu ${fmtD(cur.pola.data)}.` + (urlop.length ? ` Nieobecność w tym dniu zgłosili wcześniej: ${urlop.join(", ")}.` : ""))
           }),
         }
       }
@@ -599,7 +598,7 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
             onDodaj={(body) => wyslij("/api/admin/mecze", "POST", body, (j) => {
               const ids = (j.ids as string[]) ?? [], n = ids.length, pom = Number(j.pominieci) || 0, d0 = String(body.daty && (body.daty as string[])[0])
               setKreatorStan(null); setMq(""); setBulk(false); setChk([])
-              const pierwszy = (j.dane as DaneMeczowAdmina | undefined)?.mecze.find((m) => m.id === ids[0])
+              const pierwszy = (j.dane as DaneMeczowAdmina).mecze.find((m) => m.id === ids[0])
               if (pierwszy) { setMf(filtrMeczu(pierwszy)); otworz(pierwszy.id) }
               pokaz("ok", (n === 1 ? `Dodano spotkanie ${fmtD(d0)}` : `Dodano ${n} ${plural(n, "spotkanie", "spotkania", "spotkań")} od ${fmtD(d0)}`) + ". Zawodnicy w składzie dostali powiadomienie." + (pom ? ` Pominięto nieobecnych: ${pom}.` : ""))
             })}

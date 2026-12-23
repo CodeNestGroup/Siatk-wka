@@ -14,7 +14,7 @@
  * - Do 900 px widać albo listę, albo ogłoszenie (`szczegoly`); „Lista ogłoszeń” wraca w to samo miejsce listy.
  * - Przełącznik push domyślnie włączony dla nowego ogłoszenia, przy edycji wyłączony (decyzja Mateusza).
  * - Przypięte może być jedno ogłoszenie — okno potwierdzenia mówi, które zostanie odpięte.
- * - Po zapisie API odsyła świeże dane; router.refresh() odświeża liczniki w AppShell.
+ * - Po zapisie API odsyła świeże dane; router.refresh() z components/vm/siec.tsx odświeża liczniki w AppShell.
  * - Admin usuwa komentarz zawodnika (np. obraźliwy) ikoną kosza przy komentarzu — przez to samo API co
  *   w widoku zawodnika (DELETE /api/ogloszenia/[id]/komentarze/[kid]), które rolę admina bierze z sesji.
  */
@@ -134,9 +134,9 @@ export function OgloszeniaAdminaEkran({ poczatkowe, og }: { poczatkowe: DaneOglo
       const j = await r.json().catch(() => ({}))
       if (!r.ok) { pokaz("err", j.blad || "Nie udało się zapisać zmian."); await akcja.blad(); return }
       await akcja.potwierdz() // okno zamyka się dopiero po potwierdzeniu na przycisku
-      if (j.dane) setDane(j.dane)
-      ok(j, j.dane ?? dane)
-      router.refresh()
+      if (!j.dane) return window.location.reload() // zapis się udał, nie udał się tylko odczyt świeżych danych
+      setDane(j.dane)
+      ok(j, j.dane)
     } catch {
       pokaz("err", "Brak połączenia. Spróbuj ponownie.")
       await akcja.blad()

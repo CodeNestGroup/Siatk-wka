@@ -22,11 +22,10 @@
  * - „Hala i składki” (karta-hali.tsx): czy składki z meczów miesiąca pokryły halę. „Dodaj koszt hali” otwiera to samo
  *   okno operacji z wypełnioną kategorią, tytułem i datą z tego miesiąca — data decyduje, do którego miesiąca trafi koszt.
  * - Zamknięcie edytowanej operacji ze zmianami pyta o ich odrzucenie (jak w prototypie; nowej — nie).
- * - Po zapisie API odsyła świeże dane; router.refresh() odświeża liczniki w AppShell.
+ * - Po zapisie API odsyła świeże dane; router.refresh() z components/vm/siec.tsx odświeża liczniki w AppShell.
  */
 import { useState } from "react"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
 import { Check, ChevronRight, Download, Plus, Search, X } from "lucide-react"
 import { PrzyciskOdRazu, useAkcja } from "@/components/vm/przycisk-akcji"
 import { Awatar, PrzyciskGlowny, useBlokadaPrzewijania, useToast } from "@/components/vm/ui"
@@ -86,7 +85,6 @@ type OknoOp = { id: string | null; f: Formularz }
 type Dlg = { k: "opsave" } | { k: "opdel" } | { k: "odiscard" } | { k: "paid"; idMeczu: string; idGracza: string } | { k: "przelew"; klucz: string } | { k: "remind" }
 
 export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinansowAdmina; ja: { id: string; nazwa: string } }) {
-  const router = useRouter()
   const pokaz = useToast()
   const [dane, setDane] = useState(poczatkowe)
   const [ff, setFf] = useState<Typ>("all")
@@ -191,9 +189,9 @@ export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinanso
       const j = await r.json().catch(() => ({}))
       if (!r.ok) { pokaz("err", j.blad || "Nie udało się zapisać zmian."); await akcja.blad(); setDlg(null); return }
       await akcja.potwierdz() // okno zamyka się dopiero po potwierdzeniu na przycisku
-      if (j.dane) setDane(j.dane)
+      if (!j.dane) return window.location.reload() // zapis się udał, nie udał się tylko odczyt świeżych danych
+      setDane(j.dane)
       ok(j)
-      router.refresh()
     } catch {
       pokaz("err", "Brak połączenia. Spróbuj ponownie.")
       await akcja.blad()

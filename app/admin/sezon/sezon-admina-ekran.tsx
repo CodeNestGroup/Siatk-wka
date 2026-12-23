@@ -14,11 +14,10 @@
  * - Okno ma dwa pola (nazwa + data), więc jest tu własne zamiast OknoPotwierdzenia (to ma jedno pole);
  *   klasy CSS te same (ov, dlg, dgd, dfl, nf, dft).
  * - Bez aktywnego sezonu pokazujemy kartę „Rozpocznij sezon” (to samo okno, bez zamykania starego).
- * - Po zapisie API odsyła świeże dane; router.refresh() odświeża resztę AppShell.
+ * - Po zapisie API odsyła świeże dane; router.refresh() z components/vm/siec.tsx odświeża resztę AppShell.
  */
 import { useEffect, useRef, useState, type CSSProperties } from "react"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
 import { ArrowRight, ChevronDown, Info, Pencil, Search } from "lucide-react"
 import { PrzyciskAkcji, useAkcja, type Faza } from "@/components/vm/przycisk-akcji"
 import { Awatar, PrzyciskGlowny, useBlokadaPrzewijania, useToast } from "@/components/vm/ui"
@@ -39,7 +38,6 @@ const nastepnaNazwa = (n: string, dzis: string) => {
 type Dlg = { k: "sname" } | { k: "season" }
 
 export function SezonAdminaEkran({ poczatkowe }: { poczatkowe: DaneSezonuAdmina }) {
-  const router = useRouter()
   const pokaz = useToast()
   const [dane, setDane] = useState(poczatkowe)
   const [rq, setRq] = useState("")
@@ -93,10 +91,10 @@ export function SezonAdminaEkran({ poczatkowe }: { poczatkowe: DaneSezonuAdmina 
       const j = await r.json().catch(() => ({}))
       if (!r.ok) { pokaz("err", j.blad || "Nie udało się zapisać zmian."); await akcja.blad(); return }
       await akcja.potwierdz() // okno zamyka się dopiero po potwierdzeniu na przycisku
-      if (j.dane) setDane(j.dane)
+      if (!j.dane) return window.location.reload() // zapis się udał, nie udał się tylko odczyt świeżych danych
+      setDane(j.dane)
       setDlg(null)
       ok(j)
-      router.refresh()
     } catch {
       pokaz("err", "Brak połączenia. Spróbuj ponownie.")
       await akcja.blad()
