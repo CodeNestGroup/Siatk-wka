@@ -231,7 +231,7 @@ export function FinanseEkran({ poczatkowe, dzisSerwera, poczatkowoZaplac, nazwa 
   const doZaplaty = sumaWplat(nieoplacone)
   const spozaOkresu = nieoplacone.filter((w) => !wOkresie.includes(w))
   const opisZaleglosci = `${nieoplacone.length} ${odmiana(nieoplacone.length, "mecz", "mecze", "meczów")} bez wpłaty`
-    + (spozaOkresu.length ? `, w tym spoza wybranego okresu: ${spozaOkresu.map((w) => fR(w.data)).join(", ")}` : "")
+    + (spozaOkresu.length ? `, w tym spoza wybranego okresu: ${spozaOkresu.map((w) => fmtDR(w.data, DZIS)).join(", ")}` : "")
   const czekaWplata = dane.wplaty.some((w) => w.status === "wyslane")
 
   const kafelki = [
