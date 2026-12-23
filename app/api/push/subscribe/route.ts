@@ -12,13 +12,18 @@
  * - Wymaga sesji (ciasteczko `vm_sesja`); id zawodnika bierzemy z sesji, a `playerId` z body
  *   ignorujemy. Wcześniej każdy mógł podpiąć urządzenie pod dowolnego zawodnika (i dostawać jego
  *   powiadomienia) albo usunąć cudzą subskrypcję. Stary ekran ustawień bez nowego logowania dostanie 401.
+ * - Adres musi prowadzić do usługi push przeglądarki (lib/push-adres.ts), a jeden zawodnik ma najwyżej
+ *   MAX_URZADZEN urządzeń: nadmiar kasujemy od najstarszych.
  * - DELETE usuwa tylko subskrypcję należącą do zalogowanego.
  * - Zapis przez postgres.js (lib/db.ts), nie kluczem anon — anon nie ma dostępu do `push_subscriptions`
  *   (supabase/zabezpiecz-anon-players-push.sql).
  */
 import { NextResponse } from "next/server"
 import { sql } from "@/lib/db"
+import { poprawnyAdresPush } from "@/lib/push-adres"
 import { pobierzZalogowanego } from "@/lib/sesja"
+
+const MAX_URZADZEN = 10
 
 // Zapisuje (albo aktualizuje) subskrypcję Web Push jednego urządzenia/przeglądarki.
 // `endpoint` jest unikalny per przeglądarka — upsert na nim pozwala temu samemu
@@ -36,7 +41,7 @@ export async function POST(request: Request) {
   }
 
   const pole = (v: unknown) => typeof v === "string" && v.length > 0 && v.length <= 2000
-  if (!pole(subscription.endpoint) || !pole(subscription.keys.p256dh) || !pole(subscription.keys.auth) || !/^https:\/\//.test(subscription.endpoint)) {
+  if (!pole(subscription.endpoint) || !pole(subscription.keys.p256dh) || !pole(subscription.keys.auth) || !poprawnyAdresPush(subscription.endpoint)) {
     return NextResponse.json({ error: "Nieprawidłowe dane subskrypcji" }, { status: 400 })
   }
 
@@ -45,6 +50,10 @@ export async function POST(request: Request) {
       insert into push_subscriptions (player_id, endpoint, p256dh, auth)
       values (${playerId}, ${subscription.endpoint}, ${subscription.keys.p256dh}, ${subscription.keys.auth})
       on conflict (endpoint) do update set player_id = excluded.player_id, p256dh = excluded.p256dh, auth = excluded.auth`
+    await sql`
+      delete from push_subscriptions where player_id = ${playerId} and endpoint <> ${subscription.endpoint} and id not in (
+        select id from push_subscriptions where player_id = ${playerId} and endpoint <> ${subscription.endpoint}
+        order by created_at desc, id limit ${MAX_URZADZEN - 1})`
   } catch (e) {
     console.error("[push/subscribe]", e instanceof Error ? e.message : e)
     return NextResponse.json({ error: "Nie udało się zapisać subskrypcji" }, { status: 500 })

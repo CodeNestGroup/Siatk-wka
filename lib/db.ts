@@ -12,6 +12,9 @@
  *   appka, więc zmiany schematu muszą być tylko dodające (nowe tabele/kolumny), dopóki stara appka działa.
  * - Połączenie idzie z hasłem bazy, więc omija RLS — o tym, kto co może, decyduje kod API.
  * - Supabase „Transaction pooler” (port 6543) nie obsługuje prepared statements, stąd prepare: false.
+ * - max_pipeline: 1 = następne zapytanie idzie połączeniem dopiero po odpowiedzi na poprzednie. Domyślnie
+ *   sterownik wysyła ich do 100 z góry, a pooler Supabase (Supavisor przed 2.10) wtedy zawiesza połączenie:
+ *   przy kilkudziesięciu zapytaniach naraz appka przestawała odpowiadać (test 22.12.2026). Nie usuwać bez powtórzenia takiego testu.
  * - Nigdy nie importuj tego pliku w komponencie "use client" — hasło do bazy trafiłoby do przeglądarki.
  * - W dev Next przeładowuje moduły przy każdej zmianie; trzymamy klienta w globalThis, żeby nie
  *   otwierać nowej puli połączeń przy każdym zapisie pliku.
@@ -33,6 +36,7 @@ function utworzKlienta(): Klient {
   }
   return postgres(url, {
     prepare: false,
+    max_pipeline: 1,
     max: process.env.NODE_ENV === "production" ? 5 : 3,
     idle_timeout: 20,
     connect_timeout: 10,

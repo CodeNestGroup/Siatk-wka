@@ -3,9 +3,11 @@
  *
  * Co to jest: wspólne liczniki prób w tabeli `auth_attempts` (supabase/limity-prob-migration.sql),
  * widoczne dla wszystkich instancji funkcji na Vercelu.
- * Eksportuje: ileProb(klucz, oknoMs), policzProbe(klucz, oknoMs), wyczyscProby(klucz).
- * Używany przez: app/api/auth/logowanie/route.ts, app/api/auth/rejestracja/route.ts, app/api/wyprobuj/route.ts.
+ * Eksportuje: policzProbe(klucz, oknoMs), wyczyscProby(klucz).
+ * Używany przez: app/api/auth/logowanie/route.ts, app/api/auth/rejestracja/route.ts, app/api/wyprobuj/route.ts,
+ *   app/api/ustawienia/haslo/route.ts.
  * Uwagi:
+ * - Zawsze najpierw policzProbe, potem decyzja po zwróconej liczbie. Osobny odczyt przed doliczeniem przepuszczał próby wysłane naraz.
  * - Wcześniej liczniki były w pamięci procesu — każda instancja i każdy zimny start liczył od zera,
  *   więc limit praktycznie nie hamował zgadywania haseł.
  * - Klucz zapisujemy jako sha256 — w bazie nie leżą e-maile ani adresy IP.
@@ -24,20 +26,6 @@ const sekundy = (oknoMs: number) => oknoMs / 1000
 function zapasowy(e: unknown) {
   if (!ostrzezono) console.error("[limit-prob] brak tabeli auth_attempts? licznik w pamięci:", e instanceof Error ? e.message : e)
   ostrzezono = true
-}
-
-/** Liczba prób w bieżącym oknie (0, gdy okno minęło albo prób nie było). */
-export async function ileProb(klucz: string, oknoMs: number): Promise<number> {
-  const k = skrot(klucz)
-  try {
-    const [w] = await sql<{ ile: number }[]>`
-      select ile from auth_attempts where klucz = ${k} and od > now() - make_interval(secs => ${sekundy(oknoMs)})`
-    return w?.ile ?? 0
-  } catch (e) {
-    zapasowy(e)
-    const p = pamiec.get(k)
-    return p && Date.now() - p.od <= oknoMs ? p.ile : 0
-  }
 }
 
 /** Dolicza próbę i zwraca liczbę prób w bieżącym oknie (razem z tą). */

@@ -11,10 +11,12 @@
  * Używany przez: components/vm/app-shell.tsx (menu konta), nowe ekrany.
  * Uwagi: dane sesji są pamiętane w module między stronami (patrz pamiecSesji). `wczytano` odróżnia
  * „jeszcze nie sprawdzono” od „brak sesji”,
- * żeby nie przekierowywać na logowanie przy pierwszym renderze.
+ * żeby nie przekierowywać na logowanie przy pierwszym renderze. Wylogowanie wyłącza też powiadomienia
+ * na tym urządzeniu (lib/push.ts); po ponownym zalogowaniu włącza się je w Ustawieniach.
  */
 import { useCallback, useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
+import { wylaczPushPrzyWylogowaniu } from "@/lib/push"
 
 export type SesjaGracza = {
   id: string
@@ -88,6 +90,7 @@ export function useSesja() {
   }, [odswiez])
 
   const wyloguj = useCallback(async () => {
+    await wylaczPushPrzyWylogowaniu()
     try {
       await fetch("/api/auth/wyloguj", { method: "POST", credentials: "same-origin" })
     } catch {

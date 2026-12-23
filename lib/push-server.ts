@@ -13,6 +13,9 @@
  * - `rodzaj` ("ogloszenia" | "przypomnienia") pomija graczy, którzy w /ustawienia wyłączyli dany rodzaj
  *   (players.notif_announcements / notif_match_reminders, null = włączone). Bez `rodzaj` idzie do wszystkich
  *   (np. odwołanie meczu, zmiany w składzie — to nie są przełączalne powiadomienia).
+ * - Konta nieaktywne i czekające na akceptację nie dostają nic, tak samo jak nie mogą się zalogować
+ *   (lib/sesja.ts). Wcześniej dezaktywowany zawodnik dalej dostawał powiadomienia grupy.
+ * - Każda wysyłka ma limit czasu, żeby jeden milczący serwer push nie wstrzymał reszty.
  * - Subskrypcje czytamy i kasujemy przez postgres.js (lib/db.ts), nie kluczem anon — klucz anon nie ma
  *   już dostępu do `push_subscriptions` (supabase/zabezpiecz-anon-players-push.sql), bo wyciekłyby
  *   endpointy i klucze wszystkich urządzeń.
@@ -22,6 +25,8 @@
  */
 import webpush from "web-push"
 import { sql } from "@/lib/db"
+
+const LIMIT_CZASU_MS = 8000
 
 let vapid: "ok" | "brak" | null = null
 
@@ -55,6 +60,8 @@ export async function sendPushToAll(payload: {
       select endpoint, p256dh, auth from push_subscriptions
       where (${payload.excludePlayerId ?? null}::uuid is null or player_id is distinct from ${payload.excludePlayerId ?? null}::uuid)
         and (${payload.onlyPlayerIds ?? null}::uuid[] is null or player_id = any(${payload.onlyPlayerIds ?? null}::uuid[]))
+        and exists (select 1 from players a where a.id = push_subscriptions.player_id
+          and a.player_status_id is distinct from 2 and a.role_id is distinct from 3)
         and (${payload.rodzaj ?? null}::text is null or exists (
           select 1 from players p where p.id = push_subscriptions.player_id and case ${payload.rodzaj ?? null}::text
             when 'ogloszenia' then coalesce(p.notif_announcements, true)
@@ -72,7 +79,8 @@ export async function sendPushToAll(payload: {
       try {
         await webpush.sendNotification(
           { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
-          message
+          message,
+          { timeout: LIMIT_CZASU_MS }
         )
       } catch (err: any) {
         if (err?.statusCode === 404 || err?.statusCode === 410) {

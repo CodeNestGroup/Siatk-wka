@@ -10,8 +10,9 @@
  * Używany przez: app/ustawienia/page.tsx, app/admin/ustawienia/page.tsx (trybAdmina).
  * Uwagi:
  * - Sekcja hasła ma id="haslo": z nakładki „Ustaw własne hasło” (components/vm/wymus-zmiane-hasla.tsx)
- *   wchodzimy na /ustawienia#haslo — wtedy przewijamy do niej, kursor trafia w „Nowe hasło”
- *   i widać podpowiedź. Po zmianie hasła wysyłamy ZDARZENIE_SESJI, żeby AppShell zdjął nakładkę
+ *   wchodzimy na /ustawienia#haslo — wtedy przewijamy do niej, kursor trafia w „Nowe hasło”.
+ *   Podpowiedź i brak pola „Obecne hasło” zależą od `poczatkowe.hasloTymczasowe`.
+ *   Po zmianie hasła wysyłamy ZDARZENIE_SESJI, żeby AppShell zdjął nakładkę
  *   (inaczej pamięć sesji w use-sesja.ts trzymałaby stare zmien_haslo = true).
  * - Zapis: PATCH /api/ustawienia (profil, powiadomienia), POST /api/ustawienia/haslo.
  * - Względem prototypu (ustalone z Mateuszem): bez zdjęcia profilowego (brak kolumny w bazie),
@@ -91,13 +92,13 @@ export function UstawieniaEkran({ poczatkowe, idGracza, trybAdmina = false, kawa
 
   // ───── Hasło ─────
   const [h1, setH1] = useState("")
-  const [zTymczasowego, setZTymczasowego] = useState(false)
+  const [obecne, setObecne] = useState("")
+  const [zTymczasowego, setZTymczasowego] = useState(poczatkowe.hasloTymczasowe)
   const poleHasla = useRef<HTMLInputElement>(null)
   // Wejście z nakładki „Ustaw własne hasło” (/ustawienia#haslo): przewiń do sekcji i ustaw kursor.
   useEffect(() => {
     const doHasla = () => {
       if (window.location.hash !== "#haslo") return
-      setZTymczasowego(true)
       poleHasla.current?.scrollIntoView({ block: "center" })
       poleHasla.current?.focus({ preventScroll: true })
     }
@@ -111,15 +112,22 @@ export function UstawieniaEkran({ poczatkowe, idGracza, trybAdmina = false, kawa
   const reguly = REGULY_HASLA.map((r) => ({ l: r.l, ok: r.test(h1) }))
   const sila = reguly.filter((r) => r.ok).length
   const zgodne = h2 !== "" && h2 === h1
+  const gotoweHaslo = sila === 4 && zgodne && (zTymczasowego || obecne !== "")
 
   async function zmienHaslo() {
-    if (sila < 4 || !zgodne || zmiana.zajety) return
+    if (!gotoweHaslo || zmiana.zajety) return
     zmiana.start()
     try {
-      const r = await fetch("/api/ustawienia/haslo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ haslo: h1 }) })
-      const d = (await r.json().catch(() => null)) as { blad?: string } | null
-      if (!r.ok) { toast("err", d?.blad ?? "Nie udało się zmienić hasła."); await zmiana.blad(); return }
-      setH1(""); setH2(""); setPokazHaslo(false); setZTymczasowego(false)
+      const r = await fetch("/api/ustawienia/haslo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ haslo: h1, obecne }) })
+      const d = (await r.json().catch(() => null)) as { blad?: string; podajObecne?: boolean } | null
+      if (!r.ok) {
+        // Ekran z pamięci mógł jeszcze myśleć, że hasło jest tymczasowe.
+        if (d?.podajObecne) setZTymczasowego(false)
+        toast("err", d?.blad ?? "Nie udało się zmienić hasła.")
+        await zmiana.blad()
+        return
+      }
+      setObecne(""); setH1(""); setH2(""); setPokazHaslo(false); setZTymczasowego(false)
       window.dispatchEvent(new Event(ZDARZENIE_SESJI))
       toast("ok", "Hasło zostało zmienione.")
       await zmiana.potwierdz(1400)
@@ -250,7 +258,13 @@ export function UstawieniaEkran({ poczatkowe, idGracza, trybAdmina = false, kawa
           <h3 id="u4" className="h3">Hasło</h3>
           {zTymczasowego ? (
             <p className="wzh-uw" role="status">Masz hasło tymczasowe od administratora. Wpisz poniżej własne i kliknij „Zmień hasło”.</p>
-          ) : null}
+          ) : (
+            <div className="fl">
+              <label htmlFor="u-pw0">Obecne hasło</label>
+              <input id="u-pw0" className="in" type={pokazHaslo ? "text" : "password"} value={obecne} onChange={(e) => setObecne(e.target.value)} autoComplete="current-password" aria-describedby="u-pw0o" />
+              <span id="u-pw0o" style={{ fontSize: 13, fontWeight: 400, color: "var(--tx3)" }}>Nie pamiętasz? Administrator może ustawić Ci hasło tymczasowe.</span>
+            </div>
+          )}
           <div className="fl">
             <label htmlFor="u-pw1">Nowe hasło</label>
             <div style={{ position: "relative" }}>
@@ -277,7 +291,7 @@ export function UstawieniaEkran({ poczatkowe, idGracza, trybAdmina = false, kawa
               </span>
             ) : null}
           </div>
-          <div><PrzyciskAkcji faza={zmiana.faza} ikona={Check} gotowe="Zmieniono" disabled={sila < 4 || !zgodne} onClick={zmienHaslo}>Zmień hasło</PrzyciskAkcji></div>
+          <div><PrzyciskAkcji faza={zmiana.faza} ikona={Check} gotowe="Zmieniono" disabled={!gotoweHaslo} onClick={zmienHaslo}>Zmień hasło</PrzyciskAkcji></div>
         </section>
 
         <section className="card" aria-labelledby="u2" style={{ padding: 24, display: "flex", flexDirection: "column" }}>
