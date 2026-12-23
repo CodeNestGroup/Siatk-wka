@@ -22,3 +22,4 @@ public/downloads/*.apk
 
 # Lokalne zmienne środowiskowe spoza wzorca .env* (np. engine/env.local)
 engine/env.local
+tsconfig.tsbuildinfo
