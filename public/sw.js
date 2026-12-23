@@ -2,7 +2,7 @@
 // być zawsze aktualne), tylko: (1) pozwala appce "zainstalować się" jako PWA (Android/Chrome
 // tego wymaga), (2) gdy zabraknie sieci, pokazuje ostatnio załadowaną stronę zamiast białego
 // błędu przeglądarki, (3) cache'uje obrazy/ikony żeby appka otwierała się szybciej.
-const CACHE_NAME = "volleymanager-shell-v3"
+const CACHE_NAME = "volleymanager-shell-v4"
 
 self.addEventListener("install", () => {
   self.skipWaiting()
@@ -15,6 +15,15 @@ self.addEventListener("activate", (event) => {
   self.clients.claim()
 })
 
+// Tylko udane odpowiedzi. Obrazy bierzemy najpierw z pamięci, więc zapisany błąd 404 albo 500
+// zostawał w appce na stałe, nawet gdy obrazek już działał.
+function zapamietaj(request, response) {
+  // opaqueredirect: „/” tylko przekierowuje na pulpit, a bez niego appka nie otworzy się bez sieci.
+  if (!response.ok && response.type !== "opaqueredirect") return
+  const copy = response.clone()
+  caches.open(CACHE_NAME).then((cache) => cache.put(request, copy))
+}
+
 self.addEventListener("fetch", (event) => {
   const { request } = event
   if (request.method !== "GET") return
@@ -24,8 +33,7 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          const copy = response.clone()
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy))
+          zapamietaj(request, response)
           return response
         })
         .catch(() => caches.match(request).then((cached) => cached || caches.match("/")))
@@ -39,8 +47,7 @@ self.addEventListener("fetch", (event) => {
       caches.match(request).then((cached) => {
         if (cached) return cached
         return fetch(request).then((response) => {
-          const copy = response.clone()
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy))
+          zapamietaj(request, response)
           return response
         })
       })

@@ -35,7 +35,8 @@
  */
 import type postgres from "postgres"
 import { sql } from "@/lib/db"
-import { BladZapisu, czyUuid, zablokujMecz } from "@/lib/mecze"
+import { BladZapisu, czyData, czyUuid, zablokujMecz } from "@/lib/mecze"
+import { odmiana } from "@/lib/odmiana"
 import { pobierzDaneMeczowAdmina, type ZgloszenieWplaty } from "@/lib/admin-mecze"
 import { sendPushToAll } from "@/lib/push-server"
 import { czyJestZgloszenie } from "@/lib/zgloszenia"
@@ -133,7 +134,7 @@ export async function sprawdzOperacje(b: Record<string, unknown>): Promise<PolaO
   if (!typ) throw new BladZapisu(400, "Wybierz rodzaj operacji: wpływ albo wydatek.")
   if (!tytul || tytul.length > 120) throw new BladZapisu(400, "Podaj tytuł operacji (do 120 znaków).")
   if (!(kwota > 0) || kwota > 100000) throw new BladZapisu(400, "Podaj kwotę od 0,01 do 100 000 zł.")
-  if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(data) || Number.isNaN(Date.parse(data + "T12:00:00Z"))) throw new BladZapisu(400, "Podaj poprawną datę.")
+  if (!czyData(data)) throw new BladZapisu(400, "Podaj poprawną datę.")
   if (!kat) throw new BladZapisu(400, "Wybierz kategorię.")
   if (idKto) {
     const [p] = await sql<{ nazwa: string }[]>`
@@ -247,7 +248,7 @@ export async function przypomnijOZaleglych(): Promise<{ osoby: number; dotarlo: 
   let dotarlo = 0
   for (const [id, g] of wgGracza) {
     const zl = g.kwota.toLocaleString("pl-PL", { maximumFractionDigits: 2 }) + " zł"
-    const mecze = g.daty.length === 1 ? `za mecz ${g.daty[0]}` : `za ${g.daty.length} mecze (${g.daty.join(", ")})`
+    const mecze = g.daty.length === 1 ? `za mecz ${g.daty[0]}` : `za ${g.daty.length} ${odmiana(g.daty.length, "mecz", "mecze", "meczów")} (${g.daty.join(", ")})`
     const { sent } = await sendPushToAll({
       title: "Zaległa składka",
       body: `Masz do zapłaty ${zl} ${mecze}. Szczegóły i dane do wpłaty w Finansach.`,

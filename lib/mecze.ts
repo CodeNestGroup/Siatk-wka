@@ -73,6 +73,13 @@ export class BladZapisu extends Error {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 export const czyUuid = (s: string) => UUID.test(s)
 
+/** RRRR-MM-DD istniejącego dnia. „2027-02-31” pasuje do wzorca, ale baza odpowiadała na niego błędem 500. */
+export function czyData(v: unknown): v is string {
+  if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false
+  const d = new Date(v + "T00:00:00Z")
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v
+}
+
 // Tytuł z bazy bywa po prostu datą (stary formularz wpisywał ją domyślnie) — wtedy traktujemy
 // mecz jako „bez tytułu”, a ekran pokazuje np. „Mecz piątkowy”, jak w prototypie.
 function czystyTytul(tytul: string | null, data: string): string | null {

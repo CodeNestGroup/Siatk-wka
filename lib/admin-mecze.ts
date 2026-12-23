@@ -56,7 +56,8 @@ import type postgres from "postgres"
 import { after } from "next/server"
 import { losujZoltych, poprawnyPodzial, zaDuzoPrzypiec, type Druzyna, type WyborDruzyny } from "@/lib/druzyny"
 import { sql } from "@/lib/db"
-import { BladZapisu, czyUuid, kwotaZwrotuDepozytu, pobierzDepozytPrzyAwansie, powiadomOAwansie, terminWypisu, zablokujDepozyty, zablokujMecz, type Awans } from "@/lib/mecze"
+import { BladZapisu, czyData, czyUuid, kwotaZwrotuDepozytu, pobierzDepozytPrzyAwansie, powiadomOAwansie, terminWypisu, zablokujDepozyty, zablokujMecz, type Awans } from "@/lib/mecze"
+import { odmiana } from "@/lib/odmiana"
 import { oznaczNieobecnychNaMeczu } from "@/lib/okresy-nieobecnosci"
 import { czyJestNieobecnosc, czyJestZgloszenie } from "@/lib/zgloszenia"
 import { sendPushToAll } from "@/lib/push-server"
@@ -199,7 +200,6 @@ export type ZmianyMeczu = PolaMeczuSerwer & {
 }
 export type NowyMecz = Omit<PolaMeczuSerwer, "data"> & { daty: string[]; osoby: string[] }
 
-const DATA = /^\d{4}-\d{2}-\d{2}$/
 const GODZ = /^([01]\d|2[0-3]):[0-5]\d$/
 const tekst = (v: unknown, maks: number) => (typeof v === "string" ? v.trim().slice(0, maks) : "")
 const listaId = (v: unknown) => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === "string" && czyUuid(x)))].slice(0, 80) : [])
@@ -217,7 +217,7 @@ function sprawdzPola(b: Record<string, unknown>): Omit<PolaMeczuSerwer, "data"> 
 
 export function sprawdzZmiany(b: Record<string, unknown>): ZmianyMeczu {
   const data = tekst(b.data, 10)
-  if (!DATA.test(data)) throw new BladZapisu(400, "Podaj datę meczu.")
+  if (!czyData(data)) throw new BladZapisu(400, "Podaj datę meczu.")
   return {
     ...sprawdzPola(b), data, osoby: listaId(b.osoby),
     ...sprawdzWplaty(b),
@@ -232,7 +232,7 @@ export const sprawdzWplaty = (b: Record<string, unknown>): WplatyRozliczenia => 
 })
 
 export function sprawdzNowy(b: Record<string, unknown>): NowyMecz {
-  const daty = Array.isArray(b.daty) ? [...new Set(b.daty.filter((d): d is string => typeof d === "string" && DATA.test(d)))] : []
+  const daty = Array.isArray(b.daty) ? [...new Set(b.daty.filter(czyData))] : []
   if (daty.length < 1 || daty.length > 26) throw new BladZapisu(400, "Podaj od 1 do 26 terminów.")
   return { ...sprawdzPola(b), daty, osoby: listaId(b.osoby) }
 }
@@ -341,7 +341,7 @@ export async function dodajMecze(n: NowyMecz, idAdmina: string) {
   })
   const d0 = [...n.daty].sort()[0]
   wyslij({
-    title: ids.length > 1 ? `Dodano ${ids.length} nowe mecze` : "Nowy mecz w harmonogramie",
+    title: ids.length > 1 ? `Dodano ${ids.length} ${odmiana(ids.length, "nowy mecz", "nowe mecze", "nowych meczów")}` : "Nowy mecz w harmonogramie",
     body: `${ids.length > 1 ? "Od " : ""}${dataPl(d0)}, ${n.start} • ${n.hala}`,
     url: "/pulpit",
     onlyPlayerIds: [...dopisani],

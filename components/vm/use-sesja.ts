@@ -73,9 +73,12 @@ export function useSesja() {
     try {
       const r = await fetch("/api/auth/ja", { cache: "no-store", credentials: "same-origin" })
       const dane = (await r.json().catch(() => null)) as { zawodnik?: SesjaGracza | null } | null
-      setGracz(r.ok ? dane?.zawodnik ?? null : null)
+      // Tylko 401 znaczy „brak sesji”. Przy błędzie serwera albo braku zasięgu zostaje to, co wiemy,
+      // bo nagłówek pokazywał zalogowanemu „Zaloguj się”.
+      if (r.ok) setGracz(dane?.zawodnik ?? null)
+      else if (r.status === 401) setGracz(null)
     } catch {
-      setGracz(null)
+      // brak sieci — jak wyżej
     } finally {
       setWczytano(true)
     }
@@ -96,6 +99,8 @@ export function useSesja() {
     } catch {
       // brak sieci — ciasteczko zostanie, ale i tak przechodzimy do logowania
     }
+    // Zapisane kopie stron (public/sw.js) zawierają dane tego konta, a telefon może trafić do kogoś innego.
+    if ("caches" in window) await caches.keys().then((k) => Promise.all(k.map((n) => caches.delete(n)))).catch(() => {})
     setGracz(null)
     router.push("/logowanie")
     router.refresh()

@@ -27,13 +27,14 @@
  * - Bez select * z players — kolumna password nie może opuścić bazy.
  * - „Usuń zawodnika” to anonimizacja, nie DELETE: wszystkie powiązania z players mają ON DELETE
  *   CASCADE, więc DELETE skasowałby zapisy, opłaty starych meczów, depozyt i głosy MVP. Wiersz
- *   zostaje jako „Usunięty zawodnik” bez e-maila, telefonu i hasła (password = null → logowanie
+ *   zostaje jako „Usunięty zawodnik 4f2a” (początek id, bo baza wymaga różnych nazwisk) bez e-maila, telefonu i hasła (password = null → logowanie
  *   niemożliwe) i znika z listy admina (password is null to znacznik usuniętego konta).
  */
 import { randomInt } from "node:crypto"
 import type postgres from "postgres"
 import { sql } from "@/lib/db"
 import { BladZapisu, czyUuid, zablokujDepozyty } from "@/lib/mecze"
+import { zajeteNaBlad } from "@/lib/zajete"
 
 type Tx = postgres.TransactionSql<{}>
 
@@ -281,7 +282,7 @@ export async function usunZawodnika(id: string, idAdmina: string) {
     // Wiersz gracza zostaje (niżej tylko czyścimy dane), więc on delete cascade okresów nie skasuje.
     await tx`delete from player_absence_periods where player_id = ${id}`
     await tx`
-      update players set full_name = 'Usunięty zawodnik', email = null, phone = null, password = null,
+      update players set full_name = 'Usunięty zawodnik ' || left(id::text, 4), email = null, phone = null, password = null,
         role_id = 2, player_status_id = 2, is_core_roster = false, core_order = null, core_added_at = null,
         notif_announcements = false, notif_match_reminders = false, calendar_sync_enabled = false
       where id = ${id}`
@@ -333,7 +334,7 @@ export async function zapiszKarte(id: string, k: Karta, idAdmina: string) {
       where id = ${id}`
     if (o.status_id === 1) await ustawKolejke(tx, id, k.kolejka)
     return k.nazwa
-  })
+  }).catch(zajeteNaBlad)
 }
 
 export async function dodajZawodnika(n: NowyZawodnik) {
@@ -344,6 +345,6 @@ export async function dodajZawodnika(n: NowyZawodnik) {
       insert into players (full_name, email, phone, password, role_id, player_status_id, is_core_roster, must_change_password)
       values (${n.nazwa}, ${n.email}, ${n.telefon || null}, ${haslo}, 2, 1, false, true) returning id::text`
     return w.id
-  })
+  }).catch(zajeteNaBlad)
   return { id, haslo }
 }
