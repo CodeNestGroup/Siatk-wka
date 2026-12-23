@@ -47,7 +47,7 @@ export async function getExistingPushSubscription(): Promise<PushSubscription | 
 // i zapisuje subskrypcję w bazie pod danym graczem. Zwraca false gdy użytkownik
 // odmówił zgody albo przeglądarka nie wspiera Web Push (np. Safari bez dodania do
 // ekranu głównego) — appka ma wtedy jasno pokazać komunikat zamiast cichej porażki.
-export async function subscribeToPush(playerId: string): Promise<boolean> {
+export async function subscribeToPush(): Promise<boolean> {
   if (!isPushSupported()) return false
 
   const permission = await Notification.requestPermission()
@@ -63,13 +63,25 @@ export async function subscribeToPush(playerId: string): Promise<boolean> {
     })
   }
 
+  return zapiszSubskrypcje(subscription)
+}
+
+async function zapiszSubskrypcje(subscription: PushSubscription): Promise<boolean> {
   const res = await fetch("/api/push/subscribe", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ playerId, subscription: subscription.toJSON() })
+    body: JSON.stringify({ subscription: subscription.toJSON() })
   })
-
   return res.ok
+}
+
+// Przeglądarka może mieć zgodę i subskrypcję, której serwer nie zna: baza była czyszczona albo poprzednia osoba nie
+// wylogowała się (wygasła sesja). Przełącznik pokazywał wtedy „włączone”, a telefon nic nie dostawał albo dostawał
+// cudze powiadomienia. Dlatego przy otwarciu appki przypisujemy urządzenie do zalogowanego. Zwraca, czy push działa.
+export async function odnowPush(): Promise<boolean> {
+  if (!isPushSupported() || Notification.permission !== "granted") return false
+  const sub = await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription()
+  return sub ? zapiszSubskrypcje(sub) : false
 }
 
 export async function unsubscribeFromPush(): Promise<void> {

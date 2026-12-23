@@ -8,6 +8,7 @@
  * Uwagi: 401 bez sesji, 403 nie-admin, 400 zły JSON, kody BladZapisu z lib/admin-mecze.ts, 500 reszta.
  */
 import { NextResponse } from "next/server"
+import { swiezeDane } from "../swieze-dane"
 import { pobierzDaneMeczowAdmina } from "@/lib/admin-mecze"
 import { BladZapisu } from "@/lib/mecze"
 import { pobierzZalogowanego, type Zalogowany } from "@/lib/sesja"
@@ -26,7 +27,7 @@ export async function obsluzAdmina(
       try { body = (await req.json()) ?? {} } catch { return NextResponse.json({ blad: "Nieprawidłowe dane." }, { status: 400 }) }
     }
     const wynik = (await akcja(ja, body)) ?? {}
-    return NextResponse.json({ ...wynik, dane: await pobierzDaneMeczowAdmina() })
+    return NextResponse.json({ ...wynik, dane: await swiezeDane(() => pobierzDaneMeczowAdmina()) })
   } catch (e) {
     if (e instanceof BladZapisu) return NextResponse.json({ blad: e.message }, { status: e.status })
     console.error(`[admin/mecze/${nazwa}]`, e instanceof Error ? e.message : e)

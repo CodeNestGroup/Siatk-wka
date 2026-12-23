@@ -27,7 +27,7 @@ export default async function AdminUstawieniaPage() {
 
   return (
     <AppShell tryb="admin" aktywna={null} licznikRozliczen={liczniki.rozliczenia} licznikAkceptacji={liczniki.akceptacje}>
-      <UstawieniaEkran poczatkowe={dane} idGracza={ja.id} trybAdmina />
+      <UstawieniaEkran poczatkowe={dane} trybAdmina />
     </AppShell>
   )
 }

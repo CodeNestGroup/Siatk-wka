@@ -332,11 +332,11 @@ async function skladMeczu(tx: Tx, idMeczu: string, pojemnosc: number) {
   return [...new Set(w.map((z) => z.player_id))].slice(0, pojemnosc)
 }
 
-async function wypiszWTransakcji(tx: Tx, m: WierszMeczu & { data_pl: string }, idMeczu: string, idGracza: string) {
+async function wypiszWTransakcji(tx: Tx, m: WierszMeczu & { data_pl: string }, idMeczu: string, idGracza: string, poTerminie = false) {
   // Wspólna ścieżka wypisu i zgłoszenia nieobecności. Termin dotyczy tylko składu — rezerwowy
   // może zejść z listy do rozpoczęcia meczu, bo nikomu nie psuje składu (decyzja Mateusza).
   const skladPrzed = await skladMeczu(tx, idMeczu, m.pojemnosc)
-  if (m.wypis_zamkniety && skladPrzed.includes(idGracza)) throw new BladZapisu(409, `Wypisy ze składu zamykają się ${GODZ_WYPISU} godz. przed meczem.`)
+  if (!poTerminie && m.wypis_zamkniety && skladPrzed.includes(idGracza)) throw new BladZapisu(409, `Wypisy ze składu zamykają się ${GODZ_WYPISU} godz. przed meczem.`)
   const usuniete = await tx<{ paid_from_credit: boolean }[]>`
     delete from match_registrations where match_id = ${idMeczu} and player_id = ${idGracza}
     returning coalesce(paid_from_credit, false) as paid_from_credit
@@ -360,6 +360,22 @@ async function wypiszWTransakcji(tx: Tx, m: WierszMeczu & { data_pl: string }, i
     awans = { osoby, zDepozytu, data: Number(m.data_pl.slice(0, 2)) + "." + m.data_pl.slice(3, 5), wiazacy: m.wypis_zamkniety }
   }
   return { zwrot, usunieto: true, awans }
+}
+
+/**
+ * Wypis z wszystkich nadchodzących meczów, także po terminie wypisów — przy usuwaniu konta. Mecze rozpoczęte zostają,
+ * bo to historia i ewentualna zaległość. Wywołujący po zatwierdzeniu transakcji woła powiadomOAwansie dla każdego wyniku.
+ */
+export async function wypiszZNadchodzacych(tx: Tx, idGracza: string): Promise<Awans[]> {
+  const mecze = await tx<{ id: string }[]>`
+    select m.id::text from matches m left join matches_status s on s.id = m.status_id
+    where exists (select 1 from match_registrations r where r.match_id = m.id and r.player_id = ${idGracza})
+      and not coalesce(m.is_settled, false) and not coalesce(s.name ilike '%odwo%', false)
+      and (m.date + coalesce(m.time_start, time '00:00')) > (now() at time zone 'Europe/Warsaw')
+    order by m.id::text`
+  const awanse: Awans[] = []
+  for (const { id } of mecze) awanse.push((await wypiszWTransakcji(tx, await meczDoZmiany(tx, id), id, idGracza, true)).awans)
+  return awanse
 }
 
 /** Zgłoszenie nieobecności na mecz: wypis (jeśli był zapis, ze zwrotem depozytu) + ślad dla admina. */

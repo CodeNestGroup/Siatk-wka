@@ -16,7 +16,7 @@
  */
 import { useCallback, useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
-import { wylaczPushPrzyWylogowaniu } from "@/lib/push"
+import { odnowPush, wylaczPushPrzyWylogowaniu } from "@/lib/push"
 
 export type SesjaGracza = {
   id: string
@@ -59,6 +59,8 @@ export const ZDARZENIE_SESJI = "vm-sesja"
 // przez chwilę był pusty (czekał na /api/auth/ja). Teraz od razu pokazuje ostatnie dane,
 // a /api/auth/ja odświeża je w tle. undefined = jeszcze nic nie wczytano w tej karcie.
 let pamiecSesji: SesjaGracza | null | undefined
+// Komu przypisaliśmy już powiadomienia tego urządzenia (raz na otwarcie appki, patrz odnowPush).
+let pushDla: string | null = null
 
 export function useSesja() {
   const router = useRouter()
@@ -75,7 +77,14 @@ export function useSesja() {
       const dane = (await r.json().catch(() => null)) as { zawodnik?: SesjaGracza | null } | null
       // Tylko 401 znaczy „brak sesji”. Przy błędzie serwera albo braku zasięgu zostaje to, co wiemy,
       // bo nagłówek pokazywał zalogowanemu „Zaloguj się”.
-      if (r.ok) setGracz(dane?.zawodnik ?? null)
+      if (r.ok) {
+        const z = dane?.zawodnik ?? null
+        setGracz(z)
+        if (z && pushDla !== z.id) {
+          pushDla = z.id
+          void odnowPush().catch(() => {})
+        }
+      }
       else if (r.status === 401) setGracz(null)
     } catch {
       // brak sieci — jak wyżej
@@ -92,18 +101,20 @@ export function useSesja() {
     return () => window.removeEventListener(ZDARZENIE_SESJI, naZmiane)
   }, [odswiez])
 
-  const wyloguj = useCallback(async () => {
+  // false = nie udało się i konto jest dalej zalogowane. Ciasteczko httpOnly może skasować tylko serwer,
+  // a przejście do logowania mimo błędu udawało wylogowanie.
+  const wyloguj = useCallback(async (): Promise<boolean> => {
+    if (!navigator.onLine) return false
     await wylaczPushPrzyWylogowaniu()
-    try {
-      await fetch("/api/auth/wyloguj", { method: "POST", credentials: "same-origin" })
-    } catch {
-      // brak sieci — ciasteczko zostanie, ale i tak przechodzimy do logowania
-    }
+    const r = await fetch("/api/auth/wyloguj", { method: "POST", credentials: "same-origin" }).catch(() => null)
+    if (!r?.ok) return false
+    pushDla = null
     // Zapisane kopie stron (public/sw.js) zawierają dane tego konta, a telefon może trafić do kogoś innego.
     if ("caches" in window) await caches.keys().then((k) => Promise.all(k.map((n) => caches.delete(n)))).catch(() => {})
     setGracz(null)
     router.push("/logowanie")
     router.refresh()
+    return true
   }, [router, setGracz])
 
   return { gracz, wczytano, wyloguj, odswiez }

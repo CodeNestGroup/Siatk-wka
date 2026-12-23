@@ -41,7 +41,7 @@ type Props = {
   dzis: string
   teraz: number
   faza: Faza
-  onZglos: (ids: string[], okres: { od: string; do: string }) => void
+  onZglos: (ids: string[], okres: { od: string; do: string }, zostaja: string[]) => void
   onZamknij: () => void
 }
 
@@ -129,7 +129,7 @@ function Tresc({ mecze, dzis, teraz, faza, onZglos, onZamknij }: Props) {
         {zaPozno.length ? <p className="abs-uw">Dalej jesteś w składzie: {zaPozno.map((m) => fmtD(m.data)).join(", ")}. Wypisy z tego meczu są już zamknięte, daj znać administratorowi.</p> : null}
         {przepada.length ? <p className="abs-uw">Stracisz miejsce: {przepada.map((m) => fmtD(m.data)).join(", ")}. Przy ponownym zapisie trafisz na koniec kolejki.</p> : null}
         <button type="button" className="b2" onClick={onZamknij}>Anuluj</button>
-        <PrzyciskAkcji faza={faza} gotowe="Zgłoszono" disabled={zaDlugo} onClick={() => onZglos(doZgloszenia.map((m) => m.id), { od, do: doD })}>
+        <PrzyciskAkcji faza={faza} gotowe="Zgłoszono" disabled={zaDlugo} onClick={() => onZglos(doZgloszenia.map((m) => m.id), { od, do: doD }, wOkresie.filter((m) => zostaja[m.id]).concat(zaPozno).map((m) => m.id))}>
           {n ? `Zgłoś nieobecność (${n} ${plural(n, "mecz", "mecze", "meczów")})` : "Zgłoś nieobecność"}
         </PrzyciskAkcji>
       </div>

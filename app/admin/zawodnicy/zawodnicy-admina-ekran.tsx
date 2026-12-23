@@ -83,7 +83,7 @@ export function ZawodnicyAdminaEkran({ poczatkowe, widok: widokStart, zawodnik =
       const j = await r.json().catch(() => ({}))
       if (!r.ok) { pokaz("err", j.blad || "Nie udało się zapisać zmian."); await zapis.blad(); setOkno(null); return }
       await zapis.potwierdz() // okno zamyka się dopiero po potwierdzeniu na przycisku
-      setDane(j.dane)
+      if (j.dane) setDane(j.dane)
       setOkno(null)
       ok(j)
       router.refresh()
@@ -114,7 +114,7 @@ export function ZawodnicyAdminaEkran({ poczatkowe, widok: widokStart, zawodnik =
       const r = await fetch("/api/admin/zawodnicy/kolejka", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids, przed: kolejka }) })
       const j = await r.json().catch(() => ({}))
       if (!r.ok) throw new Error(j.blad || "Nie udało się zapisać kolejności.")
-      setDane(j.dane)
+      if (j.dane) setDane(j.dane)
       pokaz("ok", `${dane.zawodnicy.find((z) => z.id === id)?.nazwa}: ${gdzie}`)
     } catch (e) {
       setDane(przedtem)

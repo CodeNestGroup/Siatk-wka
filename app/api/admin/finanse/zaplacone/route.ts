@@ -15,5 +15,6 @@ export async function POST(req: Request) {
     oznaczZaplacone(
       (Array.isArray(body.mecze) ? body.mecze : [body.idMeczu]).map((x) => String(x ?? "")), String(body.idGracza ?? ""),
       { id: ja.id, nazwa: ja.full_name?.trim() || "Organizator" }, typeof body.kwota === "number" ? body.kwota : undefined,
+      typeof body.zgloszenie === "string" ? body.zgloszenie : undefined,
     ))
 }

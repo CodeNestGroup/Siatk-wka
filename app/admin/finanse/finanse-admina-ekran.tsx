@@ -191,7 +191,7 @@ export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinanso
       const j = await r.json().catch(() => ({}))
       if (!r.ok) { pokaz("err", j.blad || "Nie udało się zapisać zmian."); await akcja.blad(); setDlg(null); return }
       await akcja.potwierdz() // okno zamyka się dopiero po potwierdzeniu na przycisku
-      setDane(j.dane)
+      if (j.dane) setDane(j.dane)
       ok(j)
       router.refresh()
     } catch {
@@ -213,7 +213,7 @@ export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinanso
         linie: [`${u.nazwa}, mecz ${dataPelna(u.data)}, ${kw(u.kwota)}.`].concat(u.zgloszenie ? [`Zawodnik zgłosił wpłatę (${opisZgloszenia(u.zgloszenie)}). Sprawdź, czy pieniądze doszły.`] : []),
         uwaga: u.rozliczony ? `Mecz jest już rozliczony, więc ${kw(u.kwota)} trafi do kasy jako nowy wpływ.` : "Kwota trafi do kasy przy rozliczeniu meczu.",
         nie: "Anuluj", tak: "Oznacz wpłatę", gotowe: "Oznaczono",
-        onTak: () => wyslij("/api/admin/finanse/zaplacone", "POST", { mecze: [u.idMeczu], idGracza: u.idGracza, kwota: u.kwota }, (j) => {
+        onTak: () => wyslij("/api/admin/finanse/zaplacone", "POST", { mecze: [u.idMeczu], idGracza: u.idGracza, kwota: u.kwota, zgloszenie: u.zgloszenie?.chwila }, (j) => {
           setDlg(null)
           pokaz("ok", `${u.nazwa}: składka opłacona.` + (Number(j.wplyw) > 0 ? ` Do kasy wpłynęło ${kw(Number(j.wplyw))}.` : ""))
         }),
@@ -230,7 +230,7 @@ export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinanso
         uwaga: !potem ? `Mecze są już rozliczone, więc ${kw(odRazu)} trafi do kasy jako nowe wpływy.` : !odRazu ? "Kwota trafi do kasy przy rozliczeniu meczów."
           : `Do kasy od razu trafi ${kw(odRazu)} za rozliczone mecze, a ${kw(potem)} przy rozliczeniu pozostałych.`,
         nie: "Anuluj", tak: "Oznacz wpłatę", gotowe: "Oznaczono",
-        onTak: () => wyslij("/api/admin/finanse/zaplacone", "POST", { mecze: p.skladki.map((u) => u.idMeczu), idGracza: p.idGracza, kwota: p.suma }, (j) => {
+        onTak: () => wyslij("/api/admin/finanse/zaplacone", "POST", { mecze: p.skladki.map((u) => u.idMeczu), idGracza: p.idGracza, kwota: p.suma, zgloszenie: p.skladki[0].zgloszenie?.chwila }, (j) => {
           setDlg(null)
           pokaz("ok", `${p.nazwa}: opłacono ${p.skladki.length} ${plural(p.skladki.length, "mecz", "mecze", "meczów")}.` + (Number(j.wplyw) > 0 ? ` Do kasy wpłynęło ${kw(Number(j.wplyw))}.` : ""))
         }),

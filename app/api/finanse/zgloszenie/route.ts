@@ -17,7 +17,7 @@ import { BladZapisu, czyUuid } from "@/lib/mecze"
 import { pobierzZalogowanego } from "@/lib/sesja"
 
 const BEZ_CACHE = { "Cache-Control": "no-store" }
-const MAKS_MECZOW = 60
+const MAKS_MECZOW = 200 // przy 60 „Zapłać wszystko” odmawiało komuś, kto przelew już zrobił
 
 async function obsluz(req: Request, akcja: "zglos" | "cofnij") {
   try {

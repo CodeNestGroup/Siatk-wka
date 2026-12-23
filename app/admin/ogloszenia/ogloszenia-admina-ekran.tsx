@@ -134,8 +134,8 @@ export function OgloszeniaAdminaEkran({ poczatkowe, og }: { poczatkowe: DaneOglo
       const j = await r.json().catch(() => ({}))
       if (!r.ok) { pokaz("err", j.blad || "Nie udało się zapisać zmian."); await akcja.blad(); return }
       await akcja.potwierdz() // okno zamyka się dopiero po potwierdzeniu na przycisku
-      setDane(j.dane)
-      ok(j, j.dane)
+      if (j.dane) setDane(j.dane)
+      ok(j, j.dane ?? dane)
       router.refresh()
     } catch {
       pokaz("err", "Brak połączenia. Spróbuj ponownie.")

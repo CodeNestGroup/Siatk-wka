@@ -31,7 +31,7 @@ export default async function UstawieniaPage() {
 
   return (
     <AppShell aktywna={null} licznikOgloszen={noweOgloszenia}>
-      <UstawieniaEkran poczatkowe={dane} idGracza={ja.id} kawa={kawa} kalendarz={kalendarz} />
+      <UstawieniaEkran poczatkowe={dane} kawa={kawa} kalendarz={kalendarz} />
     </AppShell>
   )
 }

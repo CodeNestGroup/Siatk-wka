@@ -23,6 +23,7 @@
 import { after } from "next/server"
 import { sql } from "@/lib/db"
 import { BladZapisu, czyData } from "@/lib/mecze"
+import { zablokujSezon } from "@/lib/sezon-blokada"
 import { sendPushToAll } from "@/lib/push-server"
 
 export type StatusMeczuSezonu = "up" | "due" | "done" | "cancel"
@@ -158,6 +159,7 @@ export async function zakonczSezon(vNazwa: unknown, vOd: unknown) {
   const od = String(vOd ?? "")
   if (!czyData(od)) throw new BladZapisu(400, "Podaj datę początku nowego sezonu.")
   const przeniesione = await sql.begin(async (tx) => {
+    await zablokujSezon(tx)
     const [stary] = await tx<{ id: string; od: string; nazwa: string }[]>`
       select id::text, to_char(started_at, 'YYYY-MM-DD') as od, coalesce(name, '') as nazwa
       from seasons where closed_at is null order by started_at desc limit 1 for update`

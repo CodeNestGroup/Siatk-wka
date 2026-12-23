@@ -9,6 +9,7 @@
  *   Wzorzec jak app/api/admin/zawodnicy/wspolne.ts; DELETE nie ma treści, więc go nie parsujemy.
  */
 import { NextResponse } from "next/server"
+import { swiezeDane } from "../swieze-dane"
 import { pobierzDaneOgloszenAdmina } from "@/lib/admin-ogloszenia"
 import { BladZapisu } from "@/lib/mecze"
 import { pobierzZalogowanego, type Zalogowany } from "@/lib/sesja"
@@ -27,7 +28,7 @@ export async function obsluzAdmina(
       try { body = (await req.json()) ?? {} } catch { return NextResponse.json({ blad: "Nieprawidłowe dane." }, { status: 400 }) }
     }
     const wynik = (await akcja(ja, body)) ?? {}
-    return NextResponse.json({ ...wynik, dane: await pobierzDaneOgloszenAdmina() })
+    return NextResponse.json({ ...wynik, dane: await swiezeDane(() => pobierzDaneOgloszenAdmina()) })
   } catch (e) {
     if (e instanceof BladZapisu) return NextResponse.json({ blad: e.message }, { status: e.status })
     console.error(`[admin/ogloszenia/${nazwa}]`, e instanceof Error ? e.message : e)

@@ -33,7 +33,7 @@
 import { randomInt } from "node:crypto"
 import type postgres from "postgres"
 import { sql } from "@/lib/db"
-import { BladZapisu, czyUuid, zablokujDepozyty } from "@/lib/mecze"
+import { BladZapisu, czyUuid, powiadomOAwansie, wypiszZNadchodzacych, zablokujDepozyty } from "@/lib/mecze"
 import { zajeteNaBlad } from "@/lib/zajete"
 
 type Tx = postgres.TransactionSql<{}>
@@ -262,7 +262,10 @@ const noweHaslo = () => Array.from({ length: 10 }, () => ZNAKI[randomInt(ZNAKI.l
 
 export async function usunZawodnika(id: string, idAdmina: string) {
   if (id === idAdmina) throw new BladZapisu(400, "Nie możesz usunąć własnego konta.")
-  return sql.begin(async (tx) => {
+  const { nazwa, awanse } = await sql.begin(async (tx) => {
+    // Zwykły wypis z nadchodzących meczów (zwrot depozytu, awans z rezerwy), a potem saldo — inaczej depozyt za przyszły
+    // mecz wracał na usunięte konto. Najpierw blokady meczów, potem wiersz zawodnika: ta sama kolejność co przy zapisie.
+    const awanse = await wypiszZNadchodzacych(tx, id)
     const k = await konto(tx, id)
     if (k.status_id === 3 || k.role_id === 3) throw new BladZapisu(409, "To konto czeka na akceptację — użyj „Odrzuć”.")
     const [u] = await tx<{ usuniety: boolean }[]>`select password is null as usuniety from players where id = ${id}`
@@ -270,13 +273,8 @@ export async function usunZawodnika(id: string, idAdmina: string) {
     const [s] = await tx<{ saldo: number }[]>`select coalesce(balance, 0)::float8 as saldo from player_balances where id = ${id}`
     // Depozyt to pieniądze zawodnika (albo jego dług) — najpierw rozliczenie, potem usunięcie.
     if (s && Math.abs(s.saldo) >= 0.01) {
-      throw new BladZapisu(409, `Najpierw rozlicz depozyt zawodnika (saldo ${s.saldo.toFixed(2).replace(".", ",")} zł).`)
+      throw new BladZapisu(409, `Najpierw rozlicz depozyt zawodnika (${s.saldo.toFixed(2).replace(".", ",")} zł, razem ze zwrotem za nadchodzące mecze).`)
     }
-    // Nieopłacone zapisy na nadchodzące mecze zwalniają miejsce w składzie; historia zostaje.
-    await tx`
-      delete from match_registrations r using matches m
-      where r.match_id = m.id and r.player_id = ${id} and not coalesce(r.is_paid, false)
-        and not coalesce(m.is_settled, false) and m.date >= (now() at time zone 'Europe/Warsaw')::date`
     await tx`delete from push_subscriptions where player_id = ${id}`
     await tx`delete from player_devices where player_id = ${id}`
     // Wiersz gracza zostaje (niżej tylko czyścimy dane), więc on delete cascade okresów nie skasuje.
@@ -287,8 +285,10 @@ export async function usunZawodnika(id: string, idAdmina: string) {
         notif_announcements = false, notif_match_reminders = false, calendar_sync_enabled = false
       where id = ${id}`
     await zapiszKolejke(tx, await kolejka(tx))
-    return k.nazwa
+    return { nazwa: k.nazwa, awanse }
   })
+  awanse.forEach(powiadomOAwansie)
+  return nazwa
 }
 
 export async function resetujHaslo(id: string) {
@@ -326,11 +326,12 @@ async function sprawdzMail(tx: Tx, email: string, pomin: string | null) {
 export async function zapiszKarte(id: string, k: Karta, idAdmina: string) {
   if (id === idAdmina && k.rola !== "a") throw new BladZapisu(400, "Nie możesz odebrać sobie roli administratora.")
   return sql.begin(async (tx) => {
+    // Konto do akceptacji zostaje oczekujące: sama poprawka telefonu nadawała mu rolę zawodnika i wpuszczała do appki.
     const o = await konto(tx, id)
     await sprawdzMail(tx, k.email, id)
     await tx`
       update players set full_name = ${k.nazwa}, email = ${k.email}, phone = ${k.telefon || null},
-        role_id = ${k.rola === "a" ? 1 : 2}
+        role_id = ${o.role_id === 3 || o.status_id === 3 ? o.role_id : k.rola === "a" ? 1 : 2}
       where id = ${id}`
     if (o.status_id === 1) await ustawKolejke(tx, id, k.kolejka)
     return k.nazwa

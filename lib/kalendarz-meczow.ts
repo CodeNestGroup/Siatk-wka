@@ -56,7 +56,7 @@ export async function kalendarzZTokenu(token: string, adres: string): Promise<st
   const id = idZTokenu(token)
   if (!id) return null
   const [g] = await sql<{ aktywny: boolean }[]>`
-    select coalesce(calendar_sync_enabled, false) and coalesce(player_status_id, 1) <> 2 and coalesce(role_id, 2) <> 3 as aktywny
+    select coalesce(calendar_sync_enabled, false) and coalesce(player_status_id, 1) not in (2, 3) and coalesce(role_id, 2) <> 3 as aktywny
     from players where id = ${id}`
   if (!g?.aktywny) return ics([], adres)
   // Skład = pierwsze `capacity` zapisów wg created_at, reszta to rezerwa — jak w całej appce.

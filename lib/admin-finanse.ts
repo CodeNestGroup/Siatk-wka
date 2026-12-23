@@ -145,6 +145,9 @@ export async function sprawdzOperacje(b: Record<string, unknown>): Promise<PolaO
   return { typ, tytul, kwota, data, kat, kto: kto || null, idKto }
 }
 
+/** Tyle składek naraz przyjmuje też zgłoszenie zawodnika (app/api/finanse/zgloszenie). */
+const MAKS_SKLADEK = 200
+
 const typDb = (t: PolaOperacji["typ"]) => (t === "in" ? "income" : "expense")
 
 export async function dodajOperacje(o: PolaOperacji) {
@@ -170,15 +173,16 @@ export async function usunOperacje(id: string) {
 
 /**
  * Oznacza składki jednego zawodnika jako zapłacone: jeden mecz albo cały przelew za kilka. `kwota` = suma widziana przez
- * admina; gdy przestała się zgadzać, nic nie zapisujemy. Zwraca, ile od razu wpłynęło do kasy (mecze już rozliczone).
+ * admina; gdy przestała się zgadzać, nic nie zapisujemy. `zgloszenie` = chwila przelewu, który admin potwierdza: zawodnik
+ * mógł go cofnąć przy otwartym oknie, a wtedy pieniędzy nie ma. Zwraca, ile od razu wpłynęło do kasy (mecze już rozliczone).
  */
-export async function oznaczZaplacone(mecze: string[], idGracza: string, admin: { id: string; nazwa: string }, kwota?: number) {
+export async function oznaczZaplacone(mecze: string[], idGracza: string, admin: { id: string; nazwa: string }, kwota?: number, zgloszenie?: string) {
   const ids = [...new Set(mecze.map((id) => id.toLowerCase()))].sort() // stała kolejność blokad, jak w lib/admin-mecze.ts
-  if (!ids.length || ids.length > 60 || !ids.every(czyUuid) || !czyUuid(idGracza)) throw new BladZapisu(400, "Nieprawidłowe dane.")
+  if (!ids.length || ids.length > MAKS_SKLADEK || !ids.every(czyUuid) || !czyUuid(idGracza)) throw new BladZapisu(400, "Nieprawidłowe dane.")
   return sql.begin(async (tx) => {
     let nazwa = "Zawodnik", wplyw = 0, suma = 0
     for (const id of ids) {
-      const w = await oznaczJedna(tx, id, idGracza, admin)
+      const w = await oznaczJedna(tx, id, idGracza, admin, zgloszenie)
       nazwa = w.nazwa
       wplyw += w.wplyw
       suma += w.skladka
@@ -189,7 +193,7 @@ export async function oznaczZaplacone(mecze: string[], idGracza: string, admin: 
 }
 
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
-async function oznaczJedna(tx: postgres.TransactionSql<{}>, idMeczu: string, idGracza: string, admin: { id: string; nazwa: string }) {
+async function oznaczJedna(tx: postgres.TransactionSql<{}>, idMeczu: string, idGracza: string, admin: { id: string; nazwa: string }, zgloszenie?: string) {
   await zablokujMecz(tx, idMeczu)
   const [m] = await tx<{ rozliczony: boolean; skladka: number; data: string; pojemnosc: number; odwolany: boolean; rozpoczety: boolean }[]>`
     select coalesce(m.is_settled, false) as rozliczony, coalesce(m.price_per_player, 0)::float8 as skladka, to_char(m.date, 'YYYY-MM-DD') as data,
@@ -207,6 +211,11 @@ async function oznaczJedna(tx: postgres.TransactionSql<{}>, idMeczu: string, idG
     select player_id::text from match_registrations where match_id::text = ${idMeczu} order by created_at nulls last, id`
   if (![...new Set(zapisani.map((z) => z.player_id))].slice(0, m.pojemnosc).includes(idGracza)) {
     throw new BladZapisu(409, `Zawodnik nie jest już w składzie tego meczu${ktory} — odśwież listę.`)
+  }
+  if (zgloszenie && !(await tx`
+    select 1 from match_registrations where match_id::text = ${idMeczu} and player_id::text = ${idGracza}
+      and (coalesce(is_paid, false) or payment_reported_at::text = ${zgloszenie})`).count) {
+    throw new BladZapisu(409, `Zawodnik cofnął albo zmienił zgłoszenie tej wpłaty${ktory} — odśwież listę.`)
   }
   const r = await tx`
     update match_registrations set is_paid = true
