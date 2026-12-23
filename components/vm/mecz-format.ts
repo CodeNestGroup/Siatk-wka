@@ -56,7 +56,7 @@ export const fmtD = (iso: string) => {
   const d = new Date(iso + "T12:00:00")
   return d.getDate() + "." + pad2(d.getMonth() + 1)
 }
-export const dzisWarszawa = (ms: number) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Warsaw" }).format(new Date(ms))
+export const dzisWarszawa = (ms = Date.now()) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Warsaw" }).format(new Date(ms))
 export const tytulMeczu = (m: MeczPulpitu) => m.tytul || "Mecz " + ADJ[dzienTyg(m.data)]
 export const godziny = (m: MeczPulpitu) => (m.start ? m.start + (m.koniec ? "–" + m.koniec : "") : "")
 // Jak w prototypie: w karcie krótko „Hala ESCO”, pełna nazwa w podpowiedzi i w linku do map.
@@ -66,6 +66,12 @@ export const opisZgloszenia = (z: { sposob: string | null; kiedy: string }) => [
 export const krotkieMiejsce = (s: string) => (/esco/i.test(s) ? "Hala ESCO" : s.replace(/^Hala Sportowa /, "Hala "))
 export const mapy = (s: string) => "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(s)
 export const zl = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace(".", ","))
+/** „25 zł”, „12,50 zł” */
+export const zlote = (n: number) => zl(n) + " zł"
+/** Kwota z odstępami i znakiem, do finansów: „1 250 zł”, „−80 zł”. */
+export const kwota = (n: number) => (n < 0 ? "−" : "") + Math.abs(n).toLocaleString("pl-PL", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 }) + " zł"
+/** „24 grudnia 2026” */
+export const dfull = (iso: string) => { const d = new Date(iso + "T12:00:00"); return d.getDate() + " " + MONG[d.getMonth()] + " " + d.getFullYear() }
 
 /**
  * „Do kalendarza” zależnie od urządzenia: iPhone/iPad/Mac → plik .ics z serwera (Safari od razu

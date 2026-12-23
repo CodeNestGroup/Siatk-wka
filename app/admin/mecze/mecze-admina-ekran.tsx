@@ -32,13 +32,13 @@ import { useMemo, useRef, useState } from "react"
 import { Ban, CalendarDays, ChevronLeft, Pencil, Plus, Search, SlidersHorizontal, Trash2 } from "lucide-react"
 import { useAkcja } from "@/components/vm/przycisk-akcji"
 import { Okno as Dialog, PrzyciskGlowny, useToast } from "@/components/vm/ui"
-import { WD, WDS, addDays, fmtD, krotkieMiejsce, zl } from "@/components/vm/mecz-format"
+import { WD, WDS, addDays, fmtD, krotkieMiejsce, zlote, dfull } from "@/components/vm/mecz-format"
 import type { DaneMeczowAdmina, MeczAdmina, StatusMeczu } from "@/lib/admin-mecze"
 import { DodawanieZawodnikow, Rozliczenie, SkladAdmina } from "./sklad-admina"
 import { LosowanieDruzyn } from "./losowanie-druzyn"
 import { useWstecz } from "@/components/vm/use-wstecz"
 import { KreatorMeczu, nowyKreator, type StanKreatora } from "./kreator-meczu"
-import { FormularzMeczu, OknoPotwierdzenia, dfull, zajeteDaty, mdl, norm, plural, polaPoprawne, type PolaMeczu, type Potwierdzenie } from "./formularz-meczu"
+import { FormularzMeczu, OknoPotwierdzenia, zajeteDaty, mdl, norm, plural, polaPoprawne, type PolaMeczu, type Potwierdzenie } from "./formularz-meczu"
 
 type Zakladka = "Skład i rezerwa" | "Drużyny" | "Rozliczenie"
 const ZAKLADKI: Zakladka[] = ["Skład i rezerwa", "Drużyny", "Rozliczenie"]
@@ -76,7 +76,6 @@ type Okno = { k: "mconflict"; blad: string; rozliczenie: boolean } | { k: "wypis
 
 const mlabel = (m: MeczAdmina) => m.tytul || WD[new Date(m.data + "T12:00:00").getDay()] + " " + fmtD(m.data)
 const powodTxt = (m: MeczAdmina) => m.powod ?? ""
-const zlote = (n: number) => zl(n) + " zł"
 const szkicZ = (m: MeczAdmina): Szkic => ({
   id: m.id, odciskZapisow: m.odciskZapisow,
   pola: { tytul: m.tytul, data: m.data, start: m.start, koniec: m.koniec, hala: m.miejsce, skladka: String(m.skladka), pojemnosc: String(m.pojemnosc) },

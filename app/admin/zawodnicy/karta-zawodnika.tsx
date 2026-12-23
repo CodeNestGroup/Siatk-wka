@@ -19,15 +19,14 @@
 import { useState } from "react"
 import { Check, Pencil, X } from "lucide-react"
 import { Awatar, PrzyciskGlowny, useBlokadaPrzewijania, useToast } from "@/components/vm/ui"
-import { zl } from "@/components/vm/mecz-format"
+import { zlote, dfull } from "@/components/vm/mecz-format"
 import type { Kolejka, WpisHistorii, ZawodnikAdmina } from "@/lib/admin-zawodnicy"
-import { dfull, mdl, type Potwierdzenie } from "../mecze/formularz-meczu"
+import { mdl, type Potwierdzenie } from "../mecze/formularz-meczu"
 import type { Wyslij } from "./zawodnicy-admina-ekran"
 
 type Form = { n: string; tel: string; mail: string; role: "a" | "p"; q: Kolejka }
 const STALY = 12
 const QL: Record<Kolejka, string> = { core: "stały skład", res: "rezerwa", none: "poza kolejką" }
-const zlote = (n: number) => zl(n) + " zł"
 
 export function KartaZawodnika({
   z, rozegrane, ja, ukryta, zajety, onZamknij, potwierdz, wyslij, pokazHaslo,

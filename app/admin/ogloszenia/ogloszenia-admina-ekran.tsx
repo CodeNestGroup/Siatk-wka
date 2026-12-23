@@ -27,6 +27,7 @@ import { MON, WDS, fmtD, krotkieMiejsce } from "@/components/vm/mecz-format"
 import type { DaneOgloszenAdmina, MeczDoOgloszenia, OgloszenieAdmina } from "@/lib/admin-ogloszenia"
 import type { KodKategorii } from "@/lib/ogloszenia"
 import { OknoPotwierdzenia, Wybierak, mdl, norm, plural, type Potwierdzenie } from "../mecze/formularz-meczu"
+import { inicjaly } from "@/components/vm/use-sesja"
 
 type Filtr = "all" | KodKategorii
 const CATL: Record<KodKategorii, string> = { imp: "Ważne", cancel: "Odwołanie", inv: "Zaproszenie", gen: "Ogólne" }
@@ -46,7 +47,6 @@ const lokalnie = (iso: string) => {
   return { d: new Date(data + "T12:00:00"), data, godz }
 }
 const kiedy = (iso: string) => { const l = lokalnie(iso); return fmtD(l.data) + ", " + l.godz }
-const inicjaly = (s: string) => s.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("") || "?"
 
 export function OgloszeniaAdminaEkran({ poczatkowe, og }: { poczatkowe: DaneOgloszenAdmina; og: string }) {
   const router = useRouter()

@@ -20,13 +20,12 @@ import { useEffect, useRef, useState, type ReactNode } from "react"
 import { ArrowRight, Check, ChevronDown, Info, Plus, Search, X } from "lucide-react"
 import { PrzyciskAkcji, type Faza } from "@/components/vm/przycisk-akcji"
 import { Awatar, PrzyciskGlowny, useBlokadaPrzewijania } from "@/components/vm/ui"
-import { MONG, WDS, fmtD } from "@/components/vm/mecz-format"
+import { WDS, fmtD } from "@/components/vm/mecz-format"
 import type { MeczAdmina, ZawodnikKreatora } from "@/lib/admin-mecze"
 import { odmiana as plural } from "@/lib/odmiana"
 
 export const norm = (s: string) => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ł/g, "l")
 export { plural }
-export const dfull = (iso: string) => { const d = new Date(iso + "T12:00:00"); return d.getDate() + " " + MONG[d.getMonth()] + " " + d.getFullYear() }
 export const mdl = (iso: string) => WDS[new Date(iso + "T12:00:00").getDay()] + " " + fmtD(iso)
 export const rozbijHale = (s: string): [string, string] => { const i = s.indexOf(", "); return i > 0 ? [s.slice(0, i), s.slice(i + 2)] : [s, ""] }
 

@@ -20,13 +20,11 @@ import { useEffect, useRef, useState, type CSSProperties } from "react"
 import Link from "next/link"
 import { ArrowRight, ChevronDown, Info, Pencil, Search } from "lucide-react"
 import { PrzyciskAkcji, useAkcja, type Faza } from "@/components/vm/przycisk-akcji"
-import { Awatar, PrzyciskGlowny, useBlokadaPrzewijania, useToast } from "@/components/vm/ui"
-import { MON, MONG, WDS, dzienTyg, fmtD } from "@/components/vm/mecz-format"
+import { Awatar, useBlokadaPrzewijania, useToast } from "@/components/vm/ui"
+import { MON, WDS, dzienTyg, fmtD, dfull, kwota as kw } from "@/components/vm/mecz-format"
 import type { DaneSezonuAdmina, StatusMeczuSezonu } from "@/lib/admin-sezon"
 import { norm, plural } from "../mecze/formularz-meczu"
 
-const kw = (n: number) => (n < 0 ? "−" : "") + Math.abs(n).toLocaleString("pl-PL", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 }) + " zł"
-const dfull = (iso: string) => { const d = new Date(iso + "T12:00:00"); return d.getDate() + " " + MONG[d.getMonth()] + " " + d.getFullYear() }
 const KLASA: Record<StatusMeczuSezonu, string> = { done: "in", due: "due", cancel: "cx", up: "fut" }
 // „Sezon 2026/27” → „Sezon 2027/28”, „Sezon 2026” → „Sezon 2027”.
 const nastepnaNazwa = (n: string, dzis: string) => {

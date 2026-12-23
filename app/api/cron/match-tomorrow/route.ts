@@ -20,14 +20,9 @@
 import { NextResponse } from "next/server"
 import { sql } from "@/lib/db"
 import { sendPushToAll } from "@/lib/push-server"
+import { autoryzowany } from "../wspolne"
 
 export const dynamic = "force-dynamic"
-
-function autoryzowany(request: Request) {
-  // Bez ustawionego CRON_SECRET porównanie dawało "Bearer undefined" — każdy mógł odpalić crona.
-  const sekret = process.env.CRON_SECRET
-  return !!sekret && request.headers.get("authorization") === `Bearer ${sekret}`
-}
 
 export async function GET(request: Request) {
   if (!autoryzowany(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })

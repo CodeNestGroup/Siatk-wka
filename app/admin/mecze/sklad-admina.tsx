@@ -11,10 +11,10 @@
 import { useEffect, useRef, useState } from "react"
 import { Check, Minus, Plus, X } from "lucide-react"
 import { Awatar, Okno, PrzyciskGlowny } from "@/components/vm/ui"
-import { opisZgloszenia, zl } from "@/components/vm/mecz-format"
+import { opisZgloszenia, zl, dfull } from "@/components/vm/mecz-format"
 import { StanSkladu } from "@/components/vm/stan-skladu"
 import type { MeczAdmina, ZawodnikKreatora } from "@/lib/admin-mecze"
-import { dfull, Wybierak } from "./formularz-meczu"
+import { Wybierak } from "./formularz-meczu"
 
 type Lista = { mecz: MeczAdmina; ids: string[]; nazwy: Map<string, string> }
 

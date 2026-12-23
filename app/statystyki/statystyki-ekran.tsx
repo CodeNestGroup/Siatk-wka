@@ -24,12 +24,12 @@ import { odmiana } from "@/lib/odmiana"
 import { KartaZawodnika, przygotujKarte } from "@/components/vm/karta-zawodnika"
 import { Awatar } from "@/components/vm/ui"
 import { MON, MONG, WDS, fmtD } from "@/components/vm/mecz-format"
+import { inicjaly } from "@/components/vm/use-sesja"
 
 type Zakladka = "rank" | "me" | "sez"
 const ZAKLADKI: { id: Zakladka; l: string }[] = [{ id: "rank", l: "Ranking" }, { id: "me", l: "Moje statystyki" }, { id: "sez", l: "Sezony" }]
 const meczow = (n: number) => n + " " + odmiana(n, "mecz", "mecze", "meczów")
 const zMeczow = (n: number) => n + " " + odmiana(n, "meczu", "meczów", "meczów") // „4 z 23 meczów”
-const inicjaly = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((s) => s[0]).join("").toUpperCase()
 const proc = (a: number, z: number) => (z ? Math.round((a / z) * 100) + "%" : "—")
 const zl = (n: number) => Math.round(n).toLocaleString("pl-PL").replace(/ /g, " ") + " zł"
 const dataDluga = (iso: string) => { const d = new Date(iso + "T12:00:00"); return `${d.getDate()} ${MONG[d.getMonth()]} ${d.getFullYear()}` }

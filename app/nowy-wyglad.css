@@ -83,7 +83,6 @@
 
 .vm .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .vm .ell { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.vm .clamp3 { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .vm .spin { animation: vmSpin .8s linear infinite; transform-origin: center; }
 @keyframes vmSpin { to { transform: rotate(360deg); } }
 
@@ -159,14 +158,6 @@
 .vm .tgl.dis span { text-decoration: line-through; }
 .vm .tgl.sm { min-width: 0; width: 100%; height: 40px; padding: 0 12px; border-radius: 10px; font-size: 14px; }
 
-.vm .bdet {
-  display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; min-height: 58px;
-  padding: 12px 20px; border: 1px solid var(--ln2); border-radius: 14px; background: var(--sk); color: var(--ink);
-  font-size: 16px; font-weight: 600; text-align: center; text-decoration: none;
-  transition: border-color .15s, background-color .15s;
-}
-.vm .bdet:hover { border-color: var(--ink); }
-
 /* ───────── Formularze ───────── */
 
 .vm .in {
@@ -225,7 +216,6 @@
   padding: 1px 6px; font-variant-numeric: tabular-nums; white-space: nowrap;
 }
 .vm .tg2:empty { display: none; }
-.vm .tg2.rs { color: var(--restx); border-color: var(--res); background: var(--ressf); }
 
 .vm .bd {
   display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; border-radius: 999px;
@@ -395,13 +385,6 @@
   background: var(--sk); font-size: 14px; color: var(--tx); transition: background-color .15s;
 }
 .vm .schip:hover { background: var(--ln); }
-.vm .scats { display: flex; flex-wrap: wrap; gap: 6px; padding: 16px 12px 8px; }
-.vm .scat {
-  display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; border: 1px solid var(--ln2);
-  border-radius: 999px; font-size: 14px; color: var(--tx2); white-space: nowrap; transition: background-color .15s, color .15s, border-color .15s;
-}
-.vm .scat:hover { border-color: var(--tx3); color: var(--tx); }
-.vm .scat.on { background: var(--tx); border-color: var(--tx); color: var(--sf); }
 .vm .scn { font-size: 12px; opacity: .7; font-variant-numeric: tabular-nums; }
 .vm .srow {
   display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; gap: 14px; width: 100%; min-height: 56px;
@@ -550,14 +533,12 @@
 .vm .tmdw{font-size:13px;line-height:1.25;color:var(--tx2)}
 .vm .bd{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 11px;border-radius:999px;font-size:13px;font-weight:600;white-space:nowrap}
 .vm .tk{display:flex;flex-direction:column}
-.vm .tkt{margin:10px 0 0;font:600 18px/1.3 Inter,system-ui,sans-serif;color:var(--ink)}
 .vm .tkd{margin:6px 0 0;display:flex;flex-wrap:wrap;align-items:baseline;column-gap:12px;row-gap:2px;font:500 26px/1.2 'Instrument Sans',system-ui,sans-serif;letter-spacing:-.015em;color:var(--tx)}
 .vm .tkd .tm{font-size:22px;font-weight:400;color:var(--tx2);font-variant-numeric:tabular-nums;white-space:nowrap}
 .vm .tkd .tm::before{content:'·';margin-right:12px;color:var(--tx3)}
 .vm .tk.nt .tkd{margin-top:12px;font-size:29px}
 .vm .tk.nt .tkd .tm{font-size:24px}
 .vm .hdc .big.txt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.vm .rth{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
 .vm .rlist{display:grid;grid-auto-flow:column;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px;max-height:348px;overflow-y:auto;padding:0 4px 2px 0;scrollbar-width:thin}
 .vm .trw{position:relative;display:flex;align-items:center;gap:10px;height:40px;padding:0 10px 0 6px;border-radius:10px;border:1px solid transparent;min-width:0}
 .vm .trw.me{background:color-mix(in srgb,#4DB58B 16%,transparent)}
@@ -576,8 +557,6 @@
 .vm .tmr.rowc:hover .tmt{color:var(--ink)}
 .vm .tmr .za{position:relative;z-index:2}
 .vm .tmr.cx{color:var(--tx3);background:var(--sf2)}
-.vm .tmr.cx .dtl{border-style:dashed;background:transparent}
-.vm .tmr.cx .dtl b,.vm .tmr.cx .dtl span{color:var(--tx3)}
 .vm .tmr.cx .tmt{color:var(--tx3);text-decoration:line-through}
 .vm .tmt{font-weight:500;transition:color .15s}
 .vm .tmt.auto{font-weight:400;color:var(--tx2)}
@@ -1082,11 +1061,6 @@
 .vm .bj.res .jb{fill:var(--res);stroke:var(--resd)}
 .vm .bj.off .jb{fill:#C3C9DD;stroke:rgba(10,18,64,.3)}
 .vm .bj .jn{fill:#0E1433;font-family:Inter,system-ui,sans-serif;font-weight:700;text-anchor:middle}
-.vm .zpd{width:min(880px,100%);padding:32px;background:var(--sf);border:1px solid var(--ln);border-radius:24px;box-shadow:0 30px 60px -30px var(--drop)}
-.vm .zpw{display:flex;flex-wrap:wrap;align-items:center;gap:24px 32px}
-.vm .zpd .zfig{flex:0 1 220px;min-height:190px;margin-top:20px}
-.vm .zpd .zjw{max-width:190px}
-.vm .zpd .xbc{top:10px;right:10px;width:40px;height:40px}
 /* Telefon: 4 statystyki w rzędzie nachodziły na siebie przy 375 px — układ 2×2 */
 @media (max-width:520px){.vm .zst{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr))}
 .vm .zst>div:nth-child(odd){padding-left:0;border-left:0}
@@ -1202,8 +1176,6 @@
 .vm .cnt{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:color-mix(in srgb,var(--bad) 13%,transparent);color:var(--bad);font:600 12px/1 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums}
 .vm .hseg .sg{height:30px;font-size:13px;text-decoration:none}
 .vm .wl{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid var(--ln);font-size:14px}
-.vm .wl1{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.vm .wl2{color:var(--tx3);white-space:nowrap;font-variant-numeric:tabular-nums}
 /* Przełącznik zostaje (jedyne wejście do panelu admina), tylko mniejszy. */
 @media (max-width:1060px){
   .vm .hseg{padding:2px}
@@ -1255,7 +1227,7 @@
 .vm .edd{font-size:14px}
 .vm .eds{display:flex;flex-direction:column;gap:14px;padding-top:22px;border-top:1px solid var(--ln)}
 .vm .edsh{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;min-height:36px}
-.vm .edsh .num,.vm .rth .num{font-size:20px}
+.vm .edsh .num{font-size:20px}
 .vm .edsh .sqt{font-size:14px}
 .vm .edf{border:0;margin:0;padding:0;min-width:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
 .vm .edf.two{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -1274,7 +1246,6 @@
 .vm .fl:has(>.fv)>span:first-child{font-size:13px;font-weight:400;color:var(--tx3)}
 .vm .fv.mut3{color:var(--tx3)}
 .vm .fvt{display:flex;align-items:center;gap:8px;min-width:0;overflow-wrap:anywhere}
-.vm .fvs{font-size:13px;color:var(--tx3)}
 .vm .nfd{display:flex;align-items:center;height:44px;padding:2px;border:1px solid var(--ln2);border-radius:8px;background:var(--sf);width:100%;max-width:200px}
 .vm .nfd:focus-within{outline:2px solid var(--ink);outline-offset:1px}
 .vm .nfd.err{border-color:var(--bad)}
@@ -1334,7 +1305,6 @@
 .vm .mtt small{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--tx3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .vm .mrw .bd{height:26px;padding:0 10px;font-size:12px}
 .vm .blk{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding-top:14px;border-top:1px solid var(--ln);font-size:14px}
-.vm .wzh{display:flex;align-items:center;gap:12px}
 .vm .stp{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
 .vm .sti{min-width:0}
 .vm .stb{width:100%;display:flex;align-items:flex-start;gap:8px;padding:12px 0 0;border-top:3px solid var(--ln);font-size:14px;font-weight:500;line-height:1.3;color:var(--tx3);text-align:left}
@@ -1618,11 +1588,6 @@
 @media (max-width:520px){.vm .szc2{padding:24px 20px}.vm .szhd .tkh.sm{font-size:30px}.vm .szc2 .zst .kv{font-size:22px}}
 
 /* Instalacja appki pod logowaniem (components/vm/instalacja-appki.tsx) */
-.vm .inst { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--ln2); border-radius: 14px; background: var(--sf); color: inherit; text-decoration: none; }
-.vm a.inst:hover { border-color: currentColor; }
-.vm .inst-ik { display: grid; place-items: center; width: 38px; height: 38px; flex-shrink: 0; border-radius: 11px; background: color-mix(in srgb, currentColor 8%, transparent); }
-.vm .inst-tx { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; font-size: 13px; }
-.vm .inst-tx .mut3 { font-size: 12px; }
 /* Szkielet ekranu na czas wczytywania (components/vm/ladowanie-ekranu.tsx) */
 .vm .szk-ekran { min-height: 65svh; }
 .vm .szk { border-radius: 14px; background: color-mix(in srgb, currentColor 8%, transparent); animation: vmSzk 1.2s ease-in-out infinite; }
@@ -1746,7 +1711,6 @@
 .vm .mgh{display:flex;align-items:center;gap:8px;margin:0;padding:6px 10px 4px;font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--tx2)}
 .vm .mgh.due{color:var(--bad)}
 .vm .mgo{margin:0 10px 6px;font-size:13px;color:var(--tx3);line-height:1.35}
-.vm .mgm{margin:6px 0 2px;padding:0 10px;font-size:12px;font-weight:500;color:var(--tx3)}
 /* Lista zgłoszeń grup (/admin/zgloszenia). */
 .vm .tdo{padding:18px 24px;margin-bottom:24px}
 .vm .tdoh{display:flex;align-items:center;gap:10px;margin-bottom:6px}
@@ -1754,7 +1718,6 @@
 .vm .tdol{list-style:none;margin:0;padding:0}
 .vm .tdoi{display:flex;align-items:center;gap:16px;padding:12px 0 12px 14px;border-top:1px solid var(--ln);position:relative}
 .vm .tdoi::before{content:"";position:absolute;left:0;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:var(--ink)}
-.vm .tdoi.pil::before{background:var(--bad)}
 .vm .tdot{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;line-height:1.35}
 .vm .tdot b{font-weight:500;font-size:15px}
 .vm .tdot small{font-size:13px;color:var(--tx3)}
@@ -1810,9 +1773,7 @@
   .vm .glog-kurz{animation:none}
 }
 .vm .glog-haslo{flex:999 1 420px;min-width:0;align-self:center;color:#fff;padding:24px;display:flex;flex-direction:column;align-items:center;text-align:center}
-.vm .glog-lbl{display:block;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:#FFD12A;margin-bottom:14px}
 .vm .glog-h{margin:0;font-size:clamp(40px,5vw,68px);line-height:1.02;letter-spacing:-.02em;font-weight:600;color:#fff;text-shadow:0 2px 24px rgba(0,0,0,.35)}
-.vm .glog-p{margin:18px 0 0;max-width:420px;font-size:17px;line-height:1.5;color:rgba(255,255,255,.82)}
 /* Napis nad siatką ze zdjęcia (hala-noc-logowanie.webp): siatka zaczyna się ok. 43% wysokości zdjęcia,
    więc wyśrodkowany napis przecinały jej linie — stawiamy go w ciemnym pasie między lampami a siatką. */
 .vm .glog-haslo{align-self:flex-start;margin-top:18svh}
@@ -1939,9 +1900,6 @@ html[data-motyw]:has(.glog), html[data-motyw]:has(.glog) body { background: #0A1
    monitora (na ultrawide łatwo go było przeoczyć). 1180px = max szerokość .mdw, 64px = 48 + odstęp. */
 @media (min-width: 901px){.vm .xbf{right:max(24px,calc((100vw - 1180px) / 2 - 64px))}}
 /* Okno zawodnika: przycisk zamykania w tym samym stylu co w szczegółach meczu. */
-.vm .xbm,.vm .zpd .xbm{width:48px;height:48px;border-radius:999px;color:var(--tx);background:color-mix(in srgb,var(--sf) 55%,transparent)}
-.vm .xbm:hover{background:var(--sk);color:var(--tx)}
-@media (max-width:480px){.vm .xbm,.vm .zpd .xbm{background:var(--sf);border:1px solid var(--ln2)}}
 /* Pasek siły hasła na rejestracji: czerwony → żółty → zielony. */
 .vm .psila{display:flex;flex-direction:column;gap:4px;font-size:13px}
 .vm .psb{display:block;height:6px;border-radius:999px;background:var(--sk);overflow:hidden}
@@ -1951,12 +1909,6 @@ html[data-motyw]:has(.glog), html[data-motyw]:has(.glog) body { background: #0A1
 .vm .psila[data-s="3"] .psb>span{width:100%;background:#22A06B}
 .vm .pst{color:var(--tx2)}
 /* Stopka po zalogowaniu: sponsorzy, dokumenty. */
-.vm .vstp{display:flex;flex-wrap:wrap;align-items:center;gap:12px 32px;margin-top:56px;padding-top:24px;border-top:1px solid var(--ln);font-size:14px;color:var(--tx2)}
-.vm .vstps{display:flex;align-items:center;gap:12px}
-.vm .vstps ul{display:flex;gap:16px;margin:0;padding:0;list-style:none;font-weight:600;color:var(--tx)}
-.vm .vstpd{display:flex;flex-wrap:wrap;gap:8px 20px}
-.vm .vstp>p{margin:0 0 0 auto;font-size:13px}
-@media (max-width:760px){.vm .vstp{margin-top:40px}.vm .vstp>p{margin-left:0}}
 .vm .vdok{display:flex;flex-direction:column;gap:20px;max-width:720px;margin:0 auto}
 /* Komentarze: same ikonki edycji i usuwania (bez napisów). */
 .vm .ib.cmx{width:32px;height:32px;color:var(--tx3)}

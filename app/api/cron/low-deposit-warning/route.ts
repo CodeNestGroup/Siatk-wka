@@ -16,30 +16,18 @@
  * to osobna, mniej pilna sytuacja niż ta, którą łapie ten cron. Sprawdza się codziennie od
  * nowa, więc przypomnienie wraca, dopóki gracz nie doładuje (ta sama filozofia co
  * settlement-reminders — lepiej przypomnieć kilka razy niż zgubić przypomnienie na dobre).
+ * Pomija osoby, które w Ustawieniach wyłączyły przypomnienia (rodzaj "przypomnienia").
  * Dane: serwerowa baza przez lib/db.ts (nie klucz anon), więc cron działa też po odebraniu
  * praw roli anon. Linki w powiadomieniach prowadzą na ekrany nowego wyglądu.
  */
 import { NextResponse } from "next/server"
 import { sql } from "@/lib/db"
 import { sendPushToAll } from "@/lib/push-server"
-
-// "Dziś" liczone w polskiej strefie czasowej, niezależnie od godziny UTC, o której odpala się
-// Vercel Cron (i od zmiany czasu lato/zima).
-function todayInWarsaw(): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Warsaw" }).format(new Date())
-}
-
-function autoryzowany(request: Request) {
-  // Bez ustawionego CRON_SECRET porównanie dawało "Bearer undefined" — każdy mógł odpalić crona.
-  const sekret = process.env.CRON_SECRET
-  return !!sekret && request.headers.get("authorization") === `Bearer ${sekret}`
-}
-
-const blad = (e: unknown) => NextResponse.json({ error: e instanceof Error ? e.message : String(e) }, { status: 500 })
+import { autoryzowany, blad, dzisWPolsce } from "../wspolne"
 
 export async function GET(request: Request) {
   if (!autoryzowany(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-  const todayStr = todayInWarsaw()
+  const todayStr = dzisWPolsce()
 
   let threshold: number
   let niskie: { id: string; balance: number }[]
@@ -69,6 +57,7 @@ export async function GET(request: Request) {
       body: `Zostało Ci ${balanceStr} zł — dopłać depozyt, żeby kolejny zapis znów pokrył się automatycznie.`,
       url: "/finanse",
       onlyPlayerIds: [p.id],
+      rodzaj: "przypomnienia",
     })
     totalSent += sent
   }

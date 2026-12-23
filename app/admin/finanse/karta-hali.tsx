@@ -14,10 +14,10 @@ import { useState } from "react"
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react"
 import type { MiesiacHali } from "@/lib/admin-finanse"
 import { plural } from "../mecze/formularz-meczu"
+import { kwota as zl } from "@/components/vm/mecz-format"
 
 const MIESIACE = ["styczeń", "luty", "marzec", "kwiecień", "maj", "czerwiec", "lipiec", "sierpień", "wrzesień", "październik", "listopad", "grudzień"]
 const nazwa = (m: string) => `${MIESIACE[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}`
-const zl = (n: number) => n.toLocaleString("pl-PL", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 }) + " zł"
 const ile = (n: number) => `${n} ${plural(n, "mecz", "mecze", "meczów")}`
 const ostatniDzien = (m: string) => `${m}-${String(new Date(Number(m.slice(0, 4)), Number(m.slice(5)), 0).getDate()).padStart(2, "0")}`
 

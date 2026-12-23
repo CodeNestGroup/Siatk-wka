@@ -26,11 +26,10 @@ import type { Finanse, KodSposobu, Wplata } from "@/lib/finanse"
 import { odmiana } from "@/lib/odmiana"
 import { PrzyciskAkcji, PrzyciskOdRazu, useAkcja, type Faza } from "@/components/vm/przycisk-akcji"
 import { PrzyciskGlowny, useBlokadaPrzewijania, useToast } from "@/components/vm/ui"
-import { MON, WD, addM, fmtD, pad2 } from "@/components/vm/mecz-format"
+import { MON, WD, addM, fmtD, pad2, zlote as zl } from "@/components/vm/mecz-format"
 
 const MONN = ["styczeń", "luty", "marzec", "kwiecień", "maj", "czerwiec", "lipiec", "sierpień", "wrzesień", "październik", "listopad", "grudzień"]
 const NAZWA_SPOSOBU: Record<KodSposobu, string> = { blik: "BLIK", przelew: "przelew", gotowka: "gotówka" }
-const zl = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace(".", ",")) + " zł"
 const dl = (iso: string) => WD[new Date(iso + "T12:00:00").getDay()] + " " + fmtD(iso)
 const fR = (iso: string) => { const d = new Date(iso + "T12:00:00"); return d.getDate() + " " + MON[d.getMonth()] }
 

@@ -29,7 +29,7 @@ import Link from "next/link"
 import { Check, ChevronRight, Download, Plus, Search, X } from "lucide-react"
 import { PrzyciskOdRazu, useAkcja } from "@/components/vm/przycisk-akcji"
 import { Awatar, PrzyciskGlowny, useBlokadaPrzewijania, useToast } from "@/components/vm/ui"
-import { MONG, WD, dzienTyg, fmtD, opisZgloszenia } from "@/components/vm/mecz-format"
+import { MONG, WD, dzienTyg, fmtD, opisZgloszenia, kwota as kw } from "@/components/vm/mecz-format"
 import type { DaneFinansowAdmina, KodKategorii, Operacja } from "@/lib/admin-finanse"
 import { KartaHali } from "./karta-hali"
 import { OknoPotwierdzenia, Wybierak, norm, plural, type Potwierdzenie } from "../mecze/formularz-meczu"
@@ -42,7 +42,6 @@ const katL = (k: KodKategorii) => KAT.find((c) => c.id === k)?.l ?? "Inne"
 const MIESIAC_MIEJSCOWNIK = ["styczniu", "lutym", "marcu", "kwietniu", "maju", "czerwcu", "lipcu", "sierpniu", "wrześniu", "październiku", "listopadzie", "grudniu"]
 const PRZELEW = "Przelew na konto"
 
-const kw = (n: number) => (n < 0 ? "−" : "") + Math.abs(n).toLocaleString("pl-PL", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 }) + " zł"
 const dzienMeczu = (iso: string, dzis: string) => `${WD[dzienTyg(iso)]}, ${Number(iso.slice(8))} ${MONG[Number(iso.slice(5, 7)) - 1]}${iso.slice(0, 4) === dzis.slice(0, 4) ? "" : " " + iso.slice(0, 4)}`
 const dataPelna = (iso: string) => iso.split("-").reverse().join(".")
 

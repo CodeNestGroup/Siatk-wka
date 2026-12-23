@@ -21,8 +21,8 @@ import type { ListaZawodnikow, Zawodnik } from "@/lib/zawodnicy"
 import { odmiana } from "@/lib/odmiana"
 import { KartaZawodnika, przygotujKarte } from "@/components/vm/karta-zawodnika"
 import { Awatar } from "@/components/vm/ui"
+import { inicjaly } from "@/components/vm/use-sesja"
 
-const inicjaly = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((s) => s[0]).join("").toUpperCase()
 const proc = (z: Zawodnik, rozegrane: number) => (rozegrane ? Math.round((z.mecze / rozegrane) * 100) + "%" : "—")
 const tag = (z: Zawodnik) => (z.pozycja != null ? "#" + z.pozycja : "")
 

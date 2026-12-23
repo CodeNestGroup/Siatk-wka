@@ -3,7 +3,7 @@
  *
  * Co to jest: odczyt danych do odpowiedzi API, który nie zamienia udanego zapisu w błąd.
  * Eksportuje: swiezeDane(pobierz) — dane albo undefined, gdy odczyt się nie udał.
- * Używany przez: app/api/admin/{mecze,finanse,ogloszenia,sezon,zawodnicy}/wspolne.ts.
+ * Używany przez: app/api/admin/obsluga.ts.
  * Uwagi: zapis jest już wtedy zatwierdzony. Wcześniej błąd samego odczytu dawał „Spróbuj ponownie”,
  *   a ponowienie dodawało drugi wydatek albo drugi mecz. Ekran bez danych przeładowuje stronę.
  */

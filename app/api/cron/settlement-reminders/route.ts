@@ -21,24 +21,11 @@ import { NextResponse } from "next/server"
 import { sql } from "@/lib/db"
 import { sendPushToAll } from "@/lib/push-server"
 import { formatDatePL } from "@/lib/utils"
-
-// "Dziś" liczone w polskiej strefie czasowej, niezależnie od godziny UTC, o której odpala się
-// Vercel Cron (i od zmiany czasu lato/zima).
-function todayInWarsaw(): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Warsaw" }).format(new Date())
-}
-
-function autoryzowany(request: Request) {
-  // Bez ustawionego CRON_SECRET porównanie dawało "Bearer undefined" — każdy mógł odpalić crona.
-  const sekret = process.env.CRON_SECRET
-  return !!sekret && request.headers.get("authorization") === `Bearer ${sekret}`
-}
-
-const blad = (e: unknown) => NextResponse.json({ error: e instanceof Error ? e.message : String(e) }, { status: 500 })
+import { autoryzowany, blad, dzisWPolsce } from "../wspolne"
 
 export async function GET(request: Request) {
   if (!autoryzowany(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-  const todayStr = todayInWarsaw()
+  const todayStr = dzisWPolsce()
 
   let daty: { data: string }[]
   let adminIds: string[]
