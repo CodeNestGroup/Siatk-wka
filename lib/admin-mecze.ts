@@ -61,7 +61,7 @@ import { odmiana } from "@/lib/odmiana"
 import { oznaczNieobecnychNaMeczu } from "@/lib/okresy-nieobecnosci"
 import { czyJestNieobecnosc, czyJestZgloszenie } from "@/lib/zgloszenia"
 import { sendPushToAll } from "@/lib/push-server"
-import { zablokujSezon } from "@/lib/sezon-blokada"
+import { sezonDnia, zablokujSezon } from "@/lib/sezon-blokada"
 
 export const DOMYSLNA_HALA = "Hala Sportowa ESCO Jaworze"
 export const DOMYSLNY_POWOD = "Mecz został odwołany."
@@ -283,6 +283,13 @@ async function zapisy(tx: Tx, id: string) {
 /** Ustawia wpłaty gotówką podanym osobom: na liście `oplacone` = zapłacone, reszta = cofnięte. Depozytu nie rusza. */
 async function zapiszGotowke(tx: Tx, id: string, osoby: string[], oplacone: string[]) {
   if (!osoby.length) return
+  // Cofnięta wpłata kasuje też zgłoszenie przelewu. Zostawało na zawsze: składki nie dało się już zmienić,
+  // a zawodnik nie widział, że ma zapłacić.
+  const cofniete = osoby.filter((id) => !oplacone.includes(id))
+  if (cofniete.length && (await czyJestZgloszenie())) {
+    await tx`update match_registrations set payment_reported_at = null, payment_method = null
+      where match_id = ${id} and player_id = any(${cofniete}::uuid[]) and coalesce(is_paid, false) and not coalesce(paid_from_credit, false)`
+  }
   await tx`
     update match_registrations set is_paid = (player_id = any(${oplacone}::uuid[]))
     where match_id = ${id} and player_id = any(${osoby}::uuid[]) and not coalesce(paid_from_credit, false)`
@@ -381,10 +388,7 @@ export async function dodajMecze(n: NowyMecz, idAdmina: string) {
         and coalesce(m.time_start, time '19:00') < ${n.koniec}::time and coalesce(m.time_end, time '21:00') > ${n.start}::time
       order by 1`
     if (zajete.length) throw new BladZapisu(409, `Hala jest już zajęta: ${zajete.map((z) => krotkaData(z.data)).join(", ")}. Zmień termin, godziny lub halę.`)
-    // Sezon według daty meczu: nowy sezon można założyć z przyszłym początkiem, a mecz sprzed tej daty należy do poprzedniego.
-    const sezony = await tx<{ id: string; od: string; aktywny: boolean }[]>`
-      select id, to_char(started_at, 'YYYY-MM-DD') as od, closed_at is null as aktywny from seasons order by started_at desc, created_at desc`
-    const sezonDnia = (data: string) => (sezony.find((s) => s.od <= data) ?? sezony.find((s) => s.aktywny))?.id ?? null
+    const sezon = await sezonDnia(tx)
     const [st] = await tx<{ id: number }[]>`select id from matches_status where name ilike 'zaplan%' order by id limit 1`
     const out: string[] = []
     // Nowe mecze są niewidoczne dla innych transakcji. Blokujemy raz na całą serię całą listę, nie tylko
@@ -395,7 +399,7 @@ export async function dodajMecze(n: NowyMecz, idAdmina: string) {
     for (const data of n.daty.sort()) {
       const [m] = await tx<{ id: string }[]>`
         insert into matches (title, date, time_start, time_end, location, price_per_player, capacity, max_players, status_id, is_settled, season_id)
-        values (${n.tytul || data}, ${data}, ${n.start}, ${n.koniec}, ${n.hala}, ${n.skladka}, ${n.pojemnosc}, ${n.pojemnosc}, ${st?.id ?? 1}, false, ${sezonDnia(data)})
+        values (${n.tytul || data}, ${data}, ${n.start}, ${n.koniec}, ${n.hala}, ${n.skladka}, ${n.pojemnosc}, ${n.pojemnosc}, ${st?.id ?? 1}, false, ${sezon(data)})
         returning id`
       const nieobecni = await oznaczNieobecnychNaMeczu(tx, m.id, data)
       const obecni = osoby.filter((id) => !nieobecni.includes(id))
@@ -421,6 +425,7 @@ export async function zapiszZmianyMeczu(id: string, z: ZmianyMeczu, idAdmina: st
   const zNieobecnosciami = await czyJestNieobecnosc()
   const zeZgloszeniem = await czyJestZgloszenie()
   const push = await sql.begin(async (tx) => {
+    await zablokujSezon(tx) // zmiana daty może przenieść mecz do innego sezonu; blokada zawsze przed meczem
     const m = await meczZBlokada(tx, id)
     if (m.rozliczony) throw new BladZapisu(409, "Mecz jest rozliczony — jego dane są zablokowane.")
     if (m.odwolany) throw new BladZapisu(409, "Mecz jest odwołany.")
@@ -445,7 +450,7 @@ export async function zapiszZmianyMeczu(id: string, z: ZmianyMeczu, idAdmina: st
           and ((coalesce(r.is_paid, false) and r.player_id <> all(${z.cofnietaGotowka}::uuid[])) or (not coalesce(r.is_paid, false) and ${kolZgloszenia}))
         order by 1`
       if (poStarej.length) {
-        throw new BladZapisu(400, `Nie można zmienić składki, bo wpłacono już po ${kwotaPl(m.skladka)} zł: ${poStarej.map((x) => x.nazwa).join(", ")}. Najpierw trzeba cofnąć te wpłaty lub zgłoszenia.`)
+        throw new BladZapisu(400, `Nie można zmienić składki, bo wpłacono już po ${kwotaPl(m.skladka)} zł: ${poStarej.map((x) => x.nazwa).join(", ")}. Cofnij te wpłaty i zapisz, potem zmień składkę. Zgłoszony przelew najpierw potwierdź, potem cofnij.`)
       }
     }
 
@@ -503,6 +508,7 @@ export async function zapiszZmianyMeczu(id: string, z: ZmianyMeczu, idAdmina: st
     // Nowy dzień: okresy nieobecności działają jak przy nowym meczu. Zapisani zostają w składzie (dostaną push o zmianie),
     // a admin dowiaduje się, kogo z nich nowy termin zastał na urlopie.
     let nieobecniWSkladzie: string[] = []
+    if (m.data !== z.data) await tx`update matches set season_id = ${(await sezonDnia(tx))(z.data)} where id = ${id}`
     if (zNieobecnosciami && m.data !== z.data) {
       const zapisani = zostaja.concat(nowi)
       await tx`

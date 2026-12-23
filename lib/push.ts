@@ -72,6 +72,7 @@ async function zapiszSubskrypcje(subscription: PushSubscription): Promise<boolea
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ subscription: subscription.toJSON() })
   })
+  if (res.status >= 500) throw new Error("serwer")
   return res.ok
 }
 
@@ -81,7 +82,9 @@ async function zapiszSubskrypcje(subscription: PushSubscription): Promise<boolea
 export async function odnowPush(): Promise<boolean> {
   if (!isPushSupported() || Notification.permission !== "granted") return false
   const sub = await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription()
-  return sub ? zapiszSubskrypcje(sub) : false
+  if (!sub) return false
+  // Bez zasięgu nie wiemy nic nowego: urządzenie najpewniej jest zapisane, więc nie pokazujemy „wyłączone”.
+  return zapiszSubskrypcje(sub).catch(() => true)
 }
 
 export async function unsubscribeFromPush(): Promise<void> {

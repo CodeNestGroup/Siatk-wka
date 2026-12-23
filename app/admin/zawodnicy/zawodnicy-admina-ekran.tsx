@@ -81,8 +81,9 @@ export function ZawodnicyAdminaEkran({ poczatkowe, widok: widokStart, zawodnik =
       const j = await r.json().catch(() => ({}))
       if (!r.ok) { pokaz("err", j.blad || "Nie udało się zapisać zmian."); await zapis.blad(); setOkno(null); return }
       await zapis.potwierdz() // okno zamyka się dopiero po potwierdzeniu na przycisku
-      if (!j.dane) return window.location.reload() // zapis się udał, nie udał się tylko odczyt świeżych danych
-      setDane(j.dane)
+      // Zapis się udał, nie udał się tylko odczyt świeżych danych. Hasła tymczasowego nie da się pokazać drugi raz, więc wtedy bez przeładowania.
+      if (!j.dane && !j.haslo) return window.location.reload()
+      if (j.dane) setDane(j.dane)
       setOkno(null)
       ok(j)
     } catch {

@@ -197,7 +197,7 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
 
   // Zgłoszenie (cofnij = false, z okresem) albo cofnięcie nieobecności; `zapisz` = mecze, na które wrócić z zapisem,
   // `zMeczami` = zdejmij nieobecność ze wszystkich meczów w cofanym okresie.
-  async function nieobecnosc(ids: string[], cofnij: false | { zapisz: string[]; okres?: string; zMeczami?: boolean }, okres?: { od: string; do: string }) {
+  async function nieobecnosc(ids: string[], cofnij: false | { zapisz: string[]; okres?: string; zMeczami?: boolean }, okres?: { od: string; do: string }, zostaja?: string[]) {
     if (trwa || (ids.length === 0 && !okres && !(cofnij && cofnij.okres))) return
     setTrwa(ids.length === 1 ? ids[0] : "nieobecnosc")
     if (!cofnij) zglaszanie.start()
@@ -205,9 +205,9 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
       const r = await fetch("/api/mecze/nieobecnosc", {
         method: cofnij ? "DELETE" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(cofnij ? { mecze: ids, zapisz: cofnij.zapisz, okres: cofnij.okres, zMeczami: cofnij.zMeczami } : { mecze: ids, okres }),
+        body: JSON.stringify(cofnij ? { mecze: ids, zapisz: cofnij.zapisz, okres: cofnij.okres, zMeczami: cofnij.zMeczami } : { mecze: ids, okres, zostaja }),
       })
-      const dane = (await r.json().catch(() => null)) as { blad?: string; mecze?: MeczPulpitu[]; teraz?: string; wypisane?: string[]; pominiete?: string[]; zwroty?: number; okresy?: Okres[]; nowyOkres?: string | null } | null
+      const dane = (await r.json().catch(() => null)) as { blad?: string; mecze?: MeczPulpitu[]; teraz?: string; wypisane?: string[]; dodane?: string[]; pominiete?: string[]; zwroty?: number; okresy?: Okres[]; nowyOkres?: string | null } | null
       if (!r.ok || !dane?.mecze) {
         toast("err", dane?.blad ?? "Nie udało się zapisać zmiany. Spróbuj ponownie.")
         if (r.status === 401) window.location.assign("/logowanie?dalej=/pulpit")
@@ -228,7 +228,8 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
         return
       }
       setOknoNieob(false)
-      const zgloszone = ids.filter((id) => !pominiete.includes(id))
+      // `dodane` = mecze z okresu, które admin dodał przy otwartym oknie; „Cofnij” ma je też objąć.
+      const zgloszone = ids.concat(dane.dodane ?? []).filter((id) => !pominiete.includes(id))
       const wypisane = dane.wypisane ?? []
       if (zgloszone.length === 0 && !okres) { toast("err", "Nie udało się zgłosić nieobecności — te mecze są już zamknięte."); return }
       const tekst = (okres ? `Zapisano nieobecność ${okresTxt(okres)}.` : zgloszone.length === 1 ? `Zgłoszono nieobecność ${fmtD(mecze.find((m) => m.id === zgloszone[0])?.data ?? "")}.` : `Zgłoszono nieobecność na ${zgloszone.length} meczach.`)
@@ -428,7 +429,7 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
       ) : null}
 
       <PotwierdzenieWypisu mecz={doWypisu} onWypisz={(m) => void zmienZapis(m)} onZamknij={() => setDoWypisu(null)} />
-      <OknoNieobecnosci otwarte={oknoNieob} mecze={mecze} dzis={DZIS} teraz={teraz} faza={zglaszanie.faza} onZglos={(ids, okres) => void nieobecnosc(ids, false, okres)} onZamknij={() => setOknoNieob(false)} />
+      <OknoNieobecnosci otwarte={oknoNieob} mecze={mecze} dzis={DZIS} teraz={teraz} faza={zglaszanie.faza} onZglos={(ids, okres, zostaja) => void nieobecnosc(ids, false, okres, zostaja)} onZamknij={() => setOknoNieob(false)} />
     </>
   )
 }

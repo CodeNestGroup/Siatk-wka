@@ -4,12 +4,15 @@
  * Co to jest: powiadomienie dla osób ze składu głównego, które jeszcze nie głosowały.
  * Eksportuje: GET — wybiera zakończone mecze i wysyła link do szczegółów każdego z nich.
  * Używany przez: Vercel Cron (vercel.json).
- * Uwagi: cron działa raz dziennie z poślizgiem do godziny. Okno 25 godzin obejmuje też
- * mecze zakończone po poprzednim uruchomieniu, nawet gdy wypadły poprzedniego dnia.
+ * Uwagi: cron działa raz dziennie, planowo o 20:00 UTC (vercel.json), z poślizgiem do godziny. Bierzemy mecze
+ * zakończone przez dobę do ostatniej 20:00 UTC, a nie „do teraz”: przy ruchomym oknie ten sam mecz dostawał dwa
+ * przypomnienia albo żadnego. Zmiana godziny w vercel.json wymaga zmiany PORA.
  */
 import { NextResponse } from "next/server"
 import { sql } from "@/lib/db"
 import { sendPushToAll } from "@/lib/push-server"
+
+const PORA = "20 hours" // godzina crona w UTC
 
 function autoryzowany(request: Request) {
   // Bez ustawionego CRON_SECRET porównanie dawało "Bearer undefined" — każdy mógł odpalić crona.
@@ -27,6 +30,7 @@ export async function GET(request: Request) {
   try {
     // Tak jak w lib/mvp.ts liczymy tylko pierwszy zapis każdej osoby. Głosujących
     // pomijamy dopiero po ustaleniu składu, żeby nie wysłać przypomnienia rezerwie.
+    const doba = sql`((date_trunc('day', (now() at time zone 'UTC') - ${PORA}::interval) + ${PORA}::interval) at time zone 'UTC')`
     mecze = await sql<Wiersz[]>`
       select m.id, m.location as miejsce,
         array(
@@ -45,7 +49,8 @@ export async function GET(request: Request) {
         ) as sklad
       from matches m left join matches_status s on s.id = m.status_id
       where ((m.date + coalesce(m.time_end, time '21:00')) at time zone 'Europe/Warsaw')
-        between now() - interval '25 hours' and now()
+        > ${doba} - interval '1 day'
+        and ((m.date + coalesce(m.time_end, time '21:00')) at time zone 'Europe/Warsaw') <= ${doba}
         and m.status_id is distinct from 4 and not coalesce(s.name ilike '%odwo%', false)
     `
   } catch (e) {

@@ -239,6 +239,11 @@ export async function zapiszNaMecz(idMeczu: string, idGracza: string) {
       zDepozytu = (saldo?.balance ?? 0) >= m.skladka
     }
 
+    // Admin mógł w tej samej chwili usunąć konto (lib/admin-zawodnicy.ts blokuje wiersz zawodnika): czekamy na wynik,
+    // bo usunięta osoba zostałaby w składzie i zajmowała miejsce.
+    if (!(await tx`select 1 from players where id = ${idGracza} and player_status_id is distinct from 2 for key share`).count) {
+      throw new BladZapisu(403, "To konto jest nieaktywne.")
+    }
     await tx`
       insert into match_registrations (match_id, player_id, is_paid, paid_from_credit)
       values (${idMeczu}, ${idGracza}, ${zDepozytu}, ${zDepozytu})
@@ -376,8 +381,23 @@ export async function wypiszZNadchodzacych(tx: Tx, idGracza: string): Promise<Aw
       and not coalesce(m.is_settled, false) and not coalesce(s.name ilike '%odwo%', false)
       and (m.date + coalesce(m.time_start, time '00:00')) > (now() at time zone 'Europe/Warsaw')
     order by m.id::text`
+  if (!mecze.length) return []
+  // Najpierw wszystkie mecze, potem wszystkie depozyty. Na przemian zakleszczało się z adminem, który trzyma drugi mecz
+  // i czeka na depozyt osoby awansującej z pierwszego.
+  const ids = mecze.map((m) => m.id)
+  const wiersze: (WierszMeczu & { data_pl: string })[] = []
+  for (const id of ids) wiersze.push(await meczDoZmiany(tx, id))
+  const zapisani = await tx<{ match_id: string; player_id: string; gotowka: boolean }[]>`
+    select match_id::text, player_id::text, coalesce(is_paid, false) and not coalesce(paid_from_credit, false) as gotowka
+    from match_registrations where match_id = any(${ids}::uuid[])`
+  // Mecz przełożony po przyjęciu gotówki: razem z zapisem zniknęłaby wpłata, której kasa jeszcze nie zna.
+  const oplacone = wiersze.filter((m) => zapisani.some((z) => z.match_id === m.id && z.player_id === idGracza && z.gotowka))
+  if (oplacone.length) {
+    throw new BladZapisu(409, `Zawodnik ma potwierdzoną wpłatę za nadchodzący mecz: ${oplacone.map((m) => m.data_pl.slice(0, 5)).join(", ")}. Oddaj ją, wypisz zawodnika z tego meczu i usuń konto ponownie.`)
+  }
+  await zablokujDepozyty(tx, [...new Set(zapisani.map((z) => z.player_id))])
   const awanse: Awans[] = []
-  for (const { id } of mecze) awanse.push((await wypiszWTransakcji(tx, await meczDoZmiany(tx, id), id, idGracza, true)).awans)
+  for (const m of wiersze) awanse.push((await wypiszWTransakcji(tx, m, m.id, idGracza, true)).awans)
   return awanse
 }
 

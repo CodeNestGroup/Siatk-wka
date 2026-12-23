@@ -267,6 +267,11 @@ export async function usunZawodnika(id: string, idAdmina: string) {
     // mecz wracał na usunięte konto. Najpierw blokady meczów, potem wiersz zawodnika: ta sama kolejność co przy zapisie.
     const awanse = await wypiszZNadchodzacych(tx, id)
     const k = await konto(tx, id)
+    const [nowy] = await tx`
+      select 1 from match_registrations r join matches m on m.id = r.match_id left join matches_status s on s.id = m.status_id
+      where r.player_id = ${id} and not coalesce(m.is_settled, false) and not coalesce(s.name ilike '%odwo%', false)
+        and (m.date + coalesce(m.time_start, time '00:00')) > (now() at time zone 'Europe/Warsaw') limit 1`
+    if (nowy) throw new BladZapisu(409, "Zawodnik właśnie zapisał się na mecz. Spróbuj ponownie.")
     if (k.status_id === 3 || k.role_id === 3) throw new BladZapisu(409, "To konto czeka na akceptację — użyj „Odrzuć”.")
     const [u] = await tx<{ usuniety: boolean }[]>`select password is null as usuniety from players where id = ${id}`
     if (u?.usuniety) throw new BladZapisu(404, "Ten zawodnik jest już usunięty — odśwież stronę.")
