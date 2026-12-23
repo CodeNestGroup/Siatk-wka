@@ -1836,8 +1836,10 @@
 .vm .absd .in{min-width:0;width:100%;min-height:48px}
 /* iPhone: Safari ignoruje width pól daty i godziny z natywnym wyglądem — wystawały poza okno (nieobecność 15.12,
    kreator meczu 23.12). Bez natywnego wyglądu pole słucha szerokości; flex, bo block przyklejał tekst do góry. */
-.vm .in[type=date],.vm .in[type=time]{-webkit-appearance:none;appearance:none;display:flex;align-items:center;min-width:0}
-.vm .in::-webkit-date-and-time-value{text-align:left}
+@supports (-webkit-touch-callout:none){ /* tylko iOS; w Chrome ten zapis odsuwał ikonę kalendarza od krawędzi */
+  .vm .in[type=date],.vm .in[type=time]{-webkit-appearance:none;appearance:none;display:flex;align-items:center;min-width:0}
+  .vm .in::-webkit-date-and-time-value{text-align:left}
+}
 /* Okna (Okno z ui.tsx) w appce na ekranie głównym zaczynały się pod paskiem statusu: tytuł i X
    rozmywał systemowy efekt krawędzi, a X był trudny do trafienia. Dół wchodził pod pasek gestów. */
 .vm .ov{padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom))}
