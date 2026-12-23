@@ -1,6 +1,7 @@
 /**
  * GET /api/cron/mvp-vote-reminder — przypomnienie o głosowaniu po meczu i ogłoszenie MVP
  *
+ * Gdy administrator wyłączył MVP, nie wysyła nic.
  * Co to jest: powiadomienie dla osób ze składu głównego, które jeszcze nie głosowały, oraz „Jesteś MVP!” dla
  *   zwycięzców głosowań, które właśnie się skończyły (zwykle mecz z poprzedniego dnia).
  * Eksportuje: GET — wybiera zakończone mecze i wysyła link do szczegółów każdego z nich.
@@ -12,6 +13,7 @@
 import { NextResponse } from "next/server"
 import { sql } from "@/lib/db"
 import { PORA_CRONA_MVP as PORA, zwyciezcyZamknietych } from "@/lib/mvp"
+import { czyMvpWlaczone } from "@/lib/ustawienia-grupy"
 import { sendPushToAll } from "@/lib/push-server"
 import { autoryzowany, blad } from "../wspolne"
 
@@ -22,6 +24,7 @@ export async function GET(request: Request) {
   let mecze: Wiersz[]
   let zwyciezcy: { id: string; razy: number }[]
   try {
+    if (!(await czyMvpWlaczone())) return NextResponse.json({ ok: true, wylaczone: true, sent: 0 })
     // Tak jak w lib/mvp.ts liczymy tylko pierwszy zapis każdej osoby. Głosujących
     // pomijamy dopiero po ustaleniu składu, żeby nie wysłać przypomnienia rezerwie.
     const doba = sql`((date_trunc('day', (now() at time zone 'UTC') - ${PORA}::interval) + ${PORA}::interval) at time zone 'UTC')`

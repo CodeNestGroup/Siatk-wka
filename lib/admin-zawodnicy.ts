@@ -33,6 +33,7 @@
 import { randomInt } from "node:crypto"
 import type postgres from "postgres"
 import { sql } from "@/lib/db"
+import { czyMvpWlaczone } from "@/lib/ustawienia-grupy"
 import { meczeZMvp } from "@/lib/mvp"
 import { BladZapisu, czyUuid, powiadomOAwansie, wypiszZNadchodzacych, zablokujDepozyty } from "@/lib/mecze"
 import { BLAD_TELEFONU, MAIL, TELEFON } from "@/lib/reguly-hasla"
@@ -56,7 +57,7 @@ export type ZawodnikAdmina = {
   depozyt: number
   ostatni: string | null // YYYY-MM-DD ostatniego meczu w sezonie
 }
-export type DaneZawodnikowAdmina = { zawodnicy: ZawodnikAdmina[]; rozegrane: number; ja: string }
+export type DaneZawodnikowAdmina = { zawodnicy: ZawodnikAdmina[]; rozegrane: number; ja: string; mvpWlaczone: boolean }
 export type WpisHistorii = { data: string; tytul: string; st: string; w: boolean }
 
 export const STALY_SKLAD = 12
@@ -110,7 +111,7 @@ export async function pobierzDaneZawodnikowAdmina(idAdmina: string): Promise<Dan
       mecze: w.mecze, mvp: w.mvp, depozyt: w.depozyt, ostatni: w.ostatni,
     }
   })
-  return { zawodnicy, rozegrane: wiersze[0]?.rozegrane ?? 0, ja: idAdmina }
+  return { zawodnicy, rozegrane: wiersze[0]?.rozegrane ?? 0, ja: idAdmina, mvpWlaczone: await czyMvpWlaczone() }
 }
 
 export async function pobierzHistorie(id: string): Promise<WpisHistorii[]> {

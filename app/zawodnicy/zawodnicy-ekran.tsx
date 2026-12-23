@@ -26,11 +26,11 @@ import { inicjaly } from "@/components/vm/use-sesja"
 const proc = (z: Zawodnik, rozegrane: number) => (rozegrane ? Math.round((z.mecze / rozegrane) * 100) + "%" : "—")
 const tag = (z: Zawodnik) => (z.pozycja != null ? "#" + z.pozycja : "")
 
-function Szczegoly({ z, rozegrane, ja, idTytulu }: { z: Zawodnik; rozegrane: number; ja: boolean; idTytulu: string }) {
+function Szczegoly({ z, rozegrane, zMvp, ja, idTytulu }: { z: Zawodnik; rozegrane: number; zMvp: boolean; ja: boolean; idTytulu: string }) {
   const staty = [
     { l: "Mecze", v: String(z.mecze) },
     { l: "Frekwencja", v: proc(z, rozegrane) },
-    { l: "MVP", v: String(z.mvp) },
+    ...(zMvp ? [{ l: "MVP", v: String(z.mvp) }] : []),
     ...(ja && z.oplacone != null ? [{ l: "Opłacone", v: `${z.oplacone}/${z.mecze}` }] : []),
   ]
   const obecnych = z.ostatnie.filter(Boolean).length
@@ -92,7 +92,7 @@ export function ZawodnicyEkran({ dane, otworzMojaKarte = false }: { dane: ListaZ
   const reszta = zawodnicy.filter((z) => z !== duzy)
   const [karta, setKarta] = useState<ReturnType<typeof przygotujKarte> | null>(null)
   function otworz(z: Zawodnik) {
-    setKarta(przygotujKarte(z, rozegrane, dane.sezon, dane.sezon != null))
+    setKarta(przygotujKarte(z, rozegrane, dane.sezon, dane.sezon != null, dane.mvpWlaczone))
   }
   // Wejście z ekranu „Jesteś MVP!” (?karta=moja) od razu pokazuje kartę z odznaką.
   useEffect(() => {
@@ -107,7 +107,7 @@ export function ZawodnicyEkran({ dane, otworzMojaKarte = false }: { dane: ListaZ
       {duzy ? (
         <section className="card" aria-labelledby="zbn" style={{ marginBottom: 16, padding: 28, display: "flex", flexWrap: "wrap", gap: "24px 40px" }}>
           <div style={{ flex: "999 1 420px", minWidth: 0, display: "flex", flexDirection: "column", gap: 20 }}>
-            <Szczegoly z={duzy} rozegrane={rozegrane} ja={duzy.id === ja} idTytulu="zbn" />
+            <Szczegoly z={duzy} rozegrane={rozegrane} zMvp={dane.mvpWlaczone} ja={duzy.id === ja} idTytulu="zbn" />
             <div className="kz-akcje">
               <button type="button" className="b1 bez" onClick={() => otworz(duzy)}>
                 <IdCard className="i i20" aria-hidden="true" />{duzy.id === ja ? "Moja karta" : "Karta zawodnika"}

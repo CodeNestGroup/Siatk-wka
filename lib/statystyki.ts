@@ -16,6 +16,7 @@
  *   (tryb transakcyjny) potrafiły zawiesić połączenia i cały serwer.
  */
 import { sql } from "@/lib/db"
+import { czyMvpWlaczone } from "@/lib/ustawienia-grupy"
 import { meczeZMvp, tytulyMvp } from "@/lib/mvp"
 import { podsumujObecnosc, type WynikiKarty } from "@/lib/odznaki"
 
@@ -33,7 +34,7 @@ export type SezonStat = {
   mecze: MeczSezonu[] // moje: każdy mecz sezonu w kolejności dat
   skladki: number
 }
-export type Statystyki = { sezony: SezonStat[]; ja: string }
+export type Statystyki = { sezony: SezonStat[]; ja: string; mvpWlaczone: boolean }
 
 export async function pobierzStatystyki(idGracza: string): Promise<Statystyki> {
   const sezony = await sql<{ id: string; nazwa: string; od: string; zamkniety: string | null }[]>`
@@ -67,7 +68,9 @@ export async function pobierzStatystyki(idGracza: string): Promise<Statystyki> {
           from numerowane n join matches m on m.id = n.match_id
           where n.nr <= coalesce(m.capacity, m.max_players, 12)`
     : []
-  const glosy = ids.length
+  // Po wyłączeniu MVP liczby są zerami, żeby nie wpływały na kolejność, a ekran ich nie pokazuje.
+  const mvpWlaczone = await czyMvpWlaczone()
+  const glosy = ids.length && mvpWlaczone
     ? await sql<{ match_id: string; player_id: string; glosy: number }[]>`
           select match_id::text, voted_for_id::text as player_id, count(*)::int as glosy
           from match_mvp_votes where match_id = any(${ids}::uuid[]) and match_id in (${meczeZMvp()}) group by 1, 2`
@@ -128,5 +131,5 @@ export async function pobierzStatystyki(idGracza: string): Promise<Statystyki> {
       rozegrane: grane.length, ranking, mecze: moje, skladki,
     }
   })
-  return { sezony: wynik, ja: idGracza }
+  return { sezony: wynik, ja: idGracza, mvpWlaczone }
 }
