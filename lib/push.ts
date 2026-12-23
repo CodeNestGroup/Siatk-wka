@@ -2,16 +2,14 @@
  * Wysyłanie i obsługa powiadomień Web Push
  *
  * Co to jest: moduł do obsługi Web Push API po stronie przeglądarki (subskrypcja, sprawdzanie
- * wsparcia) oraz do wywoływania wysyłki powiadomień z poziomu klienta.
+ * wsparcia).
  * Eksportuje / robi: isPushSupported, getPushPermission, getExistingPushSubscription,
  * subscribeToPush (prosi o zgodę i zapisuje subskrypcję w bazie przez /api/push/subscribe),
- * unsubscribeFromPush, wylaczPushPrzyWylogowaniu, notifyPush (fire-and-forget POST do /api/push/send, wywoływane po
- * utworzeniu meczu/ogłoszenia/wpłaty).
- * Używany przez: ustawienia powiadomień gracza (włącz/wyłącz push) oraz każde miejsce w apce,
- * które tworzy mecz/ogłoszenie/wpłatę i chce o tym kogoś powiadomić.
+ * unsubscribeFromPush, wylaczPushPrzyWylogowaniu.
+ * Używany przez: app/ustawienia (włącz/wyłącz) i wylogowanie.
  * Uwagi: iOS (Safari) wymaga wcześniejszego dodania appki do ekranu głównego, inaczej
  * `PushManager` nie istnieje — patrz komentarz niżej. Faktyczna wysyłka
- * (webpush.sendNotification) dzieje się po stronie serwera w app/api/push/send/route.ts,
+ * (webpush.sendNotification) dzieje się po stronie serwera w lib/push-server.ts,
  * nie tutaj.
  */
 
@@ -131,15 +129,4 @@ export async function wylaczPushPrzyWylogowaniu(limitMs = 3000): Promise<void> {
     ])
   }
   await Promise.race([wylacz().catch(() => {}), new Promise<void>((ok) => setTimeout(ok, limitMs))])
-}
-
-// Wywoływane po utworzeniu meczu/ogłoszenia/wpłaty — fire-and-forget, appka nie
-// czeka na wynik i nie blokuje na tym reszty zapisu (brak zapisanych urządzeń albo
-// chwilowy błąd wysyłki nie powinien nigdy przerwać samej operacji tworzenia).
-export function notifyPush(payload: { title: string; body: string; url?: string; excludePlayerId?: string }) {
-  fetch("/api/push/send", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload)
-  }).catch(() => {})
 }

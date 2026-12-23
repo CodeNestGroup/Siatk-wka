@@ -25,12 +25,12 @@
  *   (onZmienHale → /api/admin/mecze/hala). Hale to tylko tekst matches.location, bez osobnej tabeli.
  */
 import { useEffect, useRef, useState } from "react"
-import { ArrowRight, Bell, Check, GripVertical, Pencil, Plus, Search, X } from "lucide-react"
+import { ArrowRight, Bell, GripVertical, Pencil, Plus, Search, X } from "lucide-react"
 import { PrzyciskAkcji, type Faza } from "@/components/vm/przycisk-akcji"
 import { Awatar, Segmenty } from "@/components/vm/ui"
-import { WD, addDays, addM, dzienTyg } from "@/components/vm/mecz-format"
+import { WD, addDays, addM, dzienTyg, dfull } from "@/components/vm/mecz-format"
 import type { DaneMeczowAdmina } from "@/lib/admin-mecze"
-import { FormularzMeczu, PoleLiczby, Wybierak, czasZly, dfull, mdl, norm, plural, rozbijHale, skladkaZla, zajeteDaty, type PolaMeczu } from "./formularz-meczu"
+import { FormularzMeczu, PoleLiczby, Wybierak, czasZly, mdl, norm, plural, rozbijHale, skladkaZla, zajeteDaty, type PolaMeczu } from "./formularz-meczu"
 
 type Czestosc = "one" | "w1" | "w2" | "m1"
 const FREQ: { id: Czestosc; l: string; d: number }[] = [{ id: "one", l: "Jednorazowo", d: 0 }, { id: "w1", l: "Co tydzień", d: 7 }, { id: "w2", l: "Co 2 tygodnie", d: 14 }, { id: "m1", l: "Co miesiąc", d: -1 }]

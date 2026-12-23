@@ -18,13 +18,12 @@
 import Link from "next/link"
 import { ArrowRight } from "lucide-react"
 import { StanSkladu } from "@/components/vm/stan-skladu"
-import { MONG, WD, WDS, dzienTyg, fmtD, krotkieMiejsce, zl } from "@/components/vm/mecz-format"
+import { MONG, WD, WDS, dzienTyg, fmtD, krotkieMiejsce, zl, dfull, dzisWarszawa } from "@/components/vm/mecz-format"
 import type { PulpitAdmina } from "@/lib/admin"
 import { odmiana as plural } from "@/lib/odmiana"
 
 const kwota = (n: number) => (n < 0 ? "−" : "") + zl(Math.abs(n)).replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " zł"
 const dlong = (iso: string) => { const d = new Date(iso + "T12:00:00"); return WD[d.getDay()] + ", " + d.getDate() + " " + MONG[d.getMonth()] }
-const dfull = (iso: string) => { const d = new Date(iso + "T12:00:00"); return d.getDate() + " " + MONG[d.getMonth()] + " " + d.getFullYear() }
 const MIESIAC_MIEJSCOWNIK = ["styczniu", "lutym", "marcu", "kwietniu", "maju", "czerwcu", "lipcu", "sierpniu", "wrześniu", "październiku", "listopadzie", "grudniu"]
 // „10.12, 07:55” — format z prototypu, w czasie polskim.
 const kiedy = (iso: string) => {
@@ -36,7 +35,6 @@ const kiedy = (iso: string) => {
 const Z_DNIA = ["z\u00a0niedzieli", "z\u00a0poniedziałku", "z\u00a0wtorku", "ze\u00a0środy", "z\u00a0czwartku", "z\u00a0piątku", "z\u00a0soboty"]
 const NA_DZIEN = ["niedzielę", "poniedziałek", "wtorek", "środę", "czwartek", "piątek", "sobotę"]
 const MIES_SKROT = ["sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru"]
-const dzisWarszawa = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Warsaw" }).format(new Date())
 const zaIleDni = (iso: string, dzis: string) => Math.round((Date.parse(iso) - Date.parse(dzis)) / 86_400_000)
 const zaDni = (n: number) => (n <= 0 ? "dziś" : n === 1 ? "jutro" : `za ${n} dni`)
 

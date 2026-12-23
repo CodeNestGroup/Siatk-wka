@@ -5,7 +5,7 @@
  * po stronie serwera (route handlery w app/api, server actions). Zapytania piszemy zwykłym SQL-em:
  * sql`select id, full_name from players where id = ${id}` — wartości w ${} idą jako parametry,
  * więc nie ma ryzyka SQL injection.
- * Eksportuje: `sql` (funkcja do zapytań, także sql.begin(...) dla transakcji), `sprawdzPolaczenie()`.
+ * Eksportuje: `sql` (funkcja do zapytań, także sql.begin(...) dla transakcji).
  * Używany przez: nowe API pod ekrany z components/vm (stare ekrany dalej używają lib/supabase.ts).
  * Uwagi:
  * - Adres bazy w zmiennej DATABASE_URL (.env.local i Vercel). Na razie to ta sama baza Supabase co stara
@@ -58,9 +58,3 @@ export const sql = new Proxy((() => {}) as unknown as Klient, {
     return typeof wartosc === "function" ? (wartosc as (...a: unknown[]) => unknown).bind(k) : wartosc
   },
 })
-
-/** Szybki test, czy baza odpowiada — zwraca nazwę bazy i wersję serwera. */
-export async function sprawdzPolaczenie() {
-  const [wiersz] = await sql<{ baza: string; wersja: string }[]>`select current_database() as baza, version() as wersja`
-  return wiersz
-}

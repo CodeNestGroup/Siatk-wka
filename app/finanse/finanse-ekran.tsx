@@ -26,12 +26,11 @@ import type { Finanse, KodSposobu, Wplata } from "@/lib/finanse"
 import { odmiana } from "@/lib/odmiana"
 import { PrzyciskAkcji, PrzyciskOdRazu, useAkcja, type Faza } from "@/components/vm/przycisk-akcji"
 import { PrzyciskGlowny, useBlokadaPrzewijania, useToast } from "@/components/vm/ui"
-import { MON, WD, addM, fmtD, pad2 } from "@/components/vm/mecz-format"
+import { MON, WD, addM, fmtD, fmtDR, pad2, zlote as zl } from "@/components/vm/mecz-format"
 
 const MONN = ["styczeń", "luty", "marzec", "kwiecień", "maj", "czerwiec", "lipiec", "sierpień", "wrzesień", "październik", "listopad", "grudzień"]
 const NAZWA_SPOSOBU: Record<KodSposobu, string> = { blik: "BLIK", przelew: "przelew", gotowka: "gotówka" }
-const zl = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace(".", ",")) + " zł"
-const dl = (iso: string) => WD[new Date(iso + "T12:00:00").getDay()] + " " + fmtD(iso)
+const dl = (iso: string, dzis: string) => WD[new Date(iso + "T12:00:00").getDay()] + " " + fmtDR(iso, dzis)
 const fR = (iso: string) => { const d = new Date(iso + "T12:00:00"); return d.getDate() + " " + MON[d.getMonth()] }
 
 const bezRuchu = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -170,7 +169,7 @@ export function FinanseEkran({ poczatkowe, dzisSerwera, poczatkowoZaplac, nazwa 
     // Sezon: wszystkie miesiące od startu sezonu (także bez wpłat), jak w prototypie.
     const od = z.od
     const doo = z.do
-    if (od.slice(0, 7) === doo.slice(0, 7)) kubelki = rosnaco.map((w) => ({ l: fmtD(w.data), nazwa: dl(w.data), L: [w] }))
+    if (od.slice(0, 7) === doo.slice(0, 7)) kubelki = rosnaco.map((w) => ({ l: fmtD(w.data), nazwa: dl(w.data, DZIS), L: [w] }))
     else {
       const koniec = (doo < DZIS ? doo : DZIS).slice(0, 7)
       let y = +od.slice(0, 4)
@@ -205,7 +204,7 @@ export function FinanseEkran({ poczatkowe, dzisSerwera, poczatkowoZaplac, nazwa 
   function csv() {
     const esc = (s: string) => (/[";\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s)
     const linie = [["Data", "Mecz", "Kwota (zł)", "Status", "Sposób"].join(";")]
-    for (const w of wOkresie) linie.push([w.data, w.tytul ?? dl(w.data), String(w.kwota).replace(".", ","), opisStatusu(w), w.zDepozytu ? "depozyt" : w.sposob ? NAZWA_SPOSOBU[w.sposob] : ""].map(esc).join(";"))
+    for (const w of wOkresie) linie.push([w.data, w.tytul ?? dl(w.data, DZIS), String(w.kwota).replace(".", ","), opisStatusu(w), w.zDepozytu ? "depozyt" : w.sposob ? NAZWA_SPOSOBU[w.sposob] : ""].map(esc).join(";"))
     // BOM, żeby Excel otworzył polskie znaki poprawnie; średnik — polski Excel.
     const url = URL.createObjectURL(new Blob(["﻿" + linie.join("\r\n")], { type: "text/csv;charset=utf-8" }))
     const a = document.createElement("a")
@@ -232,7 +231,7 @@ export function FinanseEkran({ poczatkowe, dzisSerwera, poczatkowoZaplac, nazwa 
   const doZaplaty = sumaWplat(nieoplacone)
   const spozaOkresu = nieoplacone.filter((w) => !wOkresie.includes(w))
   const opisZaleglosci = `${nieoplacone.length} ${odmiana(nieoplacone.length, "mecz", "mecze", "meczów")} bez wpłaty`
-    + (spozaOkresu.length ? `, w tym spoza wybranego okresu: ${spozaOkresu.map((w) => fR(w.data)).join(", ")}` : "")
+    + (spozaOkresu.length ? `, w tym spoza wybranego okresu: ${spozaOkresu.map((w) => fmtDR(w.data, DZIS)).join(", ")}` : "")
   const czekaWplata = dane.wplaty.some((w) => w.status === "wyslane")
 
   const kafelki = [
@@ -244,7 +243,7 @@ export function FinanseEkran({ poczatkowe, dzisSerwera, poczatkowoZaplac, nazwa 
   return (
     <>
       <div className="vhd" style={{ alignItems: "center", justifyContent: "space-between" }}>
-        <div><h2 className="h2">Finanse</h2></div>
+        <div><h1 className="h2">Finanse</h1></div>
         <div className="fhr">
           <div className="fpw" onKeyDown={(e) => { if (e.key === "Escape" && okresOtwarty) { e.preventDefault(); e.stopPropagation(); zamknijOkres(true) } }}>
             <button ref={przyciskOkresu} type="button" className="fsel" aria-haspopup="true" aria-expanded={okresOtwarty} onClick={() => setOkresOtwarty((v) => !v)}>
@@ -349,7 +348,7 @@ export function FinanseEkran({ poczatkowe, dzisSerwera, poczatkowoZaplac, nazwa 
             </div>
             {wOkresie.map((w, i) => (
               <div key={w.idMeczu} data-wiersz={w.idMeczu} role="row" className="rw fhist" style={{ borderTop: i === 0 ? "0" : "1px solid var(--ln)" }}>
-                <span role="cell">{dl(w.data)}</span>
+                <span role="cell">{dl(w.data, DZIS)}</span>
                 <span role="cell" className="tn" style={{ textAlign: "right" }}>{zl(w.kwota)}</span>
                 <span role="cell" style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 14, color: "var(--tx2)" }}>
                   {w.status === "oplacone" ? <CircleCheck className="i ok" aria-hidden="true" /> : w.status === "nieoplacone" ? <CircleX className="i bad" aria-hidden="true" /> : <Clock className="i" aria-hidden="true" style={{ color: "var(--tx3)" }} />}
@@ -357,7 +356,7 @@ export function FinanseEkran({ poczatkowe, dzisSerwera, poczatkowoZaplac, nazwa 
                 </span>
                 <span role="cell">
                   {w.status === "nieoplacone" && mozeZaplacic ? (
-                    <PrzyciskGlowny className="bez" style={{ height: 40 }} onClick={() => otworzPlatnosc([w.idMeczu])} aria-label={`Zapłać za mecz ${dl(w.data)}`}>Zapłać</PrzyciskGlowny>
+                    <PrzyciskGlowny className="bez" style={{ height: 40 }} onClick={() => otworzPlatnosc([w.idMeczu])} aria-label={`Zapłać za mecz ${dl(w.data, DZIS)}`}>Zapłać</PrzyciskGlowny>
                   ) : null}
                 </span>
               </div>
@@ -368,7 +367,7 @@ export function FinanseEkran({ poczatkowe, dzisSerwera, poczatkowoZaplac, nazwa 
       </section>
 
       {platnosc && nieoplacone.length > 0 && mozeZaplacic ? (
-        <OknoPlatnosci
+        <OknoPlatnosci dzis={DZIS}
           nieoplacone={nieoplacone}
           zaznaczone={platnosc}
           nazwa={nazwa}
@@ -411,13 +410,14 @@ function opisStatusu(w: Wplata) {
 const sumaWplat = (w: Wplata[]) => Math.round(w.reduce((a, x) => a + x.kwota, 0) * 100) / 100
 
 /** Tytuł przelewu: po nim admin rozpoznaje wpłatę na wyciągu. Banki ucinają tytuł po 140 znakach, więc długą listę dat skracamy. */
-function tytulPrzelewu(nazwa: string, w: Wplata[]) {
-  const daty = w.map((x) => fmtD(x.data)), pre = nazwa ? nazwa + ", " : ""
+function tytulPrzelewu(nazwa: string, w: Wplata[], dzis: string) {
+  const daty = w.map((x) => fmtDR(x.data, dzis)), pre = nazwa ? nazwa + ", " : ""
   const pelny = pre + (w.length === 1 ? "mecz " : "mecze ") + daty.join(", ")
   return pelny.length <= 140 ? pelny : `${pre}${w.length} ${odmiana(w.length, "mecz", "mecze", "meczów")} ${daty[0]}-${daty[daty.length - 1]}`
 }
 
-function OknoPlatnosci({ nieoplacone, zaznaczone, nazwa, dane, faza, onZamknij, onKopiuj, onWyslane }: {
+function OknoPlatnosci({ nieoplacone, zaznaczone, nazwa, dane, faza, dzis, onZamknij, onKopiuj, onWyslane }: {
+  dzis: string
   nieoplacone: Wplata[]
   zaznaczone: string[]
   nazwa: string
@@ -432,7 +432,7 @@ function OknoPlatnosci({ nieoplacone, zaznaczone, nazwa, dane, faza, onZamknij, 
   const [wybrane, setWybrane] = useState(() => new Set(zaznaczone))
   const placone = nieoplacone.filter((w) => wybrane.has(w.idMeczu))
   const kwota = sumaWplat(placone)
-  const tytul = tytulPrzelewu(nazwa, placone)
+  const tytul = tytulPrzelewu(nazwa, placone, dzis)
   useBlokadaPrzewijania(true)
   const zamknijRef = useRef(onZamknij)
   zamknijRef.current = onZamknij
@@ -456,7 +456,7 @@ function OknoPlatnosci({ nieoplacone, zaznaczone, nazwa, dane, faza, onZamknij, 
       <button type="button" className="ovb" aria-label="Zamknij okno płatności" tabIndex={-1} onClick={onZamknij} />
       <section className="dlg fpd">
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-          <h2 id="pp" className="hh" style={{ fontSize: 28, paddingRight: 48 }}>{placone.length === 1 ? `Płatność za mecz ${dl(placone[0].data)}` : placone.length ? `Płatność za ${placone.length} ${odmiana(placone.length, "mecz", "mecze", "meczów")}` : "Płatność"}: <span style={{ whiteSpace: "nowrap" }}>{zl(kwota)}</span></h2>
+          <h2 id="pp" className="hh" style={{ fontSize: 28, paddingRight: 48 }}>{placone.length === 1 ? `Płatność za mecz ${dl(placone[0].data, dzis)}` : placone.length ? `Płatność za ${placone.length} ${odmiana(placone.length, "mecz", "mecze", "meczów")}` : "Płatność"}: <span style={{ whiteSpace: "nowrap" }}>{zl(kwota)}</span></h2>
           <button ref={zamknij} type="button" className="xb xbc" onClick={onZamknij} aria-label="Zamknij okno (Esc)" title="Zamknij (Esc)">
             <X className="i i18" aria-hidden="true" />
           </button>
@@ -467,7 +467,7 @@ function OknoPlatnosci({ nieoplacone, zaznaczone, nazwa, dane, faza, onZamknij, 
             {nieoplacone.map((w) => (
               <label key={w.idMeczu}>
                 <input type="checkbox" checked={wybrane.has(w.idMeczu)} onChange={(e) => { const jest = e.target.checked; setWybrane((s) => { const n = new Set(s); if (jest) n.add(w.idMeczu); else n.delete(w.idMeczu); return n }) }} />
-                <span>{dl(w.data)}</span>
+                <span>{dl(w.data, dzis)}</span>
                 <span className="tn">{zl(w.kwota)}</span>
               </label>
             ))}

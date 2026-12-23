@@ -11,16 +11,9 @@
 import { NextResponse } from "next/server"
 import { sql } from "@/lib/db"
 import { sendPushToAll } from "@/lib/push-server"
+import { autoryzowany, blad } from "../wspolne"
 
 const PORA = "20 hours" // godzina crona w UTC
-
-function autoryzowany(request: Request) {
-  // Bez ustawionego CRON_SECRET porównanie dawało "Bearer undefined" — każdy mógł odpalić crona.
-  const sekret = process.env.CRON_SECRET
-  return !!sekret && request.headers.get("authorization") === `Bearer ${sekret}`
-}
-
-const blad = (e: unknown) => NextResponse.json({ error: e instanceof Error ? e.message : String(e) }, { status: 500 })
 
 export async function GET(request: Request) {
   if (!autoryzowany(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })

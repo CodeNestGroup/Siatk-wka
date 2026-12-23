@@ -20,13 +20,13 @@ import { GraNaBoisku } from "./gra-na-boisku"
 import { Koszulka, WzorKoszulki } from "./koszulka"
 import { zl } from "./mecz-format"
 import { inicjaly } from "./use-sesja"
+import { odmiana } from "@/lib/odmiana"
 
 /** Liczba miejsc w 4 rzędach boiska (od góry): połowy po równo, w połowie rząd przy siatce dostaje nadmiar. */
 function rzedyBoiska(pojemnosc: number) {
   const gora = Math.ceil(pojemnosc / 2), dol = pojemnosc - gora
   return [Math.floor(gora / 2), Math.ceil(gora / 2), Math.ceil(dol / 2), Math.floor(dol / 2)]
 }
-const odmiana = (n: number, a: string, b: string, c: string) => (n === 1 ? a : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? b : c)
 
 // Pełna nazwa to jedno pole „Imię i nazwisko”. Zachowujemy także nazwiska złożone
 // i nazwy jednowyrazowe. Przy porównaniu liczy się cały mecz, łącznie z rezerwą.

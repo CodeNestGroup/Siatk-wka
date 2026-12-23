@@ -290,6 +290,7 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
 
   return (
     <>
+      <h1 className="sr">Mecze</h1>
       {naKarcie ? (
         <KartaNajblizszego
           onDruzyny={() => setOtwarty(naKarcie.id)} wToku={naKarcie === wToku}

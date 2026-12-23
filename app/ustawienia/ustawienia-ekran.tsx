@@ -37,13 +37,12 @@ import { Awatar, Przelacznik, Segmenty, useToast } from "@/components/vm/ui"
 import { useMotyw, type WyborMotywu } from "@/components/vm/use-motyw"
 import { ZDARZENIE_SESJI } from "@/components/vm/use-sesja"
 import { KLUCZ_TLA, ZDARZENIE_TLA } from "@/components/vm/app-shell"
-import { MONG } from "@/components/vm/mecz-format"
+import { MONG, zlote as zl } from "@/components/vm/mecz-format"
 import type { StanKalendarza } from "@/lib/kalendarz-meczow"
 import { KalendarzMeczow } from "@/components/vm/kalendarz-meczow"
 import { PostawKawe } from "@/components/vm/postaw-kawe"
 
 type Profil = { nazwa: string; email: string; telefon: string }
-const zl = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace(".", ",")) + " zł"
 
 function useZapisano(): [ReactNode, () => void] {
   const [tekst, setTekst] = useState(0) // numer zapisu: nowy numer odtwarza animację
@@ -234,7 +233,7 @@ export function UstawieniaEkran({ poczatkowe, trybAdmina = false, kawa = null, k
 
   return (
     <>
-      <h2 className="h2" style={{ marginBottom: 20 }}>Ustawienia</h2>
+      <h1 className="h2" style={{ marginBottom: 20 }}>Ustawienia</h1>
       <div className="ust">
         <section className="card" aria-labelledby="u1" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 16 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
@@ -309,7 +308,7 @@ export function UstawieniaEkran({ poczatkowe, trybAdmina = false, kawa = null, k
           </div>
           <Przelacznik wlaczony={push.wlaczone} onZmiana={przelaczPush} etykieta="Powiadomienia na tym urządzeniu" opis={opisPush} />
           <Przelacznik wlaczony={pow.ogloszenia} onZmiana={(v) => przelacz("ogloszenia", v)} etykieta="Nowe ogłoszenia" opis="Komunikaty administratora" gornaLinia />
-          <Przelacznik wlaczony={pow.przypomnienia} onZmiana={(v) => przelacz("przypomnienia", v)} etykieta="Przypomnienie przed meczem" opis="Wieczorem przed meczem i w dniu meczu" gornaLinia />
+          <Przelacznik wlaczony={pow.przypomnienia} onZmiana={(v) => przelacz("przypomnienia", v)} etykieta="Przypomnienie przed meczem" opis="Wieczorem przed meczem, w dniu meczu i gdy kończy się depozyt" gornaLinia />
         </section>
 
         <section className="card" aria-labelledby="u3" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 14 }}>
