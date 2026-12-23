@@ -32,7 +32,9 @@ function owinFetch() {
     try {
       const metoda = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase()
       const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url
-      if (r.ok && metoda !== "GET" && metoda !== "HEAD" && new URL(url, location.href).pathname.startsWith("/api/")) odswiez?.()
+      const sciezka = new URL(url, location.href).pathname
+      // Zapis urządzenia do powiadomień (przy każdym otwarciu appki) nie zmienia danych na ekranach.
+      if (r.ok && metoda !== "GET" && metoda !== "HEAD" && sciezka.startsWith("/api/") && !sciezka.startsWith("/api/push/")) odswiez?.()
     } catch {
       // nietypowy adres — po prostu bez odświeżania
     }
