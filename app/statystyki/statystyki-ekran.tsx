@@ -280,7 +280,7 @@ export function StatystykiEkran({ dane }: { dane: Statystyki }) {
               </div>
               {s.mecze.length ? (
                 <>
-                  <div key={s.id} className="szg sb" role="img" aria-label={`Sezon ${s.nazwa}: obecność na ${obecnosci} z ${mojeGrane.length} meczów, seria ${seria}, rekord sezonu ${rekord}`}>
+                  <div key={s.id} className="szg sb" role="img" aria-label={`Sezon ${s.nazwa}: rozegrane mecze: ${obecnosci} z ${mojeGrane.length}, seria ${seria}, rekord sezonu ${rekord}`}>
                     {miesiace.map((g, gi) => (
                       <div key={gi} className="szm">
                         <span className="szl">{g.m}</span>

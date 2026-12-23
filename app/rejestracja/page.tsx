@@ -23,9 +23,7 @@ import { PrzyciskAkcji, useAkcja } from "@/components/vm/przycisk-akcji"
 import { EscoLogo } from "@/components/vm/esco-logo"
 import { JakToDziala } from "@/components/vm/jak-to-dziala"
 import { RamaGoscia } from "@/components/vm/rama-goscia"
-import { MAIL, BLAD_MAILA, REGULY_HASLA, silaHasla } from "@/lib/reguly-hasla"
-
-const TELEFON = /^\+?[\d\s-]{7,20}$/
+import { MAIL, BLAD_MAILA, REGULY_HASLA, TELEFON, silaHasla } from "@/lib/reguly-hasla"
 
 export default function RejestracjaPage() {
   const [imie, setImie] = useState("")

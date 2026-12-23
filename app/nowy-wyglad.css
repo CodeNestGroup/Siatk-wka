@@ -1189,6 +1189,7 @@
 /* Równe kolumny: w wąskiej środkowej dłuższe nazwisko zwycięzcy łamało się w środku słowa. */
 .vm .pod:not(.p2) .podl{grid-template-columns:repeat(3,minmax(0,1fr))}
 .vm .pdn{font-size:13px}}
+@media (max-width:370px){.vm .pdn{font-size:12px}} /* „Papierkowski” łamał się w środku na wąskich telefonach */
 
 /* ───────── Ustawienia (app/ustawienia) ───────── */
 .vm .ust{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:stretch}

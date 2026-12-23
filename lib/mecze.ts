@@ -307,7 +307,7 @@ export async function pobierzDepozytPrzyAwansie(
   return oplaceni
 }
 
-export type Awans = { osoby: string[]; zDepozytu: string[]; data: string; wiazacy: boolean } | null
+export type Awans = { osoby: string[]; zDepozytu: string[]; data: string; wiazacy: boolean; platny: boolean } | null
 
 /**
  * Push do osób, które awansowały z rezerwy do składu. Wysyłany przez after(), czyli po zatwierdzeniu
@@ -318,7 +318,7 @@ export type Awans = { osoby: string[]; zDepozytu: string[]; data: string; wiazac
 export function powiadomOAwansie(a: Awans) {
   if (!a || a.osoby.length === 0) return
   const koniec = a.wiazacy
-    ? " Wypisy są już zamknięte, więc awans jest wiążący: grasz i płacisz składkę."
+    ? " Wypisy są już zamknięte, więc awans jest wiążący: grasz" + (a.platny ? " i płacisz składkę." : ".")
     : ` Jeśli nie możesz grać, wypisz się najpóźniej ${GODZ_WYPISU} godz. przed meczem.`
   const grupy = [
     { osoby: a.osoby.filter((id) => a.zDepozytu.includes(id)), dop: " Składkę pobraliśmy z depozytu." },
@@ -365,7 +365,7 @@ async function wypiszWTransakcji(tx: Tx, m: WierszMeczu & { data_pl: string }, i
     const osoby = skladPo.filter((id) => !skladPrzed.includes(id))
     await zablokujDepozyty(tx, osoby)
     const zDepozytu = await pobierzDepozytPrzyAwansie(tx, { id: idMeczu, skladka: m.skladka, dataTxt: m.data_pl }, skladPrzed, skladPo, idGracza)
-    awans = { osoby, zDepozytu, data: Number(m.data_pl.slice(0, 2)) + "." + m.data_pl.slice(3, 5), wiazacy: m.wypis_zamkniety }
+    awans = { osoby, zDepozytu, data: Number(m.data_pl.slice(0, 2)) + "." + m.data_pl.slice(3, 5), wiazacy: m.wypis_zamkniety, platny: Number(m.skladka) > 0 }
   }
   return { zwrot, usunieto: true, awans }
 }

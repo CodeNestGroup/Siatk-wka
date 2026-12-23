@@ -31,7 +31,7 @@ import type { Komentarz, KodKategorii, Ogloszenia, Ogloszenie } from "@/lib/oglo
 import { odmiana } from "@/lib/odmiana"
 import type { MeczPulpitu } from "@/lib/mecze"
 import { useMeczeZWypisami } from "@/components/vm/use-mecze-z-wypisami"
-import { PotwierdzenieWypisu, miejscePrzepadlo, tracisMiejsce } from "@/components/vm/potwierdzenie-wypisu"
+import { PotwierdzenieWypisu, miejscePrzepadlo, tracisMiejsce, zapisWiazacy } from "@/components/vm/potwierdzenie-wypisu"
 import { drgnij, PrzyciskAkcji, useAkcja } from "@/components/vm/przycisk-akcji"
 import { Awatar, TrescZapisano, klasaZapisu, useToast } from "@/components/vm/ui"
 import { stanZapisu, MONG, WD, WDS, fmtD, godziny, zl } from "@/components/vm/mecz-format"
@@ -329,7 +329,7 @@ export function OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera, a
 
   // ── Zapis na powiązany mecz ──
   function przelacz(m: MeczPulpitu) {
-    if (tracisMiejsce(m)) setDoWypisu(m)
+    if (tracisMiejsce(m) || zapisWiazacy(m)) setDoWypisu(m)
     else void zmienZapis(m)
   }
 

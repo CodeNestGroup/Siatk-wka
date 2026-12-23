@@ -210,13 +210,13 @@ export function OgloszeniaAdminaEkran({ poczatkowe, og }: { poczatkowe: DaneOglo
     return {
       kicker: aS ? "Edycja ogłoszenia" : "Nowe ogłoszenie", tytul: aS ? "Opublikować zmiany?" : "Opublikować ogłoszenie?", diff: rows,
       linie: odpinane ? [`Ogłoszenie „${odpinane.tytul}” przestanie być przypięte.`] : undefined,
-      uwaga: aC.push ? "Powiadomienie push dostaną wszyscy aktywni zawodnicy." : "Bez powiadomienia push.",
+      uwaga: aC.push ? "Powiadomienie push dostaną osoby, które mają je włączone." : "Bez powiadomienia push.",
       nie: "Wróć do edycji", tak: "Opublikuj", gotowe: "Opublikowano",
       onTak: () => aS
         ? wyslij(`/api/admin/ogloszenia/${aS.id}`, "PATCH", body, () => { setDlg(null); przejdz(aS.id); pokaz("ok", "Zapisano zmiany w ogłoszeniu.") })
         : wyslij("/api/admin/ogloszenia", "POST", body, (j) => {
           setDlg(null); przejdz(String(j.id)); setKat("all"); setQ("")
-          pokaz("ok", "Ogłoszenie zostało opublikowane" + (aC.push ? ". Zawodnicy dostali powiadomienie." : "."))
+          pokaz("ok", "Ogłoszenie zostało opublikowane" + (aC.push ? ". Powiadomienie dojdzie do osób, które mają je włączone." : "."))
         }),
     }
   }

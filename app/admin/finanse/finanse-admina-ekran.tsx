@@ -42,7 +42,7 @@ const katL = (k: KodKategorii) => KAT.find((c) => c.id === k)?.l ?? "Inne"
 const MIESIAC_MIEJSCOWNIK = ["styczniu", "lutym", "marcu", "kwietniu", "maju", "czerwcu", "lipcu", "sierpniu", "wrześniu", "październiku", "listopadzie", "grudniu"]
 const PRZELEW = "Przelew na konto"
 
-const kw = (n: number) => (n < 0 ? "−" : "") + Math.abs(n).toLocaleString("pl-PL", { maximumFractionDigits: 2 }) + " zł"
+const kw = (n: number) => (n < 0 ? "−" : "") + Math.abs(n).toLocaleString("pl-PL", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 }) + " zł"
 const dzienMeczu = (iso: string, dzis: string) => `${WD[dzienTyg(iso)]}, ${Number(iso.slice(8))} ${MONG[Number(iso.slice(5, 7)) - 1]}${iso.slice(0, 4) === dzis.slice(0, 4) ? "" : " " + iso.slice(0, 4)}`
 const dataPelna = (iso: string) => iso.split("-").reverse().join(".")
 
@@ -237,13 +237,13 @@ export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinanso
     if (dlg.k === "remind") {
       return {
         kicker: "Do załatwienia", tytul: "Wysłać przypomnienie o składce?",
-        linie: [`Powiadomienie z kwotą do zapłaty dostanie ${dluznicy.length} ${plural(dluznicy.length, "osoba", "osoby", "osób")}: ${dluznicy.join(", ")}.`],
+        linie: [`Osoby z zaległością (${dluznicy.length}): ${dluznicy.join(", ")}.`],
         uwaga: "Pomijamy dzisiejsze mecze i składki, przy których zawodnik zgłosił już wpłatę. Dotrze do osób z włączonymi powiadomieniami.",
         nie: "Anuluj", tak: "Wyślij", gotowe: "Wysłano",
         onTak: () => wyslij("/api/admin/finanse/przypomnij", "POST", {}, (j) => {
           setDlg(null)
           const osoby = Number(j.osoby), dotarlo = Number(j.dotarlo)
-          pokaz("ok", !osoby ? "Nikogo nie trzeba przypominać." : !dotarlo ? `Nikt z ${osoby} ${plural(osoby, "osoby", "osób", "osób")} nie ma włączonych powiadomień. Przypomnij osobiście.` : `Przypomnienie dotarło do ${dotarlo} z ${osoby} ${plural(osoby, "osoby", "osób", "osób")}.` + (dotarlo < osoby ? " Pozostali nie mają włączonych powiadomień." : ""))
+          pokaz("ok", !osoby ? "Nikogo nie trzeba przypominać." : !dotarlo ? `Nikt z ${osoby} ${plural(osoby, "osoby", "osób", "osób")} nie ma włączonych powiadomień. Przypomnij osobiście.` : `Wysłano przypomnienie do ${dotarlo} z ${osoby} ${plural(osoby, "osoby", "osób", "osób")}.` + (dotarlo < osoby ? " Pozostałym przypomnij osobiście." : ""))
         }),
       }
     }

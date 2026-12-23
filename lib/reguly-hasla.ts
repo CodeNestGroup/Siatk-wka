@@ -4,7 +4,7 @@
  * Co to jest: lista wymagań hasła (8 znaków, wielka litera, znak specjalny, cyfra),
  * ocena siły hasła do paska na rejestracji
  * i wzorzec adresu e-mail. Bez importów serwerowych, więc może go używać komponent klientowy.
- * Eksportuje: REGULY_HASLA, silaHasla, MAIL, BLAD_MAILA.
+ * Eksportuje: REGULY_HASLA, silaHasla, MAIL, BLAD_MAILA, TELEFON, BLAD_TELEFONU.
  * Używany przez: lib/ustawienia.ts i app/api/auth/rejestracja (sprawdzenie na serwerze),
  * app/ustawienia/ustawienia-ekran.tsx, app/rejestracja/page.tsx.
  * Uwagi: wymóg 8 znaków dotyczy tylko nowych haseł — logowanie starym, krótszym hasłem działa dalej.
@@ -24,3 +24,5 @@ export function silaHasla(h: string): 0 | 1 | 2 | 3 {
 }
 export const MAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
 export const BLAD_MAILA = "Adres e-mail musi zawierać znak @ i domenę, np. imie@firma.pl."
+export const TELEFON = /^\+?[\d\s-]{7,20}$/
+export const BLAD_TELEFONU = "Numer telefonu to 7–20 znaków: cyfry, spacje, „-” i „+” na początku."

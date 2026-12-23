@@ -54,7 +54,7 @@ function Szczegoly({ z, rozegrane, ja, idTytulu }: { z: Zawodnik; rozegrane: num
       {z.ostatnie.length ? (
         <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
           <span className="mut3" style={{ fontSize: 13 }}>{z.ostatnie.length === 10 ? "Ostatnie 10 meczów" : `Rozegrane mecze (${z.ostatnie.length})`}</span>
-          <span role="img" aria-label={`Obecność w ostatnich ${z.ostatnie.length} meczach: ${obecnych} z ${z.ostatnie.length}`} style={{ display: "flex", gap: 5 }}>
+          <span role="img" aria-label={`Obecność w ostatnich meczach: ${obecnych} z ${z.ostatnie.length}`} style={{ display: "flex", gap: 5 }}>
             {z.ostatnie.map((v, k) => (
               <span key={k} className="zob" style={{ ["--i" as string]: k, width: 16, height: 16, borderRadius: 4, background: v ? "var(--ink)" : "transparent", border: `1.5px solid ${v ? "var(--ink)" : "var(--ln2)"}` }} />
             ))}
@@ -123,7 +123,7 @@ export function ZawodnicyEkran({ dane }: { dane: ListaZawodnikow }) {
                 <span style={{ flex: 1, minWidth: 0 }}>
                   <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
                     <span className="zcn">{z.nazwa}</span>
-                    {z.mvpOstatniego ? <Star className="i" role="img" aria-label="MVP ostatniego meczu" /> : null}
+                    {z.mvpOstatniego ? <Star className="i" role="img" aria-label="MVP ostatniego głosowania" /> : null}
                   </span>
                   <span className="mut3" style={{ display: "block", fontSize: 13 }}>
                     {rozegrane ? `${z.mecze} z ${rozegrane} ${odmiana(rozegrane, "meczu", "meczów", "meczów")}, ${proc(z, rozegrane)}` : "Brak rozegranych meczów"}

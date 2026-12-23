@@ -25,7 +25,7 @@ import { MON, MONG, WDS, dzienTyg, fmtD } from "@/components/vm/mecz-format"
 import type { DaneSezonuAdmina, StatusMeczuSezonu } from "@/lib/admin-sezon"
 import { norm, plural } from "../mecze/formularz-meczu"
 
-const kw = (n: number) => (n < 0 ? "−" : "") + Math.abs(n).toLocaleString("pl-PL", { maximumFractionDigits: 2 }) + " zł"
+const kw = (n: number) => (n < 0 ? "−" : "") + Math.abs(n).toLocaleString("pl-PL", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 }) + " zł"
 const dfull = (iso: string) => { const d = new Date(iso + "T12:00:00"); return d.getDate() + " " + MONG[d.getMonth()] + " " + d.getFullYear() }
 const KLASA: Record<StatusMeczuSezonu, string> = { done: "in", due: "due", cancel: "cx", up: "fut" }
 // „Sezon 2026/27” → „Sezon 2027/28”, „Sezon 2026” → „Sezon 2027”.
@@ -278,14 +278,14 @@ function OknoSezonu({ dlg, dane, faza, onZamknij, onNazwa, onNowy }: {
       ...(d ? [{ l: "Mecze od " + fmtD(d), b: przejda + " " + plural(przejda, "mecz przejdzie", "mecze przejdą", "meczów przejdzie") + " do nowego sezonu" }] : []),
     ]
     linie = due ? ["Mecze do rozliczenia (" + due + ") zostaną w Finansach, w sekcji Do załatwienia."] : []
-    uwaga = "Zawodnicy dostaną powiadomienie o nowym sezonie. Ranking frekwencji zacznie się od zera."
+    uwaga = "Osoby z włączonymi powiadomieniami dowiedzą się o nowym sezonie. Ranking frekwencji zacznie się od zera."
     tak = "Zakończ i rozpocznij nowy"
     niebezp = true
     dis = !nn || !d || d <= akt.od || nn.toLowerCase() === akt.nazwa.trim().toLowerCase()
     onTak = () => onNowy(nn, d)
   } else {
     tytul = "Rozpocząć nowy sezon?"
-    uwaga = "Zawodnicy dostaną powiadomienie o nowym sezonie."
+    uwaga = "Osoby z włączonymi powiadomieniami dowiedzą się o nowym sezonie."
     tak = "Rozpocznij sezon"
     dis = !nn || !d
     onTak = () => onNowy(nn, d)

@@ -198,6 +198,7 @@ export function FinanseEkran({ poczatkowe, dzisSerwera, poczatkowoZaplac, nazwa 
   const nieoplacone = dane.wplaty.filter((w) => w.status === "nieoplacone").reverse()
   async function zglos(mecze: string[], wplacane: { sposob: KodSposobu; kwota: number } | null) {
     const r = await fetch("/api/finanse/zgloszenie", { method: wplacane ? "POST" : "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mecze, ...wplacane }) })
+      .catch(() => { throw new Error("Brak połączenia. Odśwież stronę i sprawdź, czy wpłata się zapisała, zanim zgłosisz ją ponownie.") })
     const j = (await r.json().catch(() => null)) as (Finanse & { blad?: string }) | null
     if (!r.ok || !j || j.blad) throw new Error(j?.blad ?? "Nie udało się zapisać zgłoszenia wpłaty.")
     return j
@@ -230,7 +231,7 @@ export function FinanseEkran({ poczatkowe, dzisSerwera, poczatkowoZaplac, nazwa 
   }
 
   const kafelki = [
-    { l: "Do zapłaty", v: doZaplaty, s: doZaplaty ? `${ileDoZaplaty} ${odmiana(ileDoZaplaty, "mecz", "mecze", "meczów")} bez wpłaty` : "Wszystkie składki są opłacone", zly: doZaplaty > 0, dobrze: doZaplaty === 0 && wOkresie.length > 0 },
+    { l: "Do zapłaty", v: doZaplaty, s: doZaplaty ? `${ileDoZaplaty} ${odmiana(ileDoZaplaty, "mecz", "mecze", "meczów")} bez wpłaty` : wyslane ? "Czekasz tylko na potwierdzenie wpłaty" : "Wszystkie składki są opłacone", zly: doZaplaty > 0, dobrze: doZaplaty === 0 && wOkresie.length > 0 },
     { l: "Zapłacone", v: oplacone + wyslane, s: `${ileZaplaconych} ${odmiana(ileZaplaconych, "składka", "składki", "składek")}` + (wyslane ? `, w tym ${zl(wyslane)} czeka na potwierdzenie` : ""), zly: false, dobrze: false },
     { l: "Mój depozyt", v: dane.depozyt, s: "Stan na dziś", zly: false, dobrze: false },
   ]
@@ -450,7 +451,7 @@ function OknoPlatnosci({ nieoplacone, zaznaczone, nazwa, dane, faza, onZamknij, 
       <button type="button" className="ovb" aria-label="Zamknij okno płatności" tabIndex={-1} onClick={onZamknij} />
       <section className="dlg fpd">
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-          <h2 id="pp" className="hh" style={{ fontSize: 28, paddingRight: 48 }}>{placone.length === 1 ? `Płatność za mecz ${dl(placone[0].data)}` : placone.length ? `Płatność za ${placone.length} ${odmiana(placone.length, "mecz", "mecze", "meczów")}` : "Płatność"}: {zl(kwota)}</h2>
+          <h2 id="pp" className="hh" style={{ fontSize: 28, paddingRight: 48 }}>{placone.length === 1 ? `Płatność za mecz ${dl(placone[0].data)}` : placone.length ? `Płatność za ${placone.length} ${odmiana(placone.length, "mecz", "mecze", "meczów")}` : "Płatność"}: <span style={{ whiteSpace: "nowrap" }}>{zl(kwota)}</span></h2>
           <button ref={zamknij} type="button" className="xb xbc" onClick={onZamknij} aria-label="Zamknij okno (Esc)" title="Zamknij (Esc)">
             <X className="i i18" aria-hidden="true" />
           </button>
@@ -488,7 +489,7 @@ function OknoPlatnosci({ nieoplacone, zaznaczone, nazwa, dane, faza, onZamknij, 
           <div style={{ display: "flex", alignItems: "center", gap: "4px 12px", flexWrap: "wrap", padding: "14px 16px", borderRadius: 10, background: "var(--sk)" }}>
             <span className="mut" style={{ fontSize: 14 }}>Tytuł</span>
             <span style={{ flex: "1 1 200px", fontWeight: 500, overflowWrap: "anywhere" }}>{tytul}</span>
-            <PrzyciskOdRazu key={tytul} wariant="lk" ikona={Copy} gotowe="Skopiowano" onWykonaj={() => onKopiuj("Tytuł przelewu", tytul, true)} aria-label="Kopiuj tytuł przelewu">Kopiuj</PrzyciskOdRazu>
+            <PrzyciskOdRazu key={tytul} wariant="lk" ikona={Copy} gotowe="Skopiowano" style={{ marginLeft: "auto" }} onWykonaj={() => onKopiuj("Tytuł przelewu", tytul, true)} aria-label="Kopiuj tytuł przelewu">Kopiuj</PrzyciskOdRazu>
           </div>
         ) : null}
         <p className="mut3" style={{ margin: 0, fontSize: 13 }}>{placone.length > 1 && s?.kopiuj ? "Wyślij całą kwotę jednym przelewem. " : ""}Wpłatę potwierdza administrator.</p>

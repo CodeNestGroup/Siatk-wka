@@ -562,7 +562,7 @@ export async function zapiszZmianyMeczu(id: string, z: ZmianyMeczu, idAdmina: st
         // Termin liczony po zapisie formularza — admin mógł właśnie zmienić datę lub godzinę meczu.
         const [t] = await tx<{ zamkniety: boolean }[]>`
           select (${terminWypisu(tx)}) < statement_timestamp() as zamkniety from matches m where m.id = ${id}`
-        awans = { osoby, zDepozytu, data: krotkaData(z.data), wiazacy: !!t?.zamkniety }
+        awans = { osoby, zDepozytu, data: krotkaData(z.data), wiazacy: !!t?.zamkniety, platny: z.skladka > 0 }
       }
     }
     return { istotne, wszyscy: zostaja.concat(nowi), nowi, usunieci, data: z.data, awans, nieobecniWSkladzie }

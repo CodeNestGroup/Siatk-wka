@@ -23,7 +23,7 @@ import { ipKlienta } from "@/lib/ip-klienta"
 import { policzProbe } from "@/lib/limit-prob"
 import { BladZapisu } from "@/lib/mecze"
 import { zajeteNaBlad } from "@/lib/zajete"
-import { MAIL, BLAD_MAILA, REGULY_HASLA } from "@/lib/reguly-hasla"
+import { MAIL, BLAD_MAILA, BLAD_TELEFONU, REGULY_HASLA, TELEFON } from "@/lib/reguly-hasla"
 
 const OKNO_MS = 60 * 60 * 1000
 const MAX_PROB = 5
@@ -53,8 +53,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ blad: "Wpisz imię i nazwisko." }, { status: 400 })
   }
   if (!MAIL.test(email) || email.length > 254) return NextResponse.json({ blad: BLAD_MAILA }, { status: 400 })
-  if (telefon && !/^\+?[\d\s-]{7,20}$/.test(telefon)) {
-    return NextResponse.json({ blad: "Numer telefonu może mieć tylko cyfry, spacje, „-” i „+” na początku." }, { status: 400 })
+  if (telefon && !TELEFON.test(telefon)) {
+    return NextResponse.json({ blad: BLAD_TELEFONU }, { status: 400 })
   }
   if (haslo.length > 200 || !REGULY_HASLA.every((r) => r.test(haslo))) {
     return NextResponse.json({ blad: "Hasło nie spełnia wymagań." }, { status: 400 })

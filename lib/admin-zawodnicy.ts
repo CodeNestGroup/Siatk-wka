@@ -34,6 +34,7 @@ import { randomInt } from "node:crypto"
 import type postgres from "postgres"
 import { sql } from "@/lib/db"
 import { BladZapisu, czyUuid, powiadomOAwansie, wypiszZNadchodzacych, zablokujDepozyty } from "@/lib/mecze"
+import { BLAD_TELEFONU, MAIL, TELEFON } from "@/lib/reguly-hasla"
 import { zajeteNaBlad } from "@/lib/zajete"
 
 type Tx = postgres.TransactionSql<{}>
@@ -308,13 +309,13 @@ export async function resetujHaslo(id: string) {
 export type Karta = { nazwa: string; email: string; telefon: string; rola: "a" | "p"; kolejka: Kolejka }
 export type NowyZawodnik = { nazwa: string; email: string; telefon: string }
 
-const MAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const tekst = (v: unknown, max: number) => String(v ?? "").trim().slice(0, max)
 
 export function sprawdzNowego(b: Record<string, unknown>): NowyZawodnik {
   const n = { nazwa: tekst(b.nazwa, 80), email: tekst(b.email, 120).toLowerCase(), telefon: tekst(b.telefon, 30) }
   if (n.nazwa.split(/\s+/).length < 2) throw new BladZapisu(400, "Podaj imię i nazwisko.")
   if (!MAIL.test(n.email)) throw new BladZapisu(400, "Podaj poprawny e-mail.")
+  if (n.telefon && !TELEFON.test(n.telefon)) throw new BladZapisu(400, BLAD_TELEFONU)
   return n
 }
 

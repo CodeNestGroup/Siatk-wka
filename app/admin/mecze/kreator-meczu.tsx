@@ -182,7 +182,7 @@ export function KreatorMeczu({ w, setW, dane, faza, onAnuluj, onDodaj, onZmienHa
             <span>Szablon</span>
             <Wybierak
               tryb="inline" aria="Szablony" wybrana={w.tpl ?? ""} pierwsza={{ id: "", t: "Bez szablonu" }}
-              opcje={dane.szablony.map((t) => ({ id: t.id, t: `${WD[t.dzien]}, mecz ${t.start}`, d: `${t.start}–${t.koniec}, ${rozbijHale(t.hala)[0]}, ${t.skladka} zł, ${t.pojemnosc} miejsc` }))}
+              opcje={dane.szablony.map((t) => ({ id: t.id, t: `${WD[t.dzien]}, mecz ${t.start}`, d: `${t.start}–${t.koniec}, ${rozbijHale(t.hala)[0]}, ${t.skladka} zł, ${t.pojemnosc} ${plural(t.pojemnosc, "miejsce", "miejsca", "miejsc")}` }))}
               ph="Szukaj szablonu" brak="Żaden szablon nie pasuje do wpisanego tekstu."
               onWybierz={(id) => {
                 const t = dane.szablony.find((x) => x.id === id)
@@ -318,7 +318,7 @@ export function KreatorMeczu({ w, setW, dane, faza, onAnuluj, onDodaj, onZmienHa
             <div className="r2">{czestosc}{f.freq !== "one" ? liczbaTerminow : null}</div>
             {listaTerminow}
             {nieobecni}
-            <p className="nf"><Bell className="i i18" aria-hidden="true" />Po dodaniu osoby ze składu i rezerwy ({powiadomieni}) dostaną powiadomienie push.</p>
+            <p className="nf"><Bell className="i i18" aria-hidden="true" />Po dodaniu wyślemy powiadomienie do osób ze składu i rezerwy ({powiadomieni}), które mają je włączone.</p>
           </div>
         </>
       ) : null}

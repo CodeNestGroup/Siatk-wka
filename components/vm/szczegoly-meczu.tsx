@@ -26,7 +26,7 @@ import { PodzialDruzyn } from "./podzial-druzyn"
 import { ListaSkladu } from "./sklad-boisko"
 import { PrzyciskOdRazu } from "./przycisk-akcji"
 import { zamknijPoAnimacji, TrescZapisano, klasaZapisu, useBlokadaPrzewijania } from "./ui"
-import { GODZ_WYPISU, INFO_AWANS_PO_TERMINIE, koniecWypisu, stanZapisu, MONG, WD, godziny, krotkieMiejsce, mapy, doKalendarza, tekstSkladu, tytulMeczu, zl } from "./mecz-format"
+import { GODZ_WYPISU, infoAwansPoTerminie, koniecWypisu, stanZapisu, MONG, WD, godziny, krotkieMiejsce, mapy, doKalendarza, tekstSkladu, tytulMeczu, zl } from "./mecz-format"
 
 type Props = {
   mecz: MeczPulpitu
@@ -88,7 +88,7 @@ export function SzczegolyMeczu({ mecz: m, najblizszy, przeszly, trwa, ok = null,
       : (m.wypisZamkniety
         ? "Wypisy ze składu zamknięte. Zapis i wypis z rezerwy do rozpoczęcia meczu."
         : `Wypisanie ze składu możliwe do ${koniecWypisu(m.wypisDoMs)} (${GODZ_WYPISU} godz. przed meczem), zapis do rozpoczęcia meczu.`)
-        + (dotyczyRezerwy ? ` ${INFO_AWANS_PO_TERMINIE}` : "")
+        + (dotyczyRezerwy ? ` ${infoAwansPoTerminie(m.skladka)}` : "")
   const moj = m.moj !== null
   const aktywny = !m.odwolany && !przeszly && !m.rozliczony
   const { blokada, tekst: tglTxt } = stanZapisu(m)

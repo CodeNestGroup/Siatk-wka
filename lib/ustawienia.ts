@@ -22,7 +22,7 @@
 import { sql } from "@/lib/db"
 import { BladZapisu } from "@/lib/mecze"
 import { zajeteNaBlad } from "@/lib/zajete"
-import { BLAD_MAILA, MAIL, REGULY_HASLA } from "@/lib/reguly-hasla"
+import { BLAD_MAILA, BLAD_TELEFONU, MAIL, REGULY_HASLA, TELEFON } from "@/lib/reguly-hasla"
 
 export type MeczCsv = { data: string; tytul: string | null; miejsce: string | null; skladka: number; zaplacone: boolean; zDepozytu: boolean }
 export type Ustawienia = {
@@ -82,7 +82,7 @@ export async function zapiszProfil(id: string, dane: { nazwa: unknown; email: un
   const telefon = typeof dane.telefon === "string" ? dane.telefon.trim() : ""
   if (nazwa.length < 2 || nazwa.length > 80) throw new BladZapisu(400, "Podaj imię i nazwisko (2–80 znaków).")
   if (!MAIL.test(email) || email.length > 120) throw new BladZapisu(400, BLAD_MAILA)
-  if (telefon.length > 30) throw new BladZapisu(400, "Numer telefonu jest za długi.")
+  if (telefon && !TELEFON.test(telefon)) throw new BladZapisu(400, BLAD_TELEFONU)
   const [zajety] = await sql`select 1 from players where lower(email) = lower(${email}) and id <> ${id} limit 1`
   if (zajety) throw new BladZapisu(409, "Ten adres e-mail ma już inne konto.")
   await sql`update players set full_name = ${nazwa}, email = ${email}, phone = ${telefon || null} where id = ${id}`.catch(zajeteNaBlad)

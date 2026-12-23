@@ -49,10 +49,10 @@ import { SkladBoisko } from "@/components/vm/sklad-boisko"
 import { SzczegolyMeczu } from "@/components/vm/szczegoly-meczu"
 import { OknoNieobecnosci, plural } from "@/components/vm/okno-nieobecnosci"
 import type { Okres } from "@/lib/okresy-nieobecnosci"
-import { PotwierdzenieWypisu, miejscePrzepadlo, tracisMiejsce } from "@/components/vm/potwierdzenie-wypisu"
+import { PotwierdzenieWypisu, miejscePrzepadlo, tracisMiejsce, zapisWiazacy } from "@/components/vm/potwierdzenie-wypisu"
 import { drgnij, PrzyciskOdRazu, useAkcja } from "@/components/vm/przycisk-akcji"
 import { TrescZapisano, klasaZapisu, slowoZapisu, useToast } from "@/components/vm/ui"
-import { koniecWypisu, stanZapisu, GODZ_WYPISU, INFO_AWANS_PO_TERMINIE, MON, MONG, WD, WDS, addDays, addM, dzienTyg, dzisWarszawa, fmtD, godziny, krotkieMiejsce, mapy, pad2, doKalendarza, tytulMeczu, zl } from "@/components/vm/mecz-format"
+import { koniecWypisu, stanZapisu, GODZ_WYPISU, infoAwansPoTerminie, MON, MONG, WD, WDS, addDays, addM, dzienTyg, dzisWarszawa, fmtD, godziny, krotkieMiejsce, mapy, pad2, doKalendarza, tytulMeczu, zl } from "@/components/vm/mecz-format"
 
 type Zakres = { id: "week" | "month" | "quarter" | "year"; n: string; s: string; d?: number; m?: number }
 const ZAKRESY: Zakres[] = [
@@ -159,7 +159,7 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
   const otwartyMecz = otwarty ? mecze.find((m) => m.id === otwarty) ?? null : null
 
   function przelacz(m: MeczPulpitu) {
-    if (tracisMiejsce(m)) setDoWypisu(m)
+    if (tracisMiejsce(m) || zapisWiazacy(m)) setDoWypisu(m)
     else void zmienZapis(m)
   }
 
@@ -554,7 +554,7 @@ export function KartaNajblizszego({ m, teraz, roznica, dzis, trwa, ok, onPrzelac
               {!m.wypisZamkniety
                 ? `Wypisanie ze składu możliwe do ${koniecWypisu(m.wypisDoMs)} (${GODZ_WYPISU} godz. przed meczem).`
                 : "Wypisy ze składu zamknięte. Zapis i wypis z rezerwy do rozpoczęcia meczu."}
-              {m.moj === "rezerwa" ? ` ${INFO_AWANS_PO_TERMINIE}` : null}
+              {m.moj === "rezerwa" ? ` ${infoAwansPoTerminie(m.skladka)}` : null}
             </p>
           ) : null}
           {/* Bez „Zobacz drużyny” (decyzja Mateusza). Przed meczem drużyny są w szczegółach meczu

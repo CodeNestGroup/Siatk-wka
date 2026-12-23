@@ -258,7 +258,7 @@ export async function przypomnijOZaleglych(): Promise<{ osoby: number; dotarlo: 
   }
   let dotarlo = 0
   for (const [id, g] of wgGracza) {
-    const zl = g.kwota.toLocaleString("pl-PL", { maximumFractionDigits: 2 }) + " zł"
+    const zl = g.kwota.toLocaleString("pl-PL", { minimumFractionDigits: Number.isInteger(g.kwota) ? 0 : 2, maximumFractionDigits: 2 }) + " zł"
     const mecze = g.daty.length === 1 ? `za mecz ${g.daty[0]}` : `za ${g.daty.length} ${odmiana(g.daty.length, "mecz", "mecze", "meczów")} (${g.daty.join(", ")})`
     const { sent } = await sendPushToAll({
       title: "Zaległa składka",
