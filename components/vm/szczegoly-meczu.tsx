@@ -92,7 +92,7 @@ export function SzczegolyMeczu({ mecz: m, najblizszy, przeszly, trwa, ok = null,
   const moj = m.moj !== null
   const aktywny = !m.odwolany && !przeszly && !m.rozliczony
   const { blokada, tekst: tglTxt } = stanZapisu(m)
-  const oplaceni = m.sklad.filter((z) => z.zaplacone).length
+  const oplaceni = m.skladka <= 0 ? m.sklad.length : m.sklad.filter((z) => z.zaplacone).length
   const ja = m.sklad.find((z) => z.ja)
   const doZaplaty = platnosci && przeszly && !m.odwolany && !!ja && !ja.zaplacone && !ja.wyslane && m.skladka > 0
   const tytul = tytulMeczu(m)
@@ -201,7 +201,7 @@ export function SzczegolyMeczu({ mecz: m, najblizszy, przeszly, trwa, ok = null,
                 </div>
               </div>
             )}
-            {przeszly && !m.odwolany ? <GlosowanieMvp idMeczu={m.id} onLider={setLider} onGlos={onGlosMvp} /> : null}
+            {przeszly && !m.odwolany ? <GlosowanieMvp idMeczu={m.id} wToku={wToku} onLider={setLider} onGlos={onGlosMvp} /> : null}
           </section>
         </div>
       </div>

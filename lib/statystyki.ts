@@ -37,7 +37,7 @@ export type Statystyki = { sezony: SezonStat[]; ja: string }
 export async function pobierzStatystyki(idGracza: string): Promise<Statystyki> {
   const sezony = await sql<{ id: string; nazwa: string; od: string; zamkniety: string | null }[]>`
       select id::text, coalesce(nullif(trim(name), ''), to_char(started_at, 'YYYY')) as nazwa,
-        to_char(started_at, 'YYYY-MM-DD') as od, to_char(closed_at, 'YYYY-MM-DD') as zamkniety
+        to_char(started_at, 'YYYY-MM-DD') as od, to_char(closed_at at time zone 'Europe/Warsaw', 'YYYY-MM-DD') as zamkniety
       from seasons order by started_at desc`
   const mecze = await sql<{ id: string; sezon: string; data: string; odwolany: boolean; rozegrany: boolean; skladka: number }[]>`
       select m.id::text, m.season_id::text as sezon, to_char(m.date, 'YYYY-MM-DD') as data,
@@ -107,7 +107,9 @@ export async function pobierzStatystyki(idGracza: string): Promise<Statystyki> {
       for (const [idG, zapl] of sklad.get(m.id) ?? []) {
         const w = wiersz(idG)
         w.mecze += 1
-        if (zapl) { w.oplacone += 1; skladki += m.skladka }
+        // Bezpłatny mecz nie tworzy zaległości ani wpłaty do kasy.
+        if (zapl || m.skladka <= 0) w.oplacone += 1
+        if (zapl) skladki += m.skladka
       }
       for (const idG of mvpMeczu.get(m.id) ?? []) wiersz(idG).mvp += 1
     }

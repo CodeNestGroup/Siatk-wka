@@ -20,15 +20,15 @@
 import { useId, useLayoutEffect, useRef, useState } from "react"
 import { Check, ChevronDown, IdCard } from "lucide-react"
 import type { SezonStat, Statystyki, WierszRankingu } from "@/lib/statystyki"
+import { odmiana } from "@/lib/odmiana"
 import { KartaZawodnika, przygotujKarte } from "@/components/vm/karta-zawodnika"
 import { Awatar } from "@/components/vm/ui"
 import { MON, MONG, WDS, fmtD } from "@/components/vm/mecz-format"
 
 type Zakladka = "rank" | "me" | "sez"
 const ZAKLADKI: { id: Zakladka; l: string }[] = [{ id: "rank", l: "Ranking" }, { id: "me", l: "Moje statystyki" }, { id: "sez", l: "Sezony" }]
-const odm = (n: number, a: string, b: string, c: string) => (n === 1 ? a : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? b : c)
-const meczow = (n: number) => n + " " + odm(n, "mecz", "mecze", "meczów")
-const zMeczow = (n: number) => n + " " + odm(n, "meczu", "meczów", "meczów") // „4 z 23 meczów”
+const meczow = (n: number) => n + " " + odmiana(n, "mecz", "mecze", "meczów")
+const zMeczow = (n: number) => n + " " + odmiana(n, "meczu", "meczów", "meczów") // „4 z 23 meczów”
 const inicjaly = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((s) => s[0]).join("").toUpperCase()
 const proc = (a: number, z: number) => (z ? Math.round((a / z) * 100) + "%" : "—")
 const zl = (n: number) => Math.round(n).toLocaleString("pl-PL").replace(/ /g, " ") + " zł"
@@ -269,7 +269,7 @@ export function StatystykiEkran({ dane }: { dane: Statystyki }) {
                   <h3 id="szt" className="h3">Sezon {s.nazwa} mecz po meczu</h3>
                   <p className="mut3" style={{ margin: "4px 0 0", fontSize: 14 }}>
                     {mojeGrane.length
-                      ? `Obecność na ${obecnosci} z ${mojeGrane.length} ${odm(mojeGrane.length, "rozegranego meczu", "rozegranych meczów", "rozegranych meczów")}` + (najblizszy ? `, najbliższy: ${WDS[new Date(najblizszy + "T12:00:00").getDay()]} ${fmtD(najblizszy)}` : "")
+                      ? `Obecność na ${obecnosci} z ${mojeGrane.length} ${odmiana(mojeGrane.length, "rozegranego meczu", "rozegranych meczów", "rozegranych meczów")}` + (najblizszy ? `, najbliższy: ${WDS[new Date(najblizszy + "T12:00:00").getDay()]} ${fmtD(najblizszy)}` : "")
                       : "Brak rozegranych meczów w tym sezonie"}
                   </p>
                 </div>
@@ -325,7 +325,7 @@ export function StatystykiEkran({ dane }: { dane: Statystyki }) {
                 <div>
                   <div className="mut3" style={{ fontSize: 12 }}>MVP sezonu</div>
                   <div style={{ fontWeight: 500 }}>{mvp && mvp.mvp > 0 ? mvp.nazwa : "Brak głosów"}</div>
-                  <div className="mut3" style={{ fontSize: 12 }}>{mvp && mvp.mvp > 0 ? `${mvp.mvp} ${odm(mvp.mvp, "wyróżnienie", "wyróżnienia", "wyróżnień")}` : ""}</div>
+                  <div className="mut3" style={{ fontSize: 12 }}>{mvp && mvp.mvp > 0 ? `${mvp.mvp} ${odmiana(mvp.mvp, "wyróżnienie", "wyróżnienia", "wyróżnień")}` : ""}</div>
                 </div>
                 <div><div className="mut3" style={{ fontSize: 12 }}>Składki</div><div className="num" style={{ fontSize: 24, lineHeight: 1.2 }}>{zl(z.skladki)}</div></div>
               </div>

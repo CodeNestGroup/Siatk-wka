@@ -6,9 +6,9 @@
  * Co to jest: blok „Głosowanie na MVP meczu” z prototypu (Main.dc.html, md.vote*): zawodnik ze
  * składu wybiera kandydata (pigułki) i klika „Oddaj głos”; po głosie widzi, kto prowadzi, i może
  * głos zmienić. Pozostali (rezerwa, nieobecni) widzą tylko aktualnego lidera.
- * Eksportuje: GlosowanieMvp({ idMeczu, onLider, onGlos? }).
+ * Eksportuje: GlosowanieMvp({ idMeczu, wToku, onLider, onGlos? }).
  *   `onGlos` — po zapisanym głosie (pulpit chowa wtedy przypomnienie „Wymaga Twojej uwagi”).
- * Używany przez: components/vm/szczegoly-meczu.tsx (tylko dla rozegranych, nieodwołanych meczów).
+ * Używany przez: components/vm/szczegoly-meczu.tsx (od rozpoczęcia nieodwołanego meczu).
  * Uwagi:
  * - Stan i reguły liczy serwer (/api/mecze/[id]/mvp, lib/mvp.ts) — tak samo jak stara appka,
  *   bo obie piszą do tej samej tabeli. Tu tylko wyświetlamy i wysyłamy wybór.
@@ -24,7 +24,7 @@ import { useToast } from "./ui"
 
 const odmianaGlosow = (n: number) => (n === 1 ? "głos" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? "głosy" : "głosów")
 
-export function GlosowanieMvp({ idMeczu, onLider, onGlos }: { idMeczu: string; onLider: (id: string | null) => void; onGlos?: () => void }) {
+export function GlosowanieMvp({ idMeczu, wToku, onLider, onGlos }: { idMeczu: string; wToku: boolean; onLider: (id: string | null) => void; onGlos?: () => void }) {
   const toast = useToast()
   const [stan, setStan] = useState<StanMvp | null>(null)
   const [blad, setBlad] = useState(false)
@@ -39,15 +39,18 @@ export function GlosowanieMvp({ idMeczu, onLider, onGlos }: { idMeczu: string; o
     onLider(a && (!b || b.glosy < a.glosy) ? a.id : null)
   }
 
+  // Pulpit zmienia wToku w chwili końca meczu. Otwarte okno pobiera wtedy
+  // uprawnienia i kandydatów z serwera, bez własnego zegara i odpytywania w pętli.
   useEffect(() => {
     let anulowane = false
+    setBlad(false)
     fetch(`/api/mecze/${idMeczu}/mvp`, { cache: "no-store" })
       .then(async (r) => (r.ok ? ((await r.json()) as StanMvp) : Promise.reject(r.status)))
       .then((s) => { if (!anulowane) przyjmij(s) })
       .catch(() => { if (!anulowane) setBlad(true) })
     return () => { anulowane = true }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [idMeczu])
+  }, [idMeczu, wToku])
 
   async function glosuj() {
     if (!wybor || akcja.zajety || !stan) return

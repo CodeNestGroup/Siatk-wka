@@ -23,13 +23,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { Check, ChevronDown, CircleCheck, CircleX, Clock, Copy, Download, X } from "lucide-react"
 import type { Finanse, KodSposobu, Wplata } from "@/lib/finanse"
+import { odmiana } from "@/lib/odmiana"
 import { PrzyciskAkcji, PrzyciskOdRazu, useAkcja, type Faza } from "@/components/vm/przycisk-akcji"
 import { PrzyciskGlowny, useBlokadaPrzewijania, useToast } from "@/components/vm/ui"
 import { MON, WD, addM, fmtD, pad2 } from "@/components/vm/mecz-format"
 
 const MONN = ["styczeń", "luty", "marzec", "kwiecień", "maj", "czerwiec", "lipiec", "sierpień", "wrzesień", "październik", "listopad", "grudzień"]
 const NAZWA_SPOSOBU: Record<KodSposobu, string> = { blik: "BLIK", przelew: "przelew", gotowka: "gotówka" }
-const odm = (n: number, a: string, b: string, c: string) => (n === 1 ? a : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? b : c)
 const zl = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace(".", ",")) + " zł"
 const dl = (iso: string) => WD[new Date(iso + "T12:00:00").getDay()] + " " + fmtD(iso)
 const fR = (iso: string) => { const d = new Date(iso + "T12:00:00"); return d.getDate() + " " + MON[d.getMonth()] }
@@ -230,8 +230,8 @@ export function FinanseEkran({ poczatkowe, dzisSerwera, poczatkowoZaplac, nazwa 
   }
 
   const kafelki = [
-    { l: "Do zapłaty", v: doZaplaty, s: doZaplaty ? `${ileDoZaplaty} ${odm(ileDoZaplaty, "mecz", "mecze", "meczów")} bez wpłaty` : "Wszystkie składki są opłacone", zly: doZaplaty > 0, dobrze: doZaplaty === 0 && wOkresie.length > 0 },
-    { l: "Zapłacone", v: oplacone + wyslane, s: `${ileZaplaconych} ${odm(ileZaplaconych, "składka", "składki", "składek")}` + (wyslane ? `, w tym ${zl(wyslane)} czeka na potwierdzenie` : ""), zly: false, dobrze: false },
+    { l: "Do zapłaty", v: doZaplaty, s: doZaplaty ? `${ileDoZaplaty} ${odmiana(ileDoZaplaty, "mecz", "mecze", "meczów")} bez wpłaty` : "Wszystkie składki są opłacone", zly: doZaplaty > 0, dobrze: doZaplaty === 0 && wOkresie.length > 0 },
+    { l: "Zapłacone", v: oplacone + wyslane, s: `${ileZaplaconych} ${odmiana(ileZaplaconych, "składka", "składki", "składek")}` + (wyslane ? `, w tym ${zl(wyslane)} czeka na potwierdzenie` : ""), zly: false, dobrze: false },
     { l: "Mój depozyt", v: dane.depozyt, s: "Stan na dziś", zly: false, dobrze: false },
   ]
 
@@ -379,7 +379,7 @@ export function FinanseEkran({ poczatkowe, dzisSerwera, poczatkowoZaplac, nazwa 
               zmieniona.current = { ids, cofnieta: false }
               setDane(j)
               otworzPlatnosc(null)
-              toast("ok", `Zgłoszono wpłatę ${zl(kwota)}` + (ids.length > 1 ? ` za ${ids.length} ${odm(ids.length, "mecz", "mecze", "meczów")}.` : "."), {
+              toast("ok", `Zgłoszono wpłatę ${zl(kwota)}` + (ids.length > 1 ? ` za ${ids.length} ${odmiana(ids.length, "mecz", "mecze", "meczów")}.` : "."), {
                 cofnij: () => { void zglos(ids, null).then((d) => { zmieniona.current = { ids, cofnieta: true }; setDane(d); toast("info", "Cofnięto zgłoszenie wpłaty.") }).catch((e: Error) => toast("err", e.message)) },
               })
             } catch (e) {
@@ -408,7 +408,7 @@ const sumaWplat = (w: Wplata[]) => Math.round(w.reduce((a, x) => a + x.kwota, 0)
 function tytulPrzelewu(nazwa: string, w: Wplata[]) {
   const daty = w.map((x) => fmtD(x.data)), pre = nazwa ? nazwa + ", " : ""
   const pelny = pre + (w.length === 1 ? "mecz " : "mecze ") + daty.join(", ")
-  return pelny.length <= 140 ? pelny : `${pre}${w.length} ${odm(w.length, "mecz", "mecze", "meczów")} ${daty[0]}-${daty[daty.length - 1]}`
+  return pelny.length <= 140 ? pelny : `${pre}${w.length} ${odmiana(w.length, "mecz", "mecze", "meczów")} ${daty[0]}-${daty[daty.length - 1]}`
 }
 
 function OknoPlatnosci({ nieoplacone, zaznaczone, nazwa, dane, faza, onZamknij, onKopiuj, onWyslane }: {
@@ -450,7 +450,7 @@ function OknoPlatnosci({ nieoplacone, zaznaczone, nazwa, dane, faza, onZamknij, 
       <button type="button" className="ovb" aria-label="Zamknij okno płatności" tabIndex={-1} onClick={onZamknij} />
       <section className="dlg fpd">
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-          <h2 id="pp" className="hh" style={{ fontSize: 28, paddingRight: 48 }}>{placone.length === 1 ? `Płatność za mecz ${dl(placone[0].data)}` : placone.length ? `Płatność za ${placone.length} ${odm(placone.length, "mecz", "mecze", "meczów")}` : "Płatność"}: {zl(kwota)}</h2>
+          <h2 id="pp" className="hh" style={{ fontSize: 28, paddingRight: 48 }}>{placone.length === 1 ? `Płatność za mecz ${dl(placone[0].data)}` : placone.length ? `Płatność za ${placone.length} ${odmiana(placone.length, "mecz", "mecze", "meczów")}` : "Płatność"}: {zl(kwota)}</h2>
           <button ref={zamknij} type="button" className="xb xbc" onClick={onZamknij} aria-label="Zamknij okno (Esc)" title="Zamknij (Esc)">
             <X className="i i18" aria-hidden="true" />
           </button>

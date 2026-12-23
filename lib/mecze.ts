@@ -3,13 +3,13 @@
  *
  * Co to jest: zapytania SQL do pulpitu (lista meczów ze składami i drużynami) oraz zapis i wypis zawodnika
  * w transakcji.
- * Eksportuje: typy MeczPulpitu/ZawodnikWSkladzie, pobierzMeczePulpitu(idGracza), kolumnyMeczu/WierszMeczu (też dla lib/oferta-mecz.ts),
+ * Eksportuje: typy MeczPulpitu/ZawodnikWSkladzie, pobierzMeczePulpitu(idGracza, ids?), kolumnyMeczu/WierszMeczu (też dla lib/oferta-mecz.ts),
  * zapiszNaMecz(idMeczu, idGracza), wypiszZMeczu(idMeczu, idGracza), zglosNieobecnosc(idMeczu, idGracza),
  * cofnijNieobecnosc(idMeczu, idGracza), kwotaZwrotuDepozytu(tx, idMeczu, idGracza, skladka),
  * pobierzDepozytPrzyAwansie(tx, mecz, skladPrzed, skladPo, kto), powiadomOAwansie(awans), terminWypisu,
  * zablokujDepozyty, zablokujMecz, BladZapisu.
  * Używany przez: app/api/pulpit/route.ts, app/api/mecze/[id]/zapis/route.ts,
- * app/api/mecze/nieobecnosc/route.ts, app/pulpit/page.tsx.
+ * app/api/mecze/nieobecnosc/route.ts, app/pulpit/page.tsx, lib/ogloszenia.ts.
  * Uwagi (reguły przeniesione ze starego kodu, starej appki (usunięty components/dashboard/match-detail.tsx)):
  * - Zmiany płatności i rozliczenie biorą tę samą blokadę co zapisy, żeby wpłata
  *   trafiła do rozliczenia albo została zaksięgowana po nim.
@@ -136,13 +136,16 @@ export const kolumnyMeczu = (t: typeof sql | Tx) => t`
 `
 
 /** Mecze od roku wstecz w przód, ze składem i rezerwą, z perspektywy zalogowanego zawodnika. */
-export async function pobierzMeczePulpitu(idGracza: string): Promise<MeczPulpitu[]> {
+export async function pobierzMeczePulpitu(idGracza: string, ids?: string[]): Promise<MeczPulpitu[]> {
+  // Pulpit pomija filtr, a ogłoszenia bez powiązań nie potrzebują nawet listy meczów.
+  if (ids?.length === 0) return []
   // poczatek_iso: godzina meczu w Polsce przeliczona jawnie na UTC ("Z"), niezależnie od strefy sesji bazy.
   const mecze = await sql<WierszMeczu[]>`
     select ${kolumnyMeczu(sql)}
     from matches m
     left join matches_status s on s.id = m.status_id
     where m.date >= (now() at time zone 'Europe/Warsaw')::date - 366
+      ${ids ? sql`and m.id = any(${ids}::uuid[])` : sql``}
     order by m.date, m.time_start nulls last
   `
   if (mecze.length === 0) return []

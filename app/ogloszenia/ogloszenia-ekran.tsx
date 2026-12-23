@@ -28,6 +28,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { CalendarX, ChevronLeft, ChevronRight, Pencil, Pin, Send, Trash2 } from "lucide-react"
 import type { Komentarz, KodKategorii, Ogloszenia, Ogloszenie } from "@/lib/ogloszenia"
+import { odmiana } from "@/lib/odmiana"
 import type { MeczPulpitu } from "@/lib/mecze"
 import { useMeczeZWypisami } from "@/components/vm/use-mecze-z-wypisami"
 import { PotwierdzenieWypisu, miejscePrzepadlo, tracisMiejsce } from "@/components/vm/potwierdzenie-wypisu"
@@ -38,10 +39,9 @@ import { stanZapisu, MONG, WD, WDS, fmtD, godziny, zl } from "@/components/vm/me
 const KOLOR: Record<KodKategorii, string> = { imp: "#EF4444", gen: "var(--ink)", cancel: "#8F99C6", inv: "#F59E0B" }
 const ETYKIETA_FILTRA: Partial<Record<KodKategorii, string>> = { imp: "Ważne", cancel: "Odwołane", inv: "Zaproszenia" }
 const NA_KARTCE: Record<KodKategorii, string> = { imp: "WAŻNE", gen: "OGÓLNE", cancel: "ODWOŁANE", inv: "ZAPROSZENIE" }
-const odm = (n: number, a: string, b: string, c: string) => (n === 1 ? a : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? b : c)
 // Kropka w kolorze kategorii przy każdym ogłoszeniu i w filtrze (prośba Mateusza: jak w panelu admina).
 const Kropka = ({ kod }: { kod: KodKategorii }) => <span className="ofld" style={{ background: KOLOR[kod] }} aria-hidden="true" />
-const lKom = (n: number) => n + " " + odm(n, "komentarz", "komentarze", "komentarzy")
+const lKom = (n: number) => n + " " + odmiana(n, "komentarz", "komentarze", "komentarzy")
 
 // ── Daty w strefie Europe/Warsaw ──
 const czesciDaty = new Intl.DateTimeFormat("pl-PL", { timeZone: "Europe/Warsaw", year: "numeric", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
