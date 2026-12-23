@@ -242,7 +242,7 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
   }
   const naListe = () => { if (dlg || dodawanie || zajety) return; if (dirty) setDlg({ k: "mdiscard", powrot: true }); else powrot() }
   // Na telefonie szczegóły i kreator zajmują cały ekran: „wstecz” wraca do listy i pyta o niezapisane dane.
-  useWstecz(mobilne && !kreator && !!m0, naListe, "(max-width: 900px)")
+  useWstecz(mobilne && !kreator && !!m0, naListe, { ekran: "(max-width: 900px)" })
   useWstecz(!!kreator, () => zamknijKreator())
   function otworzKreator() {
     if (dirty) { setDlg({ k: "mdiscard", kreator: true }); return }

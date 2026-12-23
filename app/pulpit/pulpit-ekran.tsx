@@ -47,6 +47,7 @@ import { useMeczeZWypisami } from "@/components/vm/use-mecze-z-wypisami"
 import { KartkiMeczow, type Odznaka } from "@/components/vm/kartki-meczow"
 import { SkladBoisko } from "@/components/vm/sklad-boisko"
 import { SzczegolyMeczu } from "@/components/vm/szczegoly-meczu"
+import { useWstecz } from "@/components/vm/use-wstecz"
 import { OknoNieobecnosci, plural } from "@/components/vm/okno-nieobecnosci"
 import type { Okres } from "@/lib/okresy-nieobecnosci"
 import { PotwierdzenieWypisu, miejscePrzepadlo, tracisMiejsce, zapisWiazacy } from "@/components/vm/potwierdzenie-wypisu"
@@ -120,32 +121,10 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
   const [doWypisu, setDoWypisu] = useState<MeczPulpitu | null>(null)
   const [otwarty, setOtwarty] = useState<string | null>(() => (poczatkowoOtwarty && poczatkoweMecze.some((m) => m.id === poczatkowoOtwarty) ? poczatkowoOtwarty : null))
 
-  // Otwarty mecz w adresie (?mecz=<id>): odświeżenie strony albo link z powiadomienia/wyszukiwarki
-  // otwiera te same szczegóły. Otwarcie dokłada wpis do historii, a zamknięcie go zdejmuje: „Wstecz” (na iPhonie
-  // przesunięcie od krawędzi) zamyka okno. Wcześniej wyrzucało z ekranu Mecze. Flaga jest w ref, bo router.refresh()
-  // kasuje własne pola z history.state.
-  const wpisOkna = useRef(false)
-  useEffect(() => {
-    const zAdresu = () => { wpisOkna.current = !!window.history.state?.vmOkno }
-    const naWstecz = () => {
-      zAdresu()
-      setDoWypisu(null)
-      setOtwarty(new URL(window.location.href).searchParams.get("mecz"))
-    }
-    zAdresu()
-    window.addEventListener("popstate", naWstecz)
-    return () => window.removeEventListener("popstate", naWstecz)
-  }, [])
-  function otworz(id: string | null) {
-    if (!id && wpisOkna.current) { window.history.back(); return }
-    const nowyWpis = !!id && !otwarty
-    if (nowyWpis) wpisOkna.current = true
-    setOtwarty(id)
-    const url = new URL(window.location.href)
-    if (id) url.searchParams.set("mecz", id)
-    else url.searchParams.delete("mecz")
-    window.history[nowyWpis ? "pushState" : "replaceState"]({ ...window.history.state, vmOkno: wpisOkna.current }, "", url.pathname + url.search + url.hash)
-  }
+  // Otwarty mecz jest w adresie (?mecz=<id>): odświeżenie strony albo link z powiadomienia/wyszukiwarki
+  // otwiera te same szczegóły, a „wstecz” je zamyka.
+  useWstecz(!!otwarty, () => setOtwarty(null), { adres: ["mecz", otwarty ?? ""] })
+  useWstecz(!!doWypisu, () => setDoWypisu(null))
 
   const { dzis: DZIS, mecze, czyPrzeszly, czyZakonczony, trwaTeraz, wToku, naKarcie, doGlosowania, termin } = useMemo(
     () => stanMeczow(daneMeczow, teraz, mojeGlosy),
@@ -296,7 +275,7 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
   const zakresAB = (z: Zakres) => (rodzaj === "next" ? [DZIS, wPrzod(z)] : rodzaj === "past" ? [wTyl(z), DZIS] : [wTyl(z), wPrzod(z)])
 
   const wiersz = (m: MeczPulpitu, i: number) => (
-    <WierszTerminarza key={m.id} m={m} pierwszy={i === 0} przeszly={czyPrzeszly(m)} wToku={trwaTeraz(m)} trwa={trwa === m.id} ok={zapisano?.id === m.id ? zapisano : null} platnosci={platnosci} onPrzelacz={() => przelacz(m)} onOtworz={() => otworz(m.id)} />
+    <WierszTerminarza key={m.id} m={m} pierwszy={i === 0} przeszly={czyPrzeszly(m)} wToku={trwaTeraz(m)} trwa={trwa === m.id} ok={zapisano?.id === m.id ? zapisano : null} platnosci={platnosci} onPrzelacz={() => przelacz(m)} onOtworz={() => setOtwarty(m.id)} />
   )
   const zglosNieobecnosc = nieobecnosci ? (
     <button type="button" className="nieob-lk" onClick={() => setOknoNieob(true)}>
@@ -313,7 +292,7 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
     <>
       {naKarcie ? (
         <KartaNajblizszego
-          onDruzyny={() => otworz(naKarcie.id)} wToku={naKarcie === wToku}
+          onDruzyny={() => setOtwarty(naKarcie.id)} wToku={naKarcie === wToku}
           m={naKarcie} teraz={teraz} roznica={roznica} dzis={DZIS} trwa={trwa === naKarcie.id} ok={zapisano?.id === naKarcie.id ? zapisano : null} onPrzelacz={() => przelacz(naKarcie)}
           onZapis={() => void zmienZapis(naKarcie)}
         />
@@ -334,7 +313,7 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
                     {WD[dzienTyg(m.data)]} {fmtD(m.data)} · {krotkieMiejsce(m.miejsce)}. Głos można oddać na zawodnika ze składu.
                   </div>
                 </div>
-                <button type="button" className="b1" style={{ height: 40 }} onClick={() => otworz(m.id)} aria-label={`Zagłosuj na MVP meczu ${WD[dzienTyg(m.data)]} ${fmtD(m.data)}`}>
+                <button type="button" className="b1" style={{ height: 40 }} onClick={() => setOtwarty(m.id)} aria-label={`Zagłosuj na MVP meczu ${WD[dzienTyg(m.data)]} ${fmtD(m.data)}`}>
                   Zagłosuj<span className="bw" style={{ width: 32, height: 32 }}><Star className="i" aria-hidden="true" /></span>
                 </button>
               </li>
@@ -377,7 +356,7 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
           <KartkiMeczow
             mecze={mecze} dzis={DZIS} zakonczony={czyZakonczony} odznaka={(m) => odznakaMeczu(m, czyPrzeszly(m), trwaTeraz(m))}
             akcja={(m) => <AkcjaMeczu m={m} przeszly={czyPrzeszly(m)} trwa={trwa === m.id} ok={zapisano?.id === m.id ? zapisano : null} platnosci={platnosci} onPrzelacz={() => przelacz(m)} />}
-            onOtworz={otworz} onTerminarz={pokazTerminarz}
+            onOtworz={setOtwarty} onTerminarz={pokazTerminarz}
           />
         ) : <div className="tsc" style={{ minHeight: zakresOtwarty ? 300 : undefined }}>
           <div role="table" aria-label="Terminarz meczów">
@@ -442,7 +421,7 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
           platnosci={platnosci}
           onPrzelacz={() => przelacz(otwartyMecz)}
           onGlosMvp={() => setMojeGlosy((s) => new Set(s).add(otwartyMecz.id))}
-          onZamknij={() => otworz(null)}
+          onZamknij={() => setOtwarty(null)}
         />
       ) : null}
 
