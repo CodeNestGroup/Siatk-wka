@@ -20,12 +20,8 @@ import { ArrowRight } from "lucide-react"
 import { StanSkladu } from "@/components/vm/stan-skladu"
 import { MONG, WD, WDS, dzienTyg, fmtD, krotkieMiejsce, zl } from "@/components/vm/mecz-format"
 import type { PulpitAdmina } from "@/lib/admin"
+import { odmiana as plural } from "@/lib/odmiana"
 
-const plural = (n: number, one: string, few: string, many: string) => {
-  if (n === 1) return one
-  const d = n % 10, s = n % 100
-  return d >= 2 && d <= 4 && (s < 12 || s > 14) ? few : many
-}
 const kwota = (n: number) => (n < 0 ? "−" : "") + zl(Math.abs(n)).replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " zł"
 const dlong = (iso: string) => { const d = new Date(iso + "T12:00:00"); return WD[d.getDay()] + ", " + d.getDate() + " " + MONG[d.getMonth()] }
 const dfull = (iso: string) => { const d = new Date(iso + "T12:00:00"); return d.getDate() + " " + MONG[d.getMonth()] + " " + d.getFullYear() }

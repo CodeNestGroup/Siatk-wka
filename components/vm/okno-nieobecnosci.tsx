@@ -20,6 +20,7 @@
  */
 import { useState } from "react"
 import type { MeczPulpitu } from "@/lib/mecze"
+import { odmiana as plural } from "@/lib/odmiana"
 import { MON, WD, WDS, addDays, dzienTyg, fmtD, godziny, tytulMeczu } from "./mecz-format"
 import { tracisMiejsce } from "./potwierdzenie-wypisu"
 import { PrzyciskAkcji, type Faza } from "./przycisk-akcji"
@@ -33,7 +34,7 @@ const DLUGOSCI: { id: Dlugosc; l: string }[] = [
   { id: "0", l: "Własne daty" },
 ]
 
-export const plural = (n: number, a: string, b: string, c: string) => (n === 1 ? a : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? b : c)
+export { plural }
 
 type Props = {
   otwarte: boolean

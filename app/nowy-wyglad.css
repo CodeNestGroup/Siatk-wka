@@ -2454,6 +2454,19 @@ html[data-motyw]:has(.glog), html[data-motyw]:has(.glog) body { background: #0A1
   .vm .pa-akcje > .b1 { justify-content:space-between; }
   .vm .pa-karty { grid-template-columns:minmax(0,1fr); gap:12px; }
 }
+/* Telefon: na liście zawodników i ogłoszeń mieściło się „Jacek Papierko…”, a całe nazwisko widać było dopiero po wejściu. */
+@media (max-width: 560px) {
+  .vm .zrb .trn b, .vm .zrb .trn small, .vm .mtt b { white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
+  .vm .mtt small { flex-wrap: wrap; row-gap: 0; white-space: normal; }
+}
+
+/* Dotyk: linki w tekście mają 20 px wysokości i trudno w nie trafić palcem. Powiększamy tylko pole kliknięcia, wygląd zostaje. */
+@media (pointer: coarse), (max-width: 560px) {
+  .vm .lk, .vm .hseg .sg { position: relative; }
+  .vm .lk::before { content: ""; position: absolute; inset: -10px -4px; }
+  .vm .hseg .sg::before { content: ""; position: absolute; inset: -8px 0; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .vm *, .vm *::before, .vm *::after { animation: none !important; transition: none !important; }
 }
