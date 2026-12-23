@@ -56,8 +56,8 @@ self.addEventListener("fetch", (event) => {
 })
 
 // Prawdziwe powiadomienie systemowe — to właśnie to sprawia, że telefon/desktop
-// "buczy" nawet gdy appka jest zamknięta. Payload wysyłany jest jako JSON z
-// /api/push/send (patrz ten plik po stronie serwera).
+// "buczy" nawet gdy appka jest zamknięta. Payload to JSON wysyłany przez Web Push
+// z serwera (lib/push-server.ts: sendPushToAll).
 self.addEventListener("push", (event) => {
   let payload = { title: "ESCO VolleyManager", body: "Coś nowego w appce.", url: "/" }
   try {

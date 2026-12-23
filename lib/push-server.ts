@@ -4,12 +4,11 @@
  * Co to jest: pojedyncza funkcja `sendPushToAll`, która robi faktyczną wysyłkę przez
  * `web-push` do wszystkich zapisanych subskrypcji w `push_subscriptions`, czyszcząc
  * po drodze wygasłe subskrypcje (404/410).
- * Używany przez: app/api/push/send/route.ts (wywołanie z przeglądarki, fire-and-forget
- * po utworzeniu meczu/ogłoszenia/wpłaty) oraz cronowe endpointy w app/api/cron/*
- * (match-reminders, settlement-reminders — wywoływane przez Vercel Cron raz dziennie).
- * Uwagi: wydzielone z app/api/push/send/route.ts, żeby cron mógł wysyłać powiadomienia
- * bez robienia HTTP-fetcha do samego siebie (nie ma tam żądania przeglądarki, więc nie
- * ma naturalnego "origin" do zbudowania pełnego URL-a) — to zwykła funkcja w procesie.
+ * Używany przez: cronowe endpointy w app/api/cron/* (Vercel Cron) oraz akcje serwerowe
+ * po stronie admina/rejestracji (lib/admin-*.ts, lib/mecze.ts, app/api/auth/rejestracja,
+ * app/api/wyprobuj) — wszystkie wołają tę funkcję wprost, w procesie.
+ * Uwagi: zwykła funkcja w procesie, bez HTTP-fetcha do samego siebie — cron nie ma żądania
+ * przeglądarki ani naturalnego "origin" do zbudowania pełnego URL-a.
  * - `rodzaj` ("ogloszenia" | "przypomnienia") pomija graczy, którzy w /ustawienia wyłączyli dany rodzaj
  *   (players.notif_announcements / notif_match_reminders, null = włączone). Bez `rodzaj` idzie do wszystkich
  *   (np. odwołanie meczu, zmiany w składzie — to nie są przełączalne powiadomienia).
