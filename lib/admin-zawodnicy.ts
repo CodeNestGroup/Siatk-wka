@@ -33,6 +33,7 @@
 import { randomInt } from "node:crypto"
 import type postgres from "postgres"
 import { sql } from "@/lib/db"
+import { meczeZMvp } from "@/lib/mvp"
 import { BladZapisu, czyUuid, powiadomOAwansie, wypiszZNadchodzacych, zablokujDepozyty } from "@/lib/mecze"
 import { BLAD_TELEFONU, MAIL, TELEFON } from "@/lib/reguly-hasla"
 import { zajeteNaBlad } from "@/lib/zajete"
@@ -81,7 +82,7 @@ export async function pobierzDaneZawodnikowAdmina(idAdmina: string): Promise<Dan
     ), sklad as (
       select n.player_id, g.date from num n join grane g on g.id = n.match_id where n.nr <= g.poj
     ), glosy as (
-      select match_id, voted_for_id, count(*) as c from match_mvp_votes where match_id in (select id from grane) group by 1, 2
+      select match_id, voted_for_id, count(*) as c from match_mvp_votes where match_id in (select id from grane) and match_id in (${meczeZMvp()}) group by 1, 2
     ), mvp as (
       select voted_for_id as player_id, count(*)::int as n from glosy g
       where g.c = (select max(c) from glosy g2 where g2.match_id = g.match_id) group by 1

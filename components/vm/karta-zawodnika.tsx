@@ -67,10 +67,10 @@ function Rewers({ karta }: { karta: DaneKarty }) {
         </div>
       )}
       <ul aria-label="Odznaki">
-        {karta.odznaki.map(({ znak, nazwa, wynik, zdobyta, opis }) => (
+        {karta.odznaki.map(({ znak, nazwa, wynik, zdobyta, opis, kolor }) => (
           <li key={nazwa} className={zdobyta ? "" : "kz-brak"}>
             {zdobyta ? (
-              <svg viewBox="-16 -16 32 32" aria-hidden="true">
+              <svg viewBox="-16 -16 32 32" aria-hidden="true" style={{ color: kolor }}>
                 <path d={ZNAKI[znak]} fill="currentColor" fillRule="evenodd" />
               </svg>
             ) : <LockKeyhole aria-hidden="true" />}

@@ -8,7 +8,7 @@
  * Uwagi (reguły jak w lib/zawodnicy.ts, żeby obie zakładki pokazywały te same liczby):
  * - Rozegrany mecz = nieodwołany, po godzinie końca (time_end, domyślnie 21:00, Europe/Warsaw).
  * - Obecność = miejsce w składzie głównym (pierwsze `capacity` zapisów wg created_at).
- * - MVP = liczba meczów z największą liczbą głosów (remis: tytuł dla każdego).
+ * - MVP = liczba meczów z największą liczbą głosów (remis: tytuł dla każdego), po zamknięciu głosowania (lib/mvp.ts).
  * - Ranking: kto zagrał w sezonie choć raz; w bieżącym sezonie także aktywni bez meczów (z zerem).
  * - „Składki” sezonu = suma składek opłaconych miejsc w składzie (gotówka lub z depozytu).
  * - Mecze bez season_id nie wchodzą do żadnego sezonu.
@@ -16,6 +16,7 @@
  *   (tryb transakcyjny) potrafiły zawiesić połączenia i cały serwer.
  */
 import { sql } from "@/lib/db"
+import { meczeZMvp, tytulyMvp } from "@/lib/mvp"
 import { podsumujObecnosc, type WynikiKarty } from "@/lib/odznaki"
 
 type Wiersz = { id: string; nazwa: string; pozycja: number | null; mecze: number; mvp: number; oplacone: number }
@@ -69,8 +70,10 @@ export async function pobierzStatystyki(idGracza: string): Promise<Statystyki> {
   const glosy = ids.length
     ? await sql<{ match_id: string; player_id: string; glosy: number }[]>`
           select match_id::text, voted_for_id::text as player_id, count(*)::int as glosy
-          from match_mvp_votes where match_id = any(${ids}::uuid[]) group by 1, 2`
+          from match_mvp_votes where match_id = any(${ids}::uuid[]) and match_id in (${meczeZMvp()}) group by 1, 2`
     : []
+
+  const tytuly = await tytulyMvp()
 
   const sklad = new Map<string, Map<string, boolean>>()
   for (const r of sklady) {
@@ -114,7 +117,7 @@ export async function pobierzStatystyki(idGracza: string): Promise<Statystyki> {
       for (const idG of mvpMeczu.get(m.id) ?? []) wiersz(idG).mvp += 1
     }
     const ranking = [...wiersze.values()]
-      .map((w) => ({ ...w, ...podsumujObecnosc(grane.map((m) => !!sklad.get(m.id)?.has(w.id))) }))
+      .map((w) => ({ ...w, mvpRazem: tytuly.get(w.id) ?? 0, ...podsumujObecnosc(grane.map((m) => !!sklad.get(m.id)?.has(w.id))) }))
       .sort((a, b) => b.mecze - a.mecze || b.mvp - a.mvp || a.nazwa.localeCompare(b.nazwa, "pl"))
     const moje: MeczSezonu[] = wSezonie.map((m) => ({
       data: m.data,

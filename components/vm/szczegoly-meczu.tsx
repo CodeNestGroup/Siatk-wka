@@ -47,7 +47,7 @@ type Props = {
 export function SzczegolyMeczu({ mecz: m, najblizszy, przeszly, trwa, ok = null, onPrzelacz, onGlosMvp, onZamknij, wToku = false, platnosci = false }: Props) {
   const zamknij = useRef<HTMLButtonElement>(null)
   const [info, setInfo] = useState(false)
-  const [lider, setLider] = useState<string | null>(null)
+  const [mvp, setMvp] = useState<string[]>([])
   useBlokadaPrzewijania(true)
 
   // Esc nasłuchujemy na dokumencie, nie na oknie: przycisk zapisu jest na chwilę wyłączany
@@ -193,7 +193,7 @@ export function SzczegolyMeczu({ mecz: m, najblizszy, przeszly, trwa, ok = null,
             ) : (
               <div className="mtab">
                 <PodzialDruzyn sklad={m.sklad} />
-                <ListaSkladu mecz={m} etykieta="Lista zawodników" platnosci={przeszly} mvp={lider} />
+                <ListaSkladu mecz={m} etykieta="Lista zawodników" platnosci={przeszly} mvp={mvp} />
                 <div className="leg" aria-hidden="true">
                   <span><i className="lg me" />Ty</span>
                   <span><i className="lg pl" />Zajęte miejsce</span>
@@ -202,7 +202,7 @@ export function SzczegolyMeczu({ mecz: m, najblizszy, przeszly, trwa, ok = null,
                 </div>
               </div>
             )}
-            {przeszly && !m.odwolany ? <GlosowanieMvp idMeczu={m.id} wToku={wToku} onLider={setLider} onGlos={onGlosMvp} /> : null}
+            {przeszly && !m.odwolany ? <GlosowanieMvp idMeczu={m.id} wToku={wToku} onMvp={setMvp} onGlos={onGlosMvp} /> : null}
           </section>
         </div>
       </div>

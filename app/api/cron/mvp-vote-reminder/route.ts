@@ -1,25 +1,26 @@
 /**
- * GET /api/cron/mvp-vote-reminder — przypomnienie o głosowaniu po meczu
+ * GET /api/cron/mvp-vote-reminder — przypomnienie o głosowaniu po meczu i ogłoszenie MVP
  *
- * Co to jest: powiadomienie dla osób ze składu głównego, które jeszcze nie głosowały.
+ * Co to jest: powiadomienie dla osób ze składu głównego, które jeszcze nie głosowały, oraz „Jesteś MVP!” dla
+ *   zwycięzców głosowań, które właśnie się skończyły (zwykle mecz z poprzedniego dnia).
  * Eksportuje: GET — wybiera zakończone mecze i wysyła link do szczegółów każdego z nich.
  * Używany przez: Vercel Cron (vercel.json).
  * Uwagi: cron działa raz dziennie, planowo o 20:00 UTC (vercel.json), z poślizgiem do godziny. Bierzemy mecze
  * zakończone przez dobę do ostatniej 20:00 UTC, a nie „do teraz”: przy ruchomym oknie ten sam mecz dostawał dwa
- * przypomnienia albo żadnego. Zmiana godziny w vercel.json wymaga zmiany PORA.
+ * przypomnienia albo żadnego. Zmiana godziny w vercel.json wymaga zmiany PORA_CRONA_MVP (lib/mvp.ts).
  */
 import { NextResponse } from "next/server"
 import { sql } from "@/lib/db"
+import { PORA_CRONA_MVP as PORA, zwyciezcyZamknietych } from "@/lib/mvp"
 import { sendPushToAll } from "@/lib/push-server"
 import { autoryzowany, blad } from "../wspolne"
-
-const PORA = "20 hours" // godzina crona w UTC
 
 export async function GET(request: Request) {
   if (!autoryzowany(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
 
   type Wiersz = { id: string; miejsce: string | null; sklad: string[] }
   let mecze: Wiersz[]
+  let zwyciezcy: { id: string; razy: number }[]
   try {
     // Tak jak w lib/mvp.ts liczymy tylko pierwszy zapis każdej osoby. Głosujących
     // pomijamy dopiero po ustaleniu składu, żeby nie wysłać przypomnienia rezerwie.
@@ -46,6 +47,7 @@ export async function GET(request: Request) {
         and ((m.date + coalesce(m.time_end, time '21:00')) at time zone 'Europe/Warsaw') <= ${doba}
         and m.status_id is distinct from 4 and not coalesce(s.name ilike '%odwo%', false)
     `
+    zwyciezcy = await zwyciezcyZamknietych(doba)
   } catch (e) {
     return blad(e)
   }
@@ -62,5 +64,16 @@ export async function GET(request: Request) {
     totalSent += sent
   }
 
-  return NextResponse.json({ ok: true, matches: mecze.length, sent: totalSent })
+  // Po ekran z gratulacjami prowadzi sam pulpit (components/vm/nagroda-mvp.tsx), więc link bez ?mecz=.
+  for (const z of zwyciezcy) {
+    const { sent } = await sendPushToAll({
+      title: "Jesteś MVP! 🏆",
+      body: "Grupa wybrała Cię najlepszym zawodnikiem meczu. " + (z.razy === 1 ? "To Twój pierwszy raz!" : `To już Twój ${z.razy}. raz.`),
+      url: "/pulpit",
+      onlyPlayerIds: [z.id],
+    })
+    totalSent += sent
+  }
+
+  return NextResponse.json({ ok: true, matches: mecze.length, winners: zwyciezcy.length, sent: totalSent })
 }
