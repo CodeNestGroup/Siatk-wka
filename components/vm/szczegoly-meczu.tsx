@@ -25,7 +25,7 @@ import { GlosowanieMvp } from "./glosowanie-mvp"
 import { PodzialDruzyn } from "./podzial-druzyn"
 import { ListaSkladu } from "./sklad-boisko"
 import { PrzyciskOdRazu } from "./przycisk-akcji"
-import { zamknijPoAnimacji, TrescZapisano, klasaZapisu, useBlokadaPrzewijania } from "./ui"
+import { tabWOknie, zamknijPoAnimacji, TrescZapisano, klasaZapisu, useBlokadaPrzewijania } from "./ui"
 import { GODZ_WYPISU, infoAwansPoTerminie, koniecWypisu, stanZapisu, MONG, WD, godziny, krotkieMiejsce, mapy, doKalendarza, tekstSkladu, tytulMeczu, zl } from "./mecz-format"
 
 type Props = {
@@ -104,6 +104,7 @@ export function SzczegolyMeczu({ mecz: m, najblizszy, przeszly, trwa, ok = null,
       role="dialog"
       aria-modal="true"
       aria-labelledby="mdh"
+      onKeyDown={tabWOknie}
     >
       <button type="button" className="ovb" aria-label="Zamknij szczegóły meczu" tabIndex={-1} onClick={zakoncz} style={{ position: "fixed" }} />
       <button ref={zamknij} type="button" className="xb xbf" onClick={zakoncz} aria-label="Zamknij szczegóły meczu (Esc)" title="Zamknij (Esc)">

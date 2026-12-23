@@ -144,7 +144,8 @@ export async function sprawdzOperacje(b: Record<string, unknown>): Promise<PolaO
     if (!p) throw new BladZapisu(400, "Tej osoby nie ma już w bazie. Wybierz inną.")
     kto = p.nazwa
   }
-  return { typ, tytul, kwota, data, kat, kto: kto || null, idKto }
+  // Pusty tekst, nie null: kolumna collected_by nie przyjmuje null, a ekran pokazuje wtedy „nie podano”.
+  return { typ, tytul, kwota, data, kat, kto, idKto }
 }
 
 /** Tyle składek naraz przyjmuje też zgłoszenie zawodnika (app/api/finanse/zgloszenie). */

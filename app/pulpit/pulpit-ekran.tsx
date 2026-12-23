@@ -121,13 +121,30 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
   const [otwarty, setOtwarty] = useState<string | null>(() => (poczatkowoOtwarty && poczatkoweMecze.some((m) => m.id === poczatkowoOtwarty) ? poczatkowoOtwarty : null))
 
   // Otwarty mecz w adresie (?mecz=<id>): odświeżenie strony albo link z powiadomienia/wyszukiwarki
-  // otwiera te same szczegóły. replaceState — „Wstecz” nie przeskakuje po każdym otwarciu okna.
+  // otwiera te same szczegóły. Otwarcie dokłada wpis do historii, a zamknięcie go zdejmuje: „Wstecz” (na iPhonie
+  // przesunięcie od krawędzi) zamyka okno. Wcześniej wyrzucało z ekranu Mecze. Flaga jest w ref, bo router.refresh()
+  // kasuje własne pola z history.state.
+  const wpisOkna = useRef(false)
+  useEffect(() => {
+    const zAdresu = () => { wpisOkna.current = !!window.history.state?.vmOkno }
+    const naWstecz = () => {
+      zAdresu()
+      setDoWypisu(null)
+      setOtwarty(new URL(window.location.href).searchParams.get("mecz"))
+    }
+    zAdresu()
+    window.addEventListener("popstate", naWstecz)
+    return () => window.removeEventListener("popstate", naWstecz)
+  }, [])
   function otworz(id: string | null) {
+    if (!id && wpisOkna.current) { window.history.back(); return }
+    const nowyWpis = !!id && !otwarty
+    if (nowyWpis) wpisOkna.current = true
     setOtwarty(id)
     const url = new URL(window.location.href)
     if (id) url.searchParams.set("mecz", id)
     else url.searchParams.delete("mecz")
-    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash)
+    window.history[nowyWpis ? "pushState" : "replaceState"]({ ...window.history.state, vmOkno: wpisOkna.current }, "", url.pathname + url.search + url.hash)
   }
 
   const { dzis: DZIS, mecze, czyPrzeszly, czyZakonczony, trwaTeraz, wToku, naKarcie, doGlosowania, termin } = useMemo(

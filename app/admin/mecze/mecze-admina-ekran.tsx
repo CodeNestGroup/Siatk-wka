@@ -36,6 +36,7 @@ import { WD, WDS, addDays, fmtD, krotkieMiejsce, zl } from "@/components/vm/mecz
 import type { DaneMeczowAdmina, MeczAdmina, StatusMeczu } from "@/lib/admin-mecze"
 import { DodawanieZawodnikow, Rozliczenie, SkladAdmina } from "./sklad-admina"
 import { LosowanieDruzyn } from "./losowanie-druzyn"
+import { useWstecz } from "@/components/vm/use-wstecz"
 import { KreatorMeczu, nowyKreator, type StanKreatora } from "./kreator-meczu"
 import { FormularzMeczu, OknoPotwierdzenia, dfull, zajeteDaty, mdl, norm, plural, polaPoprawne, type PolaMeczu, type Potwierdzenie } from "./formularz-meczu"
 
@@ -239,6 +240,10 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
     setMobilne(false); setMedit(false); setDraft(null)
     requestAnimationFrame(() => window.scrollTo(0, pozycja.current))
   }
+  const naListe = () => { if (dlg || dodawanie || zajety) return; if (dirty) setDlg({ k: "mdiscard", powrot: true }); else powrot() }
+  // Na telefonie szczegóły i kreator zajmują cały ekran: „wstecz” wraca do listy i pyta o niezapisane dane.
+  useWstecz(mobilne && !kreator && !!m0, naListe, "(max-width: 900px)")
+  useWstecz(!!kreator, () => zamknijKreator())
   function otworzKreator() {
     if (dirty) { setDlg({ k: "mdiscard", kreator: true }); return }
     setKreatorStan(nowyKreator(dane)); setMedit(false); setDraft(null)
@@ -492,7 +497,7 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
         <div className="rc" ref={prawa}>
           {m0 && cur && st ? (
             <section className="card ed" aria-labelledby="mdh">
-              <button type="button" className="lk ma-wroc" onClick={() => dirty ? setDlg({ k: "mdiscard", powrot: true }) : powrot()}>
+              <button type="button" className="lk ma-wroc" onClick={naListe}>
                 <ChevronLeft className="i" aria-hidden="true" /> Terminarz
               </button>
               <header className="ma-bar ma-header">

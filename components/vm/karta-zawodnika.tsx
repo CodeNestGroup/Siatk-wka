@@ -11,6 +11,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent 
 import { Download, LockKeyhole, Rotate3D, X } from "lucide-react"
 import { PrzyciskOdRazu } from "./przycisk-akcji"
 import { Awatar, useBlokadaPrzewijania } from "./ui"
+import { useWstecz } from "./use-wstecz"
 import { Koszulka, WzorKoszulki } from "./koszulka"
 import { pobierzKarte, rysujAwers, ZNAKI, type DaneKarty } from "./awers-karty"
 
@@ -91,6 +92,7 @@ export function KartaZawodnika({ karta, zamknij }: { karta: DaneKarty; zamknij: 
   const [blad, setBlad] = useState(false)
   const id = useId()
   useBlokadaPrzewijania(true)
+  useWstecz(true, zamknij)
   useLayoutEffect(() => {
     const dialog = okno.current!
     dialog.showModal()

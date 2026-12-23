@@ -73,9 +73,10 @@ export class BladZapisu extends Error {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 export const czyUuid = (s: string) => UUID.test(s)
 
-/** RRRR-MM-DD istniejącego dnia. „2027-02-31” pasuje do wzorca, ale baza odpowiadała na niego błędem 500. */
+/** RRRR-MM-DD istniejącego dnia, lata 2000–2099. „2027-02-31” pasuje do wzorca, ale baza odpowiadała na niego
+ *  błędem 500, a literówka w roku („0026”, „9026”) zakładała mecz albo wpis w kasie w innym tysiącleciu. */
 export function czyData(v: unknown): v is string {
-  if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false
+  if (typeof v !== "string" || !/^20\d{2}-\d{2}-\d{2}$/.test(v)) return false
   const d = new Date(v + "T00:00:00Z")
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v
 }
