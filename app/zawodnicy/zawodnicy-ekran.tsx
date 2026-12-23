@@ -97,7 +97,7 @@ export function ZawodnicyEkran({ dane }: { dane: ListaZawodnikow }) {
 
   return (
     <>
-      <div className="vhd"><h2 className="h2">Zawodnicy</h2></div>
+      <div className="vhd"><h1 className="h2">Zawodnicy</h1></div>
 
       {duzy ? (
         <section className="card" aria-labelledby="zbn" style={{ marginBottom: 16, padding: 28, display: "flex", flexWrap: "wrap", gap: "24px 40px" }}>

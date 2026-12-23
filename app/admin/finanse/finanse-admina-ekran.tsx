@@ -29,7 +29,7 @@ import Link from "next/link"
 import { Check, ChevronRight, Download, Plus, Search, X } from "lucide-react"
 import { PrzyciskOdRazu, useAkcja } from "@/components/vm/przycisk-akcji"
 import { Awatar, PrzyciskGlowny, useBlokadaPrzewijania, useToast } from "@/components/vm/ui"
-import { MONG, WD, dzienTyg, fmtD, opisZgloszenia, kwota as kw } from "@/components/vm/mecz-format"
+import { MONG, WD, dzienTyg, fmtD, fmtDR, opisZgloszenia, kwota as kw } from "@/components/vm/mecz-format"
 import type { DaneFinansowAdmina, KodKategorii, Operacja } from "@/lib/admin-finanse"
 import { KartaHali } from "./karta-hali"
 import { OknoPotwierdzenia, Wybierak, norm, plural, type Potwierdzenie } from "../mecze/formularz-meczu"
@@ -222,7 +222,7 @@ export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinanso
       const odRazu = p.skladki.filter((u) => u.rozliczony).reduce((a, u) => a + u.kwota, 0), potem = p.suma - odRazu
       return {
         kicker: "Do załatwienia", tytul: `Oznaczyć wpłatę ${kw(p.suma)}?`,
-        linie: [`${p.nazwa}, ${p.skladki.length} ${plural(p.skladki.length, "mecz", "mecze", "meczów")}: ${p.skladki.map((u) => `${fmtD(u.data)} (${kw(u.kwota)})`).join(", ")}.`,
+        linie: [`${p.nazwa}, ${p.skladki.length} ${plural(p.skladki.length, "mecz", "mecze", "meczów")}: ${p.skladki.map((u) => `${fmtDR(u.data, dane.dzis)} (${kw(u.kwota)})`).join(", ")}.`,
           `Zawodnik zgłosił jeden przelew (${opisZgloszenia(p.skladki[0].zgloszenie!)}). Sprawdź, czy doszło ${kw(p.suma)}. Jeśli mniej, oznacz mecze pojedynczo.`],
         uwaga: !potem ? `Mecze są już rozliczone, więc ${kw(odRazu)} trafi do kasy jako nowe wpływy.` : !odRazu ? "Kwota trafi do kasy przy rozliczeniu meczów."
           : `Do kasy od razu trafi ${kw(odRazu)} za rozliczone mecze, a ${kw(potem)} przy rozliczeniu pozostałych.`,
@@ -294,7 +294,7 @@ export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinanso
                 <div className="fmecz-h">
                   <div>
                     <h3>{p.nazwa}: {kw(p.suma)}</h3>
-                    <p>Jeden przelew za {p.skladki.length} {plural(p.skladki.length, "mecz", "mecze", "meczów")} ({p.skladki.map((u) => fmtD(u.data)).join(", ")}) · {opisZgloszenia(p.skladki[0].zgloszenie!)}</p>
+                    <p>Jeden przelew za {p.skladki.length} {plural(p.skladki.length, "mecz", "mecze", "meczów")} ({p.skladki.map((u) => fmtDR(u.data, dane.dzis)).join(", ")}) · {opisZgloszenia(p.skladki[0].zgloszenie!)}</p>
                   </div>
                   <button type="button" className="b2 sm" aria-label={`Oznacz wpłatę: ${p.nazwa}, ${kw(p.suma)}, ${p.skladki.length} ${plural(p.skladki.length, "mecz", "mecze", "meczów")}`} onClick={() => setDlg({ k: "przelew", klucz: p.klucz })}>Oznacz wpłatę</button>
                 </div>
@@ -309,7 +309,7 @@ export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinanso
                       <h3>{dzienMeczu(m.data, dane.dzis)}</h3>
                       <p>{m.zebrane === null ? "Rozliczony" : `Do kasy: ${kw(m.zebrane)}`} · {brak ? <span className="bad">brakuje {kw(brak)}</span> : <span className="ok">wszyscy zapłacili</span>}</p>
                     </div>
-                    {m.zebrane !== null ? <Link className="b2 sm" href={`/admin/mecze?mecz=${m.id}&filtr=due`} aria-label={`Rozlicz mecz ${fmtD(m.data)}`}>Rozlicz mecz</Link> : null}
+                    {m.zebrane !== null ? <Link className="b2 sm" href={`/admin/mecze?mecz=${m.id}&filtr=due`} aria-label={`Rozlicz mecz ${fmtDR(m.data, dane.dzis)}`}>Rozlicz mecz</Link> : null}
                   </div>
                   {m.osoby.length ? (
                     <details open={rozwiniety} onToggle={(e) => { const o = e.currentTarget.open; setOtwarte((l) => (o ? [...new Set(l.concat(m.id))] : l.filter((x) => x !== m.id))) }}>
@@ -318,7 +318,7 @@ export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinanso
                         {m.osoby.map((u) => (
                           <li key={u.idGracza}>
                             <span><b>{u.nazwa}</b>{u.zgloszenie ? <small>Zgłasza wpłatę: {opisZgloszenia(u.zgloszenie)}{wPrzelewie(u)}</small> : null}</span>
-                            <button type="button" className="b2 sm" aria-label={`Oznacz wpłatę: ${u.nazwa}, ${kw(u.kwota)}, mecz ${fmtD(u.data)}`} onClick={() => setDlg({ k: "paid", idMeczu: u.idMeczu, idGracza: u.idGracza })}>Oznacz wpłatę</button>
+                            <button type="button" className="b2 sm" aria-label={`Oznacz wpłatę: ${u.nazwa}, ${kw(u.kwota)}, mecz ${fmtDR(u.data, dane.dzis)}`} onClick={() => setDlg({ k: "paid", idMeczu: u.idMeczu, idGracza: u.idGracza })}>Oznacz wpłatę</button>
                           </li>
                         ))}
                       </ul>

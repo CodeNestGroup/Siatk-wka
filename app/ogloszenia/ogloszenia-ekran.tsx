@@ -35,6 +35,7 @@ import { PotwierdzenieWypisu, miejscePrzepadlo, tracisMiejsce, zapisWiazacy } fr
 import { drgnij, PrzyciskAkcji, useAkcja } from "@/components/vm/przycisk-akcji"
 import { Awatar, TrescZapisano, klasaZapisu, useToast } from "@/components/vm/ui"
 import { stanZapisu, MONG, WD, WDS, fmtD, godziny, zl } from "@/components/vm/mecz-format"
+import { TekstZLinkami } from "@/components/vm/tekst-z-linkami"
 
 const KOLOR: Record<KodKategorii, string> = { imp: "#EF4444", gen: "var(--ink)", cancel: "#8F99C6", inv: "#F59E0B" }
 const ETYKIETA_FILTRA: Partial<Record<KodKategorii, string>> = { imp: "Ważne", cancel: "Odwołane", inv: "Zaproszenia" }
@@ -389,7 +390,7 @@ export function OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera, a
         <ChevronLeft className="i" aria-hidden="true" />Ogłoszenia
       </button>
       <div className="ohd">
-        <h2 className="h2">Ogłoszenia</h2>
+        <h1 className="h2">Ogłoszenia</h1>
         <div className={`ofl ${filtrOtwarty ? "open" : ""}`}>
           <button
             type="button"
@@ -462,7 +463,7 @@ export function OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera, a
                   </span>
                 </div>
                 <div className="ordb">
-                  {akapity.map((t, i) => <p key={i}>{t}</p>)}
+                  {akapity.map((t, i) => <p key={i}><TekstZLinkami tekst={t} /></p>)}
                 </div>
               </div>
               <Tablica a={pokazane} klasa={pinKlasa} />

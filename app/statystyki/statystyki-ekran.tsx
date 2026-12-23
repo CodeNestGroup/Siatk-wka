@@ -105,7 +105,7 @@ export function StatystykiEkran({ dane }: { dane: Statystyki }) {
   if (!s) {
     return (
       <>
-        <div className="sthd"><h2 className="h2">Statystyki</h2></div>
+        <div className="sthd"><h1 className="h2">Statystyki</h1></div>
         <div className="card" style={{ padding: "32px 28px" }}><p style={{ margin: 0 }}>Nie ma jeszcze żadnego sezonu.</p></div>
       </>
     )
@@ -153,7 +153,7 @@ export function StatystykiEkran({ dane }: { dane: Statystyki }) {
   return (
     <>
       <div className="sthd">
-        <h2 className="h2">Statystyki</h2>
+        <h1 className="h2">Statystyki</h1>
         <div className="tbar sttb">
           <div role="tablist" aria-label="Widok statystyk" className="ttabs">
             {ZAKLADKI.map((t) => (

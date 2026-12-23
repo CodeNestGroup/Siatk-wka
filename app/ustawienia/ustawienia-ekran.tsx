@@ -233,7 +233,7 @@ export function UstawieniaEkran({ poczatkowe, trybAdmina = false, kawa = null, k
 
   return (
     <>
-      <h2 className="h2" style={{ marginBottom: 20 }}>Ustawienia</h2>
+      <h1 className="h2" style={{ marginBottom: 20 }}>Ustawienia</h1>
       <div className="ust">
         <section className="card" aria-labelledby="u1" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 16 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 16 }}>

@@ -56,6 +56,8 @@ export const fmtD = (iso: string) => {
   const d = new Date(iso + "T12:00:00")
   return d.getDate() + "." + pad2(d.getMonth() + 1)
 }
+/** „12.03”, a gdy to inny rok niż `dzis` (data z serwera): „12.03.2025” */
+export const fmtDR = (iso: string, dzis: string) => fmtD(iso) + (iso.slice(0, 4) === dzis.slice(0, 4) ? "" : "." + iso.slice(0, 4))
 export const dzisWarszawa = (ms = Date.now()) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Warsaw" }).format(new Date(ms))
 export const tytulMeczu = (m: MeczPulpitu) => m.tytul || "Mecz " + ADJ[dzienTyg(m.data)]
 export const godziny = (m: MeczPulpitu) => (m.start ? m.start + (m.koniec ? "–" + m.koniec : "") : "")

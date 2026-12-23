@@ -28,6 +28,7 @@ import type { DaneOgloszenAdmina, MeczDoOgloszenia, OgloszenieAdmina } from "@/l
 import type { KodKategorii } from "@/lib/ogloszenia"
 import { OknoPotwierdzenia, Wybierak, mdl, norm, plural, type Potwierdzenie } from "../mecze/formularz-meczu"
 import { inicjaly } from "@/components/vm/use-sesja"
+import { TekstZLinkami } from "@/components/vm/tekst-z-linkami"
 
 type Filtr = "all" | KodKategorii
 const CATL: Record<KodKategorii, string> = { imp: "Ważne", cancel: "Odwołanie", inv: "Zaproszenie", gen: "Ogólne" }
@@ -301,7 +302,7 @@ export function OgloszeniaAdminaEkran({ poczatkowe, og }: { poczatkowe: DaneOglo
                 <div className="fl s2"><span>Powiązany mecz</span><span className="fv"><span className="fvt">{ml(aC.mecz)}</span></span></div>
                 <div className="fl s2"><span>Publikacja</span><span className="fv"><span className="fvt">{kiedy(aS.kiedy)}</span></span></div>
                 <div className="fl s2"><span>Przypięte</span><span className="fv"><span className="fvt">{aC.pin ? "Tak, na stronie głównej" : "Nie"}</span></span></div>
-                <div className="fl s4"><span>Treść</span><div className="fv fvb">{akapity.map((p, i) => <p key={i}>{p}</p>)}</div></div>
+                <div className="fl s4"><span>Treść</span><div className="fv fvb">{akapity.map((p, i) => <p key={i}><TekstZLinkami tekst={p} /></p>)}</div></div>
               </div>
             ) : (
               <div className="edf f4">
