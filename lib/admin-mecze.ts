@@ -38,9 +38,9 @@
  *   szablony = różne zestawy dzień tygodnia + godziny + hala + składka + limit z ostatnich meczów.
  *   Dlatego poprawienie nazwy hali (zmienNazweHali) zmienia `location` we WSZYSTKICH meczach z tą
  *   nazwą, także rozegranych. Wcześniej literówki w nazwie nie dało się poprawić hurtowo.
- * - Odwołanie: trigger trg_match_cancelled w bazie sam dodaje ogłoszenie „Mecz odwołany: …”
- *   powiązane z meczem (match_id); powód dopisujemy do jego treści jako „Powód: …”, a lista meczów
- *   czyta go z tego ogłoszenia.
+ * - Odwołanie: appka dodaje ogłoszenie „Mecz odwołany: …” powiązane z meczem (match_id), z powodem
+ *   w treści jako „Powód: …”, a lista meczów czyta go z tego ogłoszenia. Wcześniej robił to trigger
+ *   trg_match_cancelled w bazie (usunięty: supabase/hasla-i-odwolanie-meczu.sql).
  * - Rozliczenie jak w starym match-detail.tsx: matches.is_settled + przychód w `transactions`
  *   tylko za gotówkę (opłaceni z depozytu są już policzeni w kasie przy doładowaniu).
  * - „Zapisz i rozlicz” (zgoda Mateusza 22.12.2026): wpłaty z ekranu i rozliczenie w jednej transakcji, więc
@@ -663,8 +663,8 @@ export async function odwolajMecze(ids: string[], powod: string, idAdmina: strin
       await zwrocDepozyty(tx, m, "Zwrot depozytu — odwołano mecz", idAdmina)
       await tx`update match_registrations set is_paid = false, paid_from_credit = false where match_id = ${id} and coalesce(paid_from_credit, false)`
       await tx`update matches set status_id = ${st.id} where id = ${id}`
-      // Trigger trg_match_cancelled sam dodaje ogłoszenie „Mecz odwołany: …” — dopisujemy do niego powód.
-      // Bez triggera (inna baza) wstawiamy ogłoszenie sami.
+      // Baza bez migracji hasla-i-odwolanie-meczu.sql ma jeszcze trigger, który sam dodaje ogłoszenie:
+      // wtedy tylko dopisujemy powód. Normalnie wstawiamy ogłoszenie sami.
       const dopisane = powod.trim()
         ? await tx`update announcements set content = content || ${" Powód: " + tresc} where match_id = ${id} and created_at >= now()`
         : await tx`select 1 from announcements where match_id = ${id} and created_at >= now()`
