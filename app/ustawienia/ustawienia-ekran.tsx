@@ -167,15 +167,18 @@ export function UstawieniaEkran({ poczatkowe, trybAdmina = false, kawa = null, k
     })()
     return () => { zyje = false }
   }, [])
+  const [wlaczamPush, setWlaczamPush] = useState(false)
+
   async function przelaczPush(v: boolean) {
     if (!push.wsparcie || push.zajete) return
     setPush((p) => ({ ...p, zajete: true }))
+    setWlaczamPush(v)
     try {
       if (v) {
         const ok = await subscribeToPush()
         setPush((p) => ({ ...p, wlaczone: ok, zgoda: getPushPermission(), zajete: false }))
         if (ok) { pokazZapisanoPow(); toast("ok", "Powiadomienia na tym urządzeniu są włączone.") }
-        else toast("err", getPushPermission() === "denied" ? "Powiadomienia są zablokowane w ustawieniach przeglądarki." : "Nie udało się włączyć powiadomień.")
+        else toast("err", getPushPermission() === "denied" ? "Powiadomienia są zablokowane w ustawieniach przeglądarki." : "Nie udało się włączyć powiadomień. Zamknij appkę, otwórz ją ponownie i spróbuj jeszcze raz.")
       } else {
         await unsubscribeFromPush()
         setPush((p) => ({ ...p, wlaczone: false, zajete: false }))
@@ -184,13 +187,17 @@ export function UstawieniaEkran({ poczatkowe, trybAdmina = false, kawa = null, k
     } catch {
       setPush((p) => ({ ...p, zajete: false }))
       toast("err", "Nie udało się zmienić powiadomień na tym urządzeniu.")
+    } finally {
+      setWlaczamPush(false)
     }
   }
   const opisPush = !push.wsparcie
     ? "Ta przeglądarka nie obsługuje powiadomień. Na iPhonie dodaj appkę do ekranu głównego."
     : push.zgoda === "denied"
       ? "Zablokowane w ustawieniach przeglądarki."
-      : "Bez tego to urządzenie nie dostanie żadnych powiadomień."
+      : wlaczamPush
+        ? "Włączam…"
+        : "Bez tego to urządzenie nie dostanie żadnych powiadomień."
 
   // ───── Wygląd: tło hali ─────
   const [tlo, setTlo] = useState(true)
