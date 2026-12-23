@@ -20,6 +20,7 @@
  *   aktywnego sezonu od tej daty; potem push do wszystkich (decyzja Mateusza).
  * - Bez select * z players — kolumna password nie może opuścić bazy. Zapytania po kolei (bez Promise.all).
  */
+import { after } from "next/server"
 import { sql } from "@/lib/db"
 import { BladZapisu } from "@/lib/mecze"
 import { sendPushToAll } from "@/lib/push-server"
@@ -170,7 +171,10 @@ export async function zakonczSezon(vNazwa: unknown, vOd: unknown) {
     const r = await tx`update matches set season_id = ${nowy.id} where season_id = ${stary.id} and date >= ${od} returning id`
     return r.length
   })
-  sendPushToAll({ title: "Nowy sezon: " + n, body: "Ranking frekwencji zaczyna się od zera. Do zobaczenia na boisku!", url: "/statystyki" })
-    .catch((e) => console.error("[admin-sezon/push]", e instanceof Error ? e.message : e))
+  // after(): niedoczekany promise mógł zginąć, gdy Vercel zamrażał funkcję po odpowiedzi.
+  after(() =>
+    sendPushToAll({ title: "Nowy sezon: " + n, body: "Ranking frekwencji zaczyna się od zera. Do zobaczenia na boisku!", url: "/statystyki" })
+      .catch((e) => console.error("[admin-sezon/push]", e instanceof Error ? e.message : e)),
+  )
   return { nazwa: n, przeniesione }
 }

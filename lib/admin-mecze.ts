@@ -513,9 +513,11 @@ export async function rozliczMecz(id: string, admin: { id: string; nazwa: string
         insert into transactions (date, title, type, amount, collected_by, collected_by_player_id, category)
         values ((now() at time zone 'Europe/Warsaw')::date, ${"Zbiórka z meczu: " + tytul}, 'income', ${gotowka}, ${admin.nazwa}, ${admin.id}, 'mecz')`
     }
-    return { gotowka, tytul }
+    // Kwota zbiórki to sprawa adminów: bez listy odbiorców push szedł do wszystkich zawodników.
+    const admini = await tx<{ id: string }[]>`select id::text from players where role_id = 1 and id <> ${admin.id}`
+    return { gotowka, tytul, admini: admini.map((a) => a.id) }
   })
-  if (wynik.gotowka > 0) wyslij({ title: "Nowa wpłata w kasie", body: `Zbiórka z meczu: ${wynik.tytul} (${wynik.gotowka} zł)`, url: "/finanse", excludePlayerId: admin.id })
+  if (wynik.gotowka > 0) wyslij({ title: "Nowa wpłata w kasie", body: `Zbiórka z meczu: ${wynik.tytul} (${wynik.gotowka} zł)`, url: "/admin/finanse", onlyPlayerIds: wynik.admini })
   return wynik.gotowka
 }
 
