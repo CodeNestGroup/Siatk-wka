@@ -38,9 +38,12 @@ type Szkic = { t: string; kat: number | null; body: string; mecz: string; pin: b
 type Okno = { k: "pub" } | { k: "del" } | { k: "cdel"; id: string } | { k: "discard"; dalej: string; doListy: boolean }
 const POLA: [keyof Szkic, string][] = [["t", "tytuł"], ["kat", "kategoria"], ["body", "treść"], ["mecz", "mecz"], ["pin", "przypięcie"]]
 
+// Zawsze czas polski: serwer Vercela działa w UTC, więc ekran wczytywał się z godziną cofniętą o 1–2 h i po chwili
+// przeskakiwał, a przy wpisach z okolic północy pokazywał też zły dzień.
+const CZAS = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Warsaw", dateStyle: "short", timeStyle: "short" })
 const lokalnie = (iso: string) => {
-  const d = new Date(iso), p = (n: number) => String(n).padStart(2, "0")
-  return { d, data: `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`, godz: `${p(d.getHours())}:${p(d.getMinutes())}` }
+  const [data, godz] = CZAS.format(new Date(iso)).split(" ")
+  return { d: new Date(data + "T12:00:00"), data, godz }
 }
 const kiedy = (iso: string) => { const l = lokalnie(iso); return fmtD(l.data) + ", " + l.godz }
 const inicjaly = (s: string) => s.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("") || "?"
