@@ -29,10 +29,11 @@ const STALY = 12
 const QL: Record<Kolejka, string> = { core: "stały skład", res: "rezerwa", none: "poza kolejką" }
 
 export function KartaZawodnika({
-  z, rozegrane, ja, ukryta, zajety, onZamknij, potwierdz, wyslij, pokazHaslo,
+  z, rozegrane, zMvp, ja, ukryta, zajety, onZamknij, potwierdz, wyslij, pokazHaslo,
 }: {
   z: ZawodnikAdmina
   rozegrane: number
+  zMvp: boolean
   ja: string
   ukryta: boolean
   zajety: boolean
@@ -183,7 +184,7 @@ export function KartaZawodnika({
             <dl className="zst">
               <div><dt className="mut3">Mecze w sezonie</dt><dd className="num kv">{z.mecze}</dd></div>
               <div><dt className="mut3">Obecność</dt><dd className="num kv">{rozegrane ? Math.round((z.mecze / rozegrane) * 100) + "%" : "–"}</dd></div>
-              <div><dt className="mut3">MVP</dt><dd className="num kv">{z.mvp}</dd></div>
+              {zMvp ? <div><dt className="mut3">MVP</dt><dd className="num kv">{z.mvp}</dd></div> : null}
               <div><dt className="mut3">Depozyt</dt><dd className="num kv">{zlote(z.depozyt)}</dd></div>
             </dl>
             <div className="pwx">

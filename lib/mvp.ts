@@ -8,6 +8,8 @@
  * Używany przez: app/api/mecze/[id]/mvp, app/pulpit/page.tsx, app/api/cron/mvp-vote-reminder oraz liczenie MVP
  *   w lib/statystyki.ts, lib/zawodnicy.ts, lib/admin-sezon.ts i lib/admin-zawodnicy.ts.
  * Uwagi:
+ * - Administrator może wyłączyć MVP (lib/ustawienia-grupy.ts). Wtedy stan to „brak”, głosu nie da się oddać,
+ *   a pulpit nie prosi o głos i nie gratuluje. Głosy zostają w bazie i wracają po włączeniu.
  * - Głosowanie rusza po godzinie KOŃCA meczu (time_end, domyślnie 21:00, czas Europe/Warsaw),
  *   niezależnie od rozliczenia (is_settled bywa klikane dzień później).
  * - Kończy się dobę po najbliższej 20:00 UTC od końca meczu (21:00 zimą, 22:00 latem), czyli zwykle następnego dnia
@@ -23,10 +25,11 @@
  */
 import type { PendingQuery, Row } from "postgres"
 import { sql } from "@/lib/db"
+import { czyMvpWlaczone } from "@/lib/ustawienia-grupy"
 import { BladZapisu } from "@/lib/mecze"
 
 export type StanMvp = {
-  stan: "brak" | "przed" | "otwarte" | "zamkniete" // brak = mecz odwołany
+  stan: "brak" | "przed" | "otwarte" | "zamkniete" // brak = mecz odwołany albo MVP wyłączone
   zaMalo: boolean // zamknięte bez tytułu: mniej niż MIN_GLOSOW głosów
   do: string | null // „24.12, 21:00” — kiedy kończy się głosowanie
   koniec: string | null // GG:MM — kiedy ruszy głosowanie (dla stanu „przed”)
@@ -92,7 +95,7 @@ async function skladGlowny(idMeczu: string, pojemnosc: number) {
 export async function pobierzStanMvp(idMeczu: string, idGracza: string): Promise<StanMvp> {
   const m = await wczytajMecz(idMeczu)
   const pusty = { wyniki: [], glosow: 0, mojGlos: null, moge: false, kandydaci: [], zaMalo: false, do: null }
-  if (m.odwolany) return { stan: "brak", koniec: null, ...pusty }
+  if (m.odwolany || !(await czyMvpWlaczone())) return { stan: "brak", koniec: null, ...pusty }
   if (!m.zakonczony) return { stan: "przed", koniec: m.koniec, ...pusty }
 
   const sklad = await skladGlowny(idMeczu, m.pojemnosc)
@@ -126,11 +129,11 @@ export async function pobierzStanMvp(idMeczu: string, idGracza: string): Promise
   }
 }
 
-/** Id meczów, o które pulpit nie prosi: zalogowany już oddał głos albo głosowanie się skończyło. */
+/** Id meczów, o które pulpit nie prosi: zalogowany już oddał głos, głosowanie się skończyło albo MVP jest wyłączone. */
 export async function meczeBezProsbyOGlos(idGracza: string): Promise<string[]> {
   const wiersze = await sql<{ id: string }[]>`
     select match_id::text as id from match_mvp_votes where voter_id = ${idGracza}
-    union select m.id::text from matches m where m.date > (now() at time zone 'Europe/Warsaw')::date - 7 and ${koniecGlosowania()} <= now()`
+    union select m.id::text from matches m where m.date > (now() at time zone 'Europe/Warsaw')::date - 7 and (${!(await czyMvpWlaczone())} or ${koniecGlosowania()} <= now())`
   return wiersze.map((w) => w.id)
 }
 
@@ -146,6 +149,7 @@ export type NagrodaMvp = { idMeczu: string; data: string; glosy: number; wszystk
 
 /** Najnowszy tytuł MVP, którego zawodnik jeszcze nie obejrzał. Starsze niż 2 tygodnie pomijamy, bo gratulacje byłyby spóźnione. */
 export async function nowaNagrodaMvp(idGracza: string): Promise<NagrodaMvp | null> {
+  if (!(await czyMvpWlaczone())) return null
   const [w] = await sql<NagrodaMvp[]>`
     with z as (${zwyciezcy()})
     select z.match_id::text as "idMeczu", to_char(m.date, 'YYYY-MM-DD') as data, z.glosy, z.wszystkich,
@@ -177,6 +181,7 @@ export async function oddajGlosMvp(idMeczu: string, idGracza: string, naKogo: st
   const m = await wczytajMecz(idMeczu)
   if (m.odwolany) throw new BladZapisu(409, "Mecz jest odwołany — nie ma głosowania.")
   if (!m.zakonczony) throw new BladZapisu(409, `Głosowanie ruszy po zakończeniu meczu (${m.koniec}).`)
+  if (!(await czyMvpWlaczone())) throw new BladZapisu(409, "Głosowanie na MVP jest wyłączone.")
   if (m.zamkniete) throw new BladZapisu(409, `Głosowanie skończyło się ${m.do}.`)
   if (naKogo === idGracza) throw new BladZapisu(400, "Nie można głosować na siebie.")
   const sklad = await skladGlowny(idMeczu, m.pojemnosc)

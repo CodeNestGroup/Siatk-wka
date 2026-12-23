@@ -345,7 +345,7 @@ export function ZawodnicyAdminaEkran({ poczatkowe, widok: widokStart, zawodnik =
       {ciag.id ? <div className="zr-dymek" ref={ciag.dymek} aria-hidden="true">{wszyscy.find((z) => z.id === ciag.id)?.nazwa}</div> : null}
       {zKarty ? (
         <KartaZawodnika
-          key={zKarty.id} z={zKarty} rozegrane={dane.rozegrane} ja={dane.ja} zajety={zajety} ukryta={!!okno || !!haslo}
+          key={zKarty.id} z={zKarty} rozegrane={dane.rozegrane} zMvp={dane.mvpWlaczone} ja={dane.ja} zajety={zajety} ukryta={!!okno || !!haslo}
           onZamknij={() => setKarta(null)} potwierdz={setOkno} wyslij={wyslij} pokazHaslo={setHaslo}
         />
       ) : null}

@@ -39,9 +39,9 @@ export function poziomMvp(razy: number) {
   return { nazwa, kolor, nowy: razy === od, nastepny: nast ? { doNiej: nast.doNiej, brakuje: nast.od - razy } : null }
 }
 
-export function odznaki({ mecze, mvpRazem, rekord }: WynikiKarty, rozegrane: number) {
+export function odznaki({ mecze, mvpRazem, rekord }: WynikiKarty, rozegrane: number, zMvp = true) {
   const gwiazda = poziomMvp(mvpRazem)
-  return [
+  const wszystkie = [
     { znak: "gwiazda", nazwa: "MVP", wynik: mvpRazem ? " ×" + mvpRazem : "", zdobyta: mvpRazem > 0, kolor: gwiazda?.kolor,
       opis: !gwiazda ? "Najwięcej głosów w meczu, także przy remisie."
         : gwiazda.nastepny ? `${gwiazda.nazwa}. Do ${gwiazda.nastepny.doNiej} brakuje ${gwiazda.nastepny.brakuje}.` : `${gwiazda.nazwa}! Najwyższy poziom.` },
@@ -54,12 +54,13 @@ export function odznaki({ mecze, mvpRazem, rekord }: WynikiKarty, rozegrane: num
     { znak: "boisko", nazwa: "Na parkiecie", wynik: "", zdobyta: mecze >= 1, kolor: undefined,
       opis: "Pierwszy mecz w głównym składzie." },
   ] as const
+  return zMvp ? wszystkie : wszystkie.filter((o) => o.nazwa !== "MVP")
 }
 
-export function statystykiKarty({ mecze, mvp }: WynikiKarty, rozegrane: number) {
+export function statystykiKarty({ mecze, mvp }: WynikiKarty, rozegrane: number, zMvp = true) {
   return [
     { nazwa: "Mecze", wartosc: String(mecze) },
     { nazwa: "Frekwencja", wartosc: rozegrane ? Math.round(mecze / rozegrane * 100) + "%" : "—" },
-    { nazwa: "MVP", wartosc: String(mvp) },
+    ...(zMvp ? [{ nazwa: "MVP", wartosc: String(mvp) }] : []),
   ]
 }

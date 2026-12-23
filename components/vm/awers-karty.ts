@@ -11,15 +11,15 @@ import { odznaki, statystykiKarty, type WynikiKarty } from "@/lib/odznaki"
 
 export function przygotujKarte(
   { nazwa, pozycja, mecze, mvp, mvpRazem, rekord, ostatnie }: WynikiKarty & { nazwa: string; pozycja: number | null },
-  rozegrane: number, sezon: string | null, biezacy: boolean,
+  rozegrane: number, sezon: string | null, biezacy: boolean, zMvp: boolean,
 ) {
   const wyniki = { mecze, mvp, mvpRazem, rekord, ostatnie }
-  const wszystkie = odznaki(wyniki, rozegrane)
+  const wszystkie = odznaki(wyniki, rozegrane, zMvp)
   return {
     nazwa, numer: biezacy ? pozycja : null, okres: sezon ? "Sezon " + sezon : "Wszystkie mecze",
     rozegrane, rekord, ostatnie, odznaki: wszystkie,
     wyroznione: wszystkie.filter((o) => o.zdobyta).slice(0, 3),
-    statystyki: statystykiKarty(wyniki, rozegrane),
+    statystyki: statystykiKarty(wyniki, rozegrane, zMvp),
   }
 }
 
@@ -111,13 +111,15 @@ export function rysujAwers(canvas: HTMLCanvasElement, karta: DaneKarty, element:
   })
   ctx.fillStyle = zloty
   ctx.fillRect(0, 378, 360, 72)
+  // Dwie albo trzy liczby (bez MVP, gdy grupa wyłączyła głosowanie) na równe części.
+  const szer = 360 / karta.statystyki.length
   karta.statystyki.forEach(({ wartosc, nazwa }, i) => {
-    const x = 60 + i * 120
+    const x = szer * (i + .5)
     napis(wartosc, x, 414, 108, "700 30px " + tytul, granat)
     napis(nazwa.toUpperCase(), x, 433, 108, "700 11px " + tekst, granat)
   })
   ctx.fillStyle = "#0e143349"
-  for (const x of [120, 240]) ctx.fillRect(x, 394, 1, 40)
+  for (let i = 1; i < karta.statystyki.length; i++) ctx.fillRect(szer * i, 394, 1, 40)
   return { ctx, tekst, tytul }
 }
 

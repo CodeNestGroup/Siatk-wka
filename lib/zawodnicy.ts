@@ -19,6 +19,7 @@
  *   nie są publiczne.
  */
 import { sql } from "@/lib/db"
+import { czyMvpWlaczone } from "@/lib/ustawienia-grupy"
 import { meczeZMvp, tytulyMvp } from "@/lib/mvp"
 import { podsumujObecnosc, type WynikiKarty } from "@/lib/odznaki"
 
@@ -30,7 +31,7 @@ export type Zawodnik = WynikiKarty & {
   oplacone: number | null // tylko dla zalogowanego
 }
 
-export type ListaZawodnikow = { sezon: string | null; rozegrane: number; zawodnicy: Zawodnik[]; ja: string }
+export type ListaZawodnikow = { sezon: string | null; rozegrane: number; zawodnicy: Zawodnik[]; ja: string; mvpWlaczone: boolean }
 
 export async function pobierzZawodnikow(idGracza: string): Promise<ListaZawodnikow> {
   const gracze = await sql<{ id: string; nazwa: string; staly: boolean; pozycja: number | null }[]>`
@@ -64,7 +65,8 @@ export async function pobierzZawodnikow(idGracza: string): Promise<ListaZawodnik
           from numerowane n join matches m on m.id = n.match_id
           where n.nr <= coalesce(m.capacity, m.max_players, 12)`
     : []
-  const glosy = idMeczow.length
+  const mvpWlaczone = await czyMvpWlaczone()
+  const glosy = idMeczow.length && mvpWlaczone
     ? await sql<{ match_id: string; player_id: string; glosy: number }[]>`
           select match_id::text, voted_for_id::text as player_id, count(*)::int as glosy
           from match_mvp_votes where match_id = any(${idMeczow}::uuid[]) and match_id in (${meczeZMvp()}) group by 1, 2`
@@ -104,5 +106,5 @@ export async function pobierzZawodnikow(idGracza: string): Promise<ListaZawodnik
       oplacone: g.id === idGracza ? oplacone : null,
     }
   })
-  return { sezon: sezon?.nazwa.replace(/^sezon\s+/i, "") ?? null, rozegrane: idMeczow.length, zawodnicy, ja: idGracza }
+  return { sezon: sezon?.nazwa.replace(/^sezon\s+/i, "") ?? null, rozegrane: idMeczow.length, zawodnicy, ja: idGracza, mvpWlaczone }
 }

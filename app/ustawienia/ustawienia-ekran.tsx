@@ -6,7 +6,7 @@
  * Co to jest: ekran „Ustawienia” z prototypu (Main.dc.html, widok „ust”): profil z autozapisem
  * po wyjściu z pola, zmiana hasła z miernikiem siły, powiadomienia, wygląd (motyw + tło hali)
  * i depozyt z eksportem moich meczów do CSV.
- * Eksportuje: UstawieniaEkran({ poczatkowe, trybAdmina, kawa, kalendarz }).
+ * Eksportuje: UstawieniaEkran({ poczatkowe, trybAdmina, kawa, kalendarz, mvpGrupy }).
  * Używany przez: app/ustawienia/page.tsx, app/admin/ustawienia/page.tsx (trybAdmina).
  * Uwagi:
  * - Sekcja hasła ma id="haslo": z nakładki „Ustaw własne hasło” (components/vm/wymus-zmiane-hasla.tsx)
@@ -24,6 +24,7 @@
  *   zawodnika — 4 admińskich przełączników z prototypu nie ma w bazie ani w wysyłce (decyzja Mateusza).
  * - Po zapisie profilu wysyłamy zdarzenie ZDARZENIE_SESJI, żeby nagłówek odświeżył imię.
  * - `kalendarz` → karta „Mecze w kalendarzu” (components/vm/kalendarz-meczow.tsx), tylko w widoku zawodnika.
+ * - `mvpGrupy` (tylko trybAdmina) → karta „Ustawienia grupy” z przełącznikiem głosowania; null = nie ma tabeli w bazie.
  * - `kawa` (numer BLIK z env, patrz app/ustawienia/page.tsx) → karta „Postaw kawę” na samym dole,
  *   tylko w widoku zawodnika.
  */
@@ -54,8 +55,8 @@ function useZapisano(): [ReactNode, () => void] {
   ]
 }
 
-export function UstawieniaEkran({ poczatkowe, trybAdmina = false, kawa = null, kalendarz = null }: {
-  poczatkowe: Ustawienia; trybAdmina?: boolean; kawa?: { telefon: string; odbiorca: string | null } | null; kalendarz?: StanKalendarza | null
+export function UstawieniaEkran({ poczatkowe, trybAdmina = false, kawa = null, kalendarz = null, mvpGrupy = null }: {
+  poczatkowe: Ustawienia; trybAdmina?: boolean; kawa?: { telefon: string; odbiorca: string | null } | null; kalendarz?: StanKalendarza | null; mvpGrupy?: boolean | null
 }) {
   const toast = useToast()
   const { wybor, ustaw } = useMotyw()
@@ -151,6 +152,27 @@ export function UstawieniaEkran({ poczatkowe, trybAdmina = false, kawa = null, k
     } catch {
       setPow(przed)
       toast("err", "Nie udało się zapisać ustawienia powiadomień.")
+    }
+  }
+
+  // ───── Ustawienia grupy (admin) ─────
+  const [mvp, setMvp] = useState(mvpGrupy)
+  const [zapisanoMvp, pokazZapisanoMvp] = useZapisano()
+  const zapisujeMvp = useRef(false)
+  async function przelaczMvp(v: boolean) {
+    // Drugi klik przed końcem zapisu mógłby dojść do bazy pierwszy i zostawić odwrotny stan.
+    if (zapisujeMvp.current) return
+    zapisujeMvp.current = true
+    setMvp(v)
+    try {
+      const r = await fetch("/api/admin/ustawienia", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mvp: v }) })
+      if (!r.ok) throw new Error()
+      pokazZapisanoMvp()
+    } catch {
+      setMvp(!v)
+      toast("err", "Nie udało się zapisać ustawienia grupy.")
+    } finally {
+      zapisujeMvp.current = false
     }
   }
 
@@ -318,6 +340,17 @@ export function UstawieniaEkran({ poczatkowe, trybAdmina = false, kawa = null, k
           </div>
           <Przelacznik wlaczony={tlo} onZmiana={przelaczTlo} etykieta="Grafika hali w tle" opis="Po wyłączeniu tło strony jest jednolite." gornaLinia />
         </section>
+
+        {trybAdmina && mvp != null ? (
+          <section className="card" aria-labelledby="u6" style={{ padding: 24, display: "flex", flexDirection: "column" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 6 }}>
+              <h3 id="u6" className="h3">Ustawienia grupy</h3>
+              <span className="ok" aria-live="polite" style={{ marginLeft: "auto", fontSize: 14 }}>{zapisanoMvp}</span>
+            </div>
+            <Przelacznik wlaczony={mvp} onZmiana={przelaczMvp} etykieta="Głosowanie na MVP"
+              opis="Dla wszystkich. Po wyłączeniu znikają głosowanie, powiadomienia i wyniki MVP. Oddane głosy zostają." />
+          </section>
+        ) : null}
 
         {!trybAdmina && kalendarz ? <KalendarzMeczow poczatkowy={kalendarz} /> : null}
 

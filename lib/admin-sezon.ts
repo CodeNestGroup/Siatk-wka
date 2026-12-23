@@ -22,6 +22,7 @@
  */
 import { after } from "next/server"
 import { sql } from "@/lib/db"
+import { czyMvpWlaczone } from "@/lib/ustawienia-grupy"
 import { meczeZMvp } from "@/lib/mvp"
 import { BladZapisu, czyData } from "@/lib/mecze"
 import { zablokujSezon } from "@/lib/sezon-blokada"
@@ -36,6 +37,7 @@ export type SezonArchiwalny = {
 }
 export type DaneSezonuAdmina = {
   dzis: string
+  mvpWlaczone: boolean
   aktywny: {
     id: string; nazwa: string; od: string; skladki: number
     mecze: MeczSezonuAdmina[] // po dacie
@@ -83,7 +85,8 @@ export async function pobierzDaneSezonuAdmina(): Promise<DaneSezonuAdmina> {
         select n.match_id::text, n.player_id::text from numerowane n join matches m on m.id = n.match_id
         where n.nr <= coalesce(m.capacity, m.max_players, 12)`
     : []
-  const glosy = grane.length
+  const mvpWlaczone = await czyMvpWlaczone()
+  const glosy = grane.length && mvpWlaczone
     ? await sql<{ match_id: string; player_id: string; glosy: number }[]>`
         select match_id::text, voted_for_id::text as player_id, count(*)::int as glosy
         from match_mvp_votes where match_id = any(${grane}::uuid[]) and match_id in (${meczeZMvp()}) group by 1, 2`
@@ -136,7 +139,7 @@ export async function pobierzDaneSezonuAdmina(): Promise<DaneSezonuAdmina> {
       lider: p.ranking[0] ?? null, mvp: p.mvp[0] ?? null, skladki: s.skladki,
     }
   })
-  return { dzis, aktywny, poprzednie }
+  return { dzis, mvpWlaczone, aktywny, poprzednie }
 }
 
 // ───────── Zapis ─────────

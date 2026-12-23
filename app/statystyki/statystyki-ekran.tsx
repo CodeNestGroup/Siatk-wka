@@ -89,7 +89,7 @@ function Liczba({ tekst }: { tekst: string }) {
 }
 
 export function StatystykiEkran({ dane }: { dane: Statystyki }) {
-  const { sezony, ja } = dane
+  const { sezony, ja, mvpWlaczone } = dane
   const [zakladka, setZakladka] = useState<Zakladka>("rank")
   const [idSezonu, setIdSezonu] = useState(sezony.find((x) => x.biezacy)?.id ?? sezony[0]?.id ?? "")
   const [karta, setKarta] = useState<ReturnType<typeof przygotujKarte> | null>(null)
@@ -112,7 +112,7 @@ export function StatystykiEkran({ dane }: { dane: Statystyki }) {
   }
 
   function otworz(w: WierszRankingu) {
-    setKarta(przygotujKarte(w, s.rozegrane, s.nazwa, s.biezacy))
+    setKarta(przygotujKarte(w, s.rozegrane, s.nazwa, s.biezacy, mvpWlaczone))
   }
 
   const ranking = s.ranking
@@ -146,7 +146,7 @@ export function StatystykiEkran({ dane }: { dane: Statystyki }) {
   const mojeStaty = moj ? [
     { l: "Mecze", v: String(moj.mecze) },
     { l: "Frekwencja", v: proc(moj.mecze, s.rozegrane) },
-    { l: "MVP", v: String(moj.mvp) },
+    ...(mvpWlaczone ? [{ l: "MVP", v: String(moj.mvp) }] : []),
     { l: "Opłacone", v: `${moj.oplacone}/${moj.mecze}` },
   ] : []
 
@@ -190,11 +190,11 @@ export function StatystykiEkran({ dane }: { dane: Statystyki }) {
 
       {zakladka === "rank" ? (
         <>
-          <PodiumPelne key={s.id} s={s} ja={ja} otworz={otworz} />
+          <PodiumPelne key={s.id} zMvp={mvpWlaczone} s={s} ja={ja} otworz={otworz} />
           <div className="card" style={{ marginTop: 20 }}>
-            <div key={s.id} role="table" aria-label="Ranking frekwencji" className="st-wejscie">
+            <div key={s.id} role="table" aria-label="Ranking frekwencji" className={`st-wejscie ${mvpWlaczone ? "" : "bez-mvp"}`}>
               <div role="row" className="lbl rkw">
-                <span role="columnheader" aria-label="Miejsce"><span className="rk-szer">Miejsce</span></span><span role="columnheader">Zawodnik</span><span role="columnheader">Mecze</span><span role="columnheader">Udział</span><span role="columnheader" style={{ textAlign: "right" }}>MVP</span>
+                <span role="columnheader" aria-label="Miejsce"><span className="rk-szer">Miejsce</span></span><span role="columnheader">Zawodnik</span><span role="columnheader">Mecze</span><span role="columnheader">Udział</span>{mvpWlaczone ? <span role="columnheader" style={{ textAlign: "right" }}>MVP</span> : null}
               </div>
               {ranking.map((w, k) => {
                 const p = proc(w.mecze, s.rozegrane)
@@ -213,7 +213,7 @@ export function StatystykiEkran({ dane }: { dane: Statystyki }) {
                       <span className="bar"><span style={{ width: p === "—" ? "0%" : p }} /></span>
                       <span className="tn">{p}</span>
                     </span>
-                    <span role="cell" className="tn" style={{ textAlign: "right" }}>{w.mvp}</span>
+                    {mvpWlaczone ? <span role="cell" className="tn" style={{ textAlign: "right" }}>{w.mvp}</span> : null}
                   </div>
                 )
               })}
@@ -304,7 +304,7 @@ export function StatystykiEkran({ dane }: { dane: Statystyki }) {
       ) : null}
 
       {zakladka === "sez" ? (
-        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        <div className={mvpWlaczone ? undefined : "bez-mvp"} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
           {sezony.map((z, i) => {
             const lider = z.ranking.find((w) => w.mecze > 0)
             const mvp = [...z.ranking].sort((a, b) => b.mvp - a.mvp || b.mecze - a.mecze)[0]
@@ -322,11 +322,11 @@ export function StatystykiEkran({ dane }: { dane: Statystyki }) {
                   <div style={{ fontWeight: 500 }}>{lider ? lider.nazwa : "—"}</div>
                   <div className="mut3" style={{ fontSize: 12 }}>{lider ? `${lider.mecze} z ${zMeczow(z.rozegrane)}` : ""}</div>
                 </div>
-                <div>
+                {mvpWlaczone ? <div>
                   <div className="mut3" style={{ fontSize: 12 }}>MVP sezonu</div>
                   <div style={{ fontWeight: 500 }}>{mvp && mvp.mvp > 0 ? mvp.nazwa : "Brak głosów"}</div>
                   <div className="mut3" style={{ fontSize: 12 }}>{mvp && mvp.mvp > 0 ? `${mvp.mvp} ${odmiana(mvp.mvp, "wyróżnienie", "wyróżnienia", "wyróżnień")}` : ""}</div>
-                </div>
+                </div> : null}
                 <div><div className="mut3" style={{ fontSize: 12 }}>Składki</div><div className="num" style={{ fontSize: 24, lineHeight: 1.2 }}>{zl(z.skladki)}</div></div>
               </div>
             )
@@ -339,7 +339,7 @@ export function StatystykiEkran({ dane }: { dane: Statystyki }) {
 }
 
 /** Podium z podpisami (imię, mecze i frekwencja, MVP) jak w prototypie. */
-function PodiumPelne({ s, ja, otworz }: { s: SezonStat; ja: string; otworz: (w: WierszRankingu) => void }) {
+function PodiumPelne({ s, zMvp, ja, otworz }: { s: SezonStat; zMvp: boolean; ja: string; otworz: (w: WierszRankingu) => void }) {
   const top = s.ranking.filter((w) => w.mecze > 0).slice(0, 3)
   if (!top.length) return null
   // Przy dwóch osobach trzecie miejsce zostawało puste i podium wisiało przy lewej krawędzi —
@@ -367,7 +367,7 @@ function PodiumPelne({ s, ja, otworz }: { s: SezonStat; ja: string; otworz: (w: 
               <button type="button" onClick={() => otworz(w)} aria-label={`Karta zawodnika — ${nazwa(w)}`}>
                 <span className="pdn">{nazwa(w)}</span>
                 <span>{`${w.mecze}/${s.rozegrane} · ${proc(w.mecze, s.rozegrane)}`}</span>
-                <span>MVP: {w.mvp}</span>
+                {zMvp ? <span>MVP: {w.mvp}</span> : null}
               </button>
             ) : null}
           </div>

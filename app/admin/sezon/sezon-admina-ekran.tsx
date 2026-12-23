@@ -179,7 +179,7 @@ export function SezonAdminaEkran({ poczatkowe }: { poczatkowe: DaneSezonuAdmina 
         </div>
 
         <div className="szcol">
-          <section className="card pcd" aria-labelledby="mvh">
+          {dane.mvpWlaczone ? <section className="card pcd" aria-labelledby="mvh">
             <h3 id="mvh" className="h3">Najwięcej MVP</h3>
             {mvp.length ? (
               <div role="list">
@@ -191,7 +191,7 @@ export function SezonAdminaEkran({ poczatkowe }: { poczatkowe: DaneSezonuAdmina 
                 ))}
               </div>
             ) : <p className="mut3" style={{ margin: 0 }}>Brak wyróżnień w tym sezonie.</p>}
-          </section>
+          </section> : null}
 
           <section className="card pcd" aria-labelledby="szp">
             <div className="lch"><h3 id="szp" className="h3">Poprzednie sezony</h3></div>
@@ -204,7 +204,7 @@ export function SezonAdminaEkran({ poczatkowe }: { poczatkowe: DaneSezonuAdmina 
                   { l: "Rozegrane mecze", v: String(z.rozegrane) },
                   { l: "Odwołane", v: String(z.odwolane) },
                   { l: "Najwyższa frekwencja", v: z.lider ? z.lider.nazwa + ", " + z.lider.n + " z " + z.rozegrane + " " + plural(z.rozegrane, "meczu", "meczów", "meczów") : "brak" },
-                  { l: "Najwięcej MVP", v: z.mvp ? z.mvp.nazwa + ", " + z.mvp.n + " " + plural(z.mvp.n, "wyróżnienie", "wyróżnienia", "wyróżnień") : "brak" },
+                  ...(dane.mvpWlaczone ? [{ l: "Najwięcej MVP", v: z.mvp ? z.mvp.nazwa + ", " + z.mvp.n + " " + plural(z.mvp.n, "wyróżnienie", "wyróżnienia", "wyróżnień") : "brak" }] : []),
                   { l: "Wpływy ze składek", v: kw(z.skladki) },
                 ]
                 return (
