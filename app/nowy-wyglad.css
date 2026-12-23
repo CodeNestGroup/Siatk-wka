@@ -2417,6 +2417,35 @@ html[data-motyw]:has(.glog), html[data-motyw]:has(.glog) body { background: #0A1
   .vm .hseg .sg::before { content: ""; position: absolute; inset: -8px 0; }
 }
 
+/* ───────── Ekran „Jesteś MVP!” (components/vm/nagroda-mvp.tsx) ─────────
+   Zawsze granatowy, w obu motywach: to nagroda, ma wyglądać jak karta zawodnika. */
+.vm .nm-okno {
+  inset: 0; margin: 0; padding: 0; border: 0; width: 100%; height: 100dvh; max-width: none; max-height: none;
+  color: #fff; background: radial-gradient(circle at 50% 42%, #2442d6, #111a45 58%, #0a1030); overflow-y: auto;
+}
+.vm .nm-tresc {
+  min-height: 100%; width: min(400px, 100%); margin: auto; padding: calc(24px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom));
+  display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+}
+.vm .nm-mecz { color: #ffd12a; font-size: 15px; font-weight: 600; }
+.vm .nm-okno h2 { margin: 6px 0; font: 500 clamp(40px, 12vw, 52px)/1.05 var(--vm-display); letter-spacing: -.03em; }
+.vm .nm-glosy { color: #d3dcf8; font-size: 17px; }
+.vm .nm-koszulka { width: min(230px, 60vw, 32dvh); margin: 22px 0 18px; filter: drop-shadow(0 22px 20px #0006); }
+.vm .nm-koszulka .bo-koszulka { display: block; width: 100%; height: auto; color: #0e1433; filter: none; --bo-tkanina: #ffd12a; --bo-numer: #0e1433; --sf: #fff; }
+/* Bez numeru na koszulce jest „MVP”: domyślny rozmiar trzech znaków wychodził poza tułów. */
+.vm .nm-koszulka .bo-rezerwowy text { font-size: 20px; transform: translateY(-3px); }
+.vm .nm-licznik { display: inline-flex; align-items: center; gap: 8px; font: 600 24px/1 var(--vm-display); }
+.vm .nm-licznik .i { width: 24px; height: 24px; fill: currentColor; }
+.vm .nm-poziom { margin: 8px 0 26px; min-height: 22px; color: #d3dcf8; font-size: 15px; }
+.vm .nm-glowny, .vm .nm-zamknij { width: 100%; min-height: 50px; border-radius: 12px; font-weight: 600; font-size: 16px; }
+.vm .nm-glowny { background: #ffd12a; color: #0e1433; }
+.vm .nm-zamknij { margin-top: 6px; color: #fff; }
+.vm .nm-okno :focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.vm .nm-koszulka { animation: nmKoszulka .7s .12s cubic-bezier(.2,1.25,.4,1) backwards; }
+.vm .nm-licznik, .vm .nm-poziom { animation: nmNapis .35s .62s ease-out backwards; }
+@keyframes nmKoszulka { from { opacity: 0; transform: translateY(-70px) rotate(-9deg) scale(.82); } }
+@keyframes nmNapis { from { opacity: 0; transform: translateY(10px); } }
+
 @media (prefers-reduced-motion: reduce) {
   .vm *, .vm *::before, .vm *::after { animation: none !important; transition: none !important; }
 }

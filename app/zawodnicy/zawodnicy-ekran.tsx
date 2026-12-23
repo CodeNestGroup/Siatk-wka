@@ -15,7 +15,7 @@
  * - „Edytuj profil” prowadzi do /ustawienia.
  */
 import Link from "next/link"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { ChevronRight, IdCard, Pencil, Star } from "lucide-react"
 import type { ListaZawodnikow, Zawodnik } from "@/lib/zawodnicy"
 import { odmiana } from "@/lib/odmiana"
@@ -86,7 +86,7 @@ function Koszulka({ z, ja }: { z: Zawodnik; ja: boolean }) {
   )
 }
 
-export function ZawodnicyEkran({ dane }: { dane: ListaZawodnikow }) {
+export function ZawodnicyEkran({ dane, otworzMojaKarte = false }: { dane: ListaZawodnikow; otworzMojaKarte?: boolean }) {
   const { zawodnicy, rozegrane, ja } = dane
   const duzy = zawodnicy.find((z) => z.id === ja) ?? zawodnicy[0] ?? null
   const reszta = zawodnicy.filter((z) => z !== duzy)
@@ -94,6 +94,11 @@ export function ZawodnicyEkran({ dane }: { dane: ListaZawodnikow }) {
   function otworz(z: Zawodnik) {
     setKarta(przygotujKarte(z, rozegrane, dane.sezon, dane.sezon != null))
   }
+  // Wejście z ekranu „Jesteś MVP!” (?karta=moja) od razu pokazuje kartę z odznaką.
+  useEffect(() => {
+    if (otworzMojaKarte && duzy?.id === ja) otworz(duzy)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   return (
     <>

@@ -16,7 +16,7 @@ import { ZawodnicyEkran } from "./zawodnicy-ekran"
 
 export const dynamic = "force-dynamic"
 
-export default async function ZawodnicyPage() {
+export default async function ZawodnicyPage({ searchParams }: { searchParams: Promise<{ karta?: string | string[] }> }) {
   const ja = await pobierzZalogowanego()
   if (!ja) redirect("/logowanie?dalej=" + encodeURIComponent("/zawodnicy"))
   // Po kolei, nie Promise.all — równoległe zapytania przez pooler Supabase potrafiły zawiesić serwer.
@@ -25,7 +25,7 @@ export default async function ZawodnicyPage() {
 
   return (
     <AppShell aktywna="zawodnicy" licznikOgloszen={noweOgloszenia}>
-      <ZawodnicyEkran dane={dane} />
+      <ZawodnicyEkran dane={dane} otworzMojaKarte={(await searchParams).karta === "moja"} />
     </AppShell>
   )
 }

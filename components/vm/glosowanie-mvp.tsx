@@ -6,15 +6,14 @@
  * Co to jest: blok „Głosowanie na MVP meczu” z prototypu (Main.dc.html, md.vote*): zawodnik ze
  * składu wybiera kandydata (pigułki) i klika „Oddaj głos”; po głosie widzi, kto prowadzi, i może
  * głos zmienić. Pozostali (rezerwa, nieobecni) widzą tylko aktualnego lidera.
- * Eksportuje: GlosowanieMvp({ idMeczu, wToku, onLider, onGlos? }).
+ * Eksportuje: GlosowanieMvp({ idMeczu, wToku, onMvp, onGlos? }).
  *   `onGlos` — po zapisanym głosie (pulpit chowa wtedy przypomnienie „Wymaga Twojej uwagi”).
  * Używany przez: components/vm/szczegoly-meczu.tsx (od rozpoczęcia nieodwołanego meczu).
  * Uwagi:
  * - Stan i reguły liczy serwer (/api/mecze/[id]/mvp, lib/mvp.ts) — tak samo jak stara appka,
  *   bo obie piszą do tej samej tabeli. Tu tylko wyświetlamy i wysyłamy wybór.
- * - Prototyp ma termin końca głosowania; stara appka go nie ma (głos można zmienić zawsze),
- *   więc zostajemy przy zasadach starej appki i nie pokazujemy terminu.
- * - `onLider` przekazuje id prowadzącego do listy składu (podpis „MVP meczu” przy nazwisku).
+ * - Głosowanie kończy się następnego dnia wieczorem (lib/mvp.ts); potem widać już tylko wynik.
+ * - `onMvp` przekazuje id zwycięzców do listy składu (podpis „MVP meczu” przy nazwisku).
  */
 import { useEffect, useState } from "react"
 import { Check, CircleCheck, Star } from "lucide-react"
@@ -24,7 +23,7 @@ import { useToast } from "./ui"
 
 const odmianaGlosow = (n: number) => (n === 1 ? "głos" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? "głosy" : "głosów")
 
-export function GlosowanieMvp({ idMeczu, wToku, onLider, onGlos }: { idMeczu: string; wToku: boolean; onLider: (id: string | null) => void; onGlos?: () => void }) {
+export function GlosowanieMvp({ idMeczu, wToku, onMvp, onGlos }: { idMeczu: string; wToku: boolean; onMvp: (ids: string[]) => void; onGlos?: () => void }) {
   const toast = useToast()
   const [stan, setStan] = useState<StanMvp | null>(null)
   const [blad, setBlad] = useState(false)
@@ -34,9 +33,8 @@ export function GlosowanieMvp({ idMeczu, wToku, onLider, onGlos }: { idMeczu: st
 
   function przyjmij(s: StanMvp) {
     setStan(s)
-    // Lider tylko przy jednoznacznym prowadzeniu — przy remisie nikt nie dostaje podpisu na liście.
-    const [a, b] = s.wyniki
-    onLider(a && (!b || b.glosy < a.glosy) ? a.id : null)
+    // Podpis „MVP meczu” dopiero po zamknięciu głosowania; przy remisie dla każdego zwycięzcy.
+    onMvp(s.stan === "zamkniete" && !s.zaMalo ? s.wyniki.filter((w) => w.glosy === s.wyniki[0].glosy).map((w) => w.id) : [])
   }
 
   // Pulpit zmienia wToku w chwili końca meczu. Otwarte okno pobiera wtedy
@@ -89,10 +87,13 @@ export function GlosowanieMvp({ idMeczu, wToku, onLider, onGlos }: { idMeczu: st
     )
   }
 
+  if (stan.zaMalo) return <Ramka><p className="mut" style={{ margin: "8px 0 0", fontSize: 14 }}>Głosowanie skończone. Było za mało głosów, żeby przyznać MVP.</p></Ramka>
+
   const [lider, drugi] = stan.wyniki
   const remis = !!lider && !!drugi && drugi.glosy === lider.glosy
   const prowadzi = !lider ? null : remis ? stan.wyniki.filter((w) => w.glosy === lider.glosy).map((w) => w.nazwa).join(", ") : lider.nazwa
-  const notka = stan.glosow ? `${stan.glosow} ${odmianaGlosow(stan.glosow)} · głosują zawodnicy ze składu` : "Głosują zawodnicy ze składu głównego"
+  const kiedy = stan.stan === "zamkniete" ? "głosowanie skończone" : `głosowanie do ${stan.do}`
+  const notka = stan.glosow ? `${stan.glosow} ${odmianaGlosow(stan.glosow)} · ${kiedy}` : `Głosuje skład główny · ${kiedy}`
   const mojKandydat = stan.kandydaci.find((k) => k.id === stan.mojGlos)?.nazwa ?? stan.wyniki.find((w) => w.id === stan.mojGlos)?.nazwa
   const wybieram = stan.moge && (!stan.mojGlos || zmieniam)
 
@@ -126,7 +127,7 @@ export function GlosowanieMvp({ idMeczu, wToku, onLider, onGlos }: { idMeczu: st
       ) : (
         <p style={{ margin: "12px 0 0", display: "flex", alignItems: "flex-start", gap: 8, fontSize: 15 }}>
           <Star className="i" aria-hidden="true" style={{ flex: "none", marginTop: 3 }} />
-          {prowadzi ? <span>{remis ? "Remis: " : "MVP meczu: "}{prowadzi}</span> : <span className="mut">Nikt jeszcze nie zagłosował.</span>}
+          {prowadzi ? <span>{stan.stan !== "zamkniete" ? "Prowadzi: " : remis ? "MVP meczu (remis): " : "MVP meczu: "}{prowadzi}</span> : <span className="mut">Nikt jeszcze nie zagłosował.</span>}
         </p>
       )}
     </Ramka>

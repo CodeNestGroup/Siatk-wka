@@ -19,6 +19,7 @@
  *   nie są publiczne.
  */
 import { sql } from "@/lib/db"
+import { meczeZMvp, tytulyMvp } from "@/lib/mvp"
 import { podsumujObecnosc, type WynikiKarty } from "@/lib/odznaki"
 
 export type Zawodnik = WynikiKarty & {
@@ -66,8 +67,10 @@ export async function pobierzZawodnikow(idGracza: string): Promise<ListaZawodnik
   const glosy = idMeczow.length
     ? await sql<{ match_id: string; player_id: string; glosy: number }[]>`
           select match_id::text, voted_for_id::text as player_id, count(*)::int as glosy
-          from match_mvp_votes where match_id = any(${idMeczow}::uuid[]) group by 1, 2`
+          from match_mvp_votes where match_id = any(${idMeczow}::uuid[]) and match_id in (${meczeZMvp()}) group by 1, 2`
     : []
+
+  const tytuly = await tytulyMvp()
 
   const sklad = new Map<string, Map<string, boolean>>() // mecz → (gracz → zapłacone)
   for (const r of sklady) {
@@ -95,7 +98,7 @@ export async function pobierzZawodnikow(idGracza: string): Promise<ListaZawodnik
       if (zwyciezcy.get(id)?.has(g.id)) mvp += 1
     }
     return {
-      id: g.id, nazwa: g.nazwa, pozycja: g.staly ? g.pozycja : null, mecze: liczba, mvp,
+      id: g.id, nazwa: g.nazwa, pozycja: g.staly ? g.pozycja : null, mecze: liczba, mvp, mvpRazem: tytuly.get(g.id) ?? 0,
       ...podsumujObecnosc(idMeczow.map((id) => !!sklad.get(id)?.has(g.id))),
       mvpOstatniego: !!ostatniZMvp && !!zwyciezcy.get(ostatniZMvp)?.has(g.id),
       oplacone: g.id === idGracza ? oplacone : null,

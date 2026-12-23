@@ -22,6 +22,7 @@
  */
 import { after } from "next/server"
 import { sql } from "@/lib/db"
+import { meczeZMvp } from "@/lib/mvp"
 import { BladZapisu, czyData } from "@/lib/mecze"
 import { zablokujSezon } from "@/lib/sezon-blokada"
 import { sendPushToAll } from "@/lib/push-server"
@@ -85,7 +86,7 @@ export async function pobierzDaneSezonuAdmina(): Promise<DaneSezonuAdmina> {
   const glosy = grane.length
     ? await sql<{ match_id: string; player_id: string; glosy: number }[]>`
         select match_id::text, voted_for_id::text as player_id, count(*)::int as glosy
-        from match_mvp_votes where match_id = any(${grane}::uuid[]) group by 1, 2`
+        from match_mvp_votes where match_id = any(${grane}::uuid[]) and match_id in (${meczeZMvp()}) group by 1, 2`
     : []
   const gracze = await sql<{ id: string; nazwa: string; aktywny: boolean }[]>`
     select id::text, coalesce(nullif(trim(full_name), ''), 'Zawodnik') as nazwa, player_status_id = 1 as aktywny from players`

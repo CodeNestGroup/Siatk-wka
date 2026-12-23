@@ -10,10 +10,10 @@ import { inicjaly } from "./use-sesja"
 import { odznaki, statystykiKarty, type WynikiKarty } from "@/lib/odznaki"
 
 export function przygotujKarte(
-  { nazwa, pozycja, mecze, mvp, rekord, ostatnie }: WynikiKarty & { nazwa: string; pozycja: number | null },
+  { nazwa, pozycja, mecze, mvp, mvpRazem, rekord, ostatnie }: WynikiKarty & { nazwa: string; pozycja: number | null },
   rozegrane: number, sezon: string | null, biezacy: boolean,
 ) {
-  const wyniki = { mecze, mvp, rekord, ostatnie }
+  const wyniki = { mecze, mvp, mvpRazem, rekord, ostatnie }
   const wszystkie = odznaki(wyniki, rozegrane)
   return {
     nazwa, numer: biezacy ? pozycja : null, okres: sezon ? "Sezon " + sezon : "Wszystkie mecze",
@@ -100,11 +100,11 @@ export function rysujAwers(canvas: HTMLCanvasElement, karta: DaneKarty, element:
 
   const liczba = karta.wyroznione.length
   if (!liczba) napis("Jeszcze bez odznak", 180, 342, 300, "500 15px " + tekst, "#C9D3F1")
-  karta.wyroznione.forEach(({ znak, nazwa, wynik }, i) => {
+  karta.wyroznione.forEach(({ znak, nazwa, wynik, kolor }, i) => {
     const x = 180 + (i - (liczba - 1) / 2) * 112
     ctx.save()
     ctx.translate(x, 323)
-    ctx.fillStyle = zloty
+    ctx.fillStyle = kolor ?? zloty
     ctx.fill(new Path2D(ZNAKI[znak]), "evenodd")
     ctx.restore()
     napis(nazwa + wynik, x, 359, 106, "600 13px " + tekst, bialy)

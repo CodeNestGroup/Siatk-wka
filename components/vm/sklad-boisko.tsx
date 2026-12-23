@@ -327,9 +327,9 @@ function OknoMiejsca({ mecz, wzor, wybrane, onZapis, onZamknij }: OknoMiejscaPro
 /**
  * Lista składu: miejsca 1…pojemność (wolne jako „Wolne miejsce”), potem nagłówek i rezerwa R1…Rn.
  * Dwie kolumny wypełniane z góry na dół (jak w prototypie). `platnosci` — przy rozegranym meczu
- * obok nazwiska znaczek „Opłacone” / „Niezapłacone”; `mvp` — id lidera głosowania (podpis „MVP meczu”). Używana w karcie pulpitu i w szczegółach meczu.
+ * obok nazwiska znaczek „Opłacone” / „Niezapłacone”; `mvp` — id zwycięzców głosowania (podpis „MVP meczu”). Używana w karcie pulpitu i w szczegółach meczu.
  */
-export function ListaSkladu({ mecz, etykieta, podpisy, platnosci = false, mvp = null }: { mecz: MeczPulpitu; etykieta: string; podpisy?: Podpisy; platnosci?: boolean; mvp?: string | null }) {
+export function ListaSkladu({ mecz, etykieta, podpisy, platnosci = false, mvp = [] }: { mecz: MeczPulpitu; etykieta: string; podpisy?: Podpisy; platnosci?: boolean; mvp?: string[] }) {
   const wzor = useId()
   const wiersze: { klucz: string; n: string; z: ZawodnikWSkladzie | null; cls: string; jc: string; naglowek?: string; rez?: boolean }[] = []
   for (let k = 0; k < mecz.pojemnosc; k++) {
@@ -341,7 +341,7 @@ export function ListaSkladu({ mecz, etykieta, podpisy, platnosci = false, mvp = 
 
   return (
     <div className="rlist" role="list" aria-label={etykieta} style={{ gridTemplateRows: `repeat(${Math.max(8, Math.ceil(wiersze.length / 2))},44px)` }}>
-      {mvp && <WzorKoszulki id={wzor} />}
+      {mvp.length > 0 && <WzorKoszulki id={wzor} />}
       {wiersze.map((w) =>
         w.naglowek ? (
           <div key={w.klucz} role="presentation" aria-hidden="true" className="trw hd">
@@ -355,12 +355,12 @@ export function ListaSkladu({ mecz, etykieta, podpisy, platnosci = false, mvp = 
               <span className="trn">Wolne miejsce</span>
             ) : (
               <>
-                {mvp === w.z.id && !w.rez ? (
+                {mvp.includes(w.z.id) && !w.rez ? (
                   <Koszulka wzor={wzor} numer={Number(w.n)} mvp />
                 ) : (
                   <span className="av sm"><span className="avi">{inicjaly(w.z.nazwa)}</span></span>
                 )}
-                <span className="trn"><b title={podpisy && w.z.nazwa}>{podpisy?.get(w.z.id) ?? w.z.nazwa}</b>{w.z.ja ? <small>{mvp === w.z.id && !w.rez ? "Ty · MVP meczu" : "Ty"}</small> : mvp === w.z.id && !w.rez ? <small>MVP meczu</small> : null}</span>
+                <span className="trn"><b title={podpisy && w.z.nazwa}>{podpisy?.get(w.z.id) ?? w.z.nazwa}</b>{w.z.ja ? <small>{mvp.includes(w.z.id) && !w.rez ? "Ty · MVP meczu" : "Ty"}</small> : mvp.includes(w.z.id) && !w.rez ? <small>MVP meczu</small> : null}</span>
                 {platnosci && !w.rez ? (
                   w.z.zaplacone || mecz.skladka <= 0
                     ? <CircleCheck className="i ok" role="img" aria-label="Opłacone" />
