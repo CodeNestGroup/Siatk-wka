@@ -126,7 +126,7 @@ html:has(.os) { background: #0e1742; scroll-behavior: smooth; } /* góra otwarci
 /* Nad granatowymi sekcjami mgiełka i napisy zamieniają się kolorami (data-ciemno z aktywna-sekcja.tsx). */
 .os-head[data-po-hero="true"][data-ciemno] {
   --es2: #fff;
-  &::after { background-color: rgb(30 66 128 / .66); }
+  &::after { background-color: rgb(30 66 128 / .78); } /* mniej kryjąca gasła nad jasnym zrzutem kreatora */
   & :is(.os-logo, nav a, .os-lnk) { color: #fff; }
   & .os-btn { color: #fff; background: rgb(255 255 255 / .16); }
   & :is(nav a, .os-btn):hover { color: #fff; background: rgb(255 255 255 / .24); }

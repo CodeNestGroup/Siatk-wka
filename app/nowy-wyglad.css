@@ -643,7 +643,7 @@
    numery, podpisy i obszary dotykowe nie ulegają skróceniu perspektywicznemu. */
 .vm .bo-sklad {
   --bo-obrys: #5874cd; --bo-tkanina: #fff; --bo-numer: #213578;
-  --bo-ja: #05634d; --bo-wolne: #43557f; --bo-cien: #192d7540;
+  --bo-ja: #05634d; --bo-wolne: #3c4d76; --bo-cien: #192d7540;
   container: sklad / inline-size; min-width: 0; margin: 0; padding: 22px 5% 28px 1%;
   display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 14px;
 }
@@ -1107,7 +1107,8 @@
 .vm .g1l{fill:#D9A520}
 .vm .g1r{fill:#B7800F}
 .vm .pdg1{fill:#6B4A00;fill-opacity:1}
-.vm .gold1{color:#B7800F;font-weight:600}
+.vm .gold1{color:#8A5F00;font-weight:600}
+[data-motyw="dark"] .vm .gold1{color:#B7800F}
 .vm .podl{display:grid;grid-template-columns:37.6% 24.8% 37.6%;max-width:640px;margin:10px auto 0;text-align:center}
 .vm .podl>div{display:flex;flex-direction:column;gap:2px;padding:0 6px;font-size:13px;color:var(--tx3)}
 .vm .pdn{font-size:15px;font-weight:600;color:var(--tx)}
