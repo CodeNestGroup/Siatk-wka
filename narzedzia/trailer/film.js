@@ -116,9 +116,9 @@ function plotno(w, h, rysuj) {
   return c
 }
 const O = "/img/oferta/"
-const [pilkaKolor, pilkaFaktura, pilkaMala, ob1, ob2, ob3, ikona, panel, telOgl, telMecze] = await Promise.all([
-  "wejscie/pilka-kolor", "wejscie/pilka-faktura", "wejscie/pilka", "niebo/oblok-1", "niebo/oblok-2", "niebo/oblok-3", "../../icons/icon-192", "panel-mecze", "tel-ogloszenia", "tel-mecze",
-].map(n => obrazek(O + n + (n.includes("icon") ? ".png" : ".webp"))))
+const [pilkaKolor, pilkaFaktura, pilkaMala, ob1, ob2, ob3, panel, telOgl, telMecze] = await Promise.all([
+  "wejscie/pilka-kolor", "wejscie/pilka-faktura", "wejscie/pilka", "niebo/oblok-1", "niebo/oblok-2", "niebo/oblok-3", "panel-mecze", "tel-ogloszenia", "tel-mecze",
+].map(n => obrazek(`${O}${n}.webp`)))
 
 /** Zrzut z appki z podmienionym tekstem, żeby dzień i hala zgadzały się z resztą filmu. */
 function zrzut(obraz, [x, y, w, h], font, kolor, tx, ty, tekst) {
@@ -329,7 +329,8 @@ const wzorPrzodu = (nr, stan) => plotno(800, 752, c => {
   c.fillStyle = STANY[stan][2]; c.font = `750 ${String(nr).length > 1 && nr[0] === "R" ? 34 : 40}px Inter`; c.textAlign = "center"; c.letterSpacing = "-1px"; c.fillText(nr, 50, 68)
 })
 const tabliczka = (tekst, kolor = "#1c2f73") => { const n = naklejka(plotno(800, 128, c => { c.font = "650 82px Inter"; c.textAlign = "center"; c.fillStyle = kolor; c.letterSpacing = "-2px"; c.fillText(tekst, 400, 92) }), 4.7, .75); n.position.set(0, -1.36, .25); n.renderOrder = 5; return n }
-const krazek = (rysuj, w) => { const z = naklejka(plotno(256, 256, rysuj), w, w); z.position.set(.86, .84, .42); z.renderOrder = 6; return z }
+const ROG = V(.86, .84, .42) // prawy górny róg koszulki, miejsce na znaczek
+const krazek = (rysuj, w) => { const z = naklejka(plotno(256, 256, rysuj), w, w); z.position.copy(ROG); z.renderOrder = 6; return z }
 const PTASZEK = c => { c.fillStyle = "#fff"; c.beginPath(); c.arc(128, 128, 126, 0, 7); c.fill(); c.fillStyle = "#17934a"; c.beginPath(); c.arc(128, 128, 108, 0, 7); c.fill(); c.strokeStyle = "#fff"; c.lineWidth = 26; c.lineCap = c.lineJoin = "round"; c.beginPath(); c.moveTo(80, 132); c.lineTo(114, 166); c.lineTo(178, 94); c.stroke() }
 const DZWONEK = c => { c.fillStyle = "#fff"; c.beginPath(); c.arc(128, 128, 126, 0, 7); c.fill(); c.fillStyle = "#ffc62b"; c.beginPath(); c.arc(128, 128, 108, 0, 7); c.fill(); c.translate(62, 60); c.scale(5.5, 5.5); c.strokeStyle = "#0e1433"; c.lineWidth = 2.4; c.lineCap = c.lineJoin = "round"; c.stroke(new Path2D("M10.268 21a2 2 0 0 0 3.464 0")); c.stroke(new Path2D("M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326")) }
 const zawodnicy = LUDZIE.map((imie, i) => {
@@ -385,7 +386,7 @@ function ustawPilke(t, az) {
   const spokoj = lista === ODBICIA ? 1 - od(t, 7.4, 8.4) : 1 - od(t, 23, 24.4)
   pilka.rotation.set(-.25 + sin(t * 5.2) * .5 * spokoj, az - .15 + sin(t * 3.7) * .6 * spokoj, .12 + sin(t * 4.4) * .35 * spokoj)
 }
-const ikonki = LUDZIE.map(() => { const z = naklejka(plotno(200, 200, c => { c.beginPath(); c.arc(100, 100, 98, 0, 7); c.clip(); c.drawImage(ikona, 0, 0, 200, 200) }), 1.15, 1.15); z.renderOrder = 8; sc.add(z); return z })
+const lecace = LUDZIE.map(() => { const z = krazek(DZWONEK, .86); z.renderOrder = 8; sc.add(z); return z })
 
 const { telefon, kolejny, tekstury } = utworzScene(document.getElementById("telefon"), [EKRAN_OGLOSZENIA, EKRAN_MECZE])
 telefon.traverse(m => { m.castShadow = true })
@@ -554,7 +555,7 @@ function ustaw(t) {
     if (o.druga) pokaz(o.druga, zPodpisem * drugaNazwa)
     const ptT = i === TOMEK ? CZAS.zaplacil + .1 : CZAS.ptaszek(k), pt = i === MAREK ? 0 : sprezyna(t - ptT) * (1 - plynnie(od(t, 17.35, 17.6)))
     o.ptaszek.visible = pt > .01; o.ptaszek.scale.setScalar(max(.001, pt))
-    const dz = i === MAREK ? 0 : sprezyna(t - pow - .05)
+    const siadl = t - pow, dz = i === MAREK || siadl < 0 ? 0 : 1 + .45 * exp(-9 * siadl) * sin(21 * siadl)
     o.dzwonek.visible = dz > .01; o.dzwonek.scale.setScalar(max(.001, dz))
     const f = od(po, 0, .55)
     if (po > 0 && f < 1) { o.fala.visible = true; o.fala.position.set(p.x, .06, p.z); o.fala.scale.setScalar(mix(.7, 2, hamuj(f))); o.fala.material.opacity = .85 * (1 - f) }
@@ -572,7 +573,8 @@ function ustaw(t) {
   laptop.visible = final
   if (!final) {
     const w = hamuj(od(t, CZAS.telefon, CZAS.telefon + 1.05)), [x, y, z, sk] = PION ? [.4, 3.3, 12.5, 2.5] : [11.6, 4.4, 8.6, 2.25]
-    telefon.position.set(x, mix(y - 17, y, w) + sin(t * 1.6) * .1, z)
+    // W pionie nadjeżdża od strony widza. Prosto z dołu przecinał płytę boiska.
+    telefon.position.set(x, mix(y - 17, y, w) + sin(t * 1.6) * .1, z + (PION ? 6 * (1 - w) : 0))
     telefon.scale.setScalar(sk)
     telefon.rotation.set(poch * 1.35, az - .2 + (1 - w) * .9, -.03, "YXZ")
     kolejny.visible = false
@@ -588,15 +590,18 @@ function ustaw(t) {
     laptop.rotation.y = .14
     laptop.scale.setScalar(PION ? .76 : 1)
   }
-  // Powiadomienia lecą z telefonu do każdego.
-  ikonki.forEach((z, i) => {
+  // Dzwonki wylatują zza telefonu i siadają na koszulkach dokładnie tam, gdzie potem zostają.
+  telefon.updateMatrixWorld()
+  lecace.forEach((z, i) => {
     const kiedy = CZAS.powiadomienie(nrMiejsca(i)), w = od(t, kiedy - .62, kiedy)
     z.visible = i !== MAREK && w > 0 && w < 1 && !final
     if (!z.visible) return
-    z.position.lerpVectors(telefon.position.clone().add(V(0, 2.4, .8)), naMiejscu(i, t), plynnie(w))
+    const { g } = zawodnicy[i]
+    g.updateMatrixWorld()
+    z.position.lerpVectors(telefon.localToWorld(V(0, 1.5, -.45)), g.localToWorld(ROG.clone()), plynnie(w))
     z.position.y += 4 * 2.6 * w * (1 - w)
     przodem(z)
-    z.scale.setScalar(min(1, w * 5) * (1 - .35 * w))
+    z.scale.setScalar(mix(1.5, 1, w))
   })
   ustawPilke(t, az)
 
