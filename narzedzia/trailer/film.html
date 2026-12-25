@@ -1,0 +1,28 @@
+<!doctype html>
+<!--
+  Co to jest: scena filmu ze strony /o-aplikacji. Nie jest częścią appki, otwiera ją tylko studio.mjs.
+  Robi: na płótnie rysuje świat 3D (film.js), a nad nim zwykłym HTML-em napisy, paski z appki i chmurę przy zmianie scen.
+  Uwagi: ?pion przełącza kadr z 1920×1080 na 1080×1920.
+-->
+<html lang="pl">
+<meta charset="utf-8">
+<title>Film VolleyManager</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=Instrument+Sans:wght@400..700&display=block" rel="stylesheet">
+<link href="/film.css" rel="stylesheet">
+<script type="importmap">{ "imports": { "three": "/three/build/three.module.js", "three/examples/jsm/": "/three/examples/jsm/" } }</script>
+<canvas id="obraz"></canvas>
+<div id="napisy"></div>
+<div id="paski">
+  <div class="pasek" id="p-zapisy"><img src="/icons/icon-192.png" alt=""><span><b>Piątek, 18:00–20:00</b><s>Hala Parkowa · </s>zapisani <em>0/12</em></span><u>Zapisz się</u></div>
+  <div class="pasek" id="p-awans"><img src="/icons/icon-192.png" alt=""><span><b>Jesteś w składzie</b>powiadomienie do Igora</span></div>
+  <div class="pasek" id="p-dlug"><i>zł</i><span><b>Tomek, brakuje 25 zł</b>za piątkowy mecz</span><u>Przypomnij</u></div>
+  <div class="pasek" id="p-wyslane"><img src="/icons/icon-192.png" alt=""><span><b>Przypomnienie wysłane</b>Tomek dostał powiadomienie</span></div>
+  <div class="pasek" id="p-oddal"><i class="ok"><svg viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.6 4.6L19.5 7"/></svg></i><span><b>Tomek oddał 25 zł</b>wszyscy rozliczeni</span></div>
+  <div class="pasek" id="p-ogloszenie"><img src="/icons/icon-192.png" alt=""><span><b>Nowe ogłoszenie</b>W piątek gramy w Hali Szkoły nr 2</span></div>
+  <div class="pasek" id="p-koniec"><img src="/icons/icon-192.png" alt=""><span><b>ESCO VolleyManager</b>Wystarczy przeglądarka</span></div>
+</div>
+<div id="dotyk"></div>
+<div id="zaslona"></div>
+<canvas id="telefon" hidden></canvas>
+<script type="module" src="/film.js"></script>
+</html>

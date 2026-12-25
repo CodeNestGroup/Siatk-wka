@@ -25,6 +25,10 @@ const PASMA = {
     { plik: "pasmo-2", x: -4, y: -15, szer: 92, lot: 2, czas: 46, odbita: true, kryje: .85 },
     { plik: "pasmo-1", x: -20, y: -12, szer: 124, lot: 6, czas: 34 },
   ],
+  film: [
+    { plik: "pasmo-1", x: -8, y: -16, szer: 94, lot: 2, czas: 48, odbita: true, kryje: .9 },
+    { plik: "pasmo-2", x: -20, y: -12, szer: 130, lot: 6, czas: 36 },
+  ],
   niebo: [
     { plik: "pasmo-2", x: -8, y: -17, szer: 96, lot: 2, czas: 50, kryje: .9 },
     { plik: "pasmo-1", x: -18, y: -13, szer: 128, lot: 6, czas: 36, odbita: true },

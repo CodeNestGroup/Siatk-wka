@@ -1,0 +1,48 @@
+/*
+ * Co to jest: style filmu na /o-aplikacji.
+ * Robi: ustawia kadr na całe okno pod nagłówkiem i wtapia jego brzegi w niebo sekcji, żeby film wyglądał jak część strony.
+ * Używany przez: components/vm/oferta/trailer.tsx.
+ * Uwagi:
+ * - --niebo to barwy tła z filmu (narzedzia/trailer/film.js, sc.background) po jego obróbce świateł. Zmieniaj je razem.
+ * - Film jest pod chmurami z granic sekcji, a przycisk nad nimi.
+ */
+.os-sekcja.os-trailer {
+  --gora: calc(13 * var(--j)); --dol: calc(14 * var(--j));
+  --h: min(56.25vw, 100svh - var(--head)); --w: calc(var(--h) * 16 / 9);
+  display: grid; justify-items: center; gap: 0; padding: var(--gora) 0 var(--dol);
+  background: linear-gradient(var(--n0), #b4d2f4 var(--gora), #dfecf9 calc(var(--gora) + .4 * var(--h)),
+    #fbf4df calc(var(--gora) + .72 * var(--h)), #fbe0a0 calc(var(--gora) + var(--h)), var(--n0));
+}
+.os .os-sekcja.os-trailer { scroll-margin-top: calc(var(--head) - var(--gora)); }
+@media (max-aspect-ratio: 4/5) {
+  .os-sekcja.os-trailer { --h: min(177.7778vw, 100svh - var(--head)); --w: calc(var(--h) * 9 / 16); }
+}
+
+.os-trailer-kadr { grid-area: 1 / 1; width: var(--w); max-width: 100%; height: var(--h); }
+.os-trailer-kadr :is(img, video) { position: absolute; inset: 0; display: block; width: 100%; height: 100%; max-width: none; object-fit: cover; }
+/* Zasłona z nieba sekcji, widoczna tylko przy brzegach. Po bokach jest tak szeroka, ile zostało miejsca obok filmu. */
+.os-trailer-kadr::after {
+  --bok: clamp(0px, (100vw - var(--w)) / 2, 7%);
+  content: ""; position: absolute; inset: -1px; pointer-events: none; /* o piksel większa, bo wysokość filmu bywa ułamkowa */
+  background: linear-gradient(#b4d2f4, #dfecf9 40%, #fbf4df 72%, #fbe0a0);
+  mask: linear-gradient(90deg, #000, transparent var(--bok), transparent calc(100% - var(--bok)), #000), linear-gradient(#000, rgb(0 0 0 / .45) 2.5%, transparent 7%, transparent 89%, rgb(0 0 0 / .3) 95%, #000);
+}
+
+.os .os-trailer-guzik {
+  grid-area: 1 / 1; z-index: 3; align-self: end; justify-self: end;
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  width: 48px; height: 48px; margin: 0 max(var(--pas-min), (100% - var(--w)) / 2 + 20px) clamp(14px, 2.4svh, 28px) 0; padding: 0; border: 0; border-radius: 99px;
+  background: #fff; color: var(--tusz); box-shadow: 0 1px 3px rgb(30 50 110 / .12), 0 14px 30px -10px rgb(40 58 118 / .4);
+  font: 600 16px/1 var(--font-vm-sans), sans-serif; white-space: nowrap; cursor: pointer; transition: transform .12s ease-out;
+}
+.os .os-trailer-guzik[hidden] { display: none; }
+.os .os-trailer-guzik:active { transform: scale(.96); }
+.os .os-trailer-guzik:focus-visible { outline: 3px solid var(--tusz); outline-offset: 3px; }
+.os .os-trailer-guzik[data-napis] { width: auto; padding: 0 22px 0 18px; }
+.os .os-trailer-guzik[data-srodek] { align-self: center; justify-self: center; height: 58px; margin: 0; padding: 0 28px 0 22px; background: var(--tusz); color: #fff; font-size: 18px; } /* ciemny, bo leży na białym czacie */
+.os-trailer-guzik svg { flex: none; width: 20px; height: 20px; }
+.os-trailer-guzik .os-trailer-postep { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); fill: none; stroke: #2442d6; stroke-width: 3; }
+.os-trailer-postep circle { stroke-dasharray: 1; stroke-dashoffset: calc(1 - var(--p, 0)); transition: stroke-dashoffset .25s linear; }
+@media (prefers-reduced-motion: reduce) {
+  .os .os-trailer-guzik, .os-trailer-postep circle { transition: none; }
+}

@@ -1,0 +1,38 @@
+/* Napisy i paski filmu ze strony /o-aplikacji. Kolory i kroje pisma są takie jak w appce. */
+html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #edf4fd; }
+body.pion { width: 1080px; height: 1920px; }
+#obraz { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+.napis { position: absolute; inset: 56px 0 auto; margin: 0; text-align: center; font: 500 92px/1.04 "Instrument Sans"; letter-spacing: -.045em; color: #0d1230; }
+.napis span { display: inline-block; will-change: transform; }
+.pion .napis { inset: 128px 50px auto; font-size: 100px; }
+
+.pasek {
+  position: absolute; left: 50%; top: 178px; display: flex; align-items: center; gap: 18px; box-sizing: border-box; padding: 13px 38px 13px 15px;
+  border-radius: 99px; background: #fff; box-shadow: 0 16px 46px #1b2b6a30; font: 400 26px/1.28 Inter; color: #4a5276; white-space: nowrap; transform-origin: 50% 0;
+}
+.pasek b { display: block; font-weight: 600; font-size: 29px; letter-spacing: -.012em; color: #0e1433; }
+.pasek em { font-style: normal; font-weight: 650; color: #0e1433; font-variant-numeric: tabular-nums; }
+.pasek img, .pasek i { width: 64px; height: 64px; border-radius: 50%; }
+.pasek i { display: grid; place-items: center; background: #ffe1da; color: #b3240f; font: 700 27px Inter; }
+.pasek i.ok { background: #17934a; }
+.pasek s { text-decoration: none; }
+.pasek u { margin-left: 26px; margin-right: -22px; padding: 17px 30px; border-radius: 99px; background: #2340d6; color: #fff; font-weight: 600; font-size: 27px; text-decoration: none; }
+.pasek u.gotowe { background: #17803f; }
+#p-zapisy u { min-width: 132px; text-align: center; } /* stała szerokość, żeby pasek nie skakał przy zmianie na „Komplet” i 10/12 */
+#p-zapisy em { display: inline-block; min-width: 2.95em; }
+.pion .pasek { top: 372px; font-size: 39px; padding: 19px 54px 19px 21px; gap: 26px; }
+.pion .pasek b { font-size: 44px; }
+.pion .pasek :is(img, i) { width: 98px; height: 98px; }
+.pion .pasek i { font-size: 40px; }
+.pion .pasek svg { width: 58px; height: 58px; }
+.pion .pasek u { margin-left: 26px; margin-right: -32px; padding: 25px 38px; font-size: 38px; }
+.pion .pasek s { display: none; }
+.pion #p-zapisy u { min-width: 188px; }
+
+#dotyk { position: absolute; left: 0; top: 0; width: 84px; height: 84px; margin: -42px; border-radius: 50%; background: #ffffff66; border: 4px solid #fff; box-shadow: 0 4px 18px #0e143359; opacity: 0; }
+
+/* Gruba warstwa chmur, która przejeżdża przez kadr i zasłania podmianę sceny. */
+#zaslona { position: absolute; left: 0; right: 0; top: 0; height: 190%; visibility: hidden; }
+#zaslona::before { content: ""; position: absolute; inset: 21% 0; background: linear-gradient(#eef0f8, #fffaf0 30%, #fffaf0 70%, #e9edf8); }
+#zaslona img { position: absolute; }
