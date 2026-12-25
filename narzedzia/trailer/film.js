@@ -16,7 +16,9 @@ import { SVGLoader } from "three/examples/jsm/loaders/SVGLoader.js"
 import { utworzScene } from "/telefon.js"
 
 const PION = location.search.includes("pion")
-const W = PION ? 1080 : 1920, H = PION ? 1920 : 1080
+const W = PION ? 1080 : 1920, H = PION ? 1920 : 1080, GESTOSC = devicePixelRatio // wymiary sceny i ile pikseli filmu przypada na jeden jej punkt
+// Piksel to średnia z wielu próbek, więc tekstury mogą brać ostrzejszy poziom niż zwykle i nie migoczą.
+T.ShaderChunk.map_fragment = T.ShaderChunk.map_fragment.replace("texture2D( map, vMapUv )", "texture2D( map, vMapUv, -1.5 )")
 document.body.classList.toggle("pion", PION)
 
 const CZAS = {
@@ -58,21 +60,21 @@ const AWATARY = ["#4f6fd8", "#d9822b", "#2f9e77", "#b5548f", "#6b5bd2", "#c8553d
 
 // [t, azymut, wysokość, odległość, cel x, y, z, przesunięcie kadru w dół, ostrość za celem, otwór obiektywu]
 const KAMERA = PION ? [
-  [0, -.06, .02, 50, 0, 19, 2, 186, 0, .14], [4.45, .03, .05, 47.5, 0, 19, 2, 180, 0, .14],
-  [6, -.07, .86, 54.5, 0, .7, .9, 176, 0, .2], [8.9, -.02, .85, 53.5, 0, .7, .9, 172, 0, .2],
-  [10.1, -.15, .64, 42.5, 0, 1.6, 4.4, 190, -1, .24], [12.4, -.1, .65, 41.5, 0, 1.6, 4.4, 190, -1, .24],
-  [13.5, .03, .86, 50, 0, .7, 0, 210, -1, .16], [16.8, .06, .85, 49, 0, .7, 0, 210, -1, .16],
-  [18.4, .1, .64, 47, .2, 2.4, 3, 226, -8, .22], [21.25, .15, .62, 46, .2, 2.4, 3, 226, -8, .22],
+  [0, -.06, .02, 50, 0, 19, 2, 186, 0, .06], [4.45, .03, .05, 47.5, 0, 19, 2, 180, 0, .06],
+  [6, -.07, .86, 54.5, 0, .7, .9, 176, 0, .07], [8.9, -.02, .85, 53.5, 0, .7, .9, 172, 0, .07],
+  [10.1, -.15, .64, 42.5, 0, 1.6, 4.4, 190, -1, .13], [12.4, -.1, .65, 41.5, 0, 1.6, 4.4, 190, -1, .13],
+  [13.5, .03, .86, 50, 0, .7, 0, 210, -1, .06], [16.8, .06, .85, 49, 0, .7, 0, 210, -1, .06],
+  [18.4, .1, .64, 47, .2, 2.4, 3, 226, -8, .12], [21.25, .15, .62, 46, .2, 2.4, 3, 226, -8, .12],
 ] : [
-  [0, -.07, .02, 28, 0, 12, 2, 94, 0, .08], [4.45, .03, .05, 26.4, 0, 12, 2, 88, 0, .08],
-  [6, -.13, .8, 36.6, 0, .7, 0, 130, 0, .14], [8.9, -.07, .8, 35.6, 0, .7, 0, 130, 0, .14],
-  [10.1, -.5, .43, 25.8, -4.2, 2, 1.4, 86, -1, .2], [12.4, -.43, .45, 25.4, -4.3, 2, 1.4, 86, -1, .2],
-  [13.5, -.1, .82, 35, 0, .7, 0, 128, -1, .12], [16.8, -.05, .8, 34, 0, .7, 0, 128, -1, .12],
-  [18.4, .13, .52, 31.5, 4.4, 2.4, 1, 118, -7.4, .13], [21.25, .19, .5, 30.6, 4.7, 2.4, 1, 118, -7.4, .13],
+  [0, -.07, .02, 28, 0, 12, 2, 94, 0, .035], [4.45, .03, .05, 26.4, 0, 12, 2, 88, 0, .035],
+  [6, -.13, .8, 36.6, 0, .7, 0, 130, 0, .05], [8.9, -.07, .8, 35.6, 0, .7, 0, 130, 0, .05],
+  [10.1, -.5, .43, 25.8, -4.2, 2, 1.4, 86, -1, .11], [12.4, -.43, .45, 25.4, -4.3, 2, 1.4, 86, -1, .11],
+  [13.5, -.1, .82, 35, 0, .7, 0, 128, -1, .05], [16.8, -.05, .8, 34, 0, .7, 0, 128, -1, .05],
+  [18.4, .13, .52, 31.5, 4.4, 2.4, 1, 118, -7.4, .08], [21.25, .19, .5, 30.6, 4.7, 2.4, 1, 118, -7.4, .08],
 ]
 const KAMERA_KONIEC = PION
-  ? [[21.25, -.08, .1, 56, .4, 8.2, 0, 160, 2, .08], [25, .02, .1, 51, .4, 8.2, 0, 160, 2, .08]]
-  : [[21.25, -.11, .1, 41, .6, 5.4, 0, 130, 1, .06], [25, .015, .1, 37, .6, 5.4, 0, 130, 1, .06]]
+  ? [[21.25, -.08, .1, 56, .4, 8.2, 0, 160, 2, .03], [25, .02, .1, 51, .4, 8.2, 0, 160, 2, .03]]
+  : [[21.25, -.11, .1, 41, .6, 5.4, 0, 130, 2, .025], [25, .015, .1, 37, .6, 5.4, 0, 130, 2, .025]]
 
 /* ---------- krzywe ruchu ---------- */
 const { PI, sin, cos, exp, min, max } = Math
@@ -105,14 +107,15 @@ const obrazek = async u => { const i = new Image(); i.src = u; await i.decode();
 function tekstura(zrodlo, kolor = true) {
   const t = zrodlo instanceof HTMLCanvasElement ? new T.CanvasTexture(zrodlo) : new T.Texture(zrodlo)
   t.colorSpace = kolor ? T.SRGBColorSpace : T.NoColorSpace
-  t.anisotropy = 8
+  t.anisotropy = 16
   t.needsUpdate = true
   return t
 }
-function plotno(w, h, rysuj) {
-  const c = document.createElement("canvas")
-  c.width = Math.round(w); c.height = Math.round(h)
-  rysuj(c.getContext("2d"), c.width, c.height)
+function plotno(w, h, rysuj, gesto = 1) {
+  const c = document.createElement("canvas"), x = c.getContext("2d")
+  c.width = Math.round(w * gesto); c.height = Math.round(h * gesto)
+  x.scale(gesto, gesto)
+  rysuj(x, c.width / gesto, c.height / gesto)
   return c
 }
 const O = "/img/oferta/"
@@ -137,7 +140,7 @@ const EKRAN_MECZE = zrzut(telMecze, [90, 554, 820, 60], '400 45px "Instrument Sa
 
 /* ---------- scena, światło, materiały ---------- */
 const r = new T.WebGLRenderer({ canvas: document.getElementById("obraz"), preserveDrawingBuffer: true })
-r.setSize(W, H, false)
+r.setSize(W * GESTOSC, H * GESTOSC, false)
 r.shadowMap.enabled = true
 r.localClippingEnabled = true
 const sc = new T.Scene(), kam = new T.PerspectiveCamera(28, W / H, 1, 200)
@@ -219,17 +222,17 @@ function dymek(tekst, kto, { kolor = 0xe6ebf8, podpisany = true } = {}) {
   miara.font = "500 60px Inter"
   const w = miara.measureText(tekst).width / 100 + 1.1, h = 1.12
   const cialo = bryla(plyta(rog(w, h, ja ? [.54, .14, .54, .54] : [.14, .54, .54, .54]), .1, .04), mat(ja ? 0x2a43d3 : kolor, { roughness: .42 }))
-  const napis = naklejka(plotno(w * 150, h * 150, c => { c.scale(1.5, 1.5); c.font = "500 60px Inter"; c.fillStyle = ja ? "#fff" : "#0e1433"; c.fillText(tekst, 55, 77) }), w, h)
+  const napis = naklejka(plotno(w * 150, h * 150, c => { c.scale(1.5, 1.5); c.font = "500 60px Inter"; c.fillStyle = ja ? "#fff" : "#0e1433"; c.fillText(tekst, 55, 77) }, 2), w, h)
   napis.position.z = .16
   g.add(cialo, napis)
   const opis = new T.Group()
   if (!ja && podpisany) {
-    const imie = naklejka(plotno(480, 72, c => { c.font = "500 50px Inter"; c.fillStyle = "#5e6689"; c.fillText(kto, 4, 50) }), 3.2, .48)
+    const imie = naklejka(plotno(480, 72, c => { c.font = "500 50px Inter"; c.fillStyle = "#5e6689"; c.fillText(kto, 4, 50) }, 2), 3.2, .48)
     imie.position.set(-w / 2 + 1.75, h / 2 + .23, .1)
     const awatar = naklejka(plotno(160, 160, c => {
       c.fillStyle = AWATARY[nr]; c.beginPath(); c.arc(80, 80, 78, 0, 7); c.fill()
       c.fillStyle = "#fff"; c.font = "600 76px Inter"; c.textAlign = "center"; c.fillText(kto[0], 80, 107)
-    }), .9, .9)
+    }, 2), .9, .9)
     awatar.position.set(-w / 2 - .66, -h / 2 + .45, .08)
     opis.add(imie, awatar)
   }
@@ -241,7 +244,7 @@ const CZ = PION ? { w: 10.2, h: 13.1, s: 1.25, m: .9 } : { w: 15, h: 10.3, s: 1,
 const CZ_SRODEK = V(0, PION ? 19 : 12, 2), NAGLOWEK = 1.8, POLE = 1.45, ODSTEP = .24 * CZ.m, SM = CZ.s * CZ.m
 const czat = new T.Group()
 sc.add(czat)
-const licznikCzatu = plotno(420, 120, () => {}), licznikMapa = tekstura(licznikCzatu)
+const licznikCzatu = plotno(420, 120, () => {}, 2), licznikMapa = tekstura(licznikCzatu)
 {
   const k = 110, { w, h } = CZ
   const tlo = naklejka(plotno(w * k, h * k, c => {
@@ -263,7 +266,7 @@ const licznikCzatu = plotno(420, 120, () => {}), licznikMapa = tekstura(licznikC
     c.fillStyle = "#7780a3"; c.font = "400 .42px Inter"; c.fillText("Napisz wiadomość", 1.95, y + .15)
     znak(.62, y - .3, .6, "M12 5v14", "M5 12h14")
     znak(w - 1.25, y - .31, .62, "M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z", "m21.854 2.147-10.94 10.939")
-  }), w, h)
+  }, 2), w, h)
   const spod = bryla(plyta(rog(w, h, [.95, .95, .95, .95]), .3, .06), mat(0xf4f6fd))
   spod.position.z = -.34
   const licznik = naklejka(licznikMapa, PION ? 2 : 2.45, PION ? .57 : .7)
@@ -328,7 +331,7 @@ const wzorPrzodu = (nr, stan) => plotno(800, 752, c => {
   c.save(); c.clip(p); c.strokeStyle = STANY[stan][1]; c.lineWidth = 5; c.stroke(new Path2D(LAMOWKI)); c.restore()
   c.fillStyle = STANY[stan][2]; c.font = `750 ${String(nr).length > 1 && nr[0] === "R" ? 34 : 40}px Inter`; c.textAlign = "center"; c.letterSpacing = "-1px"; c.fillText(nr, 50, 68)
 })
-const tabliczka = (tekst, kolor = "#1c2f73") => { const n = naklejka(plotno(800, 128, c => { c.font = "650 82px Inter"; c.textAlign = "center"; c.fillStyle = kolor; c.letterSpacing = "-2px"; c.fillText(tekst, 400, 92) }), 4.7, .75); n.position.set(0, -1.36, .25); n.renderOrder = 5; return n }
+const tabliczka = (tekst, kolor = "#1c2f73") => { const n = naklejka(plotno(800, 128, c => { c.font = "650 82px Inter"; c.textAlign = "center"; c.fillStyle = kolor; c.letterSpacing = "-2px"; c.fillText(tekst, 400, 92) }, 2), 4.7, .75); n.position.set(0, -1.36, .25); n.renderOrder = 5; return n }
 const ROG = V(.86, .84, .42) // prawy górny róg koszulki, miejsce na znaczek
 const krazek = (rysuj, w) => { const z = naklejka(plotno(256, 256, rysuj), w, w); z.position.copy(ROG); z.renderOrder = 6; return z }
 const PTASZEK = c => { c.fillStyle = "#fff"; c.beginPath(); c.arc(128, 128, 126, 0, 7); c.fill(); c.fillStyle = "#17934a"; c.beginPath(); c.arc(128, 128, 108, 0, 7); c.fill(); c.strokeStyle = "#fff"; c.lineWidth = 26; c.lineCap = c.lineJoin = "round"; c.beginPath(); c.moveTo(80, 132); c.lineTo(114, 166); c.lineTo(178, 94); c.stroke() }
@@ -616,7 +619,7 @@ function ustaw(t) {
 }
 
 /* ---------- uśrednianie próbek ---------- */
-const cel = (type, depthBuffer) => new T.WebGLRenderTarget(W, H, { type, depthBuffer, minFilter: T.NearestFilter, magFilter: T.NearestFilter })
+const cel = (type, depthBuffer) => new T.WebGLRenderTarget(W * GESTOSC, H * GESTOSC, { type, depthBuffer, minFilter: T.NearestFilter, magFilter: T.NearestFilter })
 const probka = cel(T.HalfFloatType, true)
 let A = cel(T.FloatType, false), B = cel(T.FloatType, false)
 const przejscie = (fragmentShader, uniforms) => new T.ShaderMaterial({ vertexShader: "varying vec2 v; void main() { v = uv; gl_Position = vec4(position.xy, 0., 1.); }", fragmentShader, uniforms, depthTest: false, depthWrite: false })
@@ -650,7 +653,7 @@ function obraz(t, n) {
     const j = (i * 29) % n, kat = j * 2.399963, q = Math.sqrt((j + .5) / n)
     kam.position.addScaledVector(prawo, cos(kat) * q * otwor).addScaledVector(gora, sin(kat) * q * otwor)
     kam.lookAt(F)
-    kam.setViewOffset(W, H, halton(i, 2) - .5, halton(i, 3) - .5 - przes, W, H)
+    kam.setViewOffset(W, H, (halton(i, 2) - .5) / GESTOSC, (halton(i, 3) - .5) / GESTOSC - przes, W, H)
     slonce.position.set(-10 + cos(kat * 1.7 + 1) * q * 2.6, 26, 13 + sin(kat * 1.7 + 1) * q * 2.6)
     r.setRenderTarget(probka); r.render(sc, kam)
     kwadrat.material = suma

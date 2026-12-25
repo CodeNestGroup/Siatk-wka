@@ -8,6 +8,8 @@
  * - Startuje sam, gdy widać większość kadru, a poza ekranem staje. Po końcu zostaje ostatnia klatka.
  * - Przy „ogranicz ruch”, oszczędzaniu danych i blokadzie autoodtwarzania czeka na kliknięcie.
  * - Film nie ma ramki: brzegi kadru rozpływają się w niebie sekcji (./trailer.css).
+ * - Każdy kadr ma dwa pliki. „-ostry” (HEVC) idzie na gęste ekrany, na których zwykły był rozmazany, o ile sprzęt
+ *   odtwarza go płynnie. Reszta dostaje zwykły (H.264).
  * - Pliki liczy narzedzia/trailer/licz.mjs. Okładka to pierwsza klatka, więc start niczym nie mignie.
  */
 import { Pause, Play, RotateCcw } from "lucide-react"
@@ -15,8 +17,27 @@ import { useEffect, useRef, useState } from "react"
 import "./trailer.css"
 
 const FOLDER = "/img/oferta/trailer/"
-const WERSJA = "?v=1" // podbij po podmianie filmu: public/sw.js trzyma okładkę w pamięci pod starym adresem
+const WERSJA = "?v=2" // podbij po podmianie filmu: public/sw.js trzyma okładkę w pamięci pod starym adresem
 const PION = "(max-aspect-ratio: 4/5)" // ta sama granica co w trailer.css
+
+const PLIKI = {
+  szeroki: { szer: 1920, ostry: { width: 3840, height: 2160, kodek: "hvc1.1.6.L153.90" } },
+  pion: { szer: 1080, ostry: { width: 1440, height: 2560, kodek: "hvc1.1.6.L150.90" } },
+}
+
+/** Czy kadr ma na tym ekranie więcej pikseli niż zwykły plik, a sprzęt udźwignie ostry. */
+async function wybierzPlik(kadr: keyof typeof PLIKI, szerokosc: number, oszczedza: boolean) {
+  const { szer, ostry: { kodek, ...wymiary } } = PLIKI[kadr]
+  if (oszczedza || szerokosc * window.devicePixelRatio < szer * 1.05) return kadr
+  try {
+    const wynik = await navigator.mediaCapabilities.decodingInfo({
+      type: "file", video: { contentType: `video/mp4; codecs="${kodek}"`, ...wymiary, bitrate: 6_000_000, framerate: 60 },
+    })
+    return wynik.supported && wynik.smooth && wynik.powerEfficient ? `${kadr}-ostry` : kadr
+  } catch {
+    return kadr
+  }
+}
 
 type Stan = "czeka" | "gra" | "pauza" | "koniec"
 
@@ -25,7 +46,7 @@ export function Trailer() {
   const film = useRef<HTMLVideoElement>(null)
   const guzik = useRef<HTMLButtonElement>(null)
   const zatrzymalWidz = useRef(false) // wtedy przewijanie nie wznawia filmu
-  const [plik, ustawPlik] = useState<"szeroki" | "pion" | null>(null)
+  const [plik, ustawPlik] = useState<string | null>(null)
   const [reczny, ustawReczny] = useState(false)
   const [stan, ustawStan] = useState<Stan>("czeka")
 
@@ -33,14 +54,18 @@ export function Trailer() {
     const pion = window.matchMedia(PION)
     const ruch = window.matchMedia("(prefers-reduced-motion: reduce)")
     const oszczedza = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true
-    const odczytaj = () => {
-      ustawPlik(pion.matches ? "pion" : "szeroki")
+    let nr = 0 // odpowiedź sprzed obrotu ekranu już się nie liczy
+    const odczytaj = async () => {
       ustawReczny(ruch.matches || oszczedza || typeof IntersectionObserver !== "function")
+      const ten = ++nr
+      const wybrany = await wybierzPlik(pion.matches ? "pion" : "szeroki", kadr.current?.clientWidth ?? 0, oszczedza)
+      if (ten === nr) ustawPlik(wybrany)
     }
     odczytaj()
     pion.addEventListener("change", odczytaj)
     ruch.addEventListener("change", odczytaj)
     return () => {
+      nr = -1
       pion.removeEventListener("change", odczytaj)
       ruch.removeEventListener("change", odczytaj)
     }
@@ -95,9 +120,15 @@ export function Trailer() {
       </p>
       <div className="os-trailer-kadr" ref={kadr}>
         <picture>
-          <source media={PION} srcSet={`${FOLDER}pion.webp${WERSJA}`} width={1080} height={1920} />
+          <source
+            media={PION} width={1080} height={1920} sizes="min(100vw, calc((100svh - 68px) * 9 / 16))"
+            srcSet={`${FOLDER}pion.webp${WERSJA} 1080w, ${FOLDER}pion-ostry.webp${WERSJA} 1440w`}
+          />
           {/* eslint-disable-next-line @next/next/no-img-element -- pierwsza klatka filmu, bez skalowania na serwerze */}
-          <img src={`${FOLDER}szeroki.webp${WERSJA}`} width={1920} height={1080} alt="" loading="lazy" decoding="async" />
+          <img
+            src={`${FOLDER}szeroki.webp${WERSJA}`} width={1920} height={1080} alt="" loading="lazy" decoding="async"
+            srcSet={`${FOLDER}szeroki.webp${WERSJA} 1920w, ${FOLDER}szeroki-ostry.webp${WERSJA} 3840w`} sizes="min(100vw, calc((100svh - 68px) * 16 / 9))"
+          />
         </picture>
         {plik && (
           <video
@@ -107,6 +138,7 @@ export function Trailer() {
             onPlay={() => ustawStan("gra")}
             onPause={e => ustawStan(e.currentTarget.ended ? "koniec" : "pauza")}
             onEnded={() => ustawStan("koniec")}
+            onError={() => ustawPlik(plik.replace("-ostry", ""))}
             onTimeUpdate={e => guzik.current?.style.setProperty("--p", String(e.currentTarget.currentTime / e.currentTarget.duration || 0))}
             onClick={stan === "gra" || stan === "pauza" ? przelacz : undefined}
           />
