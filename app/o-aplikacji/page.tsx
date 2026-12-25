@@ -7,6 +7,7 @@
  *   jako inicjały). Bez meczu pokazujemy komunikat. Demo zawsze korzysta z przykładu.
  * - AktywnaSekcja obserwuje sekcje [data-sekcja] i steruje wyglądem nagłówka.
  * - Otwarcie (#start) to komponent Wejscie: hasło i okno, w którym same wpisują się problemy organizatora.
+ * - Zaraz pod otwarciem jest film (Trailer): 25 s bez dźwięku, startuje sam po przewinięciu.
  * - Cała strona to jedno niebo od świtu do zmierzchu. Zmianę koloru między sekcjami zasłaniają pasma <Chmury>.
  * - data-wejdz oznacza elementy, które wchodzą przy przewijaniu (AktywnaSekcja).
  * - #proba to zachęta: pierwszy miesiąc za darmo (decyzja Mateusza 2026-12-22). Prowadzi do /wyprobuj i kończy stronę. O cenie po miesiącu mówią pytania.
@@ -30,6 +31,7 @@ import { Slowa } from "@/components/vm/oferta/slowa"
 import { Proba } from "@/components/vm/oferta/proba"
 import { Wejscie } from "@/components/vm/oferta/wejscie"
 import { Chmury, Obloki } from "@/components/vm/oferta/chmury"
+import { Trailer } from "@/components/vm/oferta/trailer"
 import { Zeszyt } from "@/components/vm/oferta/zeszyt"
 import "./strona.css"
 
@@ -152,6 +154,9 @@ export default async function OAplikacji() {
       <main>
         <Wejscie termin={terminWejscia(przyklad.data, teraz)} />
         <Chmury uklad="swit" />
+
+        <Trailer />
+        <Chmury uklad="film" />
 
         <Zeszyt data={przyklad.opis} />
 

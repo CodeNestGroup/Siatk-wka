@@ -1,7 +1,7 @@
 /**
  * Co to jest: scena „zeszyt zmienia się w aplikację” na stronie /o-aplikacji. Kartka stoi w miejscu, a przewijanie
  *   najpierw dopisuje na niej poprawki, a potem wiersz po wierszu zamienia pismo w listę z appki.
- * Eksportuje: Zeszyt, a dla proba.tsx także Kreska i pismo. Używany przez: app/o-aplikacji/page.tsx, zaraz po otwarciu.
+ * Eksportuje: Zeszyt, a dla proba.tsx także Kreska i pismo. Używany przez: app/o-aplikacji/page.tsx, zaraz po filmie.
  * Uwagi:
  * - Bez JS: postęp liczy przeglądarka (view-timeline w ./zeszyt.css). Bez obsługi i przy „ogranicz ruch” scena
  *   nie jest przypięta i od razu widać gotową listę leżącą na kartce.
