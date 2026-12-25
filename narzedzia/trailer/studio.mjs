@@ -27,7 +27,7 @@ async function plik(adres) {
   return readFile(path.join(REPO, adres.startsWith("/three/") ? "node_modules" : "public", adres))
 }
 
-export async function studio({ szer, wys, zapytanie = "" }, praca) {
+export async function studio({ szer, wys, gestosc = 1, zapytanie = "" }, praca) {
   const serwer = http.createServer(async (pytanie, odp) => {
     const adres = path.posix.normalize(new URL(pytanie.url, "http://x").pathname)
     try {
@@ -65,7 +65,7 @@ export async function studio({ szer, wys, zapytanie = "" }, praca) {
       return result.result.value
     }
     await cdp("Runtime.enable")
-    await cdp("Emulation.setDeviceMetricsOverride", { width: szer, height: wys, deviceScaleFactor: 1, mobile: false })
+    await cdp("Emulation.setDeviceMetricsOverride", { width: szer, height: wys, deviceScaleFactor: gestosc, mobile: false })
     await cdp("Page.navigate", { url: `http://127.0.0.1:${serwer.address().port}/film.html${zapytanie}` })
     let gotowe = false
     for (let i = 0; i < 200 && !gotowe && !bledy.length; i++) { await spij(150); gotowe = await js("window.gotowe === true") }
