@@ -14,7 +14,7 @@ import { mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { studio } from "./studio.mjs"
 
-const SEKUND = 25, FPS = 60, CZESCI = 5
+const SEKUND = 32, FPS = 60, CZESCI = 5
 const arg = process.argv.slice(2), opcja = n => arg.includes(n) ? arg[arg.indexOf(n) + 1] : undefined
 const PROBKI = Number(opcja("--probki") ?? 48)
 const wersje = ["szeroki", "pion"].filter(w => !arg.some(a => a === "szeroki" || a === "pion") || arg.includes(w))
@@ -40,7 +40,7 @@ function zakoduj(mistrz, wersja) {
   // Krzywa sRGB zamiast bt709: Safari rozjaśnia bt709 i brzegi filmu odcinałyby się od nieba na stronie.
   const barwy = ["-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "iec61966-2-1", "-color_range", "tv", "-movflags", "+faststart", "-an"]
   // Pełne klatki tylko tam, gdzie kamera i tak rusza. Rozłożone równo mrugałyby na spokojnych chmurach.
-  const klucze = ["-force_key_frames", "4.6,9.6,13.1,17.6,21.25"]
+  const klucze = ["-force_key_frames", "5.4,10.7,16.2,23.1,28.25"]
   const { szer, wys } = rozmiar(wersja), skala = `scale=out_color_matrix=bt709:out_range=tv:flags=lanczos`
   ffmpeg("-i", mistrz, "-vf", skala, "-c:v", "libx265", "-preset", "slow", "-crf", opcja("--crf-ostry") ?? "22", ...klucze,
     "-x265-params", "keyint=-1:scenecut=0:log-level=error", "-tag:v", "hvc1", ...barwy, path.join(cel, `${wersja}-ostry.mp4`))

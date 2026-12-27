@@ -1,5 +1,5 @@
 /**
- * Co to jest: scena, bohaterowie i ruch filmu ze strony /o-aplikacji (25 s, bez dźwięku).
+ * Co to jest: scena, bohaterowie i ruch filmu ze strony /o-aplikacji (32 s, bez dźwięku).
  * Robi: window.klatka(t, probki) rysuje jedną klatkę z sekundy t. Wszystko zależy tylko od t, więc klatki
  *   można liczyć w dowolnej kolejności i na kilku procesach naraz.
  * Używany przez: film.html, które otwiera licz.mjs.
@@ -21,38 +21,39 @@ const W = PION ? 1080 : 1920, H = PION ? 1920 : 1080, GESTOSC = devicePixelRatio
 T.ShaderChunk.map_fragment = T.ShaderChunk.map_fragment.replace("texture2D( map, vMapUv )", "texture2D( map, vMapUv, -1.5 )")
 document.body.classList.toggle("pion", PION)
 
+// Każda scena idzie po kolei: sam problem, dopiero potem nagłówek, a na końcu rozwiązanie i chwila spokoju.
+const KOLEJ = [11, 0, 1, 4, 7, 9, 2, 3, 5, 6, 8, 10] // najpierw lądują osoby, których wiadomości leżą nad boiskiem
 const CZAS = {
-  uderza: 4.5, // piłka trafia w czat
-  lad: i => 5.7 + .165 * i, // i-ta koszulka staje na boisku
-  rezerwa: 7.9, // Igor siada na ławce
-  odpada: 9.8,
-  przesuwa: i => 10.25 + .09 * i,
-  wchodzi: 11, wszedl: 11.62,
-  ptaszek: i => 13.4 + .065 * i,
-  dlug: 14.3, przypomnij: 15.25, zaplacil: 16.25,
-  telefon: 17.75,
-  powiadomienie: i => 18.7 + .075 * i,
-  zaslona: 20.6, odslona: 21.9, zmiana: 21.25,
+  uderza: 5.3, // piłka trafia w czat
+  lad: i => 6.8 + .18 * KOLEJ.indexOf(i), komplet: 8.9, // koszulki stają na boisku
+  rezerwa: 9.1, // Igor siada na ławce
+  odpada: 11.6,
+  przesuwa: i => 12.2 + .09 * i,
+  wchodzi: 13.1, wszedl: 13.72,
+  ptaszek: i => 17.4 + .045 * i,
+  dlug: 18.1, przypomnij: 19.7, zaplacil: 21,
+  telefon: 24.3,
+  powiadomienie: i => 25.4 + .075 * i,
+  zaslona: 27.6, odslona: 28.9, zmiana: 28.25,
 }
 const NAPISY = [
-  [0, 4.55, "Organizujesz siatkówkę?", "Organizujesz|siatkówkę?"],
-  [5.25, 9.4, "Dodajesz mecz. Zapisują się sami.", "Dodajesz mecz.|Zapisują się sami."],
-  [9.75, 13, "Ktoś wypadł? Wchodzi rezerwa.", "Ktoś wypadł?|Wchodzi rezerwa."],
-  [13.45, 17.25, "Widzisz, kto nie zapłacił.", "Widzisz,|kto nie zapłacił."],
-  [17.8, 20.95, "Zmiana hali? Każdy wie od razu.", "Zmiana hali?|Każdy wie od razu."],
-  [21.75, 99, "Pierwszy miesiąc za darmo.", "Pierwszy miesiąc|za darmo."],
+  [0, 5.35, "Organizujesz siatkówkę?", "Organizujesz|siatkówkę?"],
+  [6.3, 10.4, "Dodajesz mecz. Zapisują się sami.", "Dodajesz mecz.|Zapisują się sami."],
+  [11.9, 15.9, "Ktoś wypadł? Wchodzi rezerwa.", "Ktoś wypadł?|Wchodzi rezerwa."],
+  [17.4, 22.8, "Widzisz, kto nie zapłacił.", "Widzisz,|kto nie zapłacił."],
+  [24.2, 28, "Zmiana hali? Każdy wie od razu.", "Zmiana hali?|Każdy wie od razu."],
+  [28.75, 99, "Pierwszy miesiąc za darmo.", "Pierwszy miesiąc|za darmo."],
 ]
 const PASKI = {
-  "p-zapisy": [5.35, 9.45], "p-awans": [11.5, 13.05], "p-dlug": [14.35, 15.4], "p-wyslane": [15.4, 16.3], "p-oddal": [16.3, 17.3],
-  "p-ogloszenie": [18.35, 20.95], "p-koniec": [22, 99],
+  "p-zapisy": [6.4, 10.4], "p-awans": [13.9, 15.9], "p-dlug": [18.2, 19.85], "p-wyslane": [19.85, 21], "p-oddal": [21.05, 22.8],
+  "p-ogloszenie": [24.95, 28], "p-koniec": [29, 99],
 }
 // Ujemny czas: wiadomość jest na czacie od początku. Pierwsza klatka filmu to zarazem okładka na stronie.
+// Nowe wiadomości przychodzą co 0,8 s, żeby każdą dało się przeczytać.
 const CZAT = [
-  [-6, "Piotr", "Kto bierze piłkę?"], [-5, "Ewa", "Ja mogę"], [-4, "Ania", "Super było w środę"], [-3, "Ty", "Tomek, brakuje 25 zł"], [-2, "Tomek", "Oddam w piątek"],
-  [.4, "Ty", "Kto gra w piątek?"], [.95, "Kuba", "Ja!"], [1.35, "Marek", "Będę"], [1.75, "Ola", "Jest jeszcze miejsce?"],
-  [2.15, "Adam", "Odpadam, mam dentystę"], [2.52, "Zuza", "A gdzie gramy?"], [2.84, "Adam", "Przełożyłem, gram!"],
-  [3.13, "Kasia", "Ile się płaci?"], [3.4, "Ty", "To kto w końcu gra?"], [3.62, "Bartek", "Ja może"],
-  [3.82, "Igor", "Ja na rezerwę"], [4, "Ewa", "A o której?"], [4.16, "Michał", "Ja też"],
+  [-4, "Ania", "Super było w środę"], [-3, "Tomek", "Oddam 25 zł jutro"], [-2, "Ty", "Kto gra w piątek?"], [-1, "Kuba", "Ja!"],
+  [.7, "Adam", "Odpadam, mam dentystę"], [1.5, "Zuza", "A gdzie gramy?"], [2.3, "Adam", "Przełożyłem, gram!"],
+  [3.1, "Kasia", "Ile się płaci?"], [3.9, "Ty", "To kto w końcu gra?"],
 ]
 const LUDZIE = ["Kuba", "Ania", "Ola", "Bartek", "Kasia", "Michał", "Marek", "Zuza", "Piotr", "Tomek", "Ewa", "Adam", "Igor"]
 const MAREK = 6, TOMEK = 9, IGOR = 12
@@ -60,21 +61,21 @@ const AWATARY = ["#4f6fd8", "#d9822b", "#2f9e77", "#b5548f", "#6b5bd2", "#c8553d
 
 // [t, azymut, wysokość, odległość, cel x, y, z, przesunięcie kadru w dół, ostrość za celem, otwór obiektywu]
 const KAMERA = PION ? [
-  [0, -.06, .02, 50, 0, 19, 2, 186, 0, .06], [4.45, .03, .05, 47.5, 0, 19, 2, 180, 0, .06],
-  [6, -.07, .86, 54.5, 0, .7, .9, 176, 0, .07], [8.9, -.02, .85, 53.5, 0, .7, .9, 172, 0, .07],
-  [10.1, -.15, .64, 42.5, 0, 1.6, 4.4, 190, -1, .13], [12.4, -.1, .65, 41.5, 0, 1.6, 4.4, 190, -1, .13],
-  [13.5, .03, .86, 50, 0, .7, 0, 210, -1, .06], [16.8, .06, .85, 49, 0, .7, 0, 210, -1, .06],
-  [18.4, .1, .64, 47, .2, 2.4, 3, 226, -8, .12], [21.25, .15, .62, 46, .2, 2.4, 3, 226, -8, .12],
+  [0, -.06, .02, 50, 0, 19, 2, 186, 0, .06], [5.25, .03, .05, 47.5, 0, 19, 2, 180, 0, .06],
+  [6.9, -.07, .86, 54.5, 0, .7, .9, 176, 0, .07], [10.2, -.02, .85, 53.5, 0, .7, .9, 172, 0, .07],
+  [11.4, -.15, .64, 42.5, 0, 1.6, 4.4, 190, -1, .13], [15.6, -.1, .65, 41.5, 0, 1.6, 4.4, 190, -1, .13],
+  [16.8, .03, .86, 50, 0, .7, 0, 210, -1, .06], [22.5, .06, .85, 49, 0, .7, 0, 210, -1, .06],
+  [24.9, .1, .64, 47, .2, 2.4, 3, 226, -8, .12], [28.25, .15, .62, 46, .2, 2.4, 3, 226, -8, .12],
 ] : [
-  [0, -.07, .02, 28, 0, 12, 2, 94, 0, .035], [4.45, .03, .05, 26.4, 0, 12, 2, 88, 0, .035],
-  [6, -.13, .8, 36.6, 0, .7, 0, 130, 0, .05], [8.9, -.07, .8, 35.6, 0, .7, 0, 130, 0, .05],
-  [10.1, -.5, .43, 25.8, -4.2, 2, 1.4, 86, -1, .11], [12.4, -.43, .45, 25.4, -4.3, 2, 1.4, 86, -1, .11],
-  [13.5, -.1, .82, 35, 0, .7, 0, 128, -1, .05], [16.8, -.05, .8, 34, 0, .7, 0, 128, -1, .05],
-  [18.4, .13, .52, 31.5, 4.4, 2.4, 1, 118, -7.4, .08], [21.25, .19, .5, 30.6, 4.7, 2.4, 1, 118, -7.4, .08],
+  [0, -.07, .02, 28, 0, 12, 2, 94, 0, .035], [5.25, .03, .05, 26.4, 0, 12, 2, 88, 0, .035],
+  [6.9, -.13, .8, 36.6, 0, .7, 0, 130, 0, .05], [10.2, -.07, .8, 35.6, 0, .7, 0, 130, 0, .05],
+  [11.4, -.5, .43, 25.8, -4.2, 2, 1.4, 86, -1, .11], [15.6, -.43, .45, 25.4, -4.3, 2, 1.4, 86, -1, .11],
+  [16.8, -.1, .82, 35, 0, .7, 0, 128, -1, .05], [22.5, -.05, .8, 34, 0, .7, 0, 128, -1, .05],
+  [24.9, .13, .52, 31.5, 4.4, 2.4, 1, 118, -7.4, .08], [28.25, .19, .5, 30.6, 4.7, 2.4, 1, 118, -7.4, .08],
 ]
 const KAMERA_KONIEC = PION
-  ? [[21.25, -.08, .1, 56, .4, 8.2, 0, 160, 2, .03], [25, .02, .1, 51, .4, 8.2, 0, 160, 2, .03]]
-  : [[21.25, -.11, .1, 41, .6, 5.4, 0, 130, 2, .025], [25, .015, .1, 37, .6, 5.4, 0, 130, 2, .025]]
+  ? [[28.25, -.08, .1, 56, .4, 8.2, 0, 160, 2, .03], [32, .02, .1, 51, .4, 8.2, 0, 160, 2, .03]]
+  : [[28.25, -.11, .1, 41, .6, 5.4, 0, 130, 2, .025], [32, .015, .1, 37, .6, 5.4, 0, 130, 2, .025]]
 
 /* ---------- krzywe ruchu ---------- */
 const { PI, sin, cos, exp, min, max } = Math
@@ -217,7 +218,7 @@ sc.add(boisko)
 
 /* ---------- dymki czatu ---------- */
 const miara = document.createElement("canvas").getContext("2d")
-function dymek(tekst, kto, { kolor = 0xe6ebf8, podpisany = true } = {}) {
+function dymek(tekst, kto, { kolor = 0xe6ebf8 } = {}) {
   const ja = kto === "Ty", g = new T.Group(), nr = LUDZIE.indexOf(kto)
   miara.font = "500 60px Inter"
   const w = miara.measureText(tekst).width / 100 + 1.1, h = 1.12
@@ -226,7 +227,7 @@ function dymek(tekst, kto, { kolor = 0xe6ebf8, podpisany = true } = {}) {
   napis.position.z = .16
   g.add(cialo, napis)
   const opis = new T.Group()
-  if (!ja && podpisany) {
+  if (!ja) {
     const imie = naklejka(plotno(480, 72, c => { c.font = "500 50px Inter"; c.fillStyle = "#5e6689"; c.fillText(kto, 4, 50) }, 2), 3.2, .48)
     imie.position.set(-w / 2 + 1.75, h / 2 + .23, .1)
     const awatar = naklejka(plotno(160, 160, c => {
@@ -238,7 +239,7 @@ function dymek(tekst, kto, { kolor = 0xe6ebf8, podpisany = true } = {}) {
   }
   g.add(opis)
   sc.add(g)
-  return { g, w, h, opis, cialo, wys: ja || !podpisany ? h : h + .46 }
+  return { g, w, h, opis, cialo, wys: ja ? h : h + .46 }
 }
 const CZ = PION ? { w: 10.2, h: 13.1, s: 1.25, m: .9 } : { w: 15, h: 10.3, s: 1, m: .8 } // wymiary okna czatu, jego skala i skala wiadomości
 const CZ_SRODEK = V(0, PION ? 19 : 12, 2), NAGLOWEK = 1.8, POLE = 1.45, ODSTEP = .24 * CZ.m, SM = CZ.s * CZ.m
@@ -298,7 +299,7 @@ function wCzacie(m, t) {
   for (const n of wiadomosci) if (n.j > m.j) y += (n.wys + ODSTEP) * hamuj(od(t, n.t - .03, n.t + .26))
   return y
 }
-// Ostatnia widoczna wiadomość każdej osoby zamieni się w jej koszulkę. Reszta osób dostaje krótkie „gram”.
+// Ostatnia widoczna wiadomość każdej osoby zamieni się w jej koszulkę. Pozostałe koszulki spadają bez dymka.
 const lot = new Map()
 for (const m of wiadomosci) {
   const i = LUDZIE.indexOf(m.kto)
@@ -306,13 +307,11 @@ for (const m of wiadomosci) {
   if (i >= 0 && m.widac) lot.set(i, m)
 }
 const SZARY_DYMEK = new T.Color(0xcbd4ee), BIALY = new T.Color(0xffffff)
-const KROTKIE = ["Gram!", "Będę", "Jestem", "Wchodzę", "Ja też", "+1", "Gram", "Zapisz mnie"]
-const dopisane = LUDZIE.map((kto, i) => lot.has(i) ? null : { ...dymek(KROTKIE[i % KROTKIE.length], kto, { podpisany: false, kolor: 0xffffff }), i })
 
 const problemy = [
-  { ...dymek("Jednak nie dam rady", "Marek", { kolor: 0xffffff }), a: 9.1, b: 10.15, gdzie: () => PION ? V(.6, 5, 3.2) : miejsce(MAREK).add(V(1.2, 2.5, .4)) },
-  { ...dymek("Kto nie oddał za piątek?", "Ty"), a: 13, b: 14.5, gdzie: () => naBoisku(0, 5.4, 0) },
-  { ...dymek("A gdzie gramy?", "Zuza", { kolor: 0xffffff }), a: 17.2, b: 18.5, gdzie: () => PION ? V(.4, 5, 3.2) : miejsce(MAREK).add(V(1, 2.5, .4)) },
+  { ...dymek("Jednak nie dam rady", "Marek", { kolor: 0xffffff }), a: 10.4, b: 11.9, gdzie: () => PION ? V(.6, 5, 3.2) : miejsce(MAREK).add(V(1.2, 2.5, .4)) },
+  { ...dymek("Kto nie oddał za piątek?", "Ty"), a: 15.9, b: 17.4, gdzie: () => naBoisku(0, 5.4, 0) },
+  { ...dymek("A gdzie gramy?", "Zuza", { kolor: 0xffffff }), a: 22.8, b: 24.2, gdzie: () => PION ? V(.4, 5, 3.2) : miejsce(MAREK).add(V(1, 2.5, .4)) },
 ]
 
 /* ---------- koszulki ---------- */
@@ -370,14 +369,12 @@ const PR = .74, UDERZENIE = V(PION ? 2.4 : 3.2, PION ? 19 : 12.5, 3.2)
 const POSTOJ = PION ? V(-5.3, PR, 4.6) : V(4.72, PR, 5.25) // tu piłka zostaje do końca scen na boisku
 const ODBICIA = [ // od, do, skąd, dokąd, wysokość łuku
   [CZAS.uderza - .8, CZAS.uderza, V(PION ? 9 : 16, PION ? 30 : 22, 13), UDERZENIE, .6],
-  [CZAS.uderza, 5.85, UDERZENIE, naBoisku(-1, PR, 1.9), 3.6],
-  [5.85, 6.75, naBoisku(-1, PR, 1.9), naBoisku(1.3, PR, -1.9), 4.4],
-  [6.75, 7.45, naBoisku(1.3, PR, -1.9), naBoisku(4.7, PR, 1.9), 2.6],
-  [7.45, 8.05, naBoisku(4.7, PR, 1.9), POSTOJ, PION ? 3.4 : 1.3],
-  [8.05, 8.35, POSTOJ, POSTOJ, .35],
+  // Zanim zaczną się zapisy, piłka już leży. Inaczej odciągała wzrok od składu.
+  [CZAS.uderza, 6.5, UDERZENIE, POSTOJ, 3.6],
+  [6.5, 6.85, POSTOJ, POSTOJ, .5],
 ]
 const NA_CHMURE = PION ? V(-3.9, 2.7, 8.4) : V(-9.9, 2.9, 8.6)
-const ODBICIA_KONIEC = [[22.3, 23.05, V(NA_CHMURE.x - 3, 22, 3), NA_CHMURE, 0], [23.05, 23.7, NA_CHMURE, NA_CHMURE, 1.5], [23.7, 24.1, NA_CHMURE, NA_CHMURE, .5], [24.1, 24.35, NA_CHMURE, NA_CHMURE, .14]]
+const ODBICIA_KONIEC = [[29.3, 30.05, V(NA_CHMURE.x - 3, 22, 3), NA_CHMURE, 0], [30.05, 30.7, NA_CHMURE, NA_CHMURE, 1.5], [30.7, 31.1, NA_CHMURE, NA_CHMURE, .5], [31.1, 31.35, NA_CHMURE, NA_CHMURE, .14]]
 function ustawPilke(t, az) {
   const lista = t < CZAS.zmiana ? ODBICIA : ODBICIA_KONIEC
   pilka.visible = t >= lista[0][0]
@@ -385,8 +382,8 @@ function ustawPilke(t, az) {
   const o = lista.find(x => t < x[1]) ?? lista.at(-1), u = od(t, o[0], o[1]), nalot = o === lista[0]
   pilka.position.lerpVectors(o[2], o[3], nalot && lista === ODBICIA_KONIEC ? u * u : u)
   pilka.position.y += 4 * o[4] * u * (1 - u)
-  pilka.scale.setScalar(lista === ODBICIA ? mix(1.2, PR, od(t, CZAS.uderza, 5.8)) : 1.05)
-  const spokoj = lista === ODBICIA ? 1 - od(t, 7.4, 8.4) : 1 - od(t, 23, 24.4)
+  pilka.scale.setScalar(lista === ODBICIA ? mix(1.2, PR, od(t, CZAS.uderza, 6.4)) : 1.05)
+  const spokoj = lista === ODBICIA ? 1 - od(t, 6.3, 6.9) : 1 - od(t, 30, 31.4)
   pilka.rotation.set(-.25 + sin(t * 5.2) * .5 * spokoj, az - .15 + sin(t * 3.7) * .6 * spokoj, .12 + sin(t * 4.4) * .35 * spokoj)
 }
 const lecace = LUDZIE.map(() => { const z = krazek(DZWONEK, .86); z.renderOrder = 8; sc.add(z); return z })
@@ -450,7 +447,7 @@ function naMiejscu(i, t) {
   return p
 }
 /** W scenach z niską kamerą koszulki zasłaniają cudze imiona, więc zostają tylko te, o które chodzi. */
-const widacImie = (i, t) => min(i === MAREK || i === IGOR ? 1 : 1 - od(t, 9.4, 9.8) + od(t, 12.9, 13.3), 1 - od(t, 17.3, 17.7))
+const widacImie = (i, t) => min(i === MAREK || i === IGOR ? 1 : 1 - od(t, 10.4, 10.8) + od(t, 16.2, 16.6), 1 - od(t, 22.8, 23.2))
 const nrMiejsca = i => i === IGOR ? 11 : i > MAREK ? i - 1 : i
 const SPAD = .4, NAD = 3.3 // tyle trwa spadanie i na tej wysokości nad miejscem czeka dymek
 
@@ -466,7 +463,7 @@ function ustaw(t) {
   czat.scale.setScalar(CZ.s)
   czat.position.set(CZ_SRODEK.x - 5 * u * u, CZ_SRODEK.y - 15 * u * u, CZ_SRODEK.z - 30 * u ** 1.6)
   czat.rotation.set(-1.7 * u, -.35 * hamuj(u), .3 * u)
-  rysujLicznik(Math.round(mix(9, 47, od(t, .3, 4.3))))
+  rysujLicznik(9 + CZAT.filter(m => m[0] > 0 && t >= m[0]).length)
   ciecie.constant = s > 0 ? 1e4 : CZ_SRODEK.y + CZ.s * (CZ.h / 2 - NAGLOWEK) - .02
   for (const m of wiadomosci) {
     const i = LUDZIE.indexOf(m.kto), leci = lot.get(i) === m
@@ -488,10 +485,6 @@ function ustaw(t) {
       m.g.scale.setScalar(SM * max(.001, 1 - od(s, .5, 1.05)))
     }
   }
-  for (const d of dopisane) if (d) {
-    d.g.visible = s > 0 && !final
-    if (d.g.visible) lecDymkiem(d, d.i, V(mix(-4.5, 4.5, los(d.i + 20)) * CZ.s * (PION ? .7 : 1), CZ_SRODEK.y + mix(-3.4, 2.4, los(d.i + 30)) * CZ.s, CZ_SRODEK.z + .3), SM * hamuj(od(s, 0, .16)), t)
-  }
   /** Dymek po uderzeniu: rozprysk, chwila w powietrzu nad swoim miejscem i spadek, w którym zmienia się w koszulkę. */
   function lecDymkiem(d, i, skad, skala, t) {
     const lad = i === IGOR ? CZAS.rezerwa : CZAS.lad(i), cel = i === IGOR ? LAWKA : miejsce(i), start = CZAS.uderza + .012 * i
@@ -499,7 +492,7 @@ function ustaw(t) {
     d.g.position.copy(skad).lerp(V(cel.x, cel.y + NAD, cel.z), a)
     d.g.position.y += luk(t, start, .95, 2.4) + sin(t * 3 + i) * .14 * a - NAD * v * v
     przodem(d.g, sin(t * 2.4 + i * 2) * .12 + (1 - a) * sin(i * 3) * 1.4 * od(t, start, start + .2))
-    d.g.scale.setScalar(max(.001, mix(skala, i === IGOR ? .64 : .82, a) * (1 - od(v, .22, .6))))
+    d.g.scale.setScalar(max(.001, mix(skala, PION ? .6 : .82, a) * (1 - od(v, .22, .6))))
     if (v > .6) d.g.visible = false
     else d.g.visible = true
   }
@@ -556,7 +549,7 @@ function ustaw(t) {
     const zPodpisem = od(t, lad + .02, lad + .22) * (1 - szary) * widacImie(i, t), drugaNazwa = igor ? 1 - drugi : dlug
     pokaz(o.nazwa, zPodpisem * (o.druga ? 1 - drugaNazwa : 1))
     if (o.druga) pokaz(o.druga, zPodpisem * drugaNazwa)
-    const ptT = i === TOMEK ? CZAS.zaplacil + .1 : CZAS.ptaszek(k), pt = i === MAREK ? 0 : sprezyna(t - ptT) * (1 - plynnie(od(t, 17.35, 17.6)))
+    const ptT = i === TOMEK ? CZAS.zaplacil + .1 : CZAS.ptaszek(k), pt = i === MAREK ? 0 : sprezyna(t - ptT) * (1 - plynnie(od(t, 22.8, 23.05)))
     o.ptaszek.visible = pt > .01; o.ptaszek.scale.setScalar(max(.001, pt))
     const siadl = t - pow, dz = i === MAREK || siadl < 0 ? 0 : 1 + .45 * exp(-9 * siadl) * sin(21 * siadl)
     o.dzwonek.visible = dz > .01; o.dzwonek.scale.setScalar(max(.001, dz))
@@ -582,13 +575,13 @@ function ustaw(t) {
     telefon.rotation.set(poch * 1.35, az - .2 + (1 - w) * .9, -.03, "YXZ")
     kolejny.visible = false
   } else {
-    const w = hamuj(od(t, CZAS.zmiana - .1, 22.7)), [x, y, z, sk] = PION ? [3.2, 4.9, 6, 2.1] : [8.3, 4.5, 4, 1.86]
+    const w = hamuj(od(t, CZAS.zmiana - .1, 29.7)), [x, y, z, sk] = PION ? [3.2, 4.9, 6, 2.1] : [8.3, 4.5, 4, 1.86]
     telefon.position.set(x, mix(y - 7, y, w) + sin(t * 1.5) * .09, z)
     telefon.scale.setScalar(sk)
     telefon.rotation.set(-.03, -.26 - .25 * (1 - w), -.03, "YXZ")
-    kolejny.visible = t > 22.9
-    kolejny.material.opacity = plynnie(od(t, 22.9, 23.25))
-    const l = hamuj(od(t, CZAS.zmiana - .1, 22.5))
+    kolejny.visible = t > 29.9
+    kolejny.material.opacity = plynnie(od(t, 29.9, 30.25))
+    const l = hamuj(od(t, CZAS.zmiana - .1, 29.5))
     laptop.position.set(PION ? -.2 : -2.9, mix(-7, PION ? 7 : .4, l), PION ? -4 : -1)
     laptop.rotation.y = .14
     laptop.scale.setScalar(PION ? .76 : 1)
@@ -703,7 +696,7 @@ function nakladka(t) {
     el.style.transform = `translateX(-50%) translateY(${-z * 16}px) scale(${mix(.72, 1, w)})`
   }
   // Każdy zapis to jedno dotknięcie przycisku.
-  const ile = LUDZIE.slice(0, 12).filter((_, i) => t >= CZAS.lad(i)).length, komplet = t > CZAS.lad(11) + .12
+  const ile = LUDZIE.slice(0, 12).filter((_, i) => t >= CZAS.lad(i)).length, komplet = t > CZAS.komplet
   zapisani.textContent = `${ile}/12`
   zapisz.textContent = komplet ? "Komplet" : "Zapisz się"
   zapisz.className = komplet ? "gotowe" : ""
@@ -711,7 +704,7 @@ function nakladka(t) {
   zapisz.style.transform = `scale(${1 - .07 * klik})`
   const p = od(t, CZAS.przypomnij - .12, CZAS.przypomnij + .1)
   przypomnij.style.transform = `scale(${1 - .09 * sin(p * PI)})`
-  const palec = t < 12 ? [5.45, CZAS.lad(11) + .2, zapisz, klik] : [CZAS.przypomnij - .5, CZAS.przypomnij + .16, przypomnij, sin(p * PI)]
+  const palec = t < 15 ? [6.5, CZAS.komplet, zapisz, klik] : [CZAS.przypomnij - .5, CZAS.przypomnij + .16, przypomnij, sin(p * PI)]
   const r0 = palec[2].getBoundingClientRect(), sila = og((t - palec[0]) * 6) * (1 - og((t - palec[1]) * 7))
   dotyk.style.opacity = t >= palec[0] ? sila : 0
   dotyk.style.transform = `translate(${r0.x + r0.width * .74}px, ${r0.y + r0.height * .66 + (1 - og((t - palec[0]) * 4)) * 60}px) scale(${1 - .28 * palec[3]})`

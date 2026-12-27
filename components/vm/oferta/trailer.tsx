@@ -17,7 +17,7 @@ import { useEffect, useRef, useState } from "react"
 import "./trailer.css"
 
 const FOLDER = "/img/oferta/trailer/"
-const WERSJA = "?v=2" // podbij po podmianie filmu: public/sw.js trzyma okładkę w pamięci pod starym adresem
+const WERSJA = "?v=3" // podbij po podmianie filmu: public/sw.js trzyma okładkę w pamięci pod starym adresem
 const PION = "(max-aspect-ratio: 4/5)" // ta sama granica co w trailer.css
 
 const PLIKI = {
@@ -113,7 +113,7 @@ export function Trailer() {
     <section id="film" className="os-sekcja os-trailer" aria-labelledby="h-film">
       <h2 id="h-film" className="sr-only">Film o VolleyManagerze</h2>
       <p id="opis-filmu" className="sr-only">
-        Film bez dźwięku, 25 sekund. Na czacie grupy mieszają się pytania, kto gra, gdzie i kto nie zapłacił.
+        Film bez dźwięku, 32 sekundy. Na czacie grupy mieszają się pytania, kto gra, gdzie i kto nie zapłacił.
         W aplikacji zawodnicy sami zapisują się na mecz, a gdy ktoś wypadnie, wchodzi osoba z rezerwy.
         Organizator widzi, kto nie zapłacił, i wysyła przypomnienie. O zmianie hali każdy dostaje powiadomienie.
         Na końcu napis: pierwszy miesiąc za darmo.
