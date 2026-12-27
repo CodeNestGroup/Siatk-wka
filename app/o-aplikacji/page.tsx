@@ -7,7 +7,7 @@
  *   jako inicjały). Bez meczu pokazujemy komunikat. Demo zawsze korzysta z przykładu.
  * - AktywnaSekcja obserwuje sekcje [data-sekcja] i steruje wyglądem nagłówka.
  * - Otwarcie (#start) to komponent Wejscie: hasło i okno, w którym same wpisują się problemy organizatora.
- * - Zaraz pod otwarciem jest film (Trailer): 25 s bez dźwięku, startuje sam po przewinięciu.
+ * - Zaraz pod otwarciem jest film (Trailer): 32 s bez dźwięku, startuje sam po przewinięciu.
  * - Cała strona to jedno niebo od świtu do zmierzchu. Zmianę koloru między sekcjami zasłaniają pasma <Chmury>.
  * - data-wejdz oznacza elementy, które wchodzą przy przewijaniu (AktywnaSekcja).
  * - #proba to zachęta: pierwszy miesiąc za darmo (decyzja Mateusza 2026-12-22). Prowadzi do /wyprobuj i kończy stronę. O cenie po miesiącu mówią pytania.

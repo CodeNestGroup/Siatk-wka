@@ -29,6 +29,13 @@ body.pion { width: 1080px; height: 1920px; }
 .pion .pasek u { margin-left: 26px; margin-right: -32px; padding: 25px 38px; font-size: 38px; }
 .pion .pasek s { display: none; }
 .pion #p-zapisy u { min-width: 188px; }
+/* Na końcu nazwa appki ma zapaść w pamięć tak samo jak oferta. */
+#p-koniec { gap: 24px; padding: 14px 50px 14px 17px; font-size: 32px; }
+#p-koniec b { font-size: 45px; }
+#p-koniec img { width: 88px; height: 88px; }
+.pion #p-koniec { font-size: 44px; }
+.pion #p-koniec b { font-size: 62px; }
+.pion #p-koniec img { width: 122px; height: 122px; }
 
 #dotyk { position: absolute; left: 0; top: 0; width: 84px; height: 84px; margin: -42px; border-radius: 50%; background: #ffffff66; border: 4px solid #fff; box-shadow: 0 4px 18px #0e143359; opacity: 0; }
 
