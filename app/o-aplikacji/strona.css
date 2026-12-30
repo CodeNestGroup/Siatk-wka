@@ -73,7 +73,7 @@
   --interlinia: 1.04;
   --rytm: clamp(10px, 1.5svh, 22px);
   --oddech: clamp(72px, 12svh, 168px);
-  --pas-min: clamp(16px, 4.2vw, 40px);
+  --pas-min: max(clamp(16px, 4.2vw, 40px), env(safe-area-inset-left), env(safe-area-inset-right)); /* iPhone poziomo: logo nie wchodzi pod wcięcie aparatu */
   --pas: max(var(--pas-min), (100vw - 1240px) / 2);
   --j: calc(max(130vw, 84svh) / 100); /* 1% szerokości pasma chmur, patrz chmury.tsx */
   --wejscie: osWejscie 440ms var(--wjazd) backwards;

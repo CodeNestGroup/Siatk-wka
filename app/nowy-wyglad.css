@@ -2456,6 +2456,15 @@ html[data-motyw]:has(.glog), html[data-motyw]:has(.glog) body { background: #0A1
 @keyframes nmKoszulka { from { opacity: 0; transform: translateY(-70px) rotate(-9deg) scale(.82); } }
 @keyframes nmNapis { from { opacity: 0; transform: translateY(10px); } }
 
+/* iPhone poziomo: strona sięga krawędzi ekranu (viewportFit: cover), więc wcięcie aparatu zasłaniało logo, tytuły okien i „Anuluj”. */
+@media (orientation:landscape) and (max-height:500px){
+  .vm :is(.hdri,.vmain,.ghdri,.gmain){padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
+  .vm .bnav{padding-left:max(4px,env(safe-area-inset-left));padding-right:max(4px,env(safe-area-inset-right))}
+  .vm .ov,.vm .ov.mdo{padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))}
+  .vm .xbf{right:max(12px,env(safe-area-inset-right))}
+  .vm :is(.spn,.vmt){width:calc(100vw - max(12px,env(safe-area-inset-left)) - max(12px,env(safe-area-inset-right)))}
+}
+
 @media (prefers-reduced-motion: reduce) {
   .vm *, .vm *::before, .vm *::after { animation: none !important; transition: none !important; }
 }

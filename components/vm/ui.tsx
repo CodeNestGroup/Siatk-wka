@@ -67,9 +67,10 @@ let wysokoscNadKlawiatura = 0
  * i o ile telefon sam przesunął ekran (--klaw-gora). Pole w oknie trafia na środek, żeby było widać też sąsiednie pola i przyciski.
  */
 function zmiescNadKlawiatura() {
-  const widok = window.visualViewport, styl = document.documentElement.style
-  // Powiększenie strony palcami też zmniejsza widoczny obszar, ale to nie klawiatura.
-  if (!widok || widok.scale > 1.01 || window.innerHeight - widok.height < 100) {
+  const widok = window.visualViewport, styl = document.documentElement.style, pole = document.activeElement
+  // Widoczny obszar zmniejsza też powiększenie strony palcami, a Safari w telefonie obróconym poziomo odejmuje swój pasek,
+  // choć klawiatury nie ma. Poziomo z klawiaturą zostaje kilka wierszy: okno się tam nie zmieści, więc telefon sam pokazuje pole.
+  if (!widok || !pole?.matches("input, textarea") || widok.scale > 1.01 || window.innerHeight - widok.height < 100 || widok.height < 240) {
     styl.removeProperty("--klaw")
     styl.removeProperty("--klaw-gora")
     wysokoscNadKlawiatura = 0
@@ -79,8 +80,7 @@ function zmiescNadKlawiatura() {
   styl.setProperty("--klaw-gora", `${Math.round(widok.offsetTop)}px`)
   if (widok.height === wysokoscNadKlawiatura) return
   wysokoscNadKlawiatura = widok.height
-  const pole = document.activeElement
-  if (pole?.closest(".dlg")) pole.scrollIntoView({ block: "center" })
+  if (pole.closest(".dlg")) pole.scrollIntoView({ block: "center" })
 }
 
 function useKlawiaturaTelefonu() {
