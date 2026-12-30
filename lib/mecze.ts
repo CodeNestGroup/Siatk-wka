@@ -75,6 +75,9 @@ export const czyUuid = (s: string) => UUID.test(s)
 
 /** RRRR-MM-DD istniejącego dnia, lata 2000–2099. „2027-02-31” pasuje do wzorca, ale baza odpowiadała na niego
  *  błędem 500, a literówka w roku („0026”, „9026”) zakładała mecz albo wpis w kasie w innym tysiącleciu. */
+/** Najdalsza data przyjmowana w formularzach admina: literówka w roku (2099) psuła kasę i statystyki. */
+export const zaRok = () => new Date(Date.now() + 366 * 86_400_000).toISOString().slice(0, 10)
+
 export function czyData(v: unknown): v is string {
   if (typeof v !== "string" || !/^20\d{2}-\d{2}-\d{2}$/.test(v)) return false
   const d = new Date(v + "T00:00:00Z")

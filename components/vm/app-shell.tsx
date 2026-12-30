@@ -196,7 +196,7 @@ function Wyszukiwarka({ onZamknij, szukaj, admin }: { onZamknij: () => void; szu
             value={q}
             onChange={(e) => { setQ(e.target.value); setAkt(0) }}
             onKeyDown={klawisz}
-            placeholder="Szukaj meczów, zawodników, ogłoszeń…"
+            placeholder="Szukaj zawodnika albo ekranu…"
             aria-label="Szukaj w aplikacji"
             autoComplete="off"
           />

@@ -1479,6 +1479,7 @@
 .vm .khl dd{margin:0;font-weight:500;white-space:nowrap}
 .vm .khw{margin:0;padding:14px 16px;border-radius:12px;background:var(--sk);line-height:1.45}
 .vm .khw b{display:block;font-weight:600}
+.vm .khw .ok{color:color-mix(in srgb,var(--ok) 82%,var(--tx))}
 .vm .pcd{padding:24px;display:flex;flex-direction:column;gap:14px;min-width:0}
 .vm .pcd .lch{gap:10px}
 .vm .tdr{display:flex;align-items:center;gap:12px;min-height:60px;padding:10px 0;border-top:1px solid var(--ln)}

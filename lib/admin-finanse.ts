@@ -35,7 +35,7 @@
  */
 import type postgres from "postgres"
 import { sql } from "@/lib/db"
-import { BladZapisu, czyData, czyUuid, zablokujMecz } from "@/lib/mecze"
+import { BladZapisu, czyData, czyUuid, zablokujMecz, zaRok } from "@/lib/mecze"
 import { odmiana } from "@/lib/odmiana"
 import { pobierzMeczeAdmina, type ZgloszenieWplaty } from "@/lib/admin-mecze"
 import { sendPushToAll } from "@/lib/push-server"
@@ -135,8 +135,9 @@ export async function sprawdzOperacje(b: Record<string, unknown>): Promise<PolaO
   const idKto = typeof b.idKto === "string" && b.idKto ? b.idKto : null
   if (!typ) throw new BladZapisu(400, "Wybierz rodzaj operacji: wpływ albo wydatek.")
   if (!tytul || tytul.length > 120) throw new BladZapisu(400, "Podaj tytuł operacji (do 120 znaków).")
-  if (!(kwota > 0) || kwota > 100000) throw new BladZapisu(400, "Podaj kwotę od 0,01 do 100 000 zł.")
+  if (!(Number(b.kwota) >= 0.01) || kwota > 100000) throw new BladZapisu(400, "Podaj kwotę od 0,01 do 100 000 zł.")
   if (!czyData(data)) throw new BladZapisu(400, "Podaj poprawną datę.")
+  if (data > zaRok()) throw new BladZapisu(400, "Data operacji może być najwyżej rok do przodu.")
   if (!kat) throw new BladZapisu(400, "Wybierz kategorię.")
   if (idKto) {
     const [p] = await sql<{ nazwa: string }[]>`

@@ -233,7 +233,7 @@ export function StatystykiEkran({ dane }: { dane: Statystyki }) {
                   <div>
                     <div style={{ font: "500 24px/1.2 'Instrument Sans',system-ui,sans-serif" }}>{moj.nazwa}</div>
                     <div className="mut3" style={{ fontSize: 14 }}>
-                      {(s.biezacy ? (moj.pozycja != null ? `Stały skład #${moj.pozycja}, ` : "") : `Sezon ${s.nazwa}, `) + `miejsce ${miejsce + 1} w rankingu frekwencji`}
+                      {(s.biezacy ? (moj.pozycja != null ? `Stały skład #${moj.pozycja}, ` : "") : `Sezon ${s.nazwa}, `) + (moj.mecze ? `miejsce ${miejsce + 1} w rankingu frekwencji` : "bez rozegranego meczu w tym sezonie")}
                     </div>
                   </div>
                 </div>

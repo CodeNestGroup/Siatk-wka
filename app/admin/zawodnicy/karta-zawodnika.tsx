@@ -202,7 +202,7 @@ export function KartaZawodnika({
             ) : null}
             {top ? (
               <div className="ptu">
-                <label className="fl">Kwota doładowania (zł)<input className="in" type="number" min="0" value={amt} onChange={(e) => setAmt(e.target.value)} placeholder="Np. 100" /></label>
+                <label className="fl">Kwota doładowania (zł)<input className="in" type="number" min="0" onWheel={(e) => e.currentTarget.blur()} value={amt} onChange={(e) => setAmt(e.target.value)} placeholder="Np. 100" /></label>
                 <PrzyciskGlowny className="bez" ikona={Check} disabled={zajety || !(Number(amt) > 0)} onClick={doladuj}>Doładuj</PrzyciskGlowny>
               </div>
             ) : null}
