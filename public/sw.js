@@ -43,15 +43,26 @@ self.addEventListener("fetch", (event) => {
 
   // Nawigacje (otwarcie/przejście strony) — najpierw sieć; offline = ostatnia zapisana wersja
   if (request.mode === "navigate") {
-    const strona = fetch(request)
+    const przerwij = new AbortController()
+    let zegar
+    const strona = fetch(request, { signal: przerwij.signal })
       .then((response) => {
+        clearTimeout(zegar) // od tej chwili strona już płynie, choćby powoli
         zapamietaj(request, response, STRONY)
         return response
       })
       .catch(async () => (await caches.match(request)) || (await zapisanyStart()) || (await caches.match(OFFLINE)) || Response.error())
     // Bez odpowiedzi pokazujemy ekran „Brak internetu”, nie zapisaną kopię. Telefon uważa, że ma sieć, więc nic by nie
-    // mówiło, że dane są stare.
-    const bezOdpowiedzi = new Promise((gotowe) => setTimeout(async () => gotowe((await caches.match(OFFLINE)) || strona), CZEKAJ_MS))
+    // mówiło, że dane są stare. Wiszące pytanie przerywamy, bo Chrome trzyma za nim w kolejce następne pod ten sam adres
+    // i „Spróbuj ponownie” nie działało.
+    const bezOdpowiedzi = new Promise((gotowe) => {
+      zegar = setTimeout(async () => {
+        const ekran = await caches.match(OFFLINE)
+        if (!ekran) return
+        gotowe(ekran)
+        przerwij.abort()
+      }, CZEKAJ_MS)
+    })
     event.respondWith(Promise.race([strona, bezOdpowiedzi]))
     return
   }
