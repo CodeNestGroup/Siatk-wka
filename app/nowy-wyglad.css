@@ -478,6 +478,9 @@
   .vm .ov { padding: 12px; }
   .vm .dlg { padding: 24px 20px; border-radius: 20px; }
   .vm .vmt { min-width: 0; width: calc(100vw - 24px); bottom: calc(80px + env(safe-area-inset-bottom)); }
+  /* Na dole są wtedy „Anuluj” i „Zapisz”, a dymek przez 6 s zabierał ich kliknięcia. */
+  .vm:has(.edft) .vmt { bottom: auto; top: calc(72px + env(safe-area-inset-top)); }
+  .vm:has(:is(.ov, .ma-kreator)) .vmt { bottom: auto; top: calc(8px + env(safe-area-inset-top)); }
   .vm .tgl { min-width: 0; }
   /* Gość na telefonie: najpierw formularz na całą szerokość, scena niżej i niższa. */
   .vm .ghdri { height: 60px; padding: 0 16px; }
@@ -1234,7 +1237,7 @@
 .vm .lc .edft{margin:0 -24px -24px;padding:16px 24px 18px}
 .vm .sq{display:flex;align-items:center;gap:10px;height:44px;padding:0 12px;border:1px solid var(--ln2);border-radius:10px;background:var(--sf);color:var(--tx3);min-width:0}
 .vm .sq:focus-within{outline:2px solid var(--ink);outline-offset:1px}
-.vm .sq input{flex:1;min-width:0;height:100%;border:0;background:none;outline:none;color:var(--tx);font:400 15px Inter,system-ui,sans-serif}
+.vm .sq input{flex:1;min-width:0;height:100%;border:0;background:none;outline:none;color:var(--tx);font:400 16px Inter,system-ui,sans-serif}
 .vm .sq.sm{height:40px}
 /* Podgląd (bez „Edytuj”) to zwykły tekst, nie szare pola — wyglądały jak formularz, admin klikał w nie i nic się nie działo. */
 .vm .fv{display:flex;flex-direction:column;justify-content:center;min-height:0;padding:2px 0;font-size:16px;font-weight:500;line-height:1.35;color:var(--tx);min-width:0}
@@ -1257,7 +1260,7 @@
 .vm .pkp{display:flex;flex-direction:column;gap:4px;min-width:0}
 .vm .pkq{display:flex;align-items:center;gap:10px;height:42px;padding:0 10px;border-radius:8px;background:var(--sk);color:var(--tx3)}
 .vm .pkq:focus-within{outline:2px solid var(--ink);outline-offset:-2px}
-.vm .pkq input{flex:1;min-width:0;height:100%;border:0;background:none;outline:none;color:var(--tx);font:400 15px Inter,system-ui,sans-serif}
+.vm .pkq input{flex:1;min-width:0;height:100%;border:0;background:none;outline:none;color:var(--tx);font:400 16px Inter,system-ui,sans-serif}
 .vm .pol{display:flex;flex-direction:column;gap:2px;max-height:264px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
 .vm .po{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:7px 10px;border-radius:8px;text-align:left;color:var(--tx)}
 .vm .po.act{background:var(--sk)}
@@ -2177,7 +2180,7 @@ html[data-motyw]:has(.glog), html[data-motyw]:has(.glog) body { background: #0A1
   transition:background .16s, color .16s;
 }
 .vm .ma-filtry label { position:relative; display:grid; place-items:center; }
-.vm .ma-filtry select { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; }
+.vm .ma-filtry select { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; font-size:16px; }
 .vm .ma-filtry label:focus-within { outline:2px solid var(--ink); }
 .vm .ma-filtry :is(button,label):hover { background:var(--sk); }
 .vm .ma-filtry [aria-pressed=true], .vm .ma-filtry:not(:has([aria-pressed=true])) label {

@@ -21,7 +21,7 @@
  * - „Oznacz wpłatę” przy meczu już rozliczonym dopisuje wpływ w kasie (decyzja Mateusza) — mówi o tym okno.
  * - „Hala i składki” (karta-hali.tsx): czy składki z meczów miesiąca pokryły halę. „Dodaj koszt hali” otwiera to samo
  *   okno operacji z wypełnioną kategorią, tytułem i datą z tego miesiąca — data decyduje, do którego miesiąca trafi koszt.
- * - Zamknięcie edytowanej operacji ze zmianami pyta o ich odrzucenie (jak w prototypie; nowej — nie).
+ * - Zamknięcie edytowanej operacji ze zmianami i nowej z wpisanym tytułem albo kwotą pyta o ich odrzucenie.
  * - Po zapisie API odsyła świeże dane; router.refresh() z components/vm/siec.tsx odświeża liczniki w AppShell.
  */
 import { useState } from "react"
@@ -80,7 +80,8 @@ function przelewy(dane: DaneFinansowAdmina): Przelew[] {
 
 type Typ = "all" | "in" | "out"
 type Formularz = { typ: "in" | "out"; t: string; amt: string; d: string; kat: KodKategorii; kto: string; idKto: string | null }
-type OknoOp = { id: string | null; f: Formularz }
+/** `t0` = tytuł wpisany z góry (np. „Hala, 5.01”), żeby samo otwarcie okna nie liczyło się jako zmiana. */
+type OknoOp = { id: string | null; f: Formularz; t0?: string }
 type Dlg = { k: "opsave" } | { k: "opdel" } | { k: "odiscard" } | { k: "paid"; idMeczu: string; idGracza: string } | { k: "przelew"; klucz: string } | { k: "remind" }
 
 export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinansowAdmina; ja: { id: string; nazwa: string } }) {
@@ -175,8 +176,9 @@ export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinanso
     f: o ? { typ: o.kwota < 0 ? "out" : "in", t: o.tytul, amt: String(Math.abs(o.kwota)), d: o.data, kat: o.kat, kto: o.kto, idKto: o.idKto }
       : { typ: "out", t: "", amt: "", d: dane.dzis, kat: "hala", kto: ja.nazwa, idKto: ja.id || null },
   })
-  const kosztHali = (tytul: string, data: string) => setOw({ id: null, f: { typ: "out", t: tytul, amt: "", d: data, kat: "hala", kto: ja.nazwa, idKto: ja.id || null } })
-  const zamknijOw = () => (orig && diff.length ? setDlg({ k: "odiscard" }) : setOw(null))
+  const kosztHali = (tytul: string, data: string) => setOw({ id: null, t0: tytul, f: { typ: "out", t: tytul, amt: "", d: data, kat: "hala", kto: ja.nazwa, idKto: ja.id || null } })
+  const wpisane = !!f && !orig && (!!f.amt || f.t.trim() !== (ow?.t0 ?? ""))
+  const zamknijOw = () => ((orig && diff.length) || wpisane ? setDlg({ k: "odiscard" }) : setOw(null))
   const zapisDis = !f || !(f.t.trim() && Number(f.amt) > 0 && f.d && (!orig || diff.length))
   const osobyOpcje = [{ id: PRZELEW, t: PRZELEW }].concat(dane.osoby.map((o) => ({ id: o.id, t: o.nazwa, d: o.admin ? "Administrator" : "" })) as never[])
 
@@ -247,7 +249,7 @@ export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinanso
       }
     }
     if (dlg.k === "odiscard") {
-      return { kicker: "Edycja operacji", tytul: "Odrzucić niezapisane zmiany?", linie: ["Zmiany w operacji nie zostały zapisane."], nie: "Wróć do operacji", tak: "Odrzuć zmiany", niebezpieczne: true, onTak: () => { setDlg(null); setOw(null) } }
+      return { kicker: orig ? "Edycja operacji" : "Nowa operacja", tytul: orig ? "Odrzucić niezapisane zmiany?" : "Porzucić nową operację?", linie: [orig ? "Zmiany w operacji nie zostały zapisane." : "Wpisane dane nie zostaną zapisane."], nie: "Wróć do operacji", tak: orig ? "Odrzuć zmiany" : "Porzuć", niebezpieczne: true, onTak: () => { setDlg(null); setOw(null) } }
     }
     if (!ow || !f) return null
     if (dlg.k === "opdel" && orig) {

@@ -10,7 +10,7 @@
  * Używany przez: app/admin/ogloszenia/page.tsx.
  * Uwagi:
  * - Publikacja i zapis zmian idą przez okno potwierdzenia z listą zmian (OknoPotwierdzenia z ekranu
- *   Mecze); przejście do innego ogłoszenia z niezapisanymi zmianami pyta o ich odrzucenie.
+ *   Mecze); przejście do innego ogłoszenia albo zakładki z niezapisanymi zmianami pyta o ich odrzucenie.
  * - Do 900 px widać albo listę, albo ogłoszenie (`szczegoly`); „Lista ogłoszeń” wraca w to samo miejsce listy.
  * - Przełącznik push domyślnie włączony dla nowego ogłoszenia, przy edycji wyłączony (decyzja Mateusza).
  * - Przypięte może być jedno ogłoszenie — okno potwierdzenia mówi, które zostanie odpięte.
@@ -27,6 +27,7 @@ import { MON, WDS, fmtD, krotkieMiejsce } from "@/components/vm/mecz-format"
 import type { DaneOgloszenAdmina, MeczDoOgloszenia, OgloszenieAdmina } from "@/lib/admin-ogloszenia"
 import type { KodKategorii } from "@/lib/ogloszenia"
 import { OknoPotwierdzenia, Wybierak, mdl, norm, plural, type Potwierdzenie } from "../mecze/formularz-meczu"
+import { useNiezapisane } from "@/components/vm/use-niezapisane"
 import { inicjaly } from "@/components/vm/use-sesja"
 import { TekstZLinkami } from "@/components/vm/tekst-z-linkami"
 
@@ -37,7 +38,7 @@ const CATC: Record<KodKategorii, string> = { imp: "#EF4444", gen: "var(--ink)", 
 const KOLEJNOSC: KodKategorii[] = ["imp", "cancel", "inv", "gen"]
 
 type Szkic = { t: string; kat: number | null; body: string; mecz: string; pin: boolean; push: boolean }
-type Okno = { k: "pub" } | { k: "del" } | { k: "cdel"; id: string } | { k: "discard"; dalej: string; doListy: boolean }
+type Okno = { k: "pub" } | { k: "del" } | { k: "cdel"; id: string } | { k: "discard"; dalej: string; doListy: boolean; adres?: string }
 const POLA: [keyof Szkic, string][] = [["t", "tytuł"], ["kat", "kategoria"], ["body", "treść"], ["mecz", "mecz"], ["pin", "przypięcie"]]
 
 // Zawsze czas polski: serwer Vercela działa w UTC, więc ekran wczytywał się z godziną cofniętą o 1–2 h i po chwili
@@ -77,6 +78,7 @@ export function OgloszeniaAdminaEkran({ poczatkowe, og }: { poczatkowe: DaneOglo
   const aEditing = edit || !aS
   const zmienione = draft && aEditing ? POLA.filter(([k]) => (k === "t" || k === "body" ? String(draft[k]).trim() !== String(baza[k]).trim() : draft[k] !== baza[k])) : []
   const dirty = zmienione.length > 0
+  useNiezapisane(dirty, (adres) => setDlg({ k: "discard", dalej: sel, doListy: false, adres }))
   const ustaw = (p: Partial<Szkic>) => setDraft({ ...aC, ...p })
   const mecz = (id: string) => dane.mecze.find((m) => m.id === id) ?? null
   const ml = (id: string) => { const m = mecz(id); return m ? mdl(m.data) + (m.tytul ? ", " + m.tytul : "") + (m.odwolany ? " (odwołany)" : "") : "Bez meczu" }
@@ -182,7 +184,7 @@ export function OgloszeniaAdminaEkran({ poczatkowe, og }: { poczatkowe: DaneOglo
     if (dlg.k === "discard") {
       return {
         kicker: "Ogłoszenia", tytul: "Odrzucić niezapisane zmiany?", linie: ["Zmiany w edytowanym ogłoszeniu nie zostały opublikowane."],
-        nie: "Wróć do edycji", tak: "Odrzuć zmiany", niebezpieczne: true, onTak: () => { setDlg(null); przejdz(dlg.dalej, dlg.doListy) },
+        nie: "Wróć do edycji", tak: "Odrzuć zmiany", niebezpieczne: true, onTak: () => { setDlg(null); if (dlg.adres) router.push(dlg.adres); else przejdz(dlg.dalej, dlg.doListy) },
       }
     }
     if (dlg.k === "del") {

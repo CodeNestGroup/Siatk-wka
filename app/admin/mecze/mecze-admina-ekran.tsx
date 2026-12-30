@@ -29,6 +29,7 @@
  *   gotówce, która blokuje usunięcie ze składu (reguły serwera w lib/admin-mecze.ts).
  */
 import { useMemo, useRef, useState } from "react"
+import { useRouter } from "next/navigation"
 import { Ban, CalendarDays, ChevronLeft, Pencil, Plus, Search, SlidersHorizontal, Trash2 } from "lucide-react"
 import { useAkcja } from "@/components/vm/przycisk-akcji"
 import { Okno as Dialog, PrzyciskGlowny, useToast } from "@/components/vm/ui"
@@ -37,6 +38,7 @@ import type { DaneMeczowAdmina, MeczAdmina, StatusMeczu } from "@/lib/admin-mecz
 import { DodawanieZawodnikow, Rozliczenie, SkladAdmina } from "./sklad-admina"
 import { LosowanieDruzyn } from "./losowanie-druzyn"
 import { useWstecz } from "@/components/vm/use-wstecz"
+import { useNiezapisane } from "@/components/vm/use-niezapisane"
 import { KreatorMeczu, nowyKreator, type StanKreatora } from "./kreator-meczu"
 import { FormularzMeczu, OknoPotwierdzenia, zajeteDaty, mdl, norm, plural, polaPoprawne, type PolaMeczu, type Potwierdzenie } from "./formularz-meczu"
 
@@ -72,7 +74,7 @@ function opisWiersza(m: MeczAdmina) {
 }
 
 type Szkic = { id: string; odciskZapisow: string; pola: PolaMeczu; osoby: string[]; gotowka: string[] }
-type Okno = { k: "mconflict"; blad: string; rozliczenie: boolean } | { k: "wypisz"; id: string } | { k: "msettle" | "mcancel" | "mdelete" | "mreview" | "mdiscard" | "bcancel" | "bdelete" | "wdiscard"; ids?: string[]; next?: string | null; powrot?: boolean; kreator?: boolean }
+type Okno = { k: "mconflict"; blad: string; rozliczenie: boolean } | { k: "wypisz"; id: string } | { k: "msettle" | "mcancel" | "mdelete" | "mreview" | "mdiscard" | "bcancel" | "bdelete" | "wdiscard"; ids?: string[]; next?: string | null; powrot?: boolean; kreator?: boolean; adres?: string }
 
 const mlabel = (m: MeczAdmina) => m.tytul || WD[new Date(m.data + "T12:00:00").getDay()] + " " + fmtD(m.data)
 const powodTxt = (m: MeczAdmina) => m.powod ?? ""
@@ -109,6 +111,7 @@ function poMiesiacach(mecze: MeczAdmina[]) {
 
 export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatkowe: DaneMeczowAdmina; mecz: string; edycja: boolean; filtr: string }) {
   const pokaz = useToast()
+  const router = useRouter()
   const [dane, setDane] = useState(poczatkowe)
   const wskazany = poczatkowe.mecze.find((m) => m.id === mecz)
   const [mf, setMf] = useState<Filtr>(() => {
@@ -191,6 +194,7 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
   }
   const df = m0 && draft?.id === m0.id ? mDiff(m0, draft) : null
   const dirty = !!df?.rows.length
+  useNiezapisane(dirty || !!kreator, (adres) => setDlg(kreator ? { k: "wdiscard", adres } : { k: "mdiscard", adres }))
   // Rozliczyć od razu można tylko same wpłaty; skład, składkę i termin najpierw zapisuje zwykły zapis.
   const tylkoWplaty = m0?.status === "due" && df?.fields.length === 1 && df.fields[0] === "płatności"
 
@@ -304,7 +308,7 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
     if (dlg.k === "wdiscard") {
       return {
         kicker: "Nowy mecz", tytul: "Przerwać dodawanie meczu?", linie: ["Wpisane dane nie zostaną zapisane."], nie: "Wróć do kreatora", tak: "Przerwij", niebezpieczne: true,
-        onTak: () => { setDlg(null); setKreatorStan(null) },
+        onTak: () => { setDlg(null); setKreatorStan(null); if (dlg.adres) router.push(dlg.adres) },
       }
     }
     if (!m0 || !cur) return null
@@ -352,7 +356,7 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
         return {
           kicker, tytul: "Odrzucić niezapisane zmiany?", linie: [`Zmiany w meczu ${fmtD(m0.data)} nie zostały zapisane. Jeśli przejdziesz dalej, przepadną.`],
           nie: "Wróć do edycji", tak: "Odrzuć zmiany", niebezpieczne: true,
-          onTak: () => { zamknijEdycje(); if (dlg.kreator) setKreatorStan(nowyKreator(dane)); else if (dlg.next) otworz(dlg.next); else if (dlg.powrot) powrot() },
+          onTak: () => { zamknijEdycje(); if (dlg.adres) router.push(dlg.adres); else if (dlg.kreator) setKreatorStan(nowyKreator(dane)); else if (dlg.next) otworz(dlg.next); else if (dlg.powrot) powrot() },
         }
       case "msettle": {
         const dep = sklad.filter((o) => o.zDepozytu).length, zGotowki = sklad.filter((o) => !o.zDepozytu && cur.gotowka.includes(o.id)).length
