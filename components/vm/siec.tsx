@@ -31,6 +31,7 @@ let owiniety = false
 const ZAKLADKA_MS = 10_000 // starsze dane odświeżamy w tle przy wejściu na ekran
 let pobrano = Date.now() // kiedy cała pamięć zakładek była ostatnio świeża; start = pełne wczytanie strony
 const MIN_W_TLE_MS = 5000 // krótkie wyjścia (zrzut ekranu, przełączenie okna) nie pytają serwera
+let ostatnieKonto: string | null = null // odpowiedź serwera „kto jest zalogowany” z poprzedniego razu, "" = nikt
 
 /**
  * Najpierw lekkie pytanie do serwera: router.refresh() bez sieci przechodzi na pełne wczytanie strony,
@@ -42,9 +43,14 @@ async function odswiezGdyJestSiec(aktualne: () => boolean) {
     if (!aktualne() || document.hidden) return
     try {
       const r = await fetch("/api/auth/ja", { cache: "no-store", signal: AbortSignal.timeout?.(8000) })
-      if (r.ok && aktualne()) odswiez?.()
-      // Sesja wygasła albo konto wyłączono: nagłówek pokaże „Zaloguj się”. Ekran zostaje, bo może na nim być niezapisany tekst.
-      else if (r.status === 401) window.dispatchEvent(new Event(ZDARZENIE_SESJI))
+      const konto = r.ok ? await r.text() : r.status === 401 ? "" : null
+      if (konto === null || !aktualne()) return
+      if (konto) odswiez?.()
+      // Nagłówek sam pyta o konto tylko przy wejściu na ekran. Gdy w drugiej karcie zalogował się ktoś inny, nad jego
+      // pieniędzmi zostawało poprzednie imię. Po wygaśnięciu sesji pokaże „Zaloguj się”, a ekran zostaje, bo może
+      // na nim być niezapisany tekst.
+      if (konto !== ostatnieKonto) window.dispatchEvent(new Event(ZDARZENIE_SESJI))
+      ostatnieKonto = konto
       return
     } catch {
       // jeszcze bez sieci, próbujemy ponownie
