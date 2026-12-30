@@ -51,7 +51,7 @@ export function KartaZawodnika({
   const [top, setTop] = useState(false)
   const [amt, setAmt] = useState("")
   useBlokadaPrzewijania(true)
-  useWstecz(!ukryta, () => zamknij())
+  useWstecz(!ukryta, () => zamknij(), { adres: ["zawodnik", z.id] })
 
   const url = `/api/admin/zawodnicy/${z.id}`
   const nieaktywny = z.status === "off"
