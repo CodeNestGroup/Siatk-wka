@@ -155,11 +155,22 @@ const MAKS_SKLADEK = 200
 const typDb = (t: PolaOperacji["typ"]) => (t === "in" ? "income" : "expense")
 
 export async function dodajOperacje(o: PolaOperacji) {
-  const [w] = await sql<{ id: string }[]>`
-    insert into transactions (date, title, type, amount, collected_by, collected_by_player_id, category)
-    values (${o.data}, ${o.tytul}, ${typDb(o.typ)}, ${o.kwota}, ${o.kto}, ${o.idKto}, ${o.kat})
-    returning id::text`
-  return { id: w.id }
+  return sql.begin(async (tx) => {
+    // Przy słabym zasięgu operacja zapisywała się, a odpowiedź ginęła. Admin próbował jeszcze raz i kasa miała ją dwa razy.
+    // Rozpoznajemy powtórkę po treści, jak przy doładowaniu depozytu (lib/admin-zawodnicy.ts).
+    await tx`select pg_advisory_xact_lock(hashtextextended('operacja', 0))`
+    const [powtorka] = await tx`
+      select 1 from transactions
+      where date = ${o.data} and title = ${o.tytul} and type = ${typDb(o.typ)} and amount = ${o.kwota}
+        and category = ${o.kat} and collected_by = ${o.kto} and created_at >= statement_timestamp() - interval '10 minutes'
+      limit 1`
+    if (powtorka) throw new BladZapisu(409, "Taka operacja jest już zapisana. Jeśli dodajesz kolejną, zmień tytuł.")
+    const [w] = await tx<{ id: string }[]>`
+      insert into transactions (date, title, type, amount, collected_by, collected_by_player_id, category)
+      values (${o.data}, ${o.tytul}, ${typDb(o.typ)}, ${o.kwota}, ${o.kto}, ${o.idKto}, ${o.kat})
+      returning id::text`
+    return { id: w.id }
+  })
 }
 
 export async function zmienOperacje(id: string, o: PolaOperacji) {

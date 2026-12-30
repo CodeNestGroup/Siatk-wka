@@ -21,6 +21,7 @@
  * Używany przez: components/vm/app-shell.tsx.
  * Uwagi: fetch owijamy raz na całą appkę (AppShell montuje się na każdym ekranie od nowa),
  *   a router podmieniamy przy każdym montowaniu. Logowanie i tak robi pełne przeładowanie strony.
+ *   Zapytania do /api bez odpowiedzi przerywamy po 30 s.
  */
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
@@ -64,7 +65,10 @@ function owinFetch() {
   owiniety = true
   const oryginal = window.fetch.bind(window)
   window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
-    const r = await oryginal(input, init)
+    // Telefon „z kreskami”, ale bez danych, czekał kilka minut, a przycisk stał zablokowany bez słowa. Po 30 s ekran dostaje
+    // TypeError, jak przy zerwanej sieci, i mówi „Brak połączenia”.
+    const limit = typeof input === "string" && input.startsWith("/api/") && !init?.signal ? AbortSignal.timeout?.(30_000) : undefined
+    const r = await oryginal(input, limit ? { ...init, signal: limit } : init).catch((e) => { throw limit?.aborted ? new TypeError("Brak odpowiedzi serwera") : e })
     try {
       const metoda = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase()
       const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url

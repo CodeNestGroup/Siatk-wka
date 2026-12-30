@@ -71,6 +71,7 @@ export default function RejestracjaPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ imie: imieT, email: mail.trim(), telefon: tel.trim(), haslo, strona, zgoda }),
+        signal: AbortSignal.timeout?.(30_000), // jak w logowaniu
       })
       const dane = (await r.json().catch(() => null)) as { blad?: string } | null
       if (!r.ok) {
