@@ -40,7 +40,7 @@ export async function GET(request: Request) {
     if (daty.length === 0) return NextResponse.json({ ok: true, unsettled: 0, sent: 0 })
     const wczoraj = new Date(Date.parse(todayStr) - 86_400_000).toISOString().slice(0, 10)
     if (!poniedzialek(todayStr) && !daty.some((d) => d.data === wczoraj)) return NextResponse.json({ ok: true, unsettled: daty.length, sent: 0 })
-    adminIds = (await sql<{ id: string }[]>`select id from players where role_id = 1 and player_status_id = 1`).map((a) => a.id)
+    adminIds = (await sql<{ id: string }[]>`select id from players where role_id = 1 and coalesce(player_status_id, 1) = 1`).map((a) => a.id)
   } catch (e) {
     return blad(e)
   }
