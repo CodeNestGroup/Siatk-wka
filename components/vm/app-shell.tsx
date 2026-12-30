@@ -159,10 +159,8 @@ function Wyszukiwarka({ onZamknij, szukaj, admin }: { onZamknij: () => void; szu
     return () => { zywy = false }
   }, [admin])
 
-  useEffect(() => {
-    const t = setTimeout(() => pole.current?.focus(), 40)
-    return () => clearTimeout(t)
-  }, [])
+  // Bez opóźnienia: iPhone otwiera klawiaturę tylko w trakcie obsługi dotknięcia. Z setTimeout trzeba było stuknąć drugi raz.
+  useEffect(() => { pole.current?.focus({ preventScroll: true }) }, [])
 
   const wyniki = useMemo(() => {
     const zapytanie = q.trim()
