@@ -387,7 +387,15 @@ export async function wypiszZNadchodzacych(tx: Tx, idGracza: string): Promise<Aw
   // i czeka na depozyt osoby awansującej z pierwszego.
   const ids = mecze.map((m) => m.id)
   const wiersze: (WierszMeczu & { data_pl: string })[] = []
-  for (const id of ids) wiersze.push(await meczDoZmiany(tx, id))
+  for (const id of ids) {
+    // Mecz mógł zniknąć po odczycie listy (inny admin właśnie go usunął). Nie ma z czego wypisywać, więc go pomijamy;
+    // wcześniej cała dezaktywacja kończyła się komunikatem „Nie ma takiego meczu”.
+    const m = await meczDoZmiany(tx, id).catch((e) => {
+      if (e instanceof BladZapisu && e.status === 404) return null
+      throw e
+    })
+    if (m) wiersze.push(m)
+  }
   const zapisani = await tx<{ match_id: string; player_id: string; gotowka: boolean }[]>`
     select match_id::text, player_id::text, coalesce(is_paid, false) and not coalesce(paid_from_credit, false) as gotowka
     from match_registrations where match_id = any(${ids}::uuid[])`
