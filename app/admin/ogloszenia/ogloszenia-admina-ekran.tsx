@@ -29,6 +29,7 @@ import type { KodKategorii } from "@/lib/ogloszenia"
 import { OknoPotwierdzenia, Wybierak, mdl, norm, plural, type Potwierdzenie } from "../mecze/formularz-meczu"
 import { inicjaly } from "@/components/vm/use-sesja"
 import { TekstZLinkami } from "@/components/vm/tekst-z-linkami"
+import { useSwiezeDane } from "@/components/vm/use-swieze-dane"
 
 type Filtr = "all" | KodKategorii
 const CATL: Record<KodKategorii, string> = { imp: "Ważne", cancel: "Odwołanie", inv: "Zaproszenie", gen: "Ogólne" }
@@ -52,7 +53,7 @@ const kiedy = (iso: string) => { const l = lokalnie(iso); return fmtD(l.data) + 
 export function OgloszeniaAdminaEkran({ poczatkowe, og }: { poczatkowe: DaneOgloszenAdmina; og: string }) {
   const router = useRouter()
   const pokaz = useToast()
-  const [dane, setDane] = useState(poczatkowe)
+  const [dane, setDane] = useSwiezeDane(poczatkowe)
   const [kat, setKat] = useState<Filtr>("all")
   const [afo, setAfo] = useState(false)
   const [q, setQ] = useState("")

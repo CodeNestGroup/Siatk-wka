@@ -449,7 +449,7 @@ export function AppShell({
                   ) : null}
                 </div>
               ) : wczytano ? (
-                <Link href="/logowanie" className="pillb">Zaloguj się</Link>
+                <Link href={`/logowanie?dalej=${encodeURIComponent(sciezka)}`} className="pillb">Zaloguj się</Link>
               ) : null}
             </div>
           </div>

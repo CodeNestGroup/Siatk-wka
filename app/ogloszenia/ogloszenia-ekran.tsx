@@ -36,6 +36,7 @@ import { drgnij, PrzyciskAkcji, useAkcja } from "@/components/vm/przycisk-akcji"
 import { Awatar, TrescZapisano, klasaZapisu, useToast } from "@/components/vm/ui"
 import { stanZapisu, MONG, WD, WDS, fmtD, godziny, zl } from "@/components/vm/mecz-format"
 import { TekstZLinkami } from "@/components/vm/tekst-z-linkami"
+import { useSwiezeDane } from "@/components/vm/use-swieze-dane"
 
 const KOLOR: Record<KodKategorii, string> = { imp: "#EF4444", gen: "var(--ink)", cancel: "#8F99C6", inv: "#F59E0B" }
 const ETYKIETA_FILTRA: Partial<Record<KodKategorii, string>> = { imp: "Ważne", cancel: "Odwołane", inv: "Zaproszenia" }
@@ -140,9 +141,17 @@ export function OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera, a
   const toast = useToast()
   const router = useRouter()
   const rokTeraz = wWarszawie(terazSerwera).r
-  const [ogloszenia, setOgloszenia] = useState(poczatkowe.ogloszenia)
+  const [ogloszenia, setOgloszenia] = useSwiezeDane(poczatkowe.ogloszenia)
   const [roznica, setRoznica] = useState(() => Date.parse(terazSerwera) - Date.now())
   const [mecze, setMecze] = useMeczeZWypisami(poczatkowe.mecze, roznica)
+  // Nowe propsy po router.refresh(). Odpowiedź na zapis bywa nowsza niż odświeżenie wysłane tuż przed nim.
+  const czasMeczow = useRef(terazSerwera)
+  useEffect(() => {
+    if (Date.parse(terazSerwera) <= Date.parse(czasMeczow.current)) return
+    czasMeczow.current = terazSerwera
+    setMecze(poczatkowe.mecze)
+    setRoznica(Date.parse(terazSerwera) - Date.now())
+  }, [terazSerwera]) // eslint-disable-line react-hooks/exhaustive-deps
   const [kat, setKat] = useState<number | "all">("all")
   const [filtrOtwarty, setFiltrOtwarty] = useState(false)
   // Lista wchodzi po kolei tylko przy wejściu i zmianie kategorii. Klasę zdejmujemy, bo na telefonie powrót

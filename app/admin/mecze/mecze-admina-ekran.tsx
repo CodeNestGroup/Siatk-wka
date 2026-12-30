@@ -37,6 +37,7 @@ import type { DaneMeczowAdmina, MeczAdmina, StatusMeczu } from "@/lib/admin-mecz
 import { DodawanieZawodnikow, Rozliczenie, SkladAdmina } from "./sklad-admina"
 import { LosowanieDruzyn } from "./losowanie-druzyn"
 import { useWstecz } from "@/components/vm/use-wstecz"
+import { useSwiezeDane } from "@/components/vm/use-swieze-dane"
 import { KreatorMeczu, nowyKreator, type StanKreatora } from "./kreator-meczu"
 import { FormularzMeczu, OknoPotwierdzenia, zajeteDaty, mdl, norm, plural, polaPoprawne, type PolaMeczu, type Potwierdzenie } from "./formularz-meczu"
 
@@ -109,7 +110,7 @@ function poMiesiacach(mecze: MeczAdmina[]) {
 
 export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatkowe: DaneMeczowAdmina; mecz: string; edycja: boolean; filtr: string }) {
   const pokaz = useToast()
-  const [dane, setDane] = useState(poczatkowe)
+  const [dane, setDane] = useSwiezeDane(poczatkowe)
   const wskazany = poczatkowe.mecze.find((m) => m.id === mecz)
   const [mf, setMf] = useState<Filtr>(() => {
     if (FILTRY.includes(filtr as Filtr) && (!wskazany || wFiltrze(wskazany, filtr as Filtr))) return filtr as Filtr

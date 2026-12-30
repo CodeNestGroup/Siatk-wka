@@ -22,6 +22,7 @@ import { ArrowRight, ChevronDown, Info, Pencil, Search } from "lucide-react"
 import { PrzyciskAkcji, useAkcja, type Faza } from "@/components/vm/przycisk-akcji"
 import { Awatar, useBlokadaPrzewijania, useToast } from "@/components/vm/ui"
 import { MON, WDS, dzienTyg, fmtD, dfull, kwota as kw } from "@/components/vm/mecz-format"
+import { useSwiezeDane } from "@/components/vm/use-swieze-dane"
 import type { DaneSezonuAdmina, StatusMeczuSezonu } from "@/lib/admin-sezon"
 import { norm, plural } from "../mecze/formularz-meczu"
 
@@ -37,7 +38,7 @@ type Dlg = { k: "sname" } | { k: "season" }
 
 export function SezonAdminaEkran({ poczatkowe }: { poczatkowe: DaneSezonuAdmina }) {
   const pokaz = useToast()
-  const [dane, setDane] = useState(poczatkowe)
+  const [dane, setDane] = useSwiezeDane(poczatkowe)
   const [rq, setRq] = useState("")
   const [szq, setSzq] = useState("")
   const [szo, setSzo] = useState<string | null>(null)
@@ -128,8 +129,9 @@ export function SezonAdminaEkran({ poczatkowe }: { poczatkowe: DaneSezonuAdmina 
                         <div className="szm" key={g.key}>
                           <span className="szl">{g.m}</span>
                           <div className="szr">
+                            {/* Bez prefetch: każda kratka to osobny adres, więc ekran wysyłał po zapytaniu na każdy mecz sezonu. */}
                             {g.cells.map((c) => (
-                              <Link key={c.id} href={"/admin/mecze?mecz=" + c.id} className={"szx " + c.cls} style={{ "--i": c.i } as CSSProperties} title={c.t} aria-label={c.t} />
+                              <Link key={c.id} prefetch={false} href={"/admin/mecze?mecz=" + c.id} className={"szx " + c.cls} style={{ "--i": c.i } as CSSProperties} title={c.t} aria-label={c.t} />
                             ))}
                           </div>
                         </div>

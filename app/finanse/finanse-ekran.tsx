@@ -27,6 +27,7 @@ import { odmiana } from "@/lib/odmiana"
 import { PrzyciskAkcji, PrzyciskOdRazu, useAkcja, type Faza } from "@/components/vm/przycisk-akcji"
 import { PrzyciskGlowny, useBlokadaPrzewijania, useToast } from "@/components/vm/ui"
 import { MON, WD, addM, fmtD, fmtDR, pad2, zlote as zl } from "@/components/vm/mecz-format"
+import { useSwiezeDane } from "@/components/vm/use-swieze-dane"
 
 const MONN = ["styczeń", "luty", "marzec", "kwiecień", "maj", "czerwiec", "lipiec", "sierpień", "wrzesień", "październik", "listopad", "grudzień"]
 const NAZWA_SPOSOBU: Record<KodSposobu, string> = { blik: "BLIK", przelew: "przelew", gotowka: "gotówka" }
@@ -73,7 +74,7 @@ type Okres = { tryb: "m1" | "q1" | "sezon" | "wlasne"; sezon?: string; od?: stri
 export function FinanseEkran({ poczatkowe, dzisSerwera, poczatkowoZaplac, nazwa }: { poczatkowe: Finanse; dzisSerwera: string; poczatkowoZaplac: string | null; nazwa: string }) {
   const toast = useToast()
   const DZIS = dzisSerwera
-  const [dane, setDane] = useState(poczatkowe)
+  const [dane, setDane] = useSwiezeDane(poczatkowe)
   const aktywny = dane.sezony.find((s) => s.aktywny) ?? null
   const poprzedni = dane.sezony.find((s) => !s.aktywny) ?? null
   const [okres, setOkres] = useState<Okres>(aktywny ? { tryb: "sezon", sezon: aktywny.id } : { tryb: "q1" })

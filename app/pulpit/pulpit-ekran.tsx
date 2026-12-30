@@ -77,7 +77,9 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
   const [roznica, setRoznica] = useState(() => teraz - Date.now())
   const [daneMeczow, setMecze] = useMeczeZWypisami(poczatkoweMecze, roznica)
 
+  const czasDanych = useRef(terazSerwera)
   function odswiezMecze(lista: MeczPulpitu[], czasSerwera?: string) {
+    if (czasSerwera) czasDanych.current = czasSerwera
     setMecze(lista)
     const terazMs = Date.now()
     const czas = czasSerwera ? Date.parse(czasSerwera) : terazMs + roznica
@@ -119,6 +121,14 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
   const [oknoNieob, setOknoNieob] = useState(false)
   const [okresy, setOkresy] = useState(poczatkoweOkresy)
   const [doWypisu, setDoWypisu] = useState<MeczPulpitu | null>(null)
+  // Nowe propsy po router.refresh() (powrót do appki, zapis na innym ekranie). Odpowiedź na zapis bywa
+  // nowsza niż odświeżenie wysłane tuż przed nim, więc starszych danych nie przyjmujemy.
+  useEffect(() => {
+    if (Date.parse(terazSerwera) <= Date.parse(czasDanych.current)) return
+    odswiezMecze(poczatkoweMecze, terazSerwera)
+    setOkresy(poczatkoweOkresy)
+    setMojeGlosy((s) => new Set([...s, ...glosyMvp]))
+  }, [terazSerwera]) // eslint-disable-line react-hooks/exhaustive-deps
   const [otwarty, setOtwarty] = useState<string | null>(() => (poczatkowoOtwarty && poczatkoweMecze.some((m) => m.id === poczatkowoOtwarty) ? poczatkowoOtwarty : null))
 
   // Otwarty mecz jest w adresie (?mecz=<id>): odświeżenie strony albo link z powiadomienia/wyszukiwarki
