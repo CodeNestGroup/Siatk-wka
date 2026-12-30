@@ -401,7 +401,8 @@ export function OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera, a
             onClick={() => setFiltrOtwarty((v) => !v)}
           >
             {biezaca.kod ? <Kropka kod={biezaca.kod} /> : null}
-            {biezaca.l}
+            {/* W osobnym elemencie, bo goły tekst na przetłumaczonej stronie nie zmieniłby się po wyborze kategorii. */}
+            <span>{biezaca.l}</span>
             <span className="scn">{ile(biezaca.id)}</span>
             <ChevronRight className="i i18 oflc" aria-hidden="true" />
           </button>
