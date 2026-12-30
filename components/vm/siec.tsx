@@ -17,6 +17,7 @@
  * - Po powrocie do appki z tła (i po odzyskaniu sieci) też woła router.refresh(). Bez tego telefon pokazywał
  *   skład sprzed schowania appki, a odwołany mecz wyglądał na aktualny.
  * - Przy zmianie zakładki to samo, najwyżej raz na 10 s. Pamięć 60 s pokazywała skład sprzed cudzego zapisu.
+ * - Gdy sesja wygasła albo w drugiej karcie zalogował się ktoś inny, każe nagłówkowi zapytać o konto jeszcze raz.
  * Używany przez: components/vm/app-shell.tsx.
  * Uwagi: fetch owijamy raz na całą appkę (AppShell montuje się na każdym ekranie od nowa),
  *   a router podmieniamy przy każdym montowaniu. Logowanie i tak robi pełne przeładowanie strony.
@@ -71,6 +72,8 @@ function owinFetch() {
       // Zapis urządzenia do powiadomień (przy każdym otwarciu appki) nie zmienia danych na ekranach.
       const nowyStan = r.ok || r.status === 404 || r.status === 409
       if (nowyStan && metoda !== "GET" && metoda !== "HEAD" && sciezka.startsWith("/api/") && !sciezka.startsWith("/api/push/")) odswiez?.()
+      // Sesja wygasła przy otwartej appce. Komunikat mówi „Zaloguj się.”, więc w nagłówku ma być taki przycisk.
+      if (r.status === 401 && sciezka.startsWith("/api/") && !sciezka.startsWith("/api/auth/")) window.dispatchEvent(new Event(ZDARZENIE_SESJI))
     } catch {
       // nietypowy adres — po prostu bez odświeżania
     }
