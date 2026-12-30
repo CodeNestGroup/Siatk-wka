@@ -16,7 +16,7 @@
  * - Zamknięcie z niezapisanymi zmianami pyta o ich odrzucenie.
  * - „Usuń zawodnika” anonimizuje konto (historia meczów i kasy zostaje) — patrz lib/admin-zawodnicy.ts.
  */
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Check, Pencil, X } from "lucide-react"
 import { Awatar, PrzyciskGlowny, tabWOknie, useBlokadaPrzewijania, usePowrotFokusu, useToast } from "@/components/vm/ui"
 import { zlote, dfull } from "@/components/vm/mecz-format"
@@ -43,6 +43,13 @@ export function KartaZawodnika({
   pokazHaslo: (h: { kto: string; haslo: string }) => void
 }) {
   usePowrotFokusu()
+  // Po oknie z hasłem startowym karta wraca, ale fokus był w tamtym oknie: bez tego Tab i Esc trafiały w stronę pod spodem.
+  const krzyzyk = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (ukryta) return
+    const t = setTimeout(() => { if (document.activeElement === document.body) krzyzyk.current?.focus({ preventScroll: true }) }, 40)
+    return () => clearTimeout(t)
+  }, [ukryta])
   const pokaz = useToast()
   const [f, setF] = useState<Form | null>(null)
   const [tab, setTab] = useState<"p" | "k">("p")
@@ -153,7 +160,7 @@ export function KartaZawodnika({
       onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); zamknij() } else tabWOknie(e) }}>
       <button type="button" className="ovb" aria-label="Zamknij kartę zawodnika" tabIndex={-1} onClick={zamknij} />
       <section className="card dlg pwd">
-        <button type="button" className="xb xbc" onClick={zamknij} aria-label="Zamknij kartę zawodnika" autoFocus><X className="i i24" aria-hidden="true" /></button>
+        <button ref={krzyzyk} type="button" className="xb xbc" onClick={zamknij} aria-label="Zamknij kartę zawodnika" autoFocus><X className="i i24" aria-hidden="true" /></button>
         <div className="pwhd">
           <Awatar nazwa={z.nazwa} rozmiar="lg" />
           <div style={{ minWidth: 0 }}>

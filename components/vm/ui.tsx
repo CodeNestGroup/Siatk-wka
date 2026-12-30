@@ -122,19 +122,16 @@ export function tabWOknie(e: KeyboardEvent<HTMLElement>) {
 
 /**
  * Po zamknięciu okna fokus wraca na przycisk, który je otworzył. Zapamiętujemy go już przy renderze, bo autoFocus
- * w oknie przenosi fokus, zanim ruszą efekty. Element z innego okna pomijamy: zaraz zniknie razem z nim.
+ * w oknie przenosi fokus, zanim ruszą efekty.
  */
 export function usePowrotFokusu(otwarte = true) {
   const skad = useRef<HTMLElement | null>(null)
   const bylo = useRef(false)
-  if (otwarte && !bylo.current && typeof document !== "undefined") {
-    const teraz = document.activeElement as HTMLElement | null
-    if (teraz && !teraz.closest(".ov")) skad.current = teraz
-  }
+  if (otwarte && !bylo.current && typeof document !== "undefined") skad.current = document.activeElement as HTMLElement | null
   bylo.current = otwarte
   useEffect(() => {
     if (!otwarte) return
-    // Dopiero gdy fokus zginął razem z oknem. Mogło go już przejąć okno, które otwiera się na miejscu tego.
+    // Tylko gdy fokus zginął razem z oknem. Mogło go już przejąć okno, które otwiera się na miejscu tego.
     return () => { setTimeout(() => { if (document.activeElement === document.body) skad.current?.focus({ preventScroll: true }) }) }
   }, [otwarte])
 }
@@ -143,16 +140,12 @@ export function Okno({ otwarte, onZamknij, tytul, children, szerokosc = 600 }: {
   const zamknij = useRef<HTMLButtonElement>(null)
   const idTytulu = `okno-${useId().replace(/:/g, "")}`
   useBlokadaPrzewijania(otwarte)
+  usePowrotFokusu(otwarte)
 
   useEffect(() => {
     if (!otwarte) return
-    const poprzedni = document.activeElement as HTMLElement | null
     const t = setTimeout(() => zamknij.current?.focus({ preventScroll: true }), 40)
-    return () => {
-      clearTimeout(t)
-      // Po zamknięciu fokus wraca tam, skąd okno otwarto (np. na przycisk w tabeli).
-      poprzedni?.focus?.({ preventScroll: true })
-    }
+    return () => clearTimeout(t)
   }, [otwarte])
 
   function naKlawisz(e: KeyboardEvent<HTMLDivElement>) {
