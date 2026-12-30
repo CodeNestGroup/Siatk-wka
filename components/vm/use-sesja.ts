@@ -80,16 +80,19 @@ export function useSesja() {
       if (r.ok) {
         const z = dane?.zawodnik ?? null
         setGracz(z)
+        setWczytano(true)
         if (z && pushDla !== z.id) {
           pushDla = z.id
           void odnowPush().catch(() => {})
         }
       }
-      else if (r.status === 401) setGracz(null)
+      else if (r.status === 401) {
+        setGracz(null)
+        setWczytano(true)
+      }
     } catch {
-      // brak sieci — jak wyżej
-    } finally {
-      setWczytano(true)
+      // Brak sieci — jak wyżej. „Wczytano” też zostaje, bo appka otwarta bez zasięgu proponowała zalogowanemu
+      // „Zaloguj się”, a to i tak nie mogło się udać.
     }
   }, [setGracz])
 
@@ -98,7 +101,11 @@ export function useSesja() {
     // Po zmianie profilu w Ustawieniach nagłówek (imię, inicjały) ma się odświeżyć bez przeładowania.
     const naZmiane = () => void odswiez()
     window.addEventListener(ZDARZENIE_SESJI, naZmiane)
-    return () => window.removeEventListener(ZDARZENIE_SESJI, naZmiane)
+    window.addEventListener("online", naZmiane)
+    return () => {
+      window.removeEventListener(ZDARZENIE_SESJI, naZmiane)
+      window.removeEventListener("online", naZmiane)
+    }
   }, [odswiez])
 
   // false = nie udało się i konto jest dalej zalogowane. Ciasteczko httpOnly może skasować tylko serwer,
