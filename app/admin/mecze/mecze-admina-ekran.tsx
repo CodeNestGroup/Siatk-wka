@@ -31,6 +31,7 @@
 import { useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { Ban, CalendarDays, ChevronLeft, Pencil, Plus, Search, SlidersHorizontal, Trash2 } from "lucide-react"
+import { useNiezapisane } from "@/components/vm/use-niezapisane"
 import { useAkcja } from "@/components/vm/przycisk-akcji"
 import { Okno as Dialog, PrzyciskGlowny, useToast } from "@/components/vm/ui"
 import { WD, WDS, addDays, fmtD, krotkieMiejsce, zlote, dfull } from "@/components/vm/mecz-format"
@@ -38,7 +39,6 @@ import type { DaneMeczowAdmina, MeczAdmina, StatusMeczu } from "@/lib/admin-mecz
 import { DodawanieZawodnikow, Rozliczenie, SkladAdmina } from "./sklad-admina"
 import { LosowanieDruzyn } from "./losowanie-druzyn"
 import { useWstecz } from "@/components/vm/use-wstecz"
-import { useNiezapisane } from "@/components/vm/use-niezapisane"
 import { KreatorMeczu, nowyKreator, type StanKreatora } from "./kreator-meczu"
 import { FormularzMeczu, OknoPotwierdzenia, zajeteDaty, mdl, norm, plural, polaPoprawne, type PolaMeczu, type Potwierdzenie } from "./formularz-meczu"
 
@@ -111,7 +111,6 @@ function poMiesiacach(mecze: MeczAdmina[]) {
 
 export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatkowe: DaneMeczowAdmina; mecz: string; edycja: boolean; filtr: string }) {
   const pokaz = useToast()
-  const router = useRouter()
   const [dane, setDane] = useState(poczatkowe)
   const wskazany = poczatkowe.mecze.find((m) => m.id === mecz)
   const [mf, setMf] = useState<Filtr>(() => {
@@ -138,6 +137,7 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
   const zajety = akcja.zajety
   const tloZablokowane = !!kreator || !!dlg || dodawanie || zajety
   const prawa = useRef<HTMLDivElement>(null)
+  const router = useRouter()
 
   const nazwy = useMemo(() => {
     const n = new Map<string, string>()
