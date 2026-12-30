@@ -38,7 +38,7 @@ import { WD, WDS, addDays, fmtD, krotkieMiejsce, zlote, dfull } from "@/componen
 import type { DaneMeczowAdmina, MeczAdmina, StatusMeczu } from "@/lib/admin-mecze"
 import { DodawanieZawodnikow, Rozliczenie, SkladAdmina } from "./sklad-admina"
 import { LosowanieDruzyn } from "./losowanie-druzyn"
-import { useWstecz } from "@/components/vm/use-wstecz"
+import { poZamknieciuOkien, useWstecz } from "@/components/vm/use-wstecz"
 import { KreatorMeczu, nowyKreator, type StanKreatora } from "./kreator-meczu"
 import { FormularzMeczu, OknoPotwierdzenia, zajeteDaty, mdl, norm, plural, polaPoprawne, type PolaMeczu, type Potwierdzenie } from "./formularz-meczu"
 
@@ -244,9 +244,8 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
     requestAnimationFrame(() => window.scrollTo(0, pozycja.current))
   }
   const naListe = () => { if (dlg || dodawanie || zajety) return; if (dirty) setDlg({ k: "mdiscard", powrot: true }); else powrot() }
-  // Na telefonie szczegóły i kreator zajmują cały ekran: „wstecz” wraca do listy i pyta o niezapisane dane.
+  // Na telefonie szczegóły zajmują cały ekran: „wstecz” wraca do listy i pyta o niezapisane dane.
   useWstecz(mobilne && !kreator && !!m0, naListe, { ekran: "(max-width: 900px)" })
-  useWstecz(!!kreator, () => zamknijKreator())
   function otworzKreator() {
     if (dirty) { setDlg({ k: "mdiscard", kreator: true }); return }
     setKreatorStan(nowyKreator(dane)); setMedit(false); setDraft(null)
@@ -308,7 +307,7 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
     if (dlg.k === "wdiscard") {
       return {
         kicker: "Nowy mecz", tytul: "Przerwać dodawanie meczu?", linie: ["Wpisane dane nie zostaną zapisane."], nie: "Wróć do kreatora", tak: "Przerwij", niebezpieczne: true,
-        onTak: () => { setDlg(null); setKreatorStan(null); if (dlg.adres) router.push(dlg.adres) },
+        onTak: () => { setDlg(null); setKreatorStan(null); const { adres } = dlg; if (adres) poZamknieciuOkien(() => router.push(adres)) },
       }
     }
     if (!m0 || !cur) return null
@@ -356,7 +355,7 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
         return {
           kicker, tytul: "Odrzucić niezapisane zmiany?", linie: [`Zmiany w meczu ${fmtD(m0.data)} nie zostały zapisane. Jeśli przejdziesz dalej, przepadną.`],
           nie: "Wróć do edycji", tak: "Odrzuć zmiany", niebezpieczne: true,
-          onTak: () => { zamknijEdycje(); if (dlg.adres) router.push(dlg.adres); else if (dlg.kreator) setKreatorStan(nowyKreator(dane)); else if (dlg.next) otworz(dlg.next); else if (dlg.powrot) powrot() },
+          onTak: () => { zamknijEdycje(); const { adres } = dlg; if (adres) poZamknieciuOkien(() => router.push(adres)); else if (dlg.kreator) setKreatorStan(nowyKreator(dane)); else if (dlg.next) otworz(dlg.next); else if (dlg.powrot) powrot() },
         }
       case "msettle": {
         const dep = sklad.filter((o) => o.zDepozytu).length, zGotowki = sklad.filter((o) => !o.zDepozytu && cur.gotowka.includes(o.id)).length

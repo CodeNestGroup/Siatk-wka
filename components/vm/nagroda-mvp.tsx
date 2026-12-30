@@ -21,6 +21,7 @@ import { Koszulka, WzorKoszulki } from "./koszulka"
 import { odmiana } from "@/lib/odmiana"
 import { MONG } from "./mecz-format"
 import { useBlokadaPrzewijania } from "./ui"
+import { poZamknieciuOkien, useWstecz } from "./use-wstecz"
 
 export function NagrodaMvpOkno({ nagroda }: { nagroda: NagrodaMvp }) {
   const [n] = useState(nagroda)
@@ -34,6 +35,7 @@ function Okno({ n, zamknij }: { n: NagrodaMvp; zamknij: () => void }) {
   const wzor = useId()
   const poziom = poziomMvp(n.razy)
   useBlokadaPrzewijania(true)
+  useWstecz(true, () => koniec())
   useLayoutEffect(() => {
     const d = okno.current!
     d.showModal()
@@ -44,7 +46,7 @@ function Okno({ n, zamknij }: { n: NagrodaMvp; zamknij: () => void }) {
     // keepalive: zapis ma dojść także wtedy, gdy zawodnik od razu przechodzi na kartę.
     void fetch(`/api/mecze/${n.idMeczu}/mvp/odbior`, { method: "POST", keepalive: true }).catch(() => {})
     zamknij()
-    if (dalej) router.push(dalej)
+    if (dalej) poZamknieciuOkien(() => router.push(dalej))
   }
 
   return (

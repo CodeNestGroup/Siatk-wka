@@ -31,6 +31,7 @@ import { PrzyciskOdRazu, useAkcja } from "@/components/vm/przycisk-akcji"
 import { Awatar, PrzyciskGlowny, useBlokadaPrzewijania, useToast } from "@/components/vm/ui"
 import { MONG, WD, dzienTyg, fmtD, fmtDR, opisZgloszenia, kwota as kw } from "@/components/vm/mecz-format"
 import type { DaneFinansowAdmina, KodKategorii, Operacja } from "@/lib/admin-finanse"
+import { useWstecz } from "@/components/vm/use-wstecz"
 import { KartaHali } from "./karta-hali"
 import { OknoPotwierdzenia, Wybierak, norm, plural, type Potwierdzenie } from "../mecze/formularz-meczu"
 
@@ -179,6 +180,7 @@ export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinanso
   const kosztHali = (tytul: string, data: string) => setOw({ id: null, t0: tytul, f: { typ: "out", t: tytul, amt: "", d: data, kat: "hala", kto: ja.nazwa, idKto: ja.id || null } })
   const wpisane = !!f && !orig && (!!f.amt || f.t.trim() !== (ow?.t0 ?? ""))
   const zamknijOw = () => ((orig && diff.length) || wpisane ? setDlg({ k: "odiscard" }) : setOw(null))
+  useWstecz(!!ow && !dlg, zamknijOw)
   const zapisDis = !f || !(f.t.trim() && Number(f.amt) > 0 && f.d && (!orig || diff.length))
   const osobyOpcje = [{ id: PRZELEW, t: PRZELEW }].concat(dane.osoby.map((o) => ({ id: o.id, t: o.nazwa, d: o.admin ? "Administrator" : "" })) as never[])
 

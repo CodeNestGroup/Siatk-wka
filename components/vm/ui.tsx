@@ -11,11 +11,12 @@
  * Używany przez: components/vm/app-shell.tsx, nowe ekrany.
  * Uwagi: komponenty działają tylko wewnątrz elementu z klasą `vm` (daje go AppShell), bo tam
  * są zdefiniowane tokeny. Okno przenosi fokus na przycisk zamknięcia i zamyka się klawiszem Esc,
- * tak jak okna w prototypie.
+ * tak jak okna w prototypie, a na telefonie także gestem „wstecz”.
  */
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type KeyboardEvent, type ReactNode } from "react"
 import { ArrowRight, Check, CircleCheck, Info, X, type LucideIcon } from "lucide-react"
 import { inicjaly } from "./use-sesja"
+import { useWstecz } from "./use-wstecz"
 
 /**
  * Treść przycisku zapisu tuż po udanym zapisie albo wypisie. Zapis: zielony, rysowany ptaszek (.tgl-ok).
@@ -124,6 +125,7 @@ export function Okno({ otwarte, onZamknij, tytul, children, szerokosc = 600 }: {
   const zamknij = useRef<HTMLButtonElement>(null)
   const idTytulu = `okno-${useId().replace(/:/g, "")}`
   useBlokadaPrzewijania(otwarte)
+  useWstecz(otwarte, onZamknij)
 
   useEffect(() => {
     if (!otwarte) return

@@ -23,6 +23,7 @@ import { PrzyciskAkcji, useAkcja, type Faza } from "@/components/vm/przycisk-akc
 import { Awatar, useBlokadaPrzewijania, useToast } from "@/components/vm/ui"
 import { MON, WDS, dzienTyg, fmtD, dfull, kwota as kw } from "@/components/vm/mecz-format"
 import type { DaneSezonuAdmina, StatusMeczuSezonu } from "@/lib/admin-sezon"
+import { useWstecz } from "@/components/vm/use-wstecz"
 import { norm, plural } from "../mecze/formularz-meczu"
 
 const KLASA: Record<StatusMeczuSezonu, string> = { done: "in", due: "due", cancel: "cx", up: "fut" }
@@ -251,6 +252,7 @@ function OknoSezonu({ dlg, dane, faza, onZamknij, onNazwa, onNowy }: {
   const [d, setD] = useState(akt && dane.dzis <= akt.od ? "" : dane.dzis)
   const nie = useRef<HTMLButtonElement>(null)
   useBlokadaPrzewijania(true)
+  useWstecz(true, () => { if (!faza) onZamknij() })
   useEffect(() => {
     const poprzedni = document.activeElement as HTMLElement | null
     const t = setTimeout(() => nie.current?.focus({ preventScroll: true }), 40)

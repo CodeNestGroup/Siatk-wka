@@ -30,6 +30,7 @@ import { OknoPotwierdzenia, Wybierak, mdl, norm, plural, type Potwierdzenie } fr
 import { useNiezapisane } from "@/components/vm/use-niezapisane"
 import { inicjaly } from "@/components/vm/use-sesja"
 import { TekstZLinkami } from "@/components/vm/tekst-z-linkami"
+import { poZamknieciuOkien, useWstecz } from "@/components/vm/use-wstecz"
 
 type Filtr = "all" | KodKategorii
 const CATL: Record<KodKategorii, string> = { imp: "Ważne", cancel: "Odwołanie", inv: "Zaproszenie", gen: "Ogólne" }
@@ -124,6 +125,8 @@ export function OgloszeniaAdminaEkran({ poczatkowe, og }: { poczatkowe: DaneOglo
     const dalej = sel === "new" ? dane.ogloszenia[0]?.id ?? "new" : sel
     sprawdzSzkic(dalej, doListy)
   }
+  // Na telefonie ogłoszenie zajmuje cały ekran zamiast listy: „wstecz” wraca do listy i pyta o niezapisane zmiany.
+  useWstecz(szczegoly, () => { if (!akcja.zajety) wyjdz(true) }, { ekran: "(max-width: 900px)" })
 
   // ───── Lista ─────
   const slowa = norm(q).trim().split(/\s+/).filter(Boolean)
@@ -184,7 +187,7 @@ export function OgloszeniaAdminaEkran({ poczatkowe, og }: { poczatkowe: DaneOglo
     if (dlg.k === "discard") {
       return {
         kicker: "Ogłoszenia", tytul: "Odrzucić niezapisane zmiany?", linie: ["Zmiany w edytowanym ogłoszeniu nie zostały opublikowane."],
-        nie: "Wróć do edycji", tak: "Odrzuć zmiany", niebezpieczne: true, onTak: () => { setDlg(null); if (dlg.adres) router.push(dlg.adres); else przejdz(dlg.dalej, dlg.doListy) },
+        nie: "Wróć do edycji", tak: "Odrzuć zmiany", niebezpieczne: true, onTak: () => { setDlg(null); const { adres } = dlg; if (adres) poZamknieciuOkien(() => router.push(adres)); else przejdz(dlg.dalej, dlg.doListy) },
       }
     }
     if (dlg.k === "del") {

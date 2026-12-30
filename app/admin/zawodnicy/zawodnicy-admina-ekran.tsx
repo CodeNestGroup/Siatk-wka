@@ -26,6 +26,7 @@ import { PrzyciskOdRazu, useAkcja } from "@/components/vm/przycisk-akcji"
 import { Awatar, PrzyciskGlowny, useBlokadaPrzewijania, useToast } from "@/components/vm/ui"
 import { fmtD, dfull } from "@/components/vm/mecz-format"
 import type { DaneZawodnikowAdmina, ZawodnikAdmina } from "@/lib/admin-zawodnicy"
+import { useWstecz } from "@/components/vm/use-wstecz"
 import { OknoPotwierdzenia, norm, plural, type Potwierdzenie } from "../mecze/formularz-meczu"
 import { KartaZawodnika } from "./karta-zawodnika"
 import { usePrzeciaganie, type Cel } from "./use-przeciaganie"
@@ -40,6 +41,7 @@ const meczeTxt = (n: number) => n + " " + plural(n, "mecz", "mecze", "meczów")
 export function OknoHasla({ dane, onZamknij }: { dane: { kto: string; haslo: string } | null; onZamknij: () => void }) {
   const pokaz = useToast()
   useBlokadaPrzewijania(!!dane)
+  useWstecz(!!dane, () => {}) // hasło widać tylko raz, więc „wstecz” go nie zamyka
   if (!dane) return null
   const kopiuj = async () => {
     try { await navigator.clipboard.writeText(dane.haslo); pokaz("ok", "Skopiowano hasło."); return true }

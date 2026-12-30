@@ -5,10 +5,10 @@
  *
  * Co to jest: na telefonie okna na cały ekran wyglądają jak osobne strony, więc gest „wstecz” (na iPhonie
  * przesunięcie od krawędzi) ma je zamknąć. Wcześniej wyrzucał z ekranu i kasował np. dane wpisane w kreatorze meczu.
- * Eksportuje: useWstecz(otwarte, zamknij, { ekran?, adres? }).
+ * Eksportuje: useWstecz(otwarte, zamknij, { ekran?, adres? }), poZamknieciuOkien(przejdz).
  *   ekran = media query, gdy okno zajmuje cały ekran tylko na telefonie;
  *   adres = parametr otwartego okna, np. ["mecz", id]: jest w adresie, dopóki okno jest otwarte.
- * Używany przez: app/pulpit/pulpit-ekran.tsx, app/admin/mecze/mecze-admina-ekran.tsx, components/vm/karta-zawodnika.tsx.
+ * Używany przez: Okno (components/vm/ui.tsx) i wszystkie okna z własnym wyglądem, m.in. OknoPotwierdzenia.
  * Uwagi:
  * - Każde otwarte okno ma jeden wpis w historii. „Wstecz” zamyka to na wierzchu.
  * - Wpisy wyrównujemy chwilę po zmianie, a nie od razu: gdy jedno okno zastępuje drugie (kreator → szczegóły nowego
@@ -16,6 +16,8 @@
  * - `zamknij` może tylko zapytać („Przerwać dodawanie meczu?”): okno zostaje, więc jego wpis wraca.
  * - Wpis pamięta w history.state swój numer (vmOkno): po nim poznajemy przycisk „Dalej” oraz powrót z innego ekranu
  *   na wpis z otwartym oknem. router.refresh() potrafi go skasować, więc jego brak oznacza zwykłe „wstecz”.
+ * - Przejście na inny ekran zaraz po zamknięciu okna idzie przez poZamknieciuOkien(). Zamknięcie cofa historię chwilę
+ *   później, a cofnięcie w trakcie przejścia by je anulowało: „Odrzuć zmiany” zostawiałoby na starym ekranie.
  * - Ogłoszenia zawodnika obsługują „wstecz” same (app/ogloszenia/ogloszenia-ekran.tsx).
  */
 import { useEffect, useRef, useState } from "react"
@@ -28,6 +30,7 @@ let wpisy = 0
 let sciezka = ""
 let naszeCofniecie = false
 let czeka: number | undefined
+let doPrzejscia: (() => void)[] = []
 
 const numerWpisu = () => Number(window.history.state?.vmOkno) || 0
 
@@ -62,8 +65,16 @@ function wyrownaj() {
     wpisy++
     window.history.pushState({ ...window.history.state, vmOkno: wpisy }, "", adres ? zParametrem(adres, true) : undefined)
   }
+  const przejscia = doPrzejscia
+  doPrzejscia = []
+  przejscia.forEach((przejdz) => przejdz())
 }
 const wyrownajZaChwile = () => { czeka ??= window.setTimeout(wyrownaj) }
+
+export function poZamknieciuOkien(przejdz: () => void) {
+  doPrzejscia.push(przejdz)
+  wyrownajZaChwile()
+}
 
 function naWstecz() {
   if (naszeCofniecie) naszeCofniecie = false
