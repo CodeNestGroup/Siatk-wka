@@ -64,6 +64,7 @@ export async function GET(request: Request) {
       url: `/pulpit?mecz=${m.id}`,
       onlyPlayerIds: m.sklad,
       rodzaj: "przypomnienia",
+      waznosc: 23 * 3600, // głosowanie kończy się dobę po tym cronie, a on rusza z poślizgiem do godziny
     })
     totalSent += sent
   }

@@ -28,8 +28,10 @@ export async function GET(request: Request) {
   if (!autoryzowany(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
 
   try {
-    const [{ jutro }] = await sql<{ jutro: string }[]>`
-      select to_char((now() at time zone 'Europe/Warsaw')::date + 1, 'YYYY-MM-DD') as jutro`
+    // Po północy „jutro” oznaczałoby już inny dzień, więc pytanie jest ważne tylko do końca dnia.
+    const [{ jutro, waznosc }] = await sql<{ jutro: string; waznosc: number }[]>`
+      select to_char(d + 1, 'YYYY-MM-DD') as jutro, extract(epoch from ((d + 1)::timestamp at time zone 'Europe/Warsaw') - now())::int as waznosc
+      from (select (now() at time zone 'Europe/Warsaw')::date as d) x`
     // Skład liczony jak w lib/finanse.ts: najpierw bez powtórzonych zapisów tej samej osoby, potem
     // pierwszych `pojemność` według kolejności zapisu.
     const mecze = await sql<{ id: string; start: string | null; miejsce: string | null; sklad: string[] }[]>`
@@ -61,6 +63,7 @@ export async function GET(request: Request) {
         url: `/pulpit?mecz=${m.id}`,
         onlyPlayerIds: m.sklad,
         rodzaj: "przypomnienia",
+        waznosc,
       })
       wyslane += sent
     }

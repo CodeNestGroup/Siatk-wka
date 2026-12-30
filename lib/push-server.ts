@@ -14,6 +14,8 @@
  *   (np. odwołanie meczu, zmiany w składzie — to nie są przełączalne powiadomienia).
  * - Konta nieaktywne i czekające na akceptację nie dostają nic, tak samo jak nie mogą się zalogować
  *   (lib/sesja.ts). Wcześniej dezaktywowany zawodnik dalej dostawał powiadomienia grupy.
+ * - `waznosc` (sekundy): po tym czasie serwer push porzuca powiadomienie, którego telefon jeszcze nie odebrał.
+ *   Bez niej czeka 4 tygodnie, więc wyłączony telefon dostawał „Dziś masz mecz” kilka dni po meczu.
  * - Każda wysyłka ma limit czasu, żeby jeden milczący serwer push nie wstrzymał reszty.
  * - Subskrypcje czytamy i kasujemy przez postgres.js (lib/db.ts), nie kluczem anon — klucz anon nie ma
  *   już dostępu do `push_subscriptions` (supabase/zabezpiecz-anon-players-push.sql), bo wyciekłyby
@@ -51,6 +53,7 @@ export async function sendPushToAll(payload: {
   excludePlayerId?: string
   onlyPlayerIds?: string[]
   rodzaj?: "ogloszenia" | "przypomnienia"
+  waznosc?: number
 }): Promise<{ sent: number }> {
   if (!vapidGotowy()) return { sent: 0 }
   let subscriptions: { endpoint: string; p256dh: string; auth: string }[]
@@ -80,7 +83,7 @@ export async function sendPushToAll(payload: {
         await webpush.sendNotification(
           { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
           message,
-          { timeout: LIMIT_CZASU_MS }
+          { timeout: LIMIT_CZASU_MS, ...(payload.waznosc === undefined ? {} : { TTL: payload.waznosc }) }
         )
         sent++
       } catch (err: any) {

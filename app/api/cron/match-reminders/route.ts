@@ -27,12 +27,14 @@ export async function GET(request: Request) {
   if (!autoryzowany(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   const todayStr = dzisWPolsce()
 
-  type Wiersz = { start: string | null; miejsce: string | null; sklad: string[] }
+  type Wiersz = { start: string | null; miejsce: string | null; waznosc: number; sklad: string[] }
   let mecze: Wiersz[]
   try {
     // Skład = pierwszych `pojemność` zapisów według created_at (reszta to rezerwa) — jak w mvp-vote-reminder.
     mecze = await sql<Wiersz[]>`
       select to_char(m.time_start, 'HH24:MI') as start, m.location as miejsce,
+        -- „Dziś masz mecz” ma sens do początku meczu; później telefon nie powinien już tego pokazać.
+        greatest(0, extract(epoch from ((m.date + coalesce(m.time_start, time '23:59')) at time zone 'Europe/Warsaw') - now()))::int as waznosc,
         coalesce((
           select array_agg(r.player_id order by r.created_at nulls last, r.id)
           from (
@@ -54,7 +56,7 @@ export async function GET(request: Request) {
   for (const m of mecze) {
     const body = [m.start ? `Dziś o ${m.start}` : "Dziś", m.miejsce].filter(Boolean).join(" • ")
     if (m.sklad.length === 0) continue
-    const { sent } = await sendPushToAll({ title: "Dziś masz mecz! 🏐", body, url: "/pulpit", onlyPlayerIds: m.sklad, rodzaj: "przypomnienia" })
+    const { sent } = await sendPushToAll({ title: "Dziś masz mecz! 🏐", body, url: "/pulpit", onlyPlayerIds: m.sklad, rodzaj: "przypomnienia", waznosc: m.waznosc })
     totalSent += sent
   }
 
