@@ -112,6 +112,7 @@ export default function LogowaniePage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: mail.trim(), haslo }),
+        signal: AbortSignal.timeout?.(30_000), // bez danych w telefonie „Logowanie…” stało kilka minut
       })
       const dane = (await r.json().catch(() => null)) as { blad?: string } | null
       if (!r.ok) {

@@ -52,6 +52,7 @@ export function FormularzProby() {
     try {
       const odp = await fetch("/api/wyprobuj", {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...pola, strona }),
+        signal: AbortSignal.timeout?.(30_000), // jak w logowaniu
       })
       if (odp.ok) return ustawStan("gotowe")
       const tresc = (await odp.json().catch(() => null)) as { blad?: string; bledy?: BledyZgloszenia } | null
