@@ -137,10 +137,10 @@ export function usePowrotFokusu(otwarte = true) {
 }
 
 export function Okno({ otwarte, onZamknij, tytul, children, szerokosc = 600 }: { otwarte: boolean; onZamknij: () => void; tytul: string; children: ReactNode; szerokosc?: number }) {
+  usePowrotFokusu(otwarte)
   const zamknij = useRef<HTMLButtonElement>(null)
   const idTytulu = `okno-${useId().replace(/:/g, "")}`
   useBlokadaPrzewijania(otwarte)
-  usePowrotFokusu(otwarte)
 
   useEffect(() => {
     if (!otwarte) return
