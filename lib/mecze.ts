@@ -248,9 +248,12 @@ export async function zapiszNaMecz(idMeczu: string, idGracza: string) {
     if (!(await tx`select 1 from players where id = ${idGracza} and player_status_id is distinct from 2 for key share`).count) {
       throw new BladZapisu(403, "To konto jest nieaktywne.")
     }
+    // O miejscu decyduje created_at, więc bierzemy czas już pod blokadą meczu. Domyślne now() to początek transakcji:
+    // przy dwóch kliknięciach naraz druga osoba wyprzedzała pierwszą i spychała ją na rezerwę, choć tej pobrano depozyt.
     await tx`
-      insert into match_registrations (match_id, player_id, is_paid, paid_from_credit)
-      values (${idMeczu}, ${idGracza}, ${zDepozytu}, ${zDepozytu})
+      insert into match_registrations (match_id, player_id, is_paid, paid_from_credit, created_at)
+      values (${idMeczu}, ${idGracza}, ${zDepozytu}, ${zDepozytu},
+        greatest(clock_timestamp(), (select max(created_at) + interval '1 millisecond' from match_registrations where match_id = ${idMeczu})))
     `
     if (zDepozytu) {
       await tx`
