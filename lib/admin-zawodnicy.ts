@@ -13,7 +13,8 @@
  *   Zatwierdzenie = role_id 2 + status 1 (jak stary /players); odrzucenie usuwa wiersz.
  * - Kolejka powołań = aktywni z is_core_roster wg core_order: miejsca 1–12 to stały skład, dalej
  *   rezerwa (R1, R2…). Każda zmiana kolejki numeruje core_order od nowa (1..n), żeby nie było dziur.
- *   Dezaktywacja zdejmuje z kolejki (jak w prototypie), przywrócenie wraca do „pozostałych”.
+ *   Dezaktywacja zdejmuje z kolejki (jak w prototypie) i wypisuje z nadchodzących meczów, przywrócenie wraca
+ *   do „pozostałych”. Bez wypisu nieaktywny zajmował miejsce w składzie, a rezerwa o tym nie wiedziała.
  *   ulozKolejke zapisuje całą kolejność naraz (przeciąganie na liście) i odmawia, gdy w międzyczasie
  *   zmienił ją ktoś inny — inaczej drugi admin cofnąłby cudzą zmianę, nie wiedząc o tym.
  * - Statystyki jak w lib/zawodnicy.ts: rozegrany mecz = aktywny sezon, nieodwołany, po godzinie
@@ -224,7 +225,9 @@ export async function odrzucKonto(id: string) {
 
 export async function ustawAktywnosc(id: string, aktywny: boolean, idAdmina: string) {
   if (!aktywny && id === idAdmina) throw new BladZapisu(400, "Nie możesz dezaktywować własnego konta.")
-  return sql.begin(async (tx) => {
+  const { nazwa, awanse } = await sql.begin(async (tx) => {
+    // Blokady meczów przed wierszem zawodnika, jak w usunZawodnika i przy zapisie.
+    const awanse = aktywny ? [] : await wypiszZNadchodzacych(tx, id)
     const k = await konto(tx, id)
     if (k.status_id === 3 || k.role_id === 3) throw new BladZapisu(409, "To konto czeka na akceptację.")
     if (aktywny) {
@@ -233,8 +236,10 @@ export async function ustawAktywnosc(id: string, aktywny: boolean, idAdmina: str
       await tx`update players set player_status_id = 2, is_core_roster = false, core_order = null where id = ${id}`
       await zapiszKolejke(tx, await kolejka(tx))
     }
-    return k.nazwa
+    return { nazwa: k.nazwa, awanse }
   })
+  awanse.forEach(powiadomOAwansie)
+  return nazwa
 }
 
 export async function doladujDepozyt(id: string, kwotaWej: unknown, admin: { id: string; nazwa: string }) {

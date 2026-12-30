@@ -32,6 +32,7 @@
  *   nic netto nie zeszło z depozytu, nikt nie zgłosił wpłaty i nie ma głosów MVP (meczBezPieniedzy) — np. mecz
  *   dodany omyłkowo albo testowy (prośba Mateusza). Lista meczów obejmuje rok wstecz
  *   plus starsze mecze z nieopłaconą składką, żeby zaległości nie znikały z Finansów (zakresMeczow).
+ * - Usunięcie nadchodzącego meczu i spadek na rezerwę też wysyłają push. Wcześniej zapisani dowiadywali się na hali.
  * - Awansowani z rezerwy (usunięcia, większy limit) dostają push z lib/mecze.ts powiadomOAwansie — z informacją,
  *   czy awans jest już wiążący (po terminie wypisów liczonym od daty po zapisie formularza).
  * - Hal i szablonów nie ma w bazie (decyzja Mateusza): hale = różne `location` z meczów,
@@ -565,15 +566,15 @@ export async function zapiszZmianyMeczu(id: string, z: ZmianyMeczu, idAdmina: st
         awans = { osoby, zDepozytu, data: krotkaData(z.data), wiazacy: !!t?.zamkniety, platny: z.skladka > 0 }
       }
     }
-    return { istotne, wszyscy: zostaja.concat(nowi), nowi, usunieci, data: z.data, awans, nieobecniWSkladzie }
+    return { istotne, zostaja: zostaja.filter((pid) => !spadli.includes(pid)), nowi, usunieci, spadli: m.rozpoczety ? [] : spadli, zwrot: naRezerwie, data: z.data, awans, nieobecniWSkladzie }
   })
 
-  if (push.istotne) {
-    wyslij({ title: "Zmiana w meczu " + krotkaData(push.data), body: "Sprawdź nowe szczegóły meczu: termin, halę i składkę.", url: "/pulpit", onlyPlayerIds: push.wszyscy.concat(push.usunieci) })
-  } else {
-    wyslij({ title: "Dodano Cię do meczu " + krotkaData(push.data), body: "Admin dopisał Cię do meczu. Sprawdź, czy jesteś w składzie, czy na rezerwie.", url: "/pulpit", onlyPlayerIds: push.nowi })
-    wyslij({ title: "Wypisano Cię z meczu " + krotkaData(push.data), body: "Admin zmienił skład meczu.", url: "/pulpit", onlyPlayerIds: push.usunieci })
-  }
+  if (push.istotne) wyslij({ title: "Zmiana w meczu " + krotkaData(push.data), body: "Sprawdź nowe szczegóły meczu: termin, halę i składkę.", url: "/pulpit", onlyPlayerIds: push.zostaja })
+  wyslij({ title: "Dodano Cię do meczu " + krotkaData(push.data), body: "Admin dopisał Cię do meczu. Sprawdź, czy jesteś w składzie, czy na rezerwie.", url: "/pulpit", onlyPlayerIds: push.nowi })
+  wyslij({ title: "Wypisano Cię z meczu " + krotkaData(push.data), body: "Admin zmienił skład meczu.", url: "/pulpit", onlyPlayerIds: push.usunieci })
+  const oSpadku = { title: "Jesteś na rezerwie — mecz " + krotkaData(push.data), body: "Admin zmienił skład albo limit miejsc." + (push.istotne ? " Zmieniły się też szczegóły meczu." : ""), url: "/pulpit" }
+  wyslij({ ...oSpadku, onlyPlayerIds: push.spadli.filter((pid) => !push.zwrot.includes(pid)) })
+  wyslij({ ...oSpadku, body: oSpadku.body + " Składka wróciła na depozyt.", onlyPlayerIds: push.spadli.filter((pid) => push.zwrot.includes(pid)) })
   powiadomOAwansie(push.awans)
   return { nieobecniWSkladzie: push.nieobecniWSkladzie }
 }
@@ -684,7 +685,8 @@ export async function odwolajMecze(ids: string[], powod: string, idAdmina: strin
 /** Usuwa mecze razem z zapisami i powiązanymi ogłoszeniami (kaskada w bazie); depozyty wracają. */
 export async function usunMecze(ids: string[], idAdmina: string) {
   const zeZgloszeniem = await czyJestZgloszenie() // przed transakcją, żeby nie czekać w niej na drugie połączenie
-  await sql.begin(async (tx) => {
+  const doPowiadomienia = await sql.begin(async (tx) => {
+    const out: { data: string; osoby: string[] }[] = []
     for (const id of [...ids].sort()) {
       const m = await meczZBlokada(tx, id)
       // Rozliczony mecz zostaje zawsze: wpływ w kasie zostałby bez meczu. Rozegrany — tylko gdy są przy nim
@@ -695,9 +697,13 @@ export async function usunMecze(ids: string[], idAdmina: string) {
         throw new BladZapisu(409, `Mecz ${krotkaData(m.data)} już się odbył i są przy nim wpłaty, depozyt, zgłoszona wpłata albo głosy MVP — nie można go usunąć.`)
       }
       await zwrocDepozyty(tx, m, "Zwrot depozytu — usunięto mecz", idAdmina)
+      // O odwołanym zapisani już wiedzą, a rozegrany nic im nie zmienia w planach.
+      if (!m.rozpoczety && !m.odwolany) out.push({ data: m.data, osoby: (await zapisy(tx, id)).ids })
       await tx`delete from matches where id = ${id}`
     }
+    return out
   })
+  for (const p of doPowiadomienia) wyslij({ title: "Mecz " + krotkaData(p.data) + " usunięty", body: "Admin usunął ten mecz z terminarza. Jeśli składka była z depozytu, wróciła na depozyt.", url: "/pulpit", onlyPlayerIds: p.osoby })
 }
 
 /** Czy przy meczu nie ma śladu pieniędzy ani głosów — tylko wtedy wolno usunąć rozegrany mecz. */

@@ -52,7 +52,8 @@ export type PolaOgloszenia = { tytul: string; tresc: string; idKategorii: number
 
 export async function pobierzDaneOgloszenAdmina(): Promise<DaneOgloszenAdmina> {
   const wiersze = await sql<{ id: string; title: string | null; content: string | null; category_id: number | null; kategoria: string | null; is_pinned: boolean; kiedy: string; match_id: string | null }[]>`
-    select a.id, a.title, a.content, a.category_id, c.name as kategoria, coalesce(a.is_pinned, false) as is_pinned, a.match_id,
+    select a.id, a.title, a.content, a.category_id, c.name as kategoria, coalesce(a.is_pinned, false) and not exists (select 1 from matches m join matches_status s on s.id = m.status_id
+        where m.id = a.match_id and s.name ilike '%odwo%' and m.date < (now() at time zone 'Europe/Warsaw')::date) as is_pinned, a.match_id,
       to_char(a.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as kiedy
     from announcements a left join announcements_category c on c.id = a.category_id
     order by a.created_at desc`

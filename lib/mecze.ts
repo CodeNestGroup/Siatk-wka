@@ -372,7 +372,7 @@ async function wypiszWTransakcji(tx: Tx, m: WierszMeczu & { data_pl: string }, i
 }
 
 /**
- * Wypis z wszystkich nadchodzących meczów, także po terminie wypisów — przy usuwaniu konta. Mecze rozpoczęte zostają,
+ * Wypis z wszystkich nadchodzących meczów, także po terminie wypisów — przy usuwaniu i dezaktywacji konta. Mecze rozpoczęte zostają,
  * bo to historia i ewentualna zaległość. Wywołujący po zatwierdzeniu transakcji woła powiadomOAwansie dla każdego wyniku.
  */
 export async function wypiszZNadchodzacych(tx: Tx, idGracza: string): Promise<Awans[]> {
@@ -394,7 +394,7 @@ export async function wypiszZNadchodzacych(tx: Tx, idGracza: string): Promise<Aw
   // Mecz przełożony po przyjęciu gotówki: razem z zapisem zniknęłaby wpłata, której kasa jeszcze nie zna.
   const oplacone = wiersze.filter((m) => zapisani.some((z) => z.match_id === m.id && z.player_id === idGracza && z.gotowka))
   if (oplacone.length) {
-    throw new BladZapisu(409, `Zawodnik ma potwierdzoną wpłatę za nadchodzący mecz: ${oplacone.map((m) => m.data_pl.slice(0, 5)).join(", ")}. Oddaj ją, wypisz zawodnika z tego meczu i usuń konto ponownie.`)
+    throw new BladZapisu(409, `Zawodnik ma potwierdzoną wpłatę za nadchodzący mecz: ${oplacone.map((m) => m.data_pl.slice(0, 5)).join(", ")}. Oddaj ją, wypisz zawodnika z tego meczu i spróbuj ponownie.`)
   }
   await zablokujDepozyty(tx, [...new Set(zapisani.map((z) => z.player_id))])
   const awanse: Awans[] = []
