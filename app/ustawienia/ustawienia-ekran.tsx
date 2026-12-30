@@ -67,8 +67,14 @@ export function UstawieniaEkran({ poczatkowe, trybAdmina = false, kawa = null, k
   const [bladMaila, setBladMaila] = useState<string | null>(null)
   const [zapisanoProfil, pokazZapisanoProfil] = useZapisano()
 
-  async function zapiszProfil() {
-    const f = profil, o = zapisany.current
+  // Zapisy ustawień idą po kolei. Dwa naraz mogły dojść do bazy w odwrotnej kolejności i wygrywał starszy.
+  const kolejka = useRef<Promise<void>>(Promise.resolve())
+  const poKolei = (zapis: () => Promise<void>) => { kolejka.current = kolejka.current.then(zapis) }
+
+  const zapiszProfil = () => poKolei(() => wyslijProfil(profil))
+
+  async function wyslijProfil(f: Profil) {
+    const o = zapisany.current
     if (f.nazwa === o.nazwa && f.email === o.email && f.telefon === o.telefon) return
     if (f.email !== o.email && !MAIL.test(f.email.trim())) { setBladMaila(BLAD_MAILA); return }
     if (f.nazwa.trim().length < 2) { toast("err", "Podaj imię i nazwisko."); return }
@@ -80,8 +86,14 @@ export function UstawieniaEkran({ poczatkowe, trybAdmina = false, kawa = null, k
         else toast("err", d?.blad ?? "Nie udało się zapisać profilu.")
         return
       }
-      zapisany.current = { ...d.profil }
-      setProfil({ ...d.profil })
+      const nowy = d.profil
+      zapisany.current = { ...nowy }
+      // Podmieniamy tylko pola nieruszone od wysłania. Ktoś mógł już wpisywać następne i tracił pierwsze znaki.
+      setProfil((p) => ({
+        nazwa: p.nazwa === f.nazwa ? nowy.nazwa : p.nazwa,
+        email: p.email === f.email ? nowy.email : p.email,
+        telefon: p.telefon === f.telefon ? nowy.telefon : p.telefon,
+      }))
       setBladMaila(null)
       pokazZapisanoProfil()
       window.dispatchEvent(new Event(ZDARZENIE_SESJI))
@@ -142,15 +154,17 @@ export function UstawieniaEkran({ poczatkowe, trybAdmina = false, kawa = null, k
   // ───── Powiadomienia ─────
   const [pow, setPow] = useState({ ogloszenia: poczatkowe.ogloszenia, przypomnienia: poczatkowe.przypomnienia })
   const [zapisanoPow, pokazZapisanoPow] = useZapisano()
-  async function przelacz(k: "ogloszenia" | "przypomnienia", v: boolean) {
-    const przed = pow
-    setPow({ ...pow, [k]: v })
+  function przelacz(k: "ogloszenia" | "przypomnienia", v: boolean) {
+    setPow((p) => ({ ...p, [k]: v }))
+    poKolei(() => wyslijPowiadomienia(k, v))
+  }
+  async function wyslijPowiadomienia(k: "ogloszenia" | "przypomnienia", v: boolean) {
     try {
       const r = await fetch("/api/ustawienia", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ powiadomienia: { [k]: v } }) })
       if (!r.ok) throw new Error()
       pokazZapisanoPow()
     } catch {
-      setPow(przed)
+      setPow((p) => ({ ...p, [k]: !v }))
       toast("err", "Nie udało się zapisać ustawienia powiadomień.")
     }
   }
