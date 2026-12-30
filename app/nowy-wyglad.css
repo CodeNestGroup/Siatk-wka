@@ -907,8 +907,10 @@
 .vm .tk-info { margin: 14px 0 0; display: flex; align-items: center; gap: 7px; font-size: 13px; }
 @container dane (max-width: 410px) {
   .vm .tkc .hact { gap: 9px; }
-  .vm .tkc .hact .b2 { flex-basis: 48px; padding: 0; }
-  .vm .tkc .b2 span { display: none; }
+  /* Sama ikona tylko obok przycisku zapisu. W trakcie meczu „Drużyny i skład” jest jedyny, więc zostaje z podpisem. */
+  .vm .tkc .hact .tgl ~ .b2 { flex-basis: 48px; padding: 0; }
+  .vm .tkc .hact .tgl ~ .b2 span { display: none; }
+  .vm .tkc .hact .b2:only-child { flex-basis: 100%; }
   .vm .tk-dane { column-gap: 4%; }
   .vm .tk-dane > div:last-child { padding-right: 0; }
   .vm .tk-dane dt { gap: 4px; font-size: 12px; }
