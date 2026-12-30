@@ -3,12 +3,13 @@
 /**
  * useMotyw — odczyt i zmiana motywu nowego wyglądu
  *
- * Co to jest: hook do przełącznika „Jasny / Ciemny / Według systemu”.
- * Eksportuje: typ WyborMotywu, hook useMotyw() → { wybor, ciemny, ustaw }.
- * Używany przez: ustawienia wyglądu (app/ustawienia/ustawienia-ekran.tsx).
+ * Co to jest: hook do przełącznika „Jasny / Ciemny / Według systemu” i hook, który trzyma motyw w zgodzie z telefonem.
+ * Eksportuje: typ WyborMotywu, hook useMotyw() → { wybor, ciemny, ustaw }, hook useMotywSystemu().
+ * Używany przez: ustawienia wyglądu (app/ustawienia/ustawienia-ekran.tsx); useMotywSystemu na każdym ekranie
+ * (app-shell.tsx, rama-goscia.tsx).
  * Uwagi: atrybut `data-motyw` na <html> ustawia najpierw skrypt z motyw-skrypt.ts (przed
- * Reactem); hook tylko go zmienia i przy wyborze „system” nasłuchuje zmiany motywu
- * w systemie, żeby appka przełączała się razem z telefonem (np. tryb nocny o zmroku).
+ * Reactem); hooki tylko go zmieniają. Przy wyborze „system” appka przełącza się razem z telefonem
+ * (np. tryb nocny o zmroku). Kiedyś działało to tylko na ekranie Ustawień, a gdzie indziej dopiero po odświeżeniu.
  */
 import { useCallback, useEffect, useState } from "react"
 import { KLUCZ_MOTYWU } from "./motyw-skrypt"
@@ -19,10 +20,29 @@ function systemCiemny() {
   return typeof window !== "undefined" && window.matchMedia("(prefers-color-scheme: dark)").matches
 }
 
+/** Bez zapisu i bez dostępu do localStorage (tryb prywatny) obowiązuje motyw systemu. */
+function zapisanyWybor(): WyborMotywu {
+  try {
+    const v = localStorage.getItem(KLUCZ_MOTYWU)
+    if (v === "dark" || v === "system" || v === "light") return v
+  } catch {}
+  return "system"
+}
+
 function zastosuj(wybor: WyborMotywu) {
   const ciemny = wybor === "dark" || (wybor === "system" && systemCiemny())
   document.documentElement.setAttribute("data-motyw", ciemny ? "dark" : "light")
   return ciemny
+}
+
+/** Appka z ekranu głównego bywa otwarta cały dzień, a skrypt z <head> działa tylko przy wczytaniu strony. */
+export function useMotywSystemu() {
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-color-scheme: dark)")
+    const zmiana = () => void zastosuj(zapisanyWybor())
+    mq.addEventListener("change", zmiana)
+    return () => mq.removeEventListener("change", zmiana)
+  }, [])
 }
 
 export function useMotyw() {
@@ -30,13 +50,7 @@ export function useMotyw() {
   const [ciemny, setCiemny] = useState(false)
 
   useEffect(() => {
-    let zapisany: WyborMotywu = "system"
-    try {
-      const v = localStorage.getItem(KLUCZ_MOTYWU)
-      if (v === "dark" || v === "system" || v === "light") zapisany = v
-    } catch {
-      // brak dostępu do localStorage (tryb prywatny) — zostaje motyw systemu
-    }
+    const zapisany = zapisanyWybor()
     setWybor(zapisany)
     setCiemny(zastosuj(zapisany))
   }, [])

@@ -33,6 +33,7 @@ import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { Siec } from "./siec"
 import { WymusZmianeHasla } from "./wymus-zmiane-hasla"
+import { useMotywSystemu } from "./use-motyw"
 import { ArrowRight, BarChart3, CalendarDays, CreditCard, Inbox, LayoutDashboard, LogOut, Megaphone, Search, Settings2, Trophy, User, Users, Wallet, X, type LucideIcon } from "lucide-react"
 import { EscoLogo } from "./esco-logo"
 import { Awatar, ToastProvider, tabWOknie, useBlokadaPrzewijania, usePowrotFokusu } from "./ui"
@@ -319,6 +320,7 @@ export function AppShell({
 }) {
   const sciezka = usePathname()
   const sesja = useSesja()
+  useMotywSystemu()
   const [bladWylogowania, setBladWylogowania] = useState(false)
   const gracz = graczPodgladu ?? sesja.gracz
   const wczytano = !!graczPodgladu || sesja.wczytano

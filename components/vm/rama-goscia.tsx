@@ -15,8 +15,10 @@
 import type { ReactNode } from "react"
 import { EscoLogo } from "./esco-logo"
 import { ToastProvider } from "./ui"
+import { useMotywSystemu } from "./use-motyw"
 
 export function RamaGoscia({ children, prawa, bezPaskow }: { children: ReactNode; prawa?: ReactNode; bezPaskow?: boolean }) {
+  useMotywSystemu()
   return (
     <div className="vm gosc">
       <ToastProvider>
