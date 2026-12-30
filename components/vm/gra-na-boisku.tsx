@@ -132,7 +132,8 @@ export function GraNaBoisku({ sklad }: { sklad: ZawodnikWSkladzie[] }) {
       gramy = false
     }
 
-    const obserwator = new IntersectionObserver(([w]) => { widac = w.isIntersecting }, { threshold: .25 })
+    // Ostatni wpis: przy szybkim przewijaniu przychodzi ich kilka naraz, a pierwszy bywa już nieaktualny.
+    const obserwator = new IntersectionObserver((w) => { widac = w[w.length - 1].isIntersecting }, { threshold: .25 })
     obserwator.observe(scena)
     let gotowe = false
     const start = setTimeout(() => {

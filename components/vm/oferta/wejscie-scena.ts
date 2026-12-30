@@ -361,8 +361,9 @@ export function uruchomScene(el: {
   naRozmiar.observe(hero)
   void document.fonts?.ready.then(() => { if (!stop.signal.aborted) odswiez() })
 
-  const naEkranie = new IntersectionObserver(([w]) => {
-    widac = w.isIntersecting
+  // Ostatni wpis: przy szybkim przewijaniu przychodzi ich kilka naraz, a pierwszy bywa już nieaktualny.
+  const naEkranie = new IntersectionObserver((w) => {
+    widac = w[w.length - 1].isIntersecting
     if (widac && !klatka) {
       poprzednia = performance.now()
       klatka = requestAnimationFrame(petla)
