@@ -8,8 +8,10 @@
  * nie opuszcza bazy ani nie trafia do ciasteczka). Zmiana lub reset hasła zmienia odcisk, więc
  * wszystkie wcześniejsze sesje tego konta przestają działać. Wcześniej skradzione ciasteczko
  * działało do 30 dni nawet po zmianie hasła.
+ * 30 dni liczy się od ostatniego użycia appki: raz na dobę GET /api/auth/ja wydaje świeże ciasteczko. Wcześniej
+ * liczyło się od logowania, więc grupa, która zaczęła tego samego dnia, traciła dostęp wszyscy naraz.
  * Eksportuje: NAZWA_CIASTECZKA, utworzTokenSesji, poprawnyPodpis, ustawSesje, usunSesje,
- * pobierzZalogowanego (zawodnik z bazy albo null), czyAdminRola, klucz.
+ * pobierzZalogowanego (zawodnik z bazy albo null), pobierzIPrzedluz, czyAdminRola, klucz.
  * Używany przez: app/api/auth/* i kolejne endpointy nowego API.
  * Uwagi:
  * - Dane zawodnika (rola, imię) zawsze czytamy świeżo z bazy, nie z ciasteczka — zmiana roli
@@ -25,7 +27,8 @@ import { cookies } from "next/headers"
 import { sql } from "@/lib/db"
 
 export const NAZWA_CIASTECZKA = "vm_sesja"
-const WAZNOSC_S = 60 * 60 * 24 * 30 // 30 dni
+const DOBA_S = 60 * 60 * 24
+const WAZNOSC_S = DOBA_S * 30
 
 export type Zalogowany = {
   id: string
@@ -57,14 +60,14 @@ export function utworzTokenSesji(idGracza: string, odcisk: string, teraz = Date.
   return `${dane}.${b64(podpis(dane, odcisk))}`
 }
 
-/** Id zawodnika z niewygasłego tokenu, jeszcze BEZ sprawdzenia podpisu (do tego potrzebny odcisk z bazy). */
-function idZTokenu(token: string | undefined | null, teraz = Date.now()): string | null {
+/** Treść niewygasłego tokenu, jeszcze BEZ sprawdzenia podpisu (do tego potrzebny odcisk z bazy). */
+function odczytajToken(token: string | undefined | null, teraz = Date.now()): { id: string; exp: number } | null {
   const dane = token?.split(".")[0]
   if (!dane) return null
   try {
     const { id, exp } = JSON.parse(Buffer.from(dane, "base64url").toString("utf8")) as { id?: unknown; exp?: unknown }
     if (typeof id !== "string" || typeof exp !== "number" || exp * 1000 < teraz) return null
-    return id
+    return { id, exp }
   } catch {
     return null
   }
@@ -101,19 +104,30 @@ export async function usunSesje() {
   c.delete(NAZWA_CIASTECZKA)
 }
 
-/** Zalogowany zawodnik (świeżo z bazy) albo null, gdy brak sesji, wygasła albo konto nieaktywne. */
-export async function pobierzZalogowanego(): Promise<Zalogowany | null> {
+async function sprawdzSesje(): Promise<{ gracz: Zalogowany; odcisk: string; exp: number } | null> {
   const c = await cookies()
   const token = c.get(NAZWA_CIASTECZKA)?.value
-  const id = idZTokenu(token)
-  if (!token || !id) return null
+  const tresc = odczytajToken(token)
+  if (!token || !tresc) return null
   // Bez select * — kolumna password ma nigdy nie opuszczać bazy; wychodzi tylko jej md5 do podpisu.
   const [w] = await sql<(Omit<Zalogowany, "admin"> & { status: number | null; odcisk: string })[]>`
     select id, full_name, email, phone, role_id, must_change_password as zmien_haslo,
       player_status_id as status, md5(coalesce(password, '')) as odcisk
-    from players where id = ${id}
+    from players where id = ${tresc.id}
   `
   if (!w || !poprawnyPodpis(token, w.odcisk) || w.role_id === 3 || w.status === 2 || w.status === 3) return null
-  const { status: _status, odcisk: _odcisk, ...g } = w
-  return { ...g, admin: czyAdminRola(g.role_id) }
+  const { status: _status, odcisk, ...g } = w
+  return { gracz: { ...g, admin: czyAdminRola(g.role_id) }, odcisk, exp: tresc.exp }
+}
+
+/** Zalogowany zawodnik (świeżo z bazy) albo null, gdy brak sesji, wygasła albo konto nieaktywne. */
+export async function pobierzZalogowanego(): Promise<Zalogowany | null> {
+  return (await sprawdzSesje())?.gracz ?? null
+}
+
+/** Jak wyżej, a ciasteczko starsze niż doba wymienia na świeże. Tylko w route handlerze, bo strona nie może ustawić ciasteczka. */
+export async function pobierzIPrzedluz(): Promise<Zalogowany | null> {
+  const s = await sprawdzSesje()
+  if (s && s.exp - Date.now() / 1000 < WAZNOSC_S - DOBA_S) await ustawSesje(s.gracz.id, s.odcisk)
+  return s?.gracz ?? null
 }
