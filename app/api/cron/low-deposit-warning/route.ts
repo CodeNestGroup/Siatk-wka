@@ -52,7 +52,7 @@ export async function GET(request: Request) {
 
   let totalSent = 0
   for (const p of niskie) {
-    const balanceStr = Number(p.balance).toFixed(2).replace(/\.00$/, "")
+    const balanceStr = Number(p.balance).toFixed(2).replace(/\.00$/, "").replace(".", ",")
     const { sent } = await sendPushToAll({
       title: "Twój depozyt się kończy",
       body: `Zostało Ci ${balanceStr} zł — dopłać depozyt, żeby kolejny zapis znów pokrył się automatycznie.`,

@@ -634,7 +634,7 @@ export async function rozliczMecz(id: string, admin: { id: string; nazwa: string
     }
     await zapiszGotowke(tx, id, zmienione, w.potwierdzonaGotowka)
     const { wiersze } = zmienione.length ? await zapisy(tx, id) : przed
-    const gotowka = sklad.filter((pid) => wiersze.some((w) => w.player_id === pid && w.is_paid && !w.z_depozytu)).length * m.skladka
+    const gotowka = Math.round(sklad.filter((pid) => wiersze.some((w) => w.player_id === pid && w.is_paid && !w.z_depozytu)).length * m.skladka * 100) / 100
     await tx`update matches set is_settled = true where id = ${id}`
     const tytul = czystyTytul(m.tytul, m.data) || `Zbiórka na hali (${dataPl(m.data)})`
     if (gotowka > 0) {
@@ -646,7 +646,7 @@ export async function rozliczMecz(id: string, admin: { id: string; nazwa: string
     const admini = await tx<{ id: string }[]>`select id::text from players where role_id = 1 and id <> ${admin.id}`
     return { gotowka, tytul, admini: admini.map((a) => a.id) }
   })
-  if (wynik.gotowka > 0) wyslij({ title: "Nowa wpłata w kasie", body: `Zbiórka z meczu: ${wynik.tytul} (${wynik.gotowka} zł)`, url: "/admin/finanse", onlyPlayerIds: wynik.admini })
+  if (wynik.gotowka > 0) wyslij({ title: "Nowa wpłata w kasie", body: `Zbiórka z meczu: ${wynik.tytul} (${kwotaPl(wynik.gotowka)} zł)`, url: "/admin/finanse", onlyPlayerIds: wynik.admini })
   return wynik.gotowka
 }
 
