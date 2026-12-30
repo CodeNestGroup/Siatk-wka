@@ -61,8 +61,8 @@ export const ZDARZENIE_SESJI = "vm-sesja"
 let pamiecSesji: SesjaGracza | null | undefined
 // Komu przypisaliśmy już powiadomienia tego urządzenia (raz na otwarcie appki, patrz odnowPush).
 let pushDla: string | null = null
-// Odpowiedź na pytanie o sesję może przynieść świeże ciasteczko. Wylogowanie przerywa trwające pytania,
-// bo spóźniona odpowiedź zalogowałaby z powrotem.
+// Odpowiedź na pytanie z ?przedluz może przynieść świeże ciasteczko. Wylogowanie przerywa takie pytania
+// i nie wpuszcza nowych, dopóki trwa, bo spóźniona odpowiedź zalogowałaby z powrotem.
 let pytania = new AbortController()
 
 export function useSesja() {
@@ -76,7 +76,7 @@ export function useSesja() {
 
   const odswiez = useCallback(async () => {
     try {
-      const r = await fetch("/api/auth/ja", { cache: "no-store", credentials: "same-origin", signal: pytania.signal })
+      const r = await fetch("/api/auth/ja?przedluz=1", { cache: "no-store", credentials: "same-origin", signal: pytania.signal })
       const dane = (await r.json().catch(() => null)) as { zawodnik?: SesjaGracza | null } | null
       // Tylko 401 znaczy „brak sesji”. Przy błędzie serwera albo braku zasięgu zostaje to, co wiemy,
       // bo nagłówek pokazywał zalogowanemu „Zaloguj się”.
@@ -110,8 +110,8 @@ export function useSesja() {
     if (!navigator.onLine) return false
     await wylaczPushPrzyWylogowaniu()
     pytania.abort()
-    pytania = new AbortController()
     const r = await fetch("/api/auth/wyloguj", { method: "POST", credentials: "same-origin" }).catch(() => null)
+    pytania = new AbortController()
     if (!r?.ok) return false
     pushDla = null
     // Zapisane kopie stron (public/sw.js) zawierają dane tego konta, a telefon może trafić do kogoś innego.

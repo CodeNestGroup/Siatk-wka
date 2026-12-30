@@ -8,7 +8,7 @@
  * nie opuszcza bazy ani nie trafia do ciasteczka). Zmiana lub reset hasła zmienia odcisk, więc
  * wszystkie wcześniejsze sesje tego konta przestają działać. Wcześniej skradzione ciasteczko
  * działało do 30 dni nawet po zmianie hasła.
- * 30 dni liczy się od ostatniego użycia appki: raz na dobę GET /api/auth/ja wydaje świeże ciasteczko. Wcześniej
+ * 30 dni liczy się od ostatniego użycia appki: raz na dobę GET /api/auth/ja?przedluz wydaje świeże ciasteczko. Wcześniej
  * liczyło się od logowania, więc grupa, która zaczęła tego samego dnia, traciła dostęp wszyscy naraz.
  * Eksportuje: NAZWA_CIASTECZKA, utworzTokenSesji, poprawnyPodpis, ustawSesje, usunSesje,
  * pobierzZalogowanego (zawodnik z bazy albo null), pobierzIPrzedluz, czyAdminRola, klucz.
