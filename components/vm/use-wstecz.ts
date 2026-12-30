@@ -13,6 +13,8 @@
  * - Każde otwarte okno ma jeden wpis w historii. „Wstecz” zamyka to na wierzchu.
  * - Wpisy wyrównujemy chwilę po zmianie, a nie od razu: gdy jedno okno zastępuje drugie (kreator → szczegóły nowego
  *   meczu), historia się nie zmienia. Cofnięcie od razu zamykało to drugie okno.
+ * - Nowe okno, które niczego nie zastępuje, dostaje wpis od razu, zanim ekran przewinie się na górę. Przeglądarka
+ *   pamięta przewinięcie z chwili dodania wpisu, więc powrót ze szczegółów trafiał na początek listy.
  * - `zamknij` może tylko zapytać („Przerwać dodawanie meczu?”): okno zostaje, więc jego wpis wraca.
  * - Wpis pamięta w history.state swój numer (vmOkno): po nim poznajemy przycisk „Dalej” oraz powrót z innego ekranu
  *   na wpis z otwartym oknem. router.refresh() potrafi go skasować, więc jego brak oznacza zwykłe „wstecz”.
@@ -20,7 +22,7 @@
  *   później, a cofnięcie w trakcie przejścia by je anulowało: „Odrzuć zmiany” zostawiałoby na starym ekranie.
  * - Ogłoszenia zawodnika obsługują „wstecz” same (app/ogloszenia/ogloszenia-ekran.tsx).
  */
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
 
 type Adres = readonly [parametr: string, wartosc: string]
 type OknoNaStosie = { zamknij: () => void; adres?: Adres }
@@ -99,13 +101,13 @@ export function useWstecz(otwarte: boolean, zamknij: () => void, { ekran, adres 
     m.addEventListener("change", sprawdz)
     return () => m.removeEventListener("change", sprawdz)
   }, [ekran])
-  useEffect(() => { teraz.current = { zamknij, adres } })
-  useEffect(() => {
+  useLayoutEffect(() => { teraz.current = { zamknij, adres } })
+  useLayoutEffect(() => {
     if (!otwarte || !pasuje || (ekran && !window.matchMedia(ekran).matches)) return
     const okno: OknoNaStosie = { zamknij: () => teraz.current.zamknij(), adres: teraz.current.adres }
     window.addEventListener("popstate", naWstecz) // ta sama funkcja, więc się nie dubluje
     stos.push(okno)
-    wyrownajZaChwile()
+    if (czeka === undefined) wyrownaj()
     return () => {
       stos.splice(stos.indexOf(okno), 1)
       wyrownajZaChwile()
