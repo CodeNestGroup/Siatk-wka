@@ -115,7 +115,7 @@ export function KartaZawodnika({
         }
       : {
           kicker: "Karta zawodnika", tytul: `Dezaktywować konto: ${z.nazwa}?`, niebezpieczne: true,
-          linie: ["Zawodnik zniknie z listy aktywnych i nie będzie powoływany na mecze.", "Konto można przywrócić w widoku Nieaktywni."], nie: "Wróć", tak: "Dezaktywuj konto", gotowe: "Dezaktywowano",
+          linie: ["Zawodnik zniknie z listy aktywnych i nie będzie powoływany na mecze. Zapisy na nadchodzące mecze znikną, a wolne miejsca zajmie rezerwa.", "Konto można przywrócić w widoku Nieaktywni."], nie: "Wróć", tak: "Dezaktywuj konto", gotowe: "Dezaktywowano",
           onTak: () => wyslij(url, { akcja: "dezaktywuj" }, () => pokaz("ok", `Konto ${z.nazwa} zostało dezaktywowane.`)),
         })
   }

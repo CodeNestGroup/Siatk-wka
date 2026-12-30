@@ -372,7 +372,7 @@ async function wypiszWTransakcji(tx: Tx, m: WierszMeczu & { data_pl: string }, i
 }
 
 /**
- * Wypis z wszystkich nadchodzących meczów, także po terminie wypisów — przy usuwaniu konta. Mecze rozpoczęte zostają,
+ * Wypis z wszystkich nadchodzących meczów, także po terminie wypisów — przy usuwaniu i dezaktywacji konta. Mecze rozpoczęte zostają,
  * bo to historia i ewentualna zaległość. Wywołujący po zatwierdzeniu transakcji woła powiadomOAwansie dla każdego wyniku.
  */
 export async function wypiszZNadchodzacych(tx: Tx, idGracza: string): Promise<Awans[]> {
@@ -387,14 +387,22 @@ export async function wypiszZNadchodzacych(tx: Tx, idGracza: string): Promise<Aw
   // i czeka na depozyt osoby awansującej z pierwszego.
   const ids = mecze.map((m) => m.id)
   const wiersze: (WierszMeczu & { data_pl: string })[] = []
-  for (const id of ids) wiersze.push(await meczDoZmiany(tx, id))
+  for (const id of ids) {
+    // Mecz mógł zniknąć po odczycie listy (inny admin właśnie go usunął). Nie ma z czego wypisywać, więc go pomijamy;
+    // wcześniej cała dezaktywacja kończyła się komunikatem „Nie ma takiego meczu”.
+    const m = await meczDoZmiany(tx, id).catch((e) => {
+      if (e instanceof BladZapisu && e.status === 404) return null
+      throw e
+    })
+    if (m) wiersze.push(m)
+  }
   const zapisani = await tx<{ match_id: string; player_id: string; gotowka: boolean }[]>`
     select match_id::text, player_id::text, coalesce(is_paid, false) and not coalesce(paid_from_credit, false) as gotowka
     from match_registrations where match_id = any(${ids}::uuid[])`
   // Mecz przełożony po przyjęciu gotówki: razem z zapisem zniknęłaby wpłata, której kasa jeszcze nie zna.
   const oplacone = wiersze.filter((m) => zapisani.some((z) => z.match_id === m.id && z.player_id === idGracza && z.gotowka))
   if (oplacone.length) {
-    throw new BladZapisu(409, `Zawodnik ma potwierdzoną wpłatę za nadchodzący mecz: ${oplacone.map((m) => m.data_pl.slice(0, 5)).join(", ")}. Oddaj ją, wypisz zawodnika z tego meczu i usuń konto ponownie.`)
+    throw new BladZapisu(409, `Zawodnik ma potwierdzoną wpłatę za nadchodzący mecz: ${oplacone.map((m) => m.data_pl.slice(0, 5)).join(", ")}. Oddaj ją, wypisz zawodnika z tego meczu i spróbuj ponownie.`)
   }
   await zablokujDepozyty(tx, [...new Set(zapisani.map((z) => z.player_id))])
   const awanse: Awans[] = []

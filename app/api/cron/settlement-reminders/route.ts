@@ -1,5 +1,5 @@
 /**
- * GET /api/cron/settlement-reminders — codzienne przypomnienie dla admina o nierozliczonych meczach
+ * GET /api/cron/settlement-reminders — przypomnienie dla admina o nierozliczonych meczach
  *
  * Co to jest: endpoint wywoływany raz dziennie rano przez Vercel Cron (patrz vercel.json),
  * a nie przez przeglądarkę. Szuka WSZYSTKICH minionych, nieodwołanych meczów, których
@@ -11,7 +11,8 @@
  * do ich subskrypcji.
  * Używany przez: Vercel Cron (harmonogram w vercel.json) — nie jest wołany z appki.
  * Uwagi: celowo sprawdza WSZYSTKIE zaległe mecze, nie tylko wczorajszy — jeśli admin
- * przegapi jedno przypomnienie, dostanie kolejne następnego dnia, dopóki nie rozliczy.
+ * przegapi jedno przypomnienie, dostanie kolejne w poniedziałek, dopóki nie rozliczy.
+ * Push wychodzi dzień po meczu i w poniedziałki, a nie codziennie z tą samą listą.
  * Bez tego zaległości cicho by się piętrzyły (patrz uwaga w vercel.json o tym, że kod
  * już wcześniej znalazł kilka takich zapomnianych meczów w bazie).
  * Dane: serwerowa baza przez lib/db.ts (nie klucz anon), więc cron działa też po odebraniu
@@ -21,7 +22,7 @@ import { NextResponse } from "next/server"
 import { sql } from "@/lib/db"
 import { sendPushToAll } from "@/lib/push-server"
 import { formatDatePL } from "@/lib/utils"
-import { autoryzowany, blad, dzisWPolsce } from "../wspolne"
+import { autoryzowany, blad, dzisWPolsce, poniedzialek } from "../wspolne"
 
 export async function GET(request: Request) {
   if (!autoryzowany(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
@@ -37,7 +38,9 @@ export async function GET(request: Request) {
       order by m.date
     `
     if (daty.length === 0) return NextResponse.json({ ok: true, unsettled: 0, sent: 0 })
-    adminIds = (await sql<{ id: string }[]>`select id from players where role_id = 1`).map((a) => a.id)
+    const wczoraj = new Date(Date.parse(todayStr) - 86_400_000).toISOString().slice(0, 10)
+    if (!poniedzialek(todayStr) && !daty.some((d) => d.data === wczoraj)) return NextResponse.json({ ok: true, unsettled: daty.length, sent: 0 })
+    adminIds = (await sql<{ id: string }[]>`select id from players where role_id = 1 and coalesce(player_status_id, 1) = 1`).map((a) => a.id)
   } catch (e) {
     return blad(e)
   }

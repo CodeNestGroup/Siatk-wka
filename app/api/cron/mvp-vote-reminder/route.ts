@@ -1,7 +1,7 @@
 /**
  * GET /api/cron/mvp-vote-reminder — przypomnienie o głosowaniu po meczu i ogłoszenie MVP
  *
- * Gdy administrator wyłączył MVP, nie wysyła nic.
+ * Gdy administrator wyłączył MVP, nie wysyła nic. Prośbę o głos pomija też u osób z wyłączonymi przypomnieniami.
  * Co to jest: powiadomienie dla osób ze składu głównego, które jeszcze nie głosowały, oraz „Jesteś MVP!” dla
  *   zwycięzców głosowań, które właśnie się skończyły (zwykle mecz z poprzedniego dnia).
  * Eksportuje: GET — wybiera zakończone mecze i wysyła link do szczegółów każdego z nich.
@@ -60,9 +60,11 @@ export async function GET(request: Request) {
     if (m.sklad.length === 0) continue
     const { sent } = await sendPushToAll({
       title: "Zagłosuj na MVP meczu! 🏆",
-      body: m.miejsce ? `Kto błyszczał w ${m.miejsce}? Oddaj głos.` : "Kto błyszczał na boisku? Oddaj głos.",
+      body: "Kto błyszczał na boisku? Oddaj głos." + (m.miejsce ? ` ${m.miejsce}` : ""),
       url: `/pulpit?mecz=${m.id}`,
       onlyPlayerIds: m.sklad,
+      rodzaj: "przypomnienia",
+      waznosc: 23 * 3600, // głosowanie kończy się dobę po tym cronie, a on rusza z poślizgiem do godziny
     })
     totalSent += sent
   }

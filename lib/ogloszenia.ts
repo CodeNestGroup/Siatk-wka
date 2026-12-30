@@ -87,9 +87,11 @@ type WierszOgloszenia = {
   is_pinned: boolean; author_id: string | null; autor: string | null; kiedy: string; match_id: string | null; nowe: boolean
 }
 
+// Odwołanie przypina ogłoszenie samo. Po dniu meczu przestaje być ważne, więc schodzi z góry listy bez udziału admina.
 export async function pobierzOgloszenia(idGracza: string): Promise<Ogloszenia> {
   const wiersze = await sql<WierszOgloszenia[]>`
-    select a.id, a.title, a.content, a.category_id, c.name as kategoria, coalesce(a.is_pinned, false) as is_pinned,
+    select a.id, a.title, a.content, a.category_id, c.name as kategoria, coalesce(a.is_pinned, false) and not exists (select 1 from matches m join matches_status s on s.id = m.status_id
+        where m.id = a.match_id and s.name ilike '%odwo%' and m.date < (now() at time zone 'Europe/Warsaw')::date) as is_pinned,
       a.author_id, p.full_name as autor, a.match_id,
       to_char(a.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as kiedy,
       (a.created_at > now() - make_interval(days => ${DNI_NOWOSCI})
@@ -97,7 +99,7 @@ export async function pobierzOgloszenia(idGracza: string): Promise<Ogloszenia> {
     from announcements a
     left join announcements_category c on c.id = a.category_id
     left join players p on p.id = a.author_id
-    order by coalesce(a.is_pinned, false) desc, a.created_at desc
+    order by is_pinned desc, a.created_at desc
   `
   const kategorie = await sql<{ id: number; name: string }[]>`select id, name from announcements_category order by id`
   const komentarze = await komentarzeDla(wiersze.map((w) => w.id), idGracza)

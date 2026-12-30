@@ -176,7 +176,7 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
     if (potwierdzonaGotowka.length || cofnietaGotowka.length) fields.push("płatności")
     const odbiorcy = wszyscy ? ludzie : ludzie.filter((id) =>
       przed.includes(id) !== d.osoby.includes(id) ||
-      (m.status === "up" && przed.indexOf(id) >= m.pojemnosc && d.osoby.indexOf(id) < Number(p.pojemnosc)))
+      (m.status === "up" && (przed.indexOf(id) < m.pojemnosc) !== (d.osoby.indexOf(id) < Number(p.pojemnosc))))
     const note = odbiorcy.length ? `Zmiana dotyczy ${odbiorcy.length} ${plural(odbiorcy.length, "osoby", "osób", "osób")}. Powiadomienie dojdzie do tych, które mają je włączone.` : "Ta zmiana nie wysyła powiadomień."
     const wypisaniZDep = m.osoby.filter((o) => o.zDepozytu && !d.osoby.includes(o.id)).length
     // Te same reguły co na serwerze (lib/admin-mecze.ts) — uprzedzamy, zanim admin zatwierdzi.
@@ -287,11 +287,12 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
       const del = dlg.k === "bdelete", ids = dlg.ids ?? zaznaczone, n = ids.length
       const jeden = dlg.ids && n === 1 ? dane.mecze.find((m) => m.id === ids[0]) ?? null : null
       const rozegrane = del && ids.some((id) => dane.mecze.find((m) => m.id === id)?.status === "due")
+      const nadchodzace = ids.some((id) => dane.mecze.some((m) => m.id === id && m.status === "up" && m.osoby.length))
       return {
         kicker: jeden ? "Mecz " + fmtD(jeden.data) : "Zaznaczone mecze: " + n,
         tytul: jeden ? `${del ? "Usunąć" : "Odwołać"} mecz ${fmtD(jeden.data)}?` : del ? "Usunąć zaznaczone mecze?" : "Odwołać zaznaczone mecze?",
         linie: del
-          ? ["Usunięte zostaną też zapisy i powiązane ogłoszenia."].concat(rozegrane ? ["Rozegrane mecze znikną też z frekwencji i statystyk sezonu."] : [], ["Tej operacji nie można cofnąć."])
+          ? ["Usunięte zostaną też zapisy i powiązane ogłoszenia."].concat(nadchodzace ? ["Zapisani na nadchodzące mecze dostaną powiadomienie, jeśli mają je włączone."] : [], rozegrane ? ["Rozegrane mecze znikną też z frekwencji i statystyk sezonu."] : [], ["Tej operacji nie można cofnąć."])
           : ["Powiadomienie z powodem dojdzie do zapisanych, którzy mają je włączone.", jeden ? "Składka za ten termin nie będzie naliczana." : "Składki za te terminy nie będą naliczane."],
         pole: del ? undefined : { l: "Powód (zobaczą go zawodnicy)", ph: "Np. przerwa świąteczna" },
         nie: "Zostaw", tak: (del ? "Usuń " : "Odwołaj ") + (jeden ? "mecz" : "mecze"), gotowe: del ? "Usunięto" : "Odwołano", usuwa: del, niebezpieczne: true,
@@ -388,7 +389,7 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
       case "mdelete": {
         const n = m0.osoby.length
         return {
-          kicker, tytul: `Usunąć mecz ${fmtD(m0.data)}?`, linie: [`Usunięte zostaną też zapisy (${n}) i powiązane ogłoszenia.`].concat(m0.status === "due" ? ["Mecz już się odbył — zniknie też z frekwencji i statystyk sezonu."] : [], ["Tej operacji nie można cofnąć."]),
+          kicker, tytul: `Usunąć mecz ${fmtD(m0.data)}?`, linie: [`Usunięte zostaną też zapisy (${n}) i powiązane ogłoszenia.`].concat(m0.status === "up" && n ? ["Zapisani dostaną powiadomienie, jeśli mają je włączone."] : [], m0.status === "due" ? ["Mecz już się odbył — zniknie też z frekwencji i statystyk sezonu."] : [], ["Tej operacji nie można cofnąć."]),
           nie: "Zostaw", tak: "Usuń mecz", gotowe: "Usunięto", usuwa: true, niebezpieczne: true,
           onTak: () => wyslij("/api/admin/mecze/zbiorczo", "POST", { akcja: "usun", ids: [m0.id] }, () => {
             zamknijEdycje(); setMsel(null); setMobilne(false); pokaz("ok", `Usunięto mecz ${fmtD(m0.data)}.`)

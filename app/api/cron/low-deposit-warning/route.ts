@@ -13,9 +13,9 @@
  * Używany przez: Vercel Cron (harmonogram w vercel.json) — nie jest wołany z appki.
  * Uwagi: celowo `balance > 0` (nie `>= 0`) — gracz z zerowym/wyczerpanym depozytem po prostu
  * wraca do płacenia gotówką na hali, to nie jest "kończący się" depozyt, tylko już skończony;
- * to osobna, mniej pilna sytuacja niż ta, którą łapie ten cron. Sprawdza się codziennie od
- * nowa, więc przypomnienie wraca, dopóki gracz nie doładuje (ta sama filozofia co
- * settlement-reminders — lepiej przypomnieć kilka razy niż zgubić przypomnienie na dobre).
+ * to osobna, mniej pilna sytuacja niż ta, którą łapie ten cron. Harmonogram odpala go codziennie,
+ * ale push wychodzi tylko w poniedziałek: codzienne powtórki tej samej treści skłaniały do
+ * wyłączenia przypomnień, a razem z nimi znikało „Dziś masz mecz”.
  * Pomija osoby, które w Ustawieniach wyłączyły przypomnienia (rodzaj "przypomnienia").
  * Dane: serwerowa baza przez lib/db.ts (nie klucz anon), więc cron działa też po odebraniu
  * praw roli anon. Linki w powiadomieniach prowadzą na ekrany nowego wyglądu.
@@ -23,11 +23,12 @@
 import { NextResponse } from "next/server"
 import { sql } from "@/lib/db"
 import { sendPushToAll } from "@/lib/push-server"
-import { autoryzowany, blad, dzisWPolsce } from "../wspolne"
+import { autoryzowany, blad, dzisWPolsce, poniedzialek } from "../wspolne"
 
 export async function GET(request: Request) {
   if (!autoryzowany(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   const todayStr = dzisWPolsce()
+  if (!poniedzialek(todayStr)) return NextResponse.json({ ok: true, dzien: "nie poniedziałek", sent: 0 })
 
   let threshold: number
   let niskie: { id: string; balance: number }[]
@@ -51,7 +52,7 @@ export async function GET(request: Request) {
 
   let totalSent = 0
   for (const p of niskie) {
-    const balanceStr = Number(p.balance).toFixed(2).replace(/\.00$/, "")
+    const balanceStr = Number(p.balance).toFixed(2).replace(/\.00$/, "").replace(".", ",")
     const { sent } = await sendPushToAll({
       title: "Twój depozyt się kończy",
       body: `Zostało Ci ${balanceStr} zł — dopłać depozyt, żeby kolejny zapis znów pokrył się automatycznie.`,
