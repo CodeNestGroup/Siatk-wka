@@ -234,9 +234,14 @@ function sprawdzPola(b: Record<string, unknown>): Omit<PolaMeczuSerwer, "data"> 
   return { tytul: tekst(b.tytul, 80), start, koniec, hala, skladka: Math.round(skladka * 100) / 100, pojemnosc }
 }
 
+// Seria „co miesiąc” sięga 26 miesięcy, dlatego więcej niż rok jak w finansach.
+const zaDwaLata = () => new Date(Date.now() + 800 * 86_400_000).toISOString().slice(0, 10)
+const ZA_DALEKO = "Data meczu jest za daleko w przyszłości. Sprawdź rok."
+
 export function sprawdzZmiany(b: Record<string, unknown>): ZmianyMeczu {
   const data = tekst(b.data, 10)
   if (!czyData(data)) throw new BladZapisu(400, "Podaj datę meczu.")
+  if (data > zaDwaLata()) throw new BladZapisu(400, ZA_DALEKO)
   return {
     ...sprawdzPola(b), data, osoby: listaId(b.osoby),
     ...sprawdzWplaty(b),
@@ -253,6 +258,7 @@ export const sprawdzWplaty = (b: Record<string, unknown>): WplatyRozliczenia => 
 export function sprawdzNowy(b: Record<string, unknown>): NowyMecz {
   const daty = Array.isArray(b.daty) ? [...new Set(b.daty.filter(czyData))] : []
   if (daty.length < 1 || daty.length > 26) throw new BladZapisu(400, "Podaj od 1 do 26 terminów.")
+  if (daty.some((d) => d > zaDwaLata())) throw new BladZapisu(400, ZA_DALEKO)
   return { ...sprawdzPola(b), daty, osoby: listaId(b.osoby) }
 }
 

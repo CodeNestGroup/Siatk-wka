@@ -217,7 +217,8 @@ export function ZawodnicyAdminaEkran({ poczatkowe, widok: widokStart }: { poczat
     })
   }
   function csv() {
-    const pole = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`
+    // Imię i telefon wpisuje sam zawodnik: „=…” w arkuszu admina uruchomiłoby formułę.
+    const pole = (v: string | number) => `"${String(v).replace(/^(?:[=\-@\t\r]|\+(?![\d\s]+$))/, (z) => (typeof v === "string" ? "'" + z : z)).replace(/"/g, '""')}"`
     const status = { on: "aktywny", off: "nieaktywny", pend: "do akceptacji" }
     const linie = [["Imię i nazwisko", "E-mail", "Telefon", "Status", "Rola", "Kolejka", "Mecze w sezonie", "Depozyt (zł)"].map(pole).join(";")]
     for (const z of wszyscy) {

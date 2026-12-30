@@ -16,7 +16,7 @@
  * - Lista składu w formularzu jest potrzebna tylko w ostatnim kroku kreatora.
  * - Zajętość hali sprawdzamy na podstawie wczytanego terminarza admina.
  */
-import { useEffect, useRef, useState, type ReactNode } from "react"
+import { useEffect, useRef, useState, type ReactNode, type WheelEvent } from "react"
 import { ArrowRight, Check, ChevronDown, Info, Plus, Search, X } from "lucide-react"
 import { PrzyciskAkcji, type Faza } from "@/components/vm/przycisk-akcji"
 import { Awatar, PrzyciskGlowny, useBlokadaPrzewijania } from "@/components/vm/ui"
@@ -42,6 +42,8 @@ export function zajeteDaty(mecze: MeczAdmina[], p: PolaMeczu, pomin?: string) {
 }
 
 export const czasZly = (p: PolaMeczu) => !!(p.start && p.koniec && p.koniec <= p.start)
+/** Kółko myszy nad klikniętym polem liczbowym po cichu zmieniało kwotę (15 → 14 zł). */
+export const bezKolka = (e: WheelEvent<HTMLInputElement>) => e.currentTarget.blur()
 export const skladkaZla = (p: PolaMeczu) => p.skladka.trim() === "" || !(Number(p.skladka) >= 0)
 export const polaPoprawne = (p: PolaMeczu) => {
   const c = parseInt(p.pojemnosc, 10)
@@ -114,8 +116,8 @@ export function Wybierak({
       ) : null}
       {dodaj && nowa ? (
         <div className="pad">
-          <label className="fl">Nazwa hali<input className="in" autoFocus value={nowa.n} onChange={(e) => setNowa({ ...nowa, n: e.target.value })} placeholder="Np. Hala Sportowa ESCO" /></label>
-          <label className="fl">Adres<input className="in" value={nowa.a} onChange={(e) => setNowa({ ...nowa, a: e.target.value })} placeholder="Np. ul. Sportowa 10, Jaworze" /></label>
+          <label className="fl">Nazwa hali<input className="in" autoFocus maxLength={80} value={nowa.n} onChange={(e) => setNowa({ ...nowa, n: e.target.value })} placeholder="Np. Hala Sportowa ESCO" /></label>
+          <label className="fl">Adres<input className="in" maxLength={78} value={nowa.a} onChange={(e) => setNowa({ ...nowa, a: e.target.value })} placeholder="Np. ul. Sportowa 10, Jaworze" /></label>
           <div className="padf">
             <button type="button" className="b2 sm" onClick={() => setNowa(null)}>Anuluj</button>
             <PrzyciskGlowny className="sm bez" ikona={Check} disabled={!nowa.n.trim()} onClick={() => { dodaj.onZapisz(nowa.n.trim(), nowa.a.trim()); setNowa(null); setQ(""); if (tryb !== "inline") zamknij() }}>Zapisz halę</PrzyciskGlowny>
@@ -236,7 +238,7 @@ export function FormularzMeczu({
             dodaj={{ l: "Dodaj halę", onZapisz: (n, a) => onPola({ hala: a ? n + ", " + a : n }) }}
           />
         </div>
-        <label className="fl">Składka (zł)<input className={`in ${skladkaZla(pola) ? "err" : ""}`} type="number" min={0} inputMode="numeric" value={pola.skladka} onChange={(e) => onPola({ skladka: e.target.value })} /></label>
+        <label className="fl">Składka (zł)<input className={`in ${skladkaZla(pola) ? "err" : ""}`} type="number" min={0} inputMode="numeric" onWheel={bezKolka} value={pola.skladka} onChange={(e) => onPola({ skladka: e.target.value })} /></label>
         <div className="fl"><span>Limit miejsc</span><PoleLiczby wartosc={pola.pojemnosc} onZmiana={(v) => onPola({ pojemnosc: v })} min={2} max={40} etykieta="Limit miejsc" /></div>
       </div>
       {onOsoby && <div className="eds">

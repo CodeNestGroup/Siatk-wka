@@ -269,7 +269,7 @@ export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinanso
     const body = { typ: f.typ, tytul: f.t.trim(), kwota: Math.abs(kwotaF(f)), data: f.d, kat: f.kat, kto: f.kto, idKto: f.idKto }
     return {
       kicker: orig ? "Edycja operacji" : "Nowa operacja", tytul: orig ? "Zapisać zmiany w operacji?" : "Dodać operację?",
-      diff, uwaga: "Stan kasy zmieni się o " + kw(zmiana) + ".", nie: "Wróć do operacji", tak: "Zatwierdź", gotowe: orig ? "Zapisano" : "Dodano",
+      diff, uwaga: "Stan kasy zmieni się o " + kw(zmiana) + "." + (f.d > dane.dzis ? " Data jest w przyszłości, ale kwota policzy się już teraz." : ""), nie: "Wróć do operacji", tak: "Zatwierdź", gotowe: orig ? "Zapisano" : "Dodano",
       onTak: () => wyslij(orig ? `/api/admin/finanse/${orig.id}` : "/api/admin/finanse", orig ? "PATCH" : "POST", body, () => {
         setDlg(null); setOw(null)
         pokaz("ok", orig ? "Zapisano zmiany w operacji." : "Dodano operację: " + body.tytul + ".")
@@ -405,7 +405,7 @@ export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinanso
         <div className="ov" role="dialog" aria-modal="true" aria-labelledby="owh" onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); zamknijOw() } }}>
           <button type="button" className="ovb" aria-label="Zamknij okno operacji" tabIndex={-1} onClick={zamknijOw} />
           <section className="card dlg owd">
-            <button type="button" className="xb xbc" onClick={zamknijOw} aria-label="Zamknij okno operacji"><X className="i i20" aria-hidden="true" /></button>
+            <button type="button" className="xb xbc" autoFocus={!!orig} onClick={zamknijOw} aria-label="Zamknij okno operacji"><X className="i i20" aria-hidden="true" /></button>
             <div style={{ paddingRight: 48 }}><p className="tkl">{orig ? "Edycja operacji" : "Nowa operacja"}</p><h2 id="owh" className="dgt">{orig ? orig.tytul : "Dodaj operację"}</h2></div>
             <div className="seg" role="group" aria-label="Rodzaj operacji" style={{ alignSelf: "flex-start" }}>
               <button type="button" className={`sg ${f.typ === "in" ? "on" : ""}`} aria-pressed={f.typ === "in"} onClick={() => owF({ typ: "in" })}>Wpływ</button>
@@ -413,7 +413,7 @@ export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinanso
             </div>
             <div className="edf two">
               <label className="fl wide">Tytuł<input className="in" autoFocus={!orig} value={f.t} maxLength={120} onChange={(e) => owF({ t: e.target.value })} placeholder="Np. Wynajem hali: styczeń" /></label>
-              <label className="fl">Kwota (zł)<input className="in" type="number" min="0" step="0.01" inputMode="decimal" value={f.amt} onChange={(e) => owF({ amt: e.target.value })} placeholder="0" /></label>
+              <label className="fl">Kwota (zł)<input className="in" type="number" min="0" step="0.01" inputMode="decimal" onWheel={(e) => e.currentTarget.blur()} value={f.amt} onChange={(e) => owF({ amt: e.target.value })} placeholder="0" /></label>
               <label className="fl">Data<input className="in" type="date" value={f.d} onChange={(e) => { if (e.target.value) owF({ d: e.target.value }) }} /></label>
               {f.typ === "out" && f.kat === "hala" ? <p className="mut3 wide" style={{ margin: 0, fontSize: 13 }}>Data decyduje, do którego miesiąca trafi koszt hali.</p> : null}
               <div className="fl wide"><span>Kategoria</span>

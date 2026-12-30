@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic"
 
 const DATA = /^\d{8}T\d{6}Z$/
 const tekst = (s: string | null, max: number) =>
-  (s ?? "").slice(0, max).replace(/[\r\n]+/g, " ").replace(/[\;,]/g, (c) => "\\" + c)
+  (s ?? "").slice(0, max).replace(/[\r\n]+/g, " ").replace(/[\\;,]/g, (c) => "\\" + c)
 
 export async function GET(req: NextRequest) {
   try {
@@ -31,7 +31,7 @@ export async function GET(req: NextRequest) {
     const ics = [
       "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//ESCO VolleyManager//PL", "BEGIN:VEVENT",
       `UID:${id}@volleymanager`, `DTSTAMP:${teraz}`, `DTSTART:${s}`, `DTEND:${e}`,
-      `SUMMARY:${tekst(p.get("t"), 120) || "Mecz"}`, `LOCATION:${tekst(p.get("l"), 200)}`, "END:VEVENT", "END:VCALENDAR",
+      `SUMMARY:${tekst(p.get("t"), 120) || "Mecz"}`, `LOCATION:${tekst(p.get("l"), 200)}`, "END:VEVENT", "END:VCALENDAR", "",
     ].join("\r\n")
     return new NextResponse(ics, {
       headers: {

@@ -30,7 +30,7 @@ import { PrzyciskAkcji, type Faza } from "@/components/vm/przycisk-akcji"
 import { Awatar, Segmenty } from "@/components/vm/ui"
 import { WD, addDays, addM, dzienTyg, dfull } from "@/components/vm/mecz-format"
 import type { DaneMeczowAdmina } from "@/lib/admin-mecze"
-import { FormularzMeczu, PoleLiczby, Wybierak, czasZly, mdl, norm, plural, rozbijHale, skladkaZla, zajeteDaty, type PolaMeczu } from "./formularz-meczu"
+import { FormularzMeczu, PoleLiczby, Wybierak, bezKolka, czasZly, mdl, norm, plural, rozbijHale, skladkaZla, zajeteDaty, type PolaMeczu } from "./formularz-meczu"
 
 type Czestosc = "one" | "w1" | "w2" | "m1"
 const FREQ: { id: Czestosc; l: string; d: number }[] = [{ id: "one", l: "Jednorazowo", d: 0 }, { id: "w1", l: "Co tydzień", d: 7 }, { id: "w2", l: "Co 2 tygodnie", d: 14 }, { id: "m1", l: "Co miesiąc", d: -1 }]
@@ -57,7 +57,7 @@ export function nowyKreator(dane: DaneMeczowAdmina): StanKreatora {
     f: {
       tytul: "", data: t ? najblizszy(dane.dzis, t.dzien) : addDays(dane.dzis, 1),
       start: t?.start ?? "19:00", koniec: t?.koniec ?? "21:00", hala: t?.hala ?? dane.hale[0] ?? "Hala Sportowa ESCO Jaworze",
-      skladka: String(t?.skladka ?? 25), pojemnosc: String(t?.pojemnosc ?? 12), freq: "w1", count: "4",
+      skladka: String(t?.skladka ?? 25), pojemnosc: String(t?.pojemnosc ?? 12), freq: "one", count: "4",
     },
     mode: "std", sel: null, cq: "", dragI: null, overI: null,
   }
@@ -112,7 +112,7 @@ export function KreatorMeczu({ w, setW, dane, faza, onAnuluj, onDodaj, onZmienHa
   const ok = (k: number): boolean => {
     const cap = parseInt(f.pojemnosc, 10), cnt = parseInt(f.count, 10)
     if (k === 2) return !!(f.data && f.start && f.koniec && f.koniec > f.start) && (f.freq === "one" || (cnt >= 2 && cnt <= 26))
-    if (k === 3) return !skladkaZla(f) && cap >= 2 && cap <= 40 && sel.length > 0
+    if (k === 3) return !skladkaZla(f) && cap >= 2 && cap <= 40
     if (k === 4) return !!f.hala.trim()
     if (k === 5) return !konflikt && [2, 3, 4].every(ok)
     return true
@@ -132,11 +132,19 @@ export function KreatorMeczu({ w, setW, dane, faza, onAnuluj, onDodaj, onZmienHa
       </button>}
     </div>
   )
+  // Wsteczny mecz bywa potrzebny (zaległe rozliczenie), dlatego tylko ostrzegamy.
+  const miniony = f.data < dane.dzis && (
+    <div className="ma-konflikt" role="status">
+      <strong>Ta data już minęła · {dfull(f.data)}</strong>
+      <span>Mecz trafi od razu do rozliczenia, a zawodnicy nie będą mogli się na niego zapisać.</span>
+    </div>
+  )
   const listaTerminow = (
     <div className="fl">
-      <span>{nD === 1 ? "Jedno spotkanie: " + dfull(dates[0]) : `${nD} ${plural(nD, "spotkanie", "spotkania", "spotkań")}, ${fr.l.toLowerCase()}, do ${dfull(dates[nD - 1])}`}</span>
+      <span>{nD === 1 ? "Jeden mecz: " + dfull(dates[0]) : `${nD} ${plural(nD, "mecz", "mecze", "meczów")}, ${fr.l.toLowerCase()}, do ${dfull(dates[nD - 1])}`}</span>
       <div className="pills" aria-label="Terminy">{dates.map((d) => <span className="chip" data-zajety={zajete.has(d)} key={d}>{mdl(d)}</span>)}</div>
       {w.step === 5 && ostrzezenie}
+      {miniony}
     </div>
   )
   const pominieci = sel.map((id) => {
@@ -218,7 +226,7 @@ export function KreatorMeczu({ w, setW, dane, faza, onAnuluj, onDodaj, onZmienHa
       {w.step === 3 ? (
         <div className="wzb">
           <div className="edf f4">
-            <label className="fl">Składka (zł)<input className={`in ${skladkaZla(f) ? "err" : ""}`} type="number" min={0} inputMode="numeric" value={f.skladka} onChange={(e) => wf({ skladka: e.target.value })} /></label>
+            <label className="fl">Składka (zł)<input className={`in ${skladkaZla(f) ? "err" : ""}`} type="number" min={0} inputMode="numeric" onWheel={bezKolka} value={f.skladka} onChange={(e) => wf({ skladka: e.target.value })} /></label>
             <div className="fl"><span>Limit miejsc</span><PoleLiczby wartosc={f.pojemnosc} onZmiana={(v) => wf({ pojemnosc: v })} min={2} max={40} etykieta="Limit miejsc" /></div>
           </div>
           <div className="fl">
@@ -234,7 +242,7 @@ export function KreatorMeczu({ w, setW, dane, faza, onAnuluj, onDodaj, onZmienHa
                   <div role="listitem" className={`trw ${k < capN ? "" : "res"}`} key={id}><span className={`tno ${k < capN ? "" : "res"}`}>{k < capN ? k + 1 : "R" + (k - capN + 1)}</span><Awatar nazwa={nazwa(id)} rozmiar="sm" /><span className="trn"><b>{nazwa(id)}</b></span></div>
                 ))}
               </div>
-              {staly.length === 0 ? <p className="mut3 emp">Stały skład jest pusty — ustaw go na ekranie Zawodnicy (karta zawodnika → Edytuj → Kolejka powołań) albo wybierz „Niestandardowy”.</p> : null}
+              {staly.length === 0 ? <p className="mut3 emp">Stały skład jest pusty — ustaw go na ekranie Zawodnicy (karta zawodnika → Edytuj → Kolejka powołań) albo wybierz „Niestandardowy”. Możesz też przejść dalej, wtedy zawodnicy zapiszą się sami.</p> : null}
             </div>
           ) : (
             <div className="pk">
@@ -278,7 +286,7 @@ export function KreatorMeczu({ w, setW, dane, faza, onAnuluj, onDodaj, onZmienHa
                       </div>
                     </div>
                   ))}
-                  {sel.length === 0 ? <p className="poe">Dodaj zawodników z listy obok.</p> : null}
+                  {sel.length === 0 ? <p className="poe">Dodaj zawodników z listy „Do wyboru”. Możesz też zostawić pusty skład, wtedy zapiszą się sami.</p> : null}
                 </div>
               </div>
             </div>
@@ -318,7 +326,7 @@ export function KreatorMeczu({ w, setW, dane, faza, onAnuluj, onDodaj, onZmienHa
             <div className="r2">{czestosc}{f.freq !== "one" ? liczbaTerminow : null}</div>
             {listaTerminow}
             {nieobecni}
-            <p className="nf"><Bell className="i i18" aria-hidden="true" />Po dodaniu wyślemy powiadomienie do osób ze składu i rezerwy ({powiadomieni}), które mają je włączone.</p>
+            <p className="nf"><Bell className="i i18" aria-hidden="true" />{sel.length ? `Po dodaniu wyślemy powiadomienie do osób ze składu i rezerwy (${powiadomieni}), które mają je włączone.` : "Skład jest pusty, więc nikt nie dostanie powiadomienia. O zapisach daj znać w ogłoszeniu."}</p>
           </div>
         </>
       ) : null}
@@ -327,7 +335,7 @@ export function KreatorMeczu({ w, setW, dane, faza, onAnuluj, onDodaj, onZmienHa
         <button type="button" className="b2" onClick={() => { if (w.step > 1) ws({ step: w.step - 1 }); else onAnuluj() }}>{w.step > 1 ? "Wstecz" : "Anuluj"}</button>
         <span className="sp" />
         <PrzyciskAkcji faza={faza} ikona={ArrowRight} gotowe="Dodano" disabled={!ok(w.step) || faza !== ""} onClick={dalej}>
-          {w.step < 5 ? "Dalej" : nD === 1 ? "Dodaj spotkanie" : `Dodaj ${nD} ${plural(nD, "spotkanie", "spotkania", "spotkań")}`}
+          {w.step < 5 ? "Dalej" : nD === 1 ? "Dodaj mecz" : `Dodaj ${nD} ${plural(nD, "mecz", "mecze", "meczów")}`}
         </PrzyciskAkcji>
       </div>
     </section>
@@ -347,8 +355,8 @@ function PoprawHale({ hala, faza, onZapisz }: { hala: string; faza: Faza; onZapi
   const nowa = edycja.a.trim() ? `${edycja.n.trim()}, ${edycja.a.trim()}` : edycja.n.trim()
   return (
     <div className="pad">
-      <label className="fl">Nazwa hali<input className="in" autoFocus value={edycja.n} onChange={(e) => setEdycja({ ...edycja, n: e.target.value })} /></label>
-      <label className="fl">Adres<input className="in" value={edycja.a} onChange={(e) => setEdycja({ ...edycja, a: e.target.value })} /></label>
+      <label className="fl">Nazwa hali<input className="in" autoFocus maxLength={80} value={edycja.n} onChange={(e) => setEdycja({ ...edycja, n: e.target.value })} /></label>
+      <label className="fl">Adres<input className="in" maxLength={78} value={edycja.a} onChange={(e) => setEdycja({ ...edycja, a: e.target.value })} /></label>
       <p className="mut3 padf" style={{ justifyContent: "flex-start" }}>Nowa nazwa pojawi się we wszystkich meczach z tą halą, także rozegranych.</p>
       <div className="padf">
         <button type="button" className="b2 sm" onClick={() => setEdycja(null)}>Anuluj</button>

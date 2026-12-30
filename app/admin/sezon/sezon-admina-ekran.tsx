@@ -280,7 +280,7 @@ function OknoSezonu({ dlg, dane, faza, onZamknij, onNazwa, onNowy }: {
       ...(d ? [{ l: "Mecze od " + fmtD(d), b: przejda + " " + plural(przejda, "mecz przejdzie", "mecze przejdą", "meczów przejdzie") + " do nowego sezonu" }] : []),
     ]
     linie = due ? ["Mecze do rozliczenia (" + due + ") zostaną w Finansach, w sekcji Do załatwienia."] : []
-    uwaga = "Osoby z włączonymi powiadomieniami dowiedzą się o nowym sezonie. Ranking frekwencji zacznie się od zera."
+    uwaga = "Osoby z włączonymi powiadomieniami dowiedzą się o nowym sezonie. Ranking frekwencji zacznie się od zera. Zakończenia sezonu nie można cofnąć."
     tak = "Zakończ i rozpocznij nowy"
     niebezp = true
     dis = !nn || !d || d <= akt.od || nn.toLowerCase() === akt.nazwa.trim().toLowerCase()

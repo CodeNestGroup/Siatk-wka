@@ -24,7 +24,7 @@ import { after } from "next/server"
 import { sql } from "@/lib/db"
 import { czyMvpWlaczone } from "@/lib/ustawienia-grupy"
 import { meczeZMvp } from "@/lib/mvp"
-import { BladZapisu, czyData } from "@/lib/mecze"
+import { BladZapisu, czyData, zaRok } from "@/lib/mecze"
 import { zablokujSezon } from "@/lib/sezon-blokada"
 import { sendPushToAll } from "@/lib/push-server"
 
@@ -162,6 +162,7 @@ export async function zakonczSezon(vNazwa: unknown, vOd: unknown) {
   const n = sprawdzNazwe(vNazwa)
   const od = String(vOd ?? "")
   if (!czyData(od)) throw new BladZapisu(400, "Podaj datę początku nowego sezonu.")
+  if (od > zaRok()) throw new BladZapisu(400, "Nowy sezon może zacząć się najwyżej za rok. Sprawdź datę.")
   const przeniesione = await sql.begin(async (tx) => {
     await zablokujSezon(tx)
     const [stary] = await tx<{ id: string; od: string; nazwa: string }[]>`
