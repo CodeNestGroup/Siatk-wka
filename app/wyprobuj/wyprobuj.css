@@ -3,7 +3,8 @@
  * Używany przez: app/wyprobuj/page.tsx.
  * Uwagi: niebo jest tu jasne przez całą stronę, więc nagłówek i teksty są granatowe.
  */
-html:has(.wy) { background: #C6DEF6; }
+/* Safari na iPhonie maluje pas pod zegarem tłem strony. Bez [data-motyw] i body wygrywał kolor motywu i nad jasnym niebem była biała albo granatowa smuga. */
+html[data-motyw]:has(.wy), html[data-motyw]:has(.wy) body { background: #C6DEF6; color-scheme: light; }
 .wy {
   position: relative; display: flex; flex-direction: column; min-height: 100svh; color-scheme: light;
   background: linear-gradient(var(--n3), var(--n2) 36%, var(--n1) 66%, var(--n0));
