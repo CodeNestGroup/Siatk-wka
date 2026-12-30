@@ -28,7 +28,7 @@
  * - `kawa` (numer BLIK z env, patrz app/ustawienia/page.tsx) → karta „Postaw kawę” na samym dole,
  *   tylko w widoku zawodnika.
  */
-import { useEffect, useRef, useState, type ReactNode } from "react"
+import { useEffect, useRef, useState, type ReactNode, type KeyboardEvent } from "react"
 import { Check, Circle, CircleAlert, CircleCheck, Download, X } from "lucide-react"
 import type { Ustawienia } from "@/lib/ustawienia"
 import { BLAD_MAILA, MAIL, REGULY_HASLA } from "@/lib/reguly-hasla"
@@ -72,6 +72,8 @@ export function UstawieniaEkran({ poczatkowe, trybAdmina = false, kawa = null, k
   const poKolei = (zapis: () => Promise<void>) => { kolejka.current = kolejka.current.then(zapis) }
 
   const zapiszProfil = () => poKolei(() => wyslijProfil(profil))
+  // Zapis rusza po wyjściu z pola, więc Enter z niego wychodzi. Bez tego nic się po nim nie działo.
+  const enterZapisuje = (e: KeyboardEvent<HTMLInputElement>) => { if (e.key === "Enter") e.currentTarget.blur() }
 
   async function wyslijProfil(f: Profil) {
     const o = zapisany.current
@@ -282,17 +284,17 @@ export function UstawieniaEkran({ poczatkowe, trybAdmina = false, kawa = null, k
             <span className="ok" aria-live="polite" style={{ fontSize: 14, whiteSpace: "nowrap" }}>{zapisanoProfil}</span>
           </div>
           <label className="fl">Imię i nazwisko
-            <input className="in" value={profil.nazwa} onChange={(e) => setProfil({ ...profil, nazwa: e.target.value })} onBlur={zapiszProfil} autoComplete="name" />
+            <input className="in" value={profil.nazwa} onChange={(e) => setProfil({ ...profil, nazwa: e.target.value })} onBlur={zapiszProfil} onKeyDown={enterZapisuje} autoComplete="name" />
           </label>
           <div className="fl">
             <label htmlFor="u-mail">Adres e-mail</label>
-            <input id="u-mail" className={`in ${bladMaila ? "err" : ""}`} type="email" value={profil.email} onChange={(e) => { setProfil({ ...profil, email: e.target.value }); setBladMaila(null) }} onBlur={zapiszProfil} aria-invalid={!!bladMaila} autoComplete="email" />
+            <input id="u-mail" className={`in ${bladMaila ? "err" : ""}`} type="email" value={profil.email} onChange={(e) => { setProfil({ ...profil, email: e.target.value }); setBladMaila(null) }} onBlur={zapiszProfil} onKeyDown={enterZapisuje} aria-invalid={!!bladMaila} autoComplete="email" />
             {bladMaila ? (
               <span className="bad" role="alert" style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 400 }}><CircleAlert className="i" aria-hidden="true" />{bladMaila}</span>
             ) : null}
           </div>
           <label className="fl">Numer telefonu
-            <input className="in" type="tel" value={profil.telefon} onChange={(e) => setProfil({ ...profil, telefon: e.target.value })} onBlur={zapiszProfil} autoComplete="tel" />
+            <input className="in" type="tel" value={profil.telefon} onChange={(e) => setProfil({ ...profil, telefon: e.target.value })} onBlur={zapiszProfil} onKeyDown={enterZapisuje} autoComplete="tel" />
           </label>
           <p className="mut3" style={{ margin: 0, fontSize: 13 }}>Zmiany zapisują się automatycznie po wyjściu z pola.</p>
         </section>
