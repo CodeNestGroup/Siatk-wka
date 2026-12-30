@@ -33,6 +33,7 @@ import { EscoLogo } from "@/components/vm/esco-logo"
 import { RamaGoscia } from "@/components/vm/rama-goscia"
 import { InstalacjaAppki } from "@/components/vm/instalacja-appki"
 import { PilkaSiatkowa } from "@/components/vm/pilka-siatkowa"
+import { useWczesneDane } from "@/components/vm/use-wczesne-dane"
 
 const DOMYSLNIE_DALEJ = "/pulpit"
 const POPRAWNY_MAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
@@ -70,6 +71,10 @@ export default function LogowaniePage() {
   const przycisk = useRef<HTMLButtonElement>(null)
   const poleMail = useRef<HTMLInputElement>(null)
   const poleHaslo = useRef<HTMLInputElement>(null)
+  const wczesne = useWczesneDane(() => {
+    setMail(poleMail.current?.value ?? "")
+    setHaslo(poleHaslo.current?.value ?? "")
+  })
 
   // Ktoś już zalogowany (np. wrócił przyciskiem „wstecz”) — nie pokazujemy mu formularza.
   useEffect(() => {
@@ -149,7 +154,7 @@ export default function LogowaniePage() {
           <span className="lbl">Logowanie</span>
           <h1 id="logowanie-tytul" className="gh1">Witaj ponownie.</h1>
 
-          <form onSubmit={zaloguj} noValidate style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+          <form {...wczesne} onSubmit={zaloguj} noValidate style={{ display: "flex", flexDirection: "column", gap: 18 }}>
             <div className="fl">
               <label htmlFor="l-mail">Adres e-mail</label>
               <input

@@ -7,10 +7,11 @@
  * Uwagi:
  * - Błędy pól pokazują się po pierwszej próbie wysłania, a fokus trafia na pierwsze złe pole.
  * - Pole „strona” to pułapka na boty, jak w rejestracji.
- * - method="post": gdyby ktoś wysłał formularz, zanim wczyta się JS, dane nie trafią do adresu strony.
+ * - Dane wpisane i wysłane, zanim wczyta się JS, nie giną ani nie trafiają do adresu strony (useWczesneDane).
  */
 import { useEffect, useRef, useState, type FormEvent, type InputHTMLAttributes } from "react"
 import { ArrowUpRight } from "lucide-react"
+import { useWczesneDane } from "@/components/vm/use-wczesne-dane"
 import { sprawdzZgloszenie, type BledyZgloszenia, type PolaZgloszenia } from "@/lib/zgloszenie-grupy"
 
 const POLA: { k: keyof PolaZgloszenia; l: string; atrybuty: InputHTMLAttributes<HTMLInputElement> }[] = [
@@ -26,7 +27,11 @@ export function FormularzProby() {
   const [bledy, ustawBledy] = useState<BledyZgloszenia>({})
   const [blad, ustawBlad] = useState<string | null>(null)
   const [stan, ustawStan] = useState<"pisze" | "wysyla" | "gotowe">("pisze")
-  const formularz = useRef<HTMLFormElement>(null)
+  const wczesne = useWczesneDane((f) => {
+    const dane = new FormData(f), wartosc = (k: string) => String(dane.get(k) ?? "")
+    ustawPola({ imie: wartosc("imie"), email: wartosc("email"), grupa: wartosc("grupa"), ile: wartosc("ile") })
+    ustawStrone(wartosc("strona"))
+  })
   const potwierdzenie = useRef<HTMLHeadingElement>(null)
 
   // Formularz znika razem z przyciskiem, więc fokus przenosimy na potwierdzenie. Czytnik od razu je przeczyta.
@@ -37,7 +42,7 @@ export function FormularzProby() {
   function pokazBledy(nowe: BledyZgloszenia) {
     ustawBledy(nowe)
     const pierwsze = POLA.find(({ k }) => nowe[k])
-    if (pierwsze) formularz.current?.querySelector<HTMLInputElement>(`#wy-${pierwsze.k}`)?.focus()
+    if (pierwsze) wczesne.ref.current?.querySelector<HTMLInputElement>(`#wy-${pierwsze.k}`)?.focus()
   }
 
   async function wyslij(e: FormEvent) {
@@ -72,7 +77,7 @@ export function FormularzProby() {
   }
 
   return (
-    <form ref={formularz} className="os-zap" method="post" noValidate aria-label="Zgłoszenie grupy" aria-busy={stan === "wysyla"} onSubmit={wyslij}>
+    <form {...wczesne} className="os-zap" noValidate aria-label="Zgłoszenie grupy" aria-busy={stan === "wysyla"} onSubmit={wyslij}>
       {POLA.map(({ k, l, atrybuty }) => (
         <div className="wy-pole" key={k}>
           <label htmlFor={`wy-${k}`}>{l}</label>

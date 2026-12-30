@@ -23,6 +23,7 @@ import { PrzyciskAkcji, useAkcja } from "@/components/vm/przycisk-akcji"
 import { EscoLogo } from "@/components/vm/esco-logo"
 import { JakToDziala } from "@/components/vm/jak-to-dziala"
 import { RamaGoscia } from "@/components/vm/rama-goscia"
+import { useWczesneDane } from "@/components/vm/use-wczesne-dane"
 import { MAIL, BLAD_MAILA, REGULY_HASLA, TELEFON, silaHasla } from "@/lib/reguly-hasla"
 
 export default function RejestracjaPage() {
@@ -46,6 +47,16 @@ export default function RejestracjaPage() {
     haslo2: useRef<HTMLInputElement>(null),
     zgoda: useRef<HTMLInputElement>(null),
   }
+  const wczesne = useWczesneDane((f) => {
+    const wartosc = (id: string) => f.querySelector<HTMLInputElement>("#" + id)?.value ?? ""
+    setImie(wartosc("r-imie"))
+    setMail(wartosc("r-mail"))
+    setTel(wartosc("r-tel"))
+    setHaslo(wartosc("r-pw"))
+    setHaslo2(wartosc("r-pw2"))
+    setStrona(wartosc("r-strona"))
+    setZgoda(!!pola.zgoda.current?.checked)
+  })
 
   const imieT = imie.trim().replace(/\s+/g, " ")
   const bledy = {
@@ -140,7 +151,7 @@ export default function RejestracjaPage() {
             <>
               <h1 id="rej-tytul" className="gh1">Dołącz do grupy.</h1>
 
-              <form onSubmit={zaloz} noValidate style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+              <form {...wczesne} onSubmit={zaloz} noValidate style={{ display: "flex", flexDirection: "column", gap: 18 }}>
                 {pole("imie", "r-imie", "Imię i nazwisko", imie, setImie, { autoComplete: "name", maxLength: 80 })}
                 {pole("mail", "r-mail", "Adres e-mail", mail, setMail, {
                   type: "email", inputMode: "email", autoComplete: "email", autoCapitalize: "none", spellCheck: false, maxLength: 254,
