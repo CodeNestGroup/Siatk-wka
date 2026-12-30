@@ -24,6 +24,7 @@
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { WifiOff } from "lucide-react"
+import { ZDARZENIE_SESJI } from "./use-sesja"
 
 let odswiez: (() => void) | null = null
 let owiniety = false
@@ -42,6 +43,8 @@ async function odswiezGdyJestSiec(aktualne: () => boolean) {
     try {
       const r = await fetch("/api/auth/ja", { cache: "no-store", signal: AbortSignal.timeout?.(8000) })
       if (r.ok && aktualne()) odswiez?.()
+      // Sesja wygasła albo konto wyłączono: nagłówek pokaże „Zaloguj się”. Ekran zostaje, bo może na nim być niezapisany tekst.
+      else if (r.status === 401) window.dispatchEvent(new Event(ZDARZENIE_SESJI))
       return
     } catch {
       // jeszcze bez sieci, próbujemy ponownie
