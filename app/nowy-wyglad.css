@@ -343,7 +343,7 @@
 
 /* Dolny pasek zakładek — tylko na telefonie */
 .vm .bnav {
-  display: none; position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+  display: none; position: fixed; left: 0; right: 0; bottom: calc(0px - var(--klaw-gora, 0px)); z-index: 30; /* --klaw-gora: przy otwartej klawiaturze zostaje pod nią */
   grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; /* 5 zakładek zawodnika, 6 w panelu admina */
   padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
   background: var(--sf); border-top: 1px solid var(--ln); box-shadow: 0 -10px 24px -18px var(--drop);
@@ -402,7 +402,7 @@
 /* ───────── Toast ───────── */
 
 .vm .vmt {
-  position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 60; animation: vmTin .25s ease-out both;
+  position: fixed; left: 50%; bottom: max(28px, calc(12px + var(--klaw, 0px))); transform: translateX(-50%); z-index: 60; animation: vmTin .25s ease-out both;
   min-width: 440px; max-width: min(680px, calc(100vw - 32px)); min-height: 56px; border-radius: 12px;
   background: var(--tbg); color: var(--tfg); display: flex; align-items: center; gap: 14px; padding: 8px 8px 8px 18px;
   box-shadow: 0 20px 34px -14px rgba(0, 0, 0, .55); overflow: hidden;
@@ -468,7 +468,7 @@
   .vm .bnav { display: grid; }
   .vm .ddr { top: calc(100% + 10px); }
   .vm .sov { top: calc(64px + env(safe-area-inset-top)); }
-  .vm .spn { top: 8px; bottom: 12px; width: calc(100% - 24px); border-radius: 18px; }
+  .vm .spn { top: 8px; bottom: calc(12px + var(--klaw, 0px)); width: calc(100% - 24px); border-radius: 18px; }
   .vm .sph { padding: 6px 6px 6px 16px; }
   .vm .sin { height: 48px; font-size: 17px; }
   .vm .srow { grid-template-columns: 36px minmax(0, 1fr); }
@@ -477,7 +477,10 @@
   .vm .hh { font-size: 28px; }
   .vm .ov { padding: 12px; }
   .vm .dlg { padding: 24px 20px; border-radius: 20px; }
-  .vm .vmt { min-width: 0; width: calc(100vw - 24px); bottom: calc(80px + env(safe-area-inset-bottom)); }
+  .vm .vmt { min-width: 0; width: calc(100vw - 24px); bottom: max(calc(80px + env(safe-area-inset-bottom)), calc(12px + var(--klaw, 0px))); }
+  /* Na dole są wtedy „Anuluj” i „Zapisz”, a dymek przez 6 s zabierał ich kliknięcia. */
+  .vm:has(.edft) .vmt { bottom: auto; top: calc(72px + env(safe-area-inset-top) + var(--klaw-gora, 0px)); }
+  .vm:has(:is(.ov, .ma-kreator)) .vmt { bottom: auto; top: calc(8px + env(safe-area-inset-top) + var(--klaw-gora, 0px)); }
   .vm .tgl { min-width: 0; }
   /* Gość na telefonie: najpierw formularz na całą szerokość, scena niżej i niższa. */
   .vm .ghdri { height: 60px; padding: 0 16px; }
@@ -486,7 +489,7 @@
   .vm .glogo { width: 150px; }
   .vm .gh1 { font-size: 32px; }
   .vm .stage.gst { min-height: 0; padding: 12px; }
-  .vm.gosc .vmt { bottom: calc(16px + env(safe-area-inset-bottom)); }
+  .vm.gosc .vmt { bottom: max(calc(16px + env(safe-area-inset-bottom)), calc(12px + var(--klaw, 0px))); }
 }
 
 @media (max-width: 380px) {
@@ -818,7 +821,7 @@
 .vm .tmo:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
 .vm .trw .i.ok,.vm .trw .i.bad{flex:none;width:18px;height:18px}
 @media (max-width: 900px) {
-  .vm .ov.mdo{padding:calc(72px + env(safe-area-inset-top)) 12px calc(24px + env(safe-area-inset-bottom))}
+  .vm .ov.mdo{padding:calc(72px + env(safe-area-inset-top)) 12px calc(24px + env(safe-area-inset-bottom) + var(--klaw,0px))}
   .vm .xbf{top:calc(12px + env(safe-area-inset-top));right:12px}
   .vm .mdk{gap:12px}
   .vm .mdl{padding:24px 20px;gap:20px;border-radius:20px}
@@ -904,8 +907,10 @@
 .vm .tk-info { margin: 14px 0 0; display: flex; align-items: center; gap: 7px; font-size: 13px; }
 @container dane (max-width: 410px) {
   .vm .tkc .hact { gap: 9px; }
-  .vm .tkc .hact .b2 { flex-basis: 48px; padding: 0; }
-  .vm .tkc .b2 span { display: none; }
+  /* Sama ikona tylko obok przycisku zapisu. W trakcie meczu „Drużyny i skład” jest jedyny, więc zostaje z podpisem. */
+  .vm .tkc .hact .tgl ~ .b2 { flex-basis: 48px; padding: 0; }
+  .vm .tkc .hact .tgl ~ .b2 span { display: none; }
+  .vm .tkc .hact .b2:only-child { flex-basis: 100%; }
   .vm .tk-dane { column-gap: 4%; }
   .vm .tk-dane > div:last-child { padding-right: 0; }
   .vm .tk-dane dt { gap: 4px; font-size: 12px; }
@@ -1234,7 +1239,7 @@
 .vm .lc .edft{margin:0 -24px -24px;padding:16px 24px 18px}
 .vm .sq{display:flex;align-items:center;gap:10px;height:44px;padding:0 12px;border:1px solid var(--ln2);border-radius:10px;background:var(--sf);color:var(--tx3);min-width:0}
 .vm .sq:focus-within{outline:2px solid var(--ink);outline-offset:1px}
-.vm .sq input{flex:1;min-width:0;height:100%;border:0;background:none;outline:none;color:var(--tx);font:400 15px Inter,system-ui,sans-serif}
+.vm .sq input{flex:1;min-width:0;height:100%;border:0;background:none;outline:none;color:var(--tx);font:400 16px Inter,system-ui,sans-serif}
 .vm .sq.sm{height:40px}
 /* Podgląd (bez „Edytuj”) to zwykły tekst, nie szare pola — wyglądały jak formularz, admin klikał w nie i nic się nie działo. */
 .vm .fv{display:flex;flex-direction:column;justify-content:center;min-height:0;padding:2px 0;font-size:16px;font-weight:500;line-height:1.35;color:var(--tx);min-width:0}
@@ -1257,7 +1262,7 @@
 .vm .pkp{display:flex;flex-direction:column;gap:4px;min-width:0}
 .vm .pkq{display:flex;align-items:center;gap:10px;height:42px;padding:0 10px;border-radius:8px;background:var(--sk);color:var(--tx3)}
 .vm .pkq:focus-within{outline:2px solid var(--ink);outline-offset:-2px}
-.vm .pkq input{flex:1;min-width:0;height:100%;border:0;background:none;outline:none;color:var(--tx);font:400 15px Inter,system-ui,sans-serif}
+.vm .pkq input{flex:1;min-width:0;height:100%;border:0;background:none;outline:none;color:var(--tx);font:400 16px Inter,system-ui,sans-serif}
 .vm .pol{display:flex;flex-direction:column;gap:2px;max-height:264px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
 .vm .po{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:7px 10px;border-radius:8px;text-align:left;color:var(--tx)}
 .vm .po.act{background:var(--sk)}
@@ -1798,11 +1803,12 @@
 }
 /* Okna (Okno z ui.tsx) w appce na ekranie głównym zaczynały się pod paskiem statusu: tytuł i X
    rozmywał systemowy efekt krawędzi, a X był trudny do trafienia. Dół wchodził pod pasek gestów. */
-.vm .ov{padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom))}
-.vm .dlg{max-height:calc(100dvh - max(16px,env(safe-area-inset-top)) - max(16px,env(safe-area-inset-bottom)))}
+/* --klaw i --klaw-gora (components/vm/ui.tsx): miejsce zabrane przez otwartą klawiaturę telefonu. */
+.vm .ov{padding:calc(max(16px,env(safe-area-inset-top)) + var(--klaw-gora,0px)) 16px calc(max(16px,env(safe-area-inset-bottom)) + var(--klaw,0px))}
+.vm .dlg{max-height:calc(100dvh - max(16px,env(safe-area-inset-top)) - max(16px,env(safe-area-inset-bottom)) - var(--klaw-gora,0px) - var(--klaw,0px))}
 @media (max-width:900px){
-  .vm .ov{padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom))}
-  .vm .dlg{max-height:calc(100dvh - max(12px,env(safe-area-inset-top)) - max(12px,env(safe-area-inset-bottom)))}
+  .vm .ov{padding:calc(max(12px,env(safe-area-inset-top)) + var(--klaw-gora,0px)) 12px calc(max(12px,env(safe-area-inset-bottom)) + var(--klaw,0px))}
+  .vm .dlg{max-height:calc(100dvh - max(12px,env(safe-area-inset-top)) - max(12px,env(safe-area-inset-bottom)) - var(--klaw-gora,0px) - var(--klaw,0px))}
 }
 /* Na telefonie trzy karty podsumowania jedna pod drugą zajmowały pół ekranu i spychały listę meczów:
    okres na całą szerokość, liczby meczów obok siebie. */
@@ -2177,7 +2183,7 @@ html[data-motyw]:has(.glog), html[data-motyw]:has(.glog) body { background: #0A1
   transition:background .16s, color .16s;
 }
 .vm .ma-filtry label { position:relative; display:grid; place-items:center; }
-.vm .ma-filtry select { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; }
+.vm .ma-filtry select { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; font-size:16px; }
 .vm .ma-filtry label:focus-within { outline:2px solid var(--ink); }
 .vm .ma-filtry :is(button,label):hover { background:var(--sk); }
 .vm .ma-filtry [aria-pressed=true], .vm .ma-filtry:not(:has([aria-pressed=true])) label {
@@ -2291,7 +2297,7 @@ html[data-motyw]:has(.glog), html[data-motyw]:has(.glog) body { background: #0A1
   .vm .ma-grid .rc { position:static; overflow:visible; max-height:none; }
   .vm .ck2 .ma-wroc { display:inline-flex; align-self:flex-start; align-items:center; }
   .vm .ck2:not(.ma-grid) .ma-wroc { min-height:44px; margin-block:-10px; }
-  .vm .ma-grid .edft { position:sticky; bottom:calc(65px + env(safe-area-inset-bottom)); }
+  .vm .ma-grid .edft { position:sticky; bottom:max(calc(65px + env(safe-area-inset-bottom)),var(--klaw,0px)); }
   .vm .ma-kreator .stp { gap:0 5px; }
   .vm .ma-kreator .stb { height:24px; padding:0; }
   .vm .ma-kreator .stl, .vm .ma-kreator .stn { display:none; }
@@ -2451,6 +2457,15 @@ html[data-motyw]:has(.glog), html[data-motyw]:has(.glog) body { background: #0A1
 .vm .nm-licznik, .vm .nm-poziom { animation: nmNapis .35s .62s ease-out backwards; }
 @keyframes nmKoszulka { from { opacity: 0; transform: translateY(-70px) rotate(-9deg) scale(.82); } }
 @keyframes nmNapis { from { opacity: 0; transform: translateY(10px); } }
+
+/* iPhone poziomo: strona sięga krawędzi ekranu (viewportFit: cover), więc wcięcie aparatu zasłaniało logo, tytuły okien i „Anuluj”. */
+@media (orientation:landscape) and (max-height:500px){
+  .vm :is(.hdri,.vmain,.ghdri,.gmain){padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
+  .vm .bnav{padding-left:max(4px,env(safe-area-inset-left));padding-right:max(4px,env(safe-area-inset-right))}
+  .vm .ov,.vm .ov.mdo{padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))}
+  .vm .xbf{right:max(12px,env(safe-area-inset-right))}
+  .vm :is(.spn,.vmt){width:calc(100vw - max(12px,env(safe-area-inset-left)) - max(12px,env(safe-area-inset-right)))}
+}
 
 @media (prefers-reduced-motion: reduce) {
   .vm *, .vm *::before, .vm *::after { animation: none !important; transition: none !important; }

@@ -11,11 +11,13 @@
  * Używany przez: components/vm/app-shell.tsx, nowe ekrany.
  * Uwagi: komponenty działają tylko wewnątrz elementu z klasą `vm` (daje go AppShell), bo tam
  * są zdefiniowane tokeny. Okno przenosi fokus na przycisk zamknięcia i zamyka się klawiszem Esc,
- * tak jak okna w prototypie.
+ * tak jak okna w prototypie, a na telefonie także gestem „wstecz”. ToastProvider jest na każdym ekranie, więc
+ * to on pilnuje, żeby okna i dymki mieściły się nad klawiaturą telefonu (zmiescNadKlawiatura).
  */
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type KeyboardEvent, type ReactNode } from "react"
 import { ArrowRight, Check, CircleCheck, Info, X, type LucideIcon } from "lucide-react"
 import { inicjaly } from "./use-sesja"
+import { useWstecz } from "./use-wstecz"
 
 /**
  * Treść przycisku zapisu tuż po udanym zapisie albo wypisie. Zapis: zielony, rysowany ptaszek (.tgl-ok).
@@ -53,6 +55,49 @@ export function useBlokadaPrzewijania(aktywna: boolean) {
       }
     }
   }, [aktywna])
+}
+
+// ───────── Klawiatura telefonu ─────────
+
+let wysokoscNadKlawiatura = 0
+
+/**
+ * Klawiatura telefonu zasłania dół strony, ale jej nie zmniejsza: „Zapisz” w oknie był pod klawiaturą i nie dało się do niego
+ * przewinąć, a dymek „Numer telefonu musi mieć…” wyskakiwał pod nią. Podajemy w CSS, ile miejsca zabrała na dole (--klaw)
+ * i o ile telefon sam przesunął ekran (--klaw-gora). Pole w oknie trafia na środek, żeby było widać też sąsiednie pola i przyciski.
+ */
+function zmiescNadKlawiatura() {
+  const widok = window.visualViewport, styl = document.documentElement.style, pole = document.activeElement
+  // Widoczny obszar zmniejsza też powiększenie strony palcami, a Safari w telefonie obróconym poziomo odejmuje swój pasek,
+  // choć klawiatury nie ma. Poziomo z klawiaturą zostaje kilka wierszy: okno się tam nie zmieści, więc telefon sam pokazuje pole.
+  if (!widok || !pole?.matches("input, textarea") || widok.scale > 1.01 || window.innerHeight - widok.height < 100 || widok.height < 240) {
+    styl.removeProperty("--klaw")
+    styl.removeProperty("--klaw-gora")
+    wysokoscNadKlawiatura = 0
+    return
+  }
+  styl.setProperty("--klaw", `${Math.max(0, Math.round(window.innerHeight - widok.height - widok.offsetTop))}px`)
+  styl.setProperty("--klaw-gora", `${Math.round(widok.offsetTop)}px`)
+  if (widok.height === wysokoscNadKlawiatura) return
+  wysokoscNadKlawiatura = widok.height
+  if (pole.closest(".dlg")) pole.scrollIntoView({ block: "center" })
+}
+
+function useKlawiaturaTelefonu() {
+  useEffect(() => {
+    const widok = window.visualViewport
+    if (!widok) return
+    let czeka: ReturnType<typeof setTimeout> | undefined
+    // iPhone najpierw zmniejsza widok, a chwilę później sam przesuwa ekran do pola i cofa nasze przewinięcie. Czekamy, aż skończy.
+    const poRuchu = () => { clearTimeout(czeka); czeka = setTimeout(zmiescNadKlawiatura, 150) }
+    widok.addEventListener("resize", poRuchu)
+    widok.addEventListener("scroll", poRuchu)
+    return () => {
+      clearTimeout(czeka)
+      widok.removeEventListener("resize", poRuchu)
+      widok.removeEventListener("scroll", poRuchu)
+    }
+  }, [])
 }
 
 // ───────── Awatar ─────────
@@ -124,6 +169,7 @@ export function Okno({ otwarte, onZamknij, tytul, children, szerokosc = 600 }: {
   const zamknij = useRef<HTMLButtonElement>(null)
   const idTytulu = `okno-${useId().replace(/:/g, "")}`
   useBlokadaPrzewijania(otwarte)
+  useWstecz(otwarte, onZamknij)
 
   useEffect(() => {
     if (!otwarte) return
@@ -187,6 +233,7 @@ export function zamknijPoAnimacji(el: HTMLElement | null, koniec: () => void) {
 }
 
 export function ToastProvider({ children }: { children: ReactNode }) {
+  useKlawiaturaTelefonu()
   const [toast, setToast] = useState<Toast | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 

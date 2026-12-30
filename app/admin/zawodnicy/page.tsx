@@ -24,11 +24,10 @@ export default async function AdminZawodnicyPage({ searchParams }: { searchParam
   const liczniki = await pobierzLicznikiAdmina()
   const sp = await searchParams
   const widok = Array.isArray(sp.widok) ? sp.widok[0] : sp.widok
-  const zawodnik = Array.isArray(sp.zawodnik) ? sp.zawodnik[0] : sp.zawodnik
 
   return (
     <AppShell tryb="admin" licznikRozliczen={liczniki.rozliczenia} licznikAkceptacji={liczniki.akceptacje}>
-      <ZawodnicyAdminaEkran poczatkowe={dane} widok={widok ?? ""} zawodnik={zawodnik ?? ""} />
+      <ZawodnicyAdminaEkran poczatkowe={dane} widok={widok ?? ""} />
     </AppShell>
   )
 }

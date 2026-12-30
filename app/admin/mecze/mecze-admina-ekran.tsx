@@ -30,6 +30,7 @@
  */
 import { useMemo, useRef, useState } from "react"
 import { Ban, CalendarDays, ChevronLeft, Pencil, Plus, Search, SlidersHorizontal, Trash2 } from "lucide-react"
+import { useNiezapisane } from "@/components/vm/use-niezapisane"
 import { useAkcja } from "@/components/vm/przycisk-akcji"
 import { Okno as Dialog, PrzyciskGlowny, useToast } from "@/components/vm/ui"
 import { WD, WDS, addDays, fmtD, krotkieMiejsce, zlote, dfull } from "@/components/vm/mecz-format"
@@ -73,7 +74,7 @@ function opisWiersza(m: MeczAdmina) {
 }
 
 type Szkic = { id: string; odciskZapisow: string; pola: PolaMeczu; osoby: string[]; gotowka: string[] }
-type Okno = { k: "mconflict"; blad: string; rozliczenie: boolean } | { k: "wypisz"; id: string } | { k: "msettle" | "mcancel" | "mdelete" | "mreview" | "mdiscard" | "bcancel" | "bdelete" | "wdiscard"; ids?: string[]; next?: string | null; powrot?: boolean; kreator?: boolean }
+type Okno = { k: "mconflict"; blad: string; rozliczenie: boolean } | { k: "wypisz"; id: string } | { k: "msettle" | "mcancel" | "mdelete" | "mreview" | "mdiscard" | "bcancel" | "bdelete" | "wdiscard"; ids?: string[]; next?: string | null; powrot?: boolean; kreator?: boolean; adres?: string }
 
 const mlabel = (m: MeczAdmina) => m.tytul || WD[new Date(m.data + "T12:00:00").getDay()] + " " + fmtD(m.data)
 const powodTxt = (m: MeczAdmina) => m.powod ?? ""
@@ -192,6 +193,10 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
   }
   const df = m0 && draft?.id === m0.id ? mDiff(m0, draft) : null
   const dirty = !!df?.rows.length
+  // O przerwanie kreatora pytamy tylko wtedy, gdy jest co stracić: samo otwarcie i przejrzenie kroków nic nie zmienia.
+  const wpisane = (w: StanKreatora) => JSON.stringify([w.f, w.tpl, w.mode, w.sel])
+  const kreatorZmieniony = !!kreator && wpisane(kreator) !== wpisane(nowyKreator(dane))
+  const przejdzDo = useNiezapisane(dirty || kreatorZmieniony, (adres) => setDlg(kreator ? { k: "wdiscard", adres } : { k: "mdiscard", adres }))
   // Rozliczyć od razu można tylko same wpłaty; skład, składkę i termin najpierw zapisuje zwykły zapis.
   const tylkoWplaty = m0?.status === "due" && df?.fields.length === 1 && df.fields[0] === "płatności"
 
@@ -241,9 +246,8 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
     requestAnimationFrame(() => window.scrollTo(0, pozycja.current))
   }
   const naListe = () => { if (dlg || dodawanie || zajety) return; if (dirty) setDlg({ k: "mdiscard", powrot: true }); else powrot() }
-  // Na telefonie szczegóły i kreator zajmują cały ekran: „wstecz” wraca do listy i pyta o niezapisane dane.
+  // Na telefonie szczegóły zajmują cały ekran: „wstecz” wraca do listy i pyta o niezapisane dane.
   useWstecz(mobilne && !kreator && !!m0, naListe, { ekran: "(max-width: 900px)" })
-  useWstecz(!!kreator, () => zamknijKreator())
   function otworzKreator() {
     if (dirty) { setDlg({ k: "mdiscard", kreator: true }); return }
     setKreatorStan(nowyKreator(dane)); setMedit(false); setDraft(null)
@@ -306,7 +310,7 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
     if (dlg.k === "wdiscard") {
       return {
         kicker: "Nowy mecz", tytul: "Przerwać dodawanie meczu?", linie: ["Wpisane dane nie zostaną zapisane."], nie: "Wróć do kreatora", tak: "Przerwij", niebezpieczne: true,
-        onTak: () => { setDlg(null); setKreatorStan(null) },
+        onTak: () => { setDlg(null); setKreatorStan(null); if (dlg.adres) przejdzDo(dlg.adres) },
       }
     }
     if (!m0 || !cur) return null
@@ -354,7 +358,7 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
         return {
           kicker, tytul: "Odrzucić niezapisane zmiany?", linie: [`Zmiany w meczu ${fmtD(m0.data)} nie zostały zapisane. Jeśli przejdziesz dalej, przepadną.`],
           nie: "Wróć do edycji", tak: "Odrzuć zmiany", niebezpieczne: true,
-          onTak: () => { zamknijEdycje(); if (dlg.kreator) setKreatorStan(nowyKreator(dane)); else if (dlg.next) otworz(dlg.next); else if (dlg.powrot) powrot() },
+          onTak: () => { zamknijEdycje(); if (dlg.adres) przejdzDo(dlg.adres); else if (dlg.kreator) setKreatorStan(nowyKreator(dane)); else if (dlg.next) otworz(dlg.next); else if (dlg.powrot) powrot() },
         }
       case "msettle": {
         const dep = sklad.filter((o) => o.zDepozytu).length, zGotowki = sklad.filter((o) => !o.zDepozytu && cur.gotowka.includes(o.id)).length
@@ -414,7 +418,11 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
     : undefined
   const ileDue = ile("due")
   const widok = mobilne && m0 ? "ma-szczegoly" : "ma-terminarz"
-  const zamknijKreator = () => { if (!zajety && !dlg) setDlg({ k: "wdiscard" }) }
+  const zamknijKreator = () => {
+    if (zajety || dlg) return
+    if (kreatorZmieniony) setDlg({ k: "wdiscard" })
+    else setKreatorStan(null)
+  }
 
   return (
     <>

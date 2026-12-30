@@ -134,7 +134,6 @@ export function PulpitEkran({ poczatkoweMecze, terazSerwera, poczatkowoOtwarty =
   // Otwarty mecz jest w adresie (?mecz=<id>): odświeżenie strony albo link z powiadomienia/wyszukiwarki
   // otwiera te same szczegóły, a „wstecz” je zamyka.
   useWstecz(!!otwarty, () => setOtwarty(null), { adres: ["mecz", otwarty ?? ""] })
-  useWstecz(!!doWypisu, () => setDoWypisu(null))
 
   const { dzis: DZIS, mecze, czyPrzeszly, czyZakonczony, trwaTeraz, wToku, naKarcie, doGlosowania, termin } = useMemo(
     () => stanMeczow(daneMeczow, teraz, mojeGlosy),

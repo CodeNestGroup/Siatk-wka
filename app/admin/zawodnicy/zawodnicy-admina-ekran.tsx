@@ -8,7 +8,7 @@
  * eksportem CSV, formularzem „Dodaj zawodnika” i kartą zawodnika (karta-zawodnika.tsx);
  * 1:1 z prototypu Claude Design (Admin, zakładka „Zawodnicy”).
  * Eksportuje: ZawodnicyAdminaEkran. Props: `poczatkowe` (DaneZawodnikowAdmina z
- * lib/admin-zawodnicy.ts), `widok` (on/off/pend z adresu strony), `zawodnik` (id — od razu otwiera jego kartę, link z Finansów admina i z wyszukiwarki).
+ * lib/admin-zawodnicy.ts), `widok` (on/off/pend z adresu strony). ?zawodnik=<id> w adresie otwiera kartę (linki z Finansów i Sezonu, wyszukiwarka).
  * Używany przez: app/admin/zawodnicy/page.tsx.
  * Uwagi:
  * - Stały skład, rezerwa i pozostali: wiersze przeciąga się między sekcjami (use-przeciaganie.ts), są też przyciski
@@ -21,12 +21,14 @@
  * - Po zapisie API odsyła świeże dane, a router.refresh() z components/vm/siec.tsx odświeża licznik przy zakładce.
  */
 import { useEffect, useRef, useState, type KeyboardEvent } from "react"
+import { useSearchParams } from "next/navigation"
 import { Check, Download, GripVertical, Plus, Search, X } from "lucide-react"
 import { PrzyciskOdRazu, useAkcja } from "@/components/vm/przycisk-akcji"
 import { Awatar, PrzyciskGlowny, useBlokadaPrzewijania, useToast } from "@/components/vm/ui"
 import { fmtD, dfull } from "@/components/vm/mecz-format"
 import { useSwiezeDane } from "@/components/vm/use-swieze-dane"
 import type { DaneZawodnikowAdmina, ZawodnikAdmina } from "@/lib/admin-zawodnicy"
+import { useWstecz } from "@/components/vm/use-wstecz"
 import { OknoPotwierdzenia, norm, plural, type Potwierdzenie } from "../mecze/formularz-meczu"
 import { KartaZawodnika } from "./karta-zawodnika"
 import { usePrzeciaganie, type Cel } from "./use-przeciaganie"
@@ -41,6 +43,7 @@ const meczeTxt = (n: number) => n + " " + plural(n, "mecz", "mecze", "meczów")
 export function OknoHasla({ dane, onZamknij }: { dane: { kto: string; haslo: string } | null; onZamknij: () => void }) {
   const pokaz = useToast()
   useBlokadaPrzewijania(!!dane)
+  useWstecz(!!dane, () => {}) // hasło widać tylko raz, więc „wstecz” go nie zamyka
   if (!dane) return null
   const kopiuj = async () => {
     try { await navigator.clipboard.writeText(dane.haslo); pokaz("ok", "Skopiowano hasło."); return true }
@@ -61,14 +64,16 @@ export function OknoHasla({ dane, onZamknij }: { dane: { kto: string; haslo: str
   )
 }
 
-export function ZawodnicyAdminaEkran({ poczatkowe, widok: widokStart, zawodnik = "" }: { poczatkowe: DaneZawodnikowAdmina; widok: string; zawodnik?: string }) {
+export function ZawodnicyAdminaEkran({ poczatkowe, widok: widokStart }: { poczatkowe: DaneZawodnikowAdmina; widok: string }) {
   const pokaz = useToast()
   const [dane, setDane] = useSwiezeDane(poczatkowe)
   const [widok, setWidok] = useState<Widok>(widokStart === "off" || widokStart === "pend" ? widokStart : "on")
   const [q, setQ] = useState("")
-  const [karta, setKarta] = useState<string | null>(() => (poczatkowe.zawodnicy.some((z) => z.id === zawodnik) ? zawodnik : null))
-  // Wynik z wyszukiwarki (Ctrl+K) na tym samym ekranie zmienia tylko ?zawodnik= — useState wyżej by tego nie zauważył.
-  useEffect(() => { if (zawodnik && poczatkowe.zawodnicy.some((z) => z.id === zawodnik)) setKarta(zawodnik) }, [zawodnik]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Wynik wyszukiwarki na tym samym ekranie zmienia tylko adres. Zamknięcie karty usuwa z niego ?zawodnik= (useWstecz
+  // w karcie), więc ta sama osoba wyszukana drugi raz też się otwiera.
+  const zAdresu = useSearchParams().get("zawodnik")
+  const [karta, setKarta] = useState(zAdresu)
+  useEffect(() => { if (zAdresu) setKarta(zAdresu) }, [zAdresu])
   const [okno, setOkno] = useState<Potwierdzenie | null>(null)
   const [haslo, setHaslo] = useState<{ kto: string; haslo: string } | null>(null)
   const [np, setNp] = useState({ n: "", mail: "", tel: "" })

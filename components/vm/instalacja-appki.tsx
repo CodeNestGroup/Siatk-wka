@@ -52,6 +52,7 @@ export function InstalacjaAppki() {
           <li><span className="inst2-nr">1</span><span>Otwórz tę stronę w <b>Safari</b>.</span></li>
           <li><span className="inst2-nr">2</span><span>Stuknij <b>Udostępnij</b> <Share className="i" aria-label="(ikona kwadratu ze strzałką)" />. Nie widzisz go? Otwórz menu w pasku adresu na dole ekranu.</span></li>
           <li><span className="inst2-nr">3</span><span>Wybierz <b>Do ekranu głównego</b> <SquarePlus className="i" aria-hidden="true" /> i potwierdź „Dodaj”. Jeśli tej opcji nie ma, najpierw stuknij „Pokaż więcej”.</span></li>
+          <li><span className="inst2-nr">4</span><span>Otwórz appkę z ekranu głównego i zaloguj się jeszcze raz. Potem już Cię zapamięta.</span></li>
         </ol>
       ) : null}
     </div>

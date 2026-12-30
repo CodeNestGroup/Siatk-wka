@@ -21,6 +21,7 @@ import { Check, Pencil, X } from "lucide-react"
 import { Awatar, PrzyciskGlowny, useBlokadaPrzewijania, useToast } from "@/components/vm/ui"
 import { zlote, dfull } from "@/components/vm/mecz-format"
 import type { Kolejka, WpisHistorii, ZawodnikAdmina } from "@/lib/admin-zawodnicy"
+import { useWstecz } from "@/components/vm/use-wstecz"
 import { mdl, type Potwierdzenie } from "../mecze/formularz-meczu"
 import type { Wyslij } from "./zawodnicy-admina-ekran"
 
@@ -50,6 +51,7 @@ export function KartaZawodnika({
   const [top, setTop] = useState(false)
   const [amt, setAmt] = useState("")
   useBlokadaPrzewijania(true)
+  useWstecz(!ukryta, () => zamknij(), { adres: ["zawodnik", z.id] })
 
   const url = `/api/admin/zawodnicy/${z.id}`
   const nieaktywny = z.status === "off"

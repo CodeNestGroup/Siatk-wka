@@ -38,6 +38,7 @@ import { EscoLogo } from "./esco-logo"
 import { Awatar, ToastProvider, useBlokadaPrzewijania } from "./ui"
 import { czyAdmin, nazwaGracza, useSesja, type SesjaGracza } from "./use-sesja"
 import { fuzzySearchMatch, normalizeSearchText } from "@/lib/utils"
+import { poZamknieciuOkien, useWstecz } from "./use-wstecz"
 
 type KluczZakladki = "mecze" | "zawodnicy" | "ogloszenia" | "finanse" | "statystyki" | "admin" | "admin-mecze" | "admin-zawodnicy" | "admin-ogloszenia" | "admin-finanse" | "admin-sezon"
 
@@ -158,10 +159,8 @@ function Wyszukiwarka({ onZamknij, szukaj, admin }: { onZamknij: () => void; szu
     return () => { zywy = false }
   }, [admin])
 
-  useEffect(() => {
-    const t = setTimeout(() => pole.current?.focus(), 40)
-    return () => clearTimeout(t)
-  }, [])
+  // Bez opóźnienia: iPhone otwiera klawiaturę tylko w trakcie obsługi dotknięcia. Z setTimeout trzeba było stuknąć drugi raz.
+  useEffect(() => { pole.current?.focus({ preventScroll: true }) }, [])
 
   const wyniki = useMemo(() => {
     const zapytanie = q.trim()
@@ -172,16 +171,18 @@ function Wyszukiwarka({ onZamknij, szukaj, admin }: { onZamknij: () => void; szu
 
   const aktywny = Math.min(akt, Math.max(wyniki.length - 1, 0))
 
+  useWstecz(true, onZamknij, { ekran: "(max-width: 900px)" })
   const przejdz = (w: WynikWyszukiwania) => {
     onZamknij()
-    router.push(w.href)
+    poZamknieciuOkien(() => router.push(w.href))
   }
 
   const klawisz = (e: React.KeyboardEvent) => {
     const n = Math.max(wyniki.length, 1)
     if (e.key === "ArrowDown") { e.preventDefault(); setAkt((aktywny + 1) % n) }
     else if (e.key === "ArrowUp") { e.preventDefault(); setAkt((aktywny - 1 + n) % n) }
-    else if (e.key === "Enter") { e.preventDefault(); if (wyniki[aktywny]) przejdz(wyniki[aktywny]) }
+    // Kliknięcie w link, a nie przejdz(): tylko kliknięcia przechwytuje pytanie o niezapisane zmiany (use-niezapisane.ts).
+    else if (e.key === "Enter") { e.preventDefault(); e.currentTarget.closest(".spn")?.querySelector<HTMLElement>(".srow.act")?.click() }
   }
 
   return (

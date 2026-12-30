@@ -21,6 +21,7 @@ import { ArrowRight, Check, ChevronDown, Info, Plus, Search, X } from "lucide-re
 import { PrzyciskAkcji, type Faza } from "@/components/vm/przycisk-akcji"
 import { Awatar, PrzyciskGlowny, useBlokadaPrzewijania } from "@/components/vm/ui"
 import { WDS, fmtD } from "@/components/vm/mecz-format"
+import { useWstecz } from "@/components/vm/use-wstecz"
 import type { MeczAdmina, ZawodnikKreatora } from "@/lib/admin-mecze"
 import { odmiana as plural } from "@/lib/odmiana"
 
@@ -287,6 +288,7 @@ export function OknoPotwierdzenia({ dane, onZamknij, faza }: { dane: Potwierdzen
   const [pole, setPole] = useState("")
   const nie = useRef<HTMLButtonElement>(null)
   useBlokadaPrzewijania(!!dane)
+  useWstecz(!!dane, () => { if (!zajety) onZamknij() })
   // Rodzic buduje `dane` przy każdym renderze — efekt zależy od treści, nie od obiektu,
   // inaczej każde wpisane słowo powodu czyściłoby pole.
   const klucz = dane ? dane.kicker + "|" + dane.tytul : ""

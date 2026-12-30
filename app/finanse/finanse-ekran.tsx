@@ -24,6 +24,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { Check, ChevronDown, CircleCheck, CircleX, Clock, Copy, Download, X } from "lucide-react"
 import type { Finanse, KodSposobu, Wplata } from "@/lib/finanse"
 import { odmiana } from "@/lib/odmiana"
+import { useWstecz } from "@/components/vm/use-wstecz"
 import { PrzyciskAkcji, PrzyciskOdRazu, useAkcja, type Faza } from "@/components/vm/przycisk-akcji"
 import { PrzyciskGlowny, useBlokadaPrzewijania, useToast } from "@/components/vm/ui"
 import { MON, WD, addM, fmtD, fmtDR, pad2, zlote as zl } from "@/components/vm/mecz-format"
@@ -435,6 +436,7 @@ function OknoPlatnosci({ nieoplacone, zaznaczone, nazwa, dane, faza, dzis, onZam
   const kwota = sumaWplat(placone)
   const tytul = tytulPrzelewu(nazwa, placone, dzis)
   useBlokadaPrzewijania(true)
+  useWstecz(true, onZamknij)
   const zamknijRef = useRef(onZamknij)
   zamknijRef.current = onZamknij
 

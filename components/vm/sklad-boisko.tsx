@@ -20,6 +20,7 @@ import { GraNaBoisku } from "./gra-na-boisku"
 import { Koszulka, WzorKoszulki } from "./koszulka"
 import { zl } from "./mecz-format"
 import { inicjaly } from "./use-sesja"
+import { useWstecz } from "./use-wstecz"
 import { odmiana } from "@/lib/odmiana"
 
 /** Liczba miejsc w 4 rzędach boiska (od góry): połowy po równo, w połowie rząd przy siatce dostaje nadmiar. */
@@ -293,6 +294,7 @@ function OknoMiejsca({ mecz, wzor, wybrane, onZapis, onZamknij }: OknoMiejscaPro
   const rezerwa = typeof numer === "string"
 
   useEffect(() => { okno.current?.showModal() }, [])
+  useWstecz(true, () => okno.current?.close())
 
   return (
     <dialog
