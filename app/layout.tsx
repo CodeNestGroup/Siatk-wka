@@ -36,6 +36,9 @@ export const metadata: Metadata = {
     statusBarStyle: "black-translucent",
     title: "VolleyManager",
   },
+  // iPhone zamieniał numer telefonu w treści na link jeszcze przed startem appki. React nie poznawał wtedy
+  // strony i rysował cały ekran od nowa (np. ogłoszenie z numerem do organizatora).
+  formatDetection: { telephone: false, date: false, address: false, email: false },
   // Next.js sam dopisuje nowoczesny "mobile-web-app-capable", ale starsze Safari na iOS
   // rozpoznaje wyłącznie ten prefiksowany — bez niego appka dodana do ekranu głównego
   // otwierałaby się w zwykłej karcie z paskiem adresu zamiast na pełnym ekranie.
