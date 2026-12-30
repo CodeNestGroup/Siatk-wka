@@ -14,6 +14,7 @@
  *   pokazać stan sprzed zmiany (np. Finanse po zapisie na mecz). router.refresh() czyści tę pamięć.
  * - Po powrocie do appki z tła (i po odzyskaniu sieci) też woła router.refresh(). Bez tego telefon pokazywał
  *   skład sprzed schowania appki, a odwołany mecz wyglądał na aktualny.
+ * - Przy zmianie zakładki to samo, najwyżej raz na 10 s. Pamięć 60 s pokazywała skład sprzed cudzego zapisu.
  * Używany przez: components/vm/app-shell.tsx.
  * Uwagi: fetch owijamy raz na całą appkę (AppShell montuje się na każdym ekranie od nowa),
  *   a router podmieniamy przy każdym montowaniu. Logowanie i tak robi pełne przeładowanie strony.
@@ -24,6 +25,8 @@ import { WifiOff } from "lucide-react"
 
 let odswiez: (() => void) | null = null
 let owiniety = false
+const ZAKLADKA_MS = 10_000 // starsze dane odświeżamy w tle przy wejściu na ekran
+let pobrano = Date.now() // kiedy cała pamięć zakładek była ostatnio świeża; start = pełne wczytanie strony
 const MIN_W_TLE_MS = 5000 // krótkie wyjścia (zrzut ekranu, przełączenie okna) nie pytają serwera
 
 /**
@@ -69,12 +72,17 @@ export function Siec() {
 
   useEffect(() => {
     owinFetch()
-    odswiez = () => router.refresh()
+    odswiez = () => {
+      pobrano = Date.now()
+      router.refresh()
+    }
   }, [router])
 
   useEffect(() => {
     let zyje = true, ukrytaOd: number | null = document.hidden ? Date.now() : null
     const wroc = () => { void odswiezGdyJestSiec(() => zyje) }
+    // Zakładka z pamięci otwiera się od razu, a świeże dane dochodzą chwilę później.
+    if (navigator.onLine && Date.now() - pobrano > ZAKLADKA_MS) wroc()
     const zmiana = () => {
       if (document.hidden) { ukrytaOd = Date.now(); return }
       if (ukrytaOd !== null && Date.now() - ukrytaOd >= MIN_W_TLE_MS) wroc()
