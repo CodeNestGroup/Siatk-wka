@@ -11,7 +11,8 @@
  * Używany przez: components/vm/app-shell.tsx, nowe ekrany.
  * Uwagi: komponenty działają tylko wewnątrz elementu z klasą `vm` (daje go AppShell), bo tam
  * są zdefiniowane tokeny. Okno przenosi fokus na przycisk zamknięcia i zamyka się klawiszem Esc,
- * tak jak okna w prototypie, a na telefonie także gestem „wstecz”.
+ * tak jak okna w prototypie, a na telefonie także gestem „wstecz”. Przy otwartej klawiaturze telefonu okno
+ * mieści się nad nią (zmiescNadKlawiatura, używają tego wszystkie okna przez useBlokadaPrzewijania).
  */
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type KeyboardEvent, type ReactNode } from "react"
 import { ArrowRight, Check, CircleCheck, Info, X, type LucideIcon } from "lucide-react"
@@ -41,16 +42,54 @@ export function TrescZapisano({ zapis }: { zapis: { rezerwa: boolean; wypis?: bo
 // nie może odblokować przewijania pod drugim.
 let blokady = 0
 
+let wysokoscNadKlawiatura = 0
+let czekaNaKlawiature: ReturnType<typeof setTimeout> | undefined
+
+/**
+ * Klawiatura telefonu zasłania dół strony, ale jej nie zmniejsza: „Zapisz” był pod klawiaturą i nie dało się do niego
+ * przewinąć. Podajemy oknom w CSS, ile miejsca zabrała na dole (--klaw) i o ile telefon sam przesunął ekran (--klaw-gora).
+ * Wpisywane pole trafia na środek okna, żeby było widać też sąsiednie pola i przyciski.
+ */
+function zmiescNadKlawiatura() {
+  const widok = window.visualViewport, styl = document.documentElement.style
+  // Powiększenie strony palcami też zmniejsza widoczny obszar, ale to nie klawiatura.
+  if (!widok || !blokady || widok.scale > 1.01 || window.innerHeight - widok.height < 100) {
+    styl.removeProperty("--klaw")
+    styl.removeProperty("--klaw-gora")
+    wysokoscNadKlawiatura = 0
+    return
+  }
+  styl.setProperty("--klaw", `${Math.max(0, Math.round(window.innerHeight - widok.height - widok.offsetTop))}px`)
+  styl.setProperty("--klaw-gora", `${Math.round(widok.offsetTop)}px`)
+  if (widok.height === wysokoscNadKlawiatura) return
+  wysokoscNadKlawiatura = widok.height
+  const pole = document.activeElement
+  if (pole?.closest(".dlg")) pole.scrollIntoView({ block: "center" })
+}
+
+// iPhone najpierw zmniejsza widok, a chwilę później sam przesuwa ekran do pola i cofa nasze przewinięcie. Czekamy, aż skończy.
+function poRuchuKlawiatury() {
+  clearTimeout(czekaNaKlawiature)
+  czekaNaKlawiature = setTimeout(zmiescNadKlawiatura, 150)
+}
+
 export function useBlokadaPrzewijania(aktywna: boolean) {
   useEffect(() => {
     if (!aktywna) return
     blokady += 1
     document.documentElement.style.overflow = "hidden"
+    // Ta sama funkcja, więc kilka otwartych okien nie dubluje nasłuchu.
+    window.visualViewport?.addEventListener("resize", poRuchuKlawiatury)
+    window.visualViewport?.addEventListener("scroll", poRuchuKlawiatury)
     return () => {
       blokady -= 1
       if (blokady <= 0) {
         blokady = 0
         document.documentElement.style.overflow = ""
+        window.visualViewport?.removeEventListener("resize", poRuchuKlawiatury)
+        window.visualViewport?.removeEventListener("scroll", poRuchuKlawiatury)
+        clearTimeout(czekaNaKlawiature)
+        zmiescNadKlawiatura()
       }
     }
   }, [aktywna])

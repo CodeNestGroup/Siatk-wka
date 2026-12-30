@@ -468,7 +468,7 @@
   .vm .bnav { display: grid; }
   .vm .ddr { top: calc(100% + 10px); }
   .vm .sov { top: calc(64px + env(safe-area-inset-top)); }
-  .vm .spn { top: 8px; bottom: 12px; width: calc(100% - 24px); border-radius: 18px; }
+  .vm .spn { top: 8px; bottom: calc(12px + var(--klaw, 0px)); width: calc(100% - 24px); border-radius: 18px; }
   .vm .sph { padding: 6px 6px 6px 16px; }
   .vm .sin { height: 48px; font-size: 17px; }
   .vm .srow { grid-template-columns: 36px minmax(0, 1fr); }
@@ -821,7 +821,7 @@
 .vm .tmo:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
 .vm .trw .i.ok,.vm .trw .i.bad{flex:none;width:18px;height:18px}
 @media (max-width: 900px) {
-  .vm .ov.mdo{padding:calc(72px + env(safe-area-inset-top)) 12px calc(24px + env(safe-area-inset-bottom))}
+  .vm .ov.mdo{padding:calc(72px + env(safe-area-inset-top)) 12px calc(24px + env(safe-area-inset-bottom) + var(--klaw,0px))}
   .vm .xbf{top:calc(12px + env(safe-area-inset-top));right:12px}
   .vm .mdk{gap:12px}
   .vm .mdl{padding:24px 20px;gap:20px;border-radius:20px}
@@ -1801,11 +1801,12 @@
 }
 /* Okna (Okno z ui.tsx) w appce na ekranie głównym zaczynały się pod paskiem statusu: tytuł i X
    rozmywał systemowy efekt krawędzi, a X był trudny do trafienia. Dół wchodził pod pasek gestów. */
-.vm .ov{padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom))}
-.vm .dlg{max-height:calc(100dvh - max(16px,env(safe-area-inset-top)) - max(16px,env(safe-area-inset-bottom)))}
+/* --klaw i --klaw-gora (components/vm/ui.tsx): miejsce zabrane przez otwartą klawiaturę telefonu. */
+.vm .ov{padding:calc(max(16px,env(safe-area-inset-top)) + var(--klaw-gora,0px)) 16px calc(max(16px,env(safe-area-inset-bottom)) + var(--klaw,0px))}
+.vm .dlg{max-height:calc(100dvh - max(16px,env(safe-area-inset-top)) - max(16px,env(safe-area-inset-bottom)) - var(--klaw-gora,0px) - var(--klaw,0px))}
 @media (max-width:900px){
-  .vm .ov{padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom))}
-  .vm .dlg{max-height:calc(100dvh - max(12px,env(safe-area-inset-top)) - max(12px,env(safe-area-inset-bottom)))}
+  .vm .ov{padding:calc(max(12px,env(safe-area-inset-top)) + var(--klaw-gora,0px)) 12px calc(max(12px,env(safe-area-inset-bottom)) + var(--klaw,0px))}
+  .vm .dlg{max-height:calc(100dvh - max(12px,env(safe-area-inset-top)) - max(12px,env(safe-area-inset-bottom)) - var(--klaw-gora,0px) - var(--klaw,0px))}
 }
 /* Na telefonie trzy karty podsumowania jedna pod drugą zajmowały pół ekranu i spychały listę meczów:
    okres na całą szerokość, liczby meczów obok siebie. */
