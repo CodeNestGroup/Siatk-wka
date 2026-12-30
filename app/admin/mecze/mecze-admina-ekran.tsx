@@ -192,7 +192,10 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
   }
   const df = m0 && draft?.id === m0.id ? mDiff(m0, draft) : null
   const dirty = !!df?.rows.length
-  const przejdzDo = useNiezapisane(dirty || !!kreator, (adres) => setDlg(kreator ? { k: "wdiscard", adres } : { k: "mdiscard", adres }))
+  // O przerwanie kreatora pytamy tylko wtedy, gdy jest co stracić: samo otwarcie i przejrzenie kroków nic nie zmienia.
+  const wpisane = (w: StanKreatora) => JSON.stringify([w.f, w.tpl, w.mode, w.sel])
+  const kreatorZmieniony = !!kreator && wpisane(kreator) !== wpisane(nowyKreator(dane))
+  const przejdzDo = useNiezapisane(dirty || kreatorZmieniony, (adres) => setDlg(kreator ? { k: "wdiscard", adres } : { k: "mdiscard", adres }))
   // Rozliczyć od razu można tylko same wpłaty; skład, składkę i termin najpierw zapisuje zwykły zapis.
   const tylkoWplaty = m0?.status === "due" && df?.fields.length === 1 && df.fields[0] === "płatności"
 
@@ -413,7 +416,11 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
     : undefined
   const ileDue = ile("due")
   const widok = mobilne && m0 ? "ma-szczegoly" : "ma-terminarz"
-  const zamknijKreator = () => { if (!zajety && !dlg) setDlg({ k: "wdiscard" }) }
+  const zamknijKreator = () => {
+    if (zajety || dlg) return
+    if (kreatorZmieniony) setDlg({ k: "wdiscard" })
+    else setKreatorStan(null)
+  }
 
   return (
     <>
