@@ -456,14 +456,14 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
           <div className="mls" aria-label="Lista meczów">
             {grupy.map((g) => (
               <section key={g.k} className="mgr" aria-label={tytulSekcji(g.k)}>
-                {mf === "all" && <h3 id={"mg-" + g.k} className={`mgh ${g.k === "due" ? "due" : ""}`}>{tytulSekcji(g.k)}<span className="scn">{g.mecze.length}</span></h3>}
+                {mf === "all" && <h2 id={"mg-" + g.k} className={`mgh ${g.k === "due" ? "due" : ""}`}>{tytulSekcji(g.k)}<span className="scn">{g.mecze.length}</span></h2>}
                 {g.k === "due" ? <p className="mgo">Te mecze już się odbyły. Sprawdź, kto zapłacił, i kliknij „Rozlicz mecz”.</p> : null}
                 {poMiesiacach(g.mecze).map((gm) => (
                   <div className="ma-month" key={gm.mies}>
-                    <h3 className="ma-miesiac"><CalendarDays className="i" aria-hidden="true" />
+                    <h2 className="ma-miesiac"><CalendarDays className="i" aria-hidden="true" />
                       {gm.mies[0].toUpperCase() + gm.mies.slice(1)}
                       <small>{gm.mecze.length} {plural(gm.mecze.length, "mecz", "mecze", "meczów")}</small>
-                    </h3>
+                    </h2>
                     <div role="list">
                       {gm.mecze.map((m) => {
                         const dt = new Date(m.data + "T12:00:00"), on = m.id === msel

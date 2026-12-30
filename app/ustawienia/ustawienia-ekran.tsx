@@ -261,7 +261,7 @@ export function UstawieniaEkran({ poczatkowe, trybAdmina = false, kawa = null, k
           <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
             <Awatar nazwa={zapisany.current.nazwa || "?"} rozmiar="lg" />
             <div style={{ flex: 1, minWidth: 0 }}>
-              <h3 id="u1" style={{ margin: 0, font: "500 22px/1.2 'Instrument Sans',system-ui,sans-serif" }}>{zapisany.current.nazwa}</h3>
+              <h2 id="u1" style={{ margin: 0, font: "500 22px/1.2 'Instrument Sans',system-ui,sans-serif" }}>{zapisany.current.nazwa}</h2>
               <div className="mut3" style={{ fontSize: 14 }}>{opis}</div>
             </div>
             {/* bez stałej szerokości — na 375 px puste miejsce ściskało imię */}
@@ -284,7 +284,7 @@ export function UstawieniaEkran({ poczatkowe, trybAdmina = false, kawa = null, k
         </section>
 
         <section id="haslo" className="card" aria-labelledby="u4" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 14 }}>
-          <h3 id="u4" className="h3">Hasło</h3>
+          <h2 id="u4" className="h3">Hasło</h2>
           {zTymczasowego ? (
             <p className="wzh-uw" role="status">Masz hasło tymczasowe od administratora. Wpisz poniżej własne i kliknij „Zmień hasło”.</p>
           ) : (
@@ -325,7 +325,7 @@ export function UstawieniaEkran({ poczatkowe, trybAdmina = false, kawa = null, k
 
         <section className="card" aria-labelledby="u2" style={{ padding: 24, display: "flex", flexDirection: "column" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 6 }}>
-            <h3 id="u2" className="h3">Powiadomienia</h3>
+            <h2 id="u2" className="h3">Powiadomienia</h2>
             <span className="ok" aria-live="polite" style={{ marginLeft: "auto", fontSize: 14 }}>{zapisanoPow}</span>
           </div>
           <Przelacznik wlaczony={push.wlaczone} onZmiana={przelaczPush} etykieta="Powiadomienia na tym urządzeniu" opis={opisPush} />
@@ -334,7 +334,7 @@ export function UstawieniaEkran({ poczatkowe, trybAdmina = false, kawa = null, k
         </section>
 
         <section className="card" aria-labelledby="u3" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 14 }}>
-          <h3 id="u3" className="h3">Wygląd</h3>
+          <h2 id="u3" className="h3">Wygląd</h2>
           <div style={{ alignSelf: "flex-start", maxWidth: "100%" }}>
             <Segmenty<WyborMotywu> etykieta="Motyw" wartosc={wybor} onZmiana={ustaw} opcje={[{ id: "light", l: "Jasny" }, { id: "dark", l: "Ciemny" }, { id: "system", l: "Według systemu" }]} />
           </div>
@@ -344,7 +344,7 @@ export function UstawieniaEkran({ poczatkowe, trybAdmina = false, kawa = null, k
         {trybAdmina && mvp != null ? (
           <section className="card" aria-labelledby="u6" style={{ padding: 24, display: "flex", flexDirection: "column" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 6 }}>
-              <h3 id="u6" className="h3">Ustawienia grupy</h3>
+              <h2 id="u6" className="h3">Ustawienia grupy</h2>
               <span className="ok" aria-live="polite" style={{ marginLeft: "auto", fontSize: 14 }}>{zapisanoMvp}</span>
             </div>
             <Przelacznik wlaczony={mvp} onZmiana={przelaczMvp} etykieta="Głosowanie na MVP"
@@ -356,7 +356,7 @@ export function UstawieniaEkran({ poczatkowe, trybAdmina = false, kawa = null, k
 
         {trybAdmina ? null : <section className="card" aria-labelledby="u5" style={{ padding: 24, display: "flex", flexWrap: "wrap", alignItems: "center", gap: "16px 24px" }}>
           <div style={{ flex: "1 1 200px" }}>
-            <h3 id="u5" className="h3">Mój depozyt</h3>
+            <h2 id="u5" className="h3">Mój depozyt</h2>
             <p className="mut" style={{ margin: "4px 0 0", fontSize: 14 }}>Wpłaty z góry na kolejne mecze. Doładowanie przyjmuje administrator.</p>
           </div>
           <div className="num" style={{ fontSize: 40, lineHeight: 1 }}>{zl(poczatkowe.depozyt)}</div>

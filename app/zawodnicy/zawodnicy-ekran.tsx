@@ -40,7 +40,7 @@ function Szczegoly({ z, rozegrane, zMvp, ja, idTytulu }: { z: Zawodnik; rozegran
         <Awatar nazwa={z.nazwa} rozmiar="lg" />
         <div style={{ minWidth: 0 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-            <h3 id={idTytulu} style={{ margin: 0, font: "500 24px/1.2 'Instrument Sans',system-ui,sans-serif", letterSpacing: "-.01em" }}>{z.nazwa}</h3>
+            <h2 id={idTytulu} style={{ margin: 0, font: "500 24px/1.2 'Instrument Sans',system-ui,sans-serif", letterSpacing: "-.01em" }}>{z.nazwa}</h2>
             <span className="tg2">{tag(z)}</span>
           </div>
           <div className="mut3" style={{ fontSize: 14 }}>{z.pozycja != null ? `Stały skład, pozycja #${z.pozycja}` : "Zawodnik spoza stałego składu"}</div>

@@ -61,8 +61,9 @@ export function SzczegolyMeczu({ mecz: m, najblizszy, przeszly, trwa, ok = null,
   zamknijRef.current = zakoncz
   useEffect(() => {
     const naKlawisz = (e: KeyboardEvent) => { if (e.key === "Escape" && !document.querySelector(".vm .ov:not(.mdo)")) zamknijRef.current() }
-    document.addEventListener("keydown", naKlawisz)
-    return () => document.removeEventListener("keydown", naKlawisz)
+    // Faza capture: React też słucha na document i zdążyłby zdjąć okno z pytaniem, a Esc zamknąłby oba naraz.
+    document.addEventListener("keydown", naKlawisz, true)
+    return () => document.removeEventListener("keydown", naKlawisz, true)
   }, [])
 
   useEffect(() => {

@@ -24,7 +24,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react"
 import { useSearchParams } from "next/navigation"
 import { Check, Download, GripVertical, Plus, Search, X } from "lucide-react"
 import { PrzyciskOdRazu, useAkcja } from "@/components/vm/przycisk-akcji"
-import { Awatar, PrzyciskGlowny, useBlokadaPrzewijania, useToast } from "@/components/vm/ui"
+import { Awatar, PrzyciskGlowny, tabWOknie, useBlokadaPrzewijania, useToast } from "@/components/vm/ui"
 import { fmtD, dfull } from "@/components/vm/mecz-format"
 import { useSwiezeDane } from "@/components/vm/use-swieze-dane"
 import type { DaneZawodnikowAdmina, ZawodnikAdmina } from "@/lib/admin-zawodnicy"
@@ -50,7 +50,7 @@ export function OknoHasla({ dane, onZamknij }: { dane: { kto: string; haslo: str
     catch { pokaz("err", "Nie udało się skopiować."); return false }
   }
   return (
-    <div className="ov" role="alertdialog" aria-modal="true" aria-labelledby="hsh">
+    <div className="ov" role="alertdialog" aria-modal="true" aria-labelledby="hsh" onKeyDown={tabWOknie}>
       <span className="ovb" aria-hidden="true" />
       <section className="card dlg dgd">
         <p className="tkl">Hasło startowe</p>
@@ -290,7 +290,7 @@ export function ZawodnicyAdminaEkran({ poczatkowe, widok: widokStart }: { poczat
                 <div className="zsh"><span className={`lbl ${g.lcls}`}>{g.l}</span><span className="mut3 tn">{g.rows.length}</span></div>
                 <div role="list" aria-label={g.l}>
                   {g.rows.map((z) => wiersz(z, g.nr(z), g.jc))}
-                  {!g.rows.length ? <div className="zr emp">{zq ? "Nikt nie pasuje do wpisanego tekstu" : g.cls === "core" ? "Przeciągnij tu zawodnika albo użyj plusa" : g.cls === "res" && !pelny ? `Rezerwa zacznie się od ${STALY + 1}. osoby` : "Nikogo w tej sekcji"}</div> : null}
+                  {!g.rows.length ? <div role="listitem" className="zr emp">{zq ? "Nikt nie pasuje do wpisanego tekstu" : g.cls === "core" ? "Przeciągnij tu zawodnika albo użyj plusa" : g.cls === "res" && !pelny ? `Rezerwa zacznie się od ${STALY + 1}. osoby` : "Nikogo w tej sekcji"}</div> : null}
                 </div>
               </div>
             ))}
