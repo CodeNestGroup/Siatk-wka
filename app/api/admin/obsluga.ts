@@ -30,6 +30,10 @@ export function obslugaAdmina(ekran: string, pobierzDane: (ja: Zalogowany) => Pr
       return NextResponse.json({ ...wynik, dane: await swiezeDane(() => pobierzDane(ja)) })
     } catch (e) {
       if (e instanceof BladZapisu) return NextResponse.json({ blad: e.message }, { status: e.status })
+      // Klasa 22 w Postgresie = zła wartość (np. liczba spoza zakresu, znak NUL w tekście). Ponawianie nic nie da, więc 400.
+      if (e instanceof Error && /^22/.test(String((e as { code?: unknown }).code ?? ""))) {
+        return NextResponse.json({ blad: "Nieprawidłowe dane. Sprawdź wpisane wartości." }, { status: 400 })
+      }
       console.error(`[admin/${ekran}/${nazwa}]`, e instanceof Error ? e.message : e)
       return NextResponse.json({ blad: "Nie udało się zapisać zmian. Spróbuj ponownie." }, { status: 500 })
     }
