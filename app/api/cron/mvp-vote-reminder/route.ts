@@ -60,7 +60,7 @@ export async function GET(request: Request) {
     if (m.sklad.length === 0) continue
     const { sent } = await sendPushToAll({
       title: "Zagłosuj na MVP meczu! 🏆",
-      body: m.miejsce ? `Kto błyszczał w ${m.miejsce}? Oddaj głos.` : "Kto błyszczał na boisku? Oddaj głos.",
+      body: "Kto błyszczał na boisku? Oddaj głos." + (m.miejsce ? ` ${m.miejsce}` : ""),
       url: `/pulpit?mecz=${m.id}`,
       onlyPlayerIds: m.sklad,
       rodzaj: "przypomnienia",
