@@ -169,14 +169,15 @@ export function Telefon3D({ ekrany }: { ekrany: Ekran[] }) {
       doX = doY = 0
       if (x || y) wznow()
     }
-    const io = new IntersectionObserver(([w]) => {
-      widac = w.isIntersecting
+    // Ostatni wpis: przy szybkim przewijaniu przychodzi ich kilka naraz, a pierwszy bywa już nieaktualny.
+    const io = new IntersectionObserver((w) => {
+      widac = w[w.length - 1].isIntersecting
       aktywnosc()
     })
     io.observe(canvas)
     // Ponad ekran wcześniej, żeby telefon wjechał od razu jako gotowy model, bez podmiany na oczach.
-    const zawczasu = new IntersectionObserver(([w]) => {
-      if (!w.isIntersecting || spokoj.matches) return
+    const zawczasu = new IntersectionObserver((w) => {
+      if (!w[w.length - 1].isIntersecting || spokoj.matches) return
       zawczasu.disconnect()
       if (!rozpoczeto) void przygotuj()
     }, { rootMargin: "130% 0px" })

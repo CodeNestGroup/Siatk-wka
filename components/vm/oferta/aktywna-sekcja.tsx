@@ -63,8 +63,9 @@ export function AktywnaSekcja() {
         else link.removeAttribute("aria-current")
       }
     }
-    const koniec = new IntersectionObserver(([wpis]) => {
-      naDole = wpis.intersectionRatio === 1
+    // Ostatni wpis: przy szybkim przewijaniu przychodzi ich kilka naraz, a pierwszy bywa już nieaktualny.
+    const koniec = new IntersectionObserver((wpisy) => {
+      naDole = wpisy[wpisy.length - 1].intersectionRatio === 1
       oznaczLink()
     }, { threshold: 1, rootMargin: "0px 0px 1px" })
     if (stopka) koniec.observe(stopka)

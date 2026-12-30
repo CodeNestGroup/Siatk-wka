@@ -138,7 +138,8 @@ export function Wejscie({ termin }: { termin: string }) {
       graj(i, klik, signal).catch(e => { if (!signal.aborted) throw e })
     }
 
-    const naEkranie = new IntersectionObserver(([w]) => { widac = w.isIntersecting })
+    // Ostatni wpis: przy szybkim przewijaniu przychodzi ich kilka naraz, a pierwszy bywa już nieaktualny.
+    const naEkranie = new IntersectionObserver((w) => { widac = w[w.length - 1].isIntersecting })
     if (hero.current) naEkranie.observe(hero.current)
     nastepny.current = () => start((biezacy + 1) % lista.length, true)
     const wejscie = setTimeout(() => start(0, false), ruch ? 900 : 0)
