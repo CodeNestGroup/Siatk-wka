@@ -28,7 +28,7 @@ import { useState } from "react"
 import Link from "next/link"
 import { Check, ChevronRight, Download, Plus, Search, X } from "lucide-react"
 import { PrzyciskOdRazu, useAkcja } from "@/components/vm/przycisk-akcji"
-import { Awatar, PrzyciskGlowny, useBlokadaPrzewijania, useToast } from "@/components/vm/ui"
+import { Awatar, PrzyciskGlowny, tabWOknie, useBlokadaPrzewijania, usePowrotFokusu, useToast } from "@/components/vm/ui"
 import { MONG, WD, dzienTyg, fmtD, fmtDR, opisZgloszenia, kwota as kw } from "@/components/vm/mecz-format"
 import type { DaneFinansowAdmina, KodKategorii, Operacja } from "@/lib/admin-finanse"
 import { KartaHali } from "./karta-hali"
@@ -102,6 +102,7 @@ export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinanso
     return g.filter((m, i) => i === 0 || m.osoby.some((u) => u.zgloszenie)).map((m) => m.id)
   })
   useBlokadaPrzewijania(!!ow && !dlg)
+  usePowrotFokusu(!!ow)
 
   // ───── Stan kasy ─────
   const ops = dane.operacje
@@ -397,7 +398,7 @@ export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinanso
       </div>
 
       {ow && f && !dlg ? (
-        <div className="ov" role="dialog" aria-modal="true" aria-labelledby="owh" onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); zamknijOw() } }}>
+        <div className="ov" role="dialog" aria-modal="true" aria-labelledby="owh" onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); zamknijOw() } else tabWOknie(e) }}>
           <button type="button" className="ovb" aria-label="Zamknij okno operacji" tabIndex={-1} onClick={zamknijOw} />
           <section className="card dlg owd">
             <button type="button" className="xb xbc" onClick={zamknijOw} aria-label="Zamknij okno operacji"><X className="i i20" aria-hidden="true" /></button>

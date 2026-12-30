@@ -19,7 +19,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { ArrowRight, Check, ChevronDown, Info, Plus, Search, X } from "lucide-react"
 import { PrzyciskAkcji, type Faza } from "@/components/vm/przycisk-akcji"
-import { Awatar, PrzyciskGlowny, useBlokadaPrzewijania } from "@/components/vm/ui"
+import { Awatar, PrzyciskGlowny, tabWOknie, useBlokadaPrzewijania } from "@/components/vm/ui"
 import { WDS, fmtD } from "@/components/vm/mecz-format"
 import type { MeczAdmina, ZawodnikKreatora } from "@/lib/admin-mecze"
 import { odmiana as plural } from "@/lib/odmiana"
@@ -299,7 +299,7 @@ export function OknoPotwierdzenia({ dane, onZamknij, faza }: { dane: Potwierdzen
   }, [klucz])
   if (!dane) return null
   return (
-    <div className="ov" role="alertdialog" aria-modal="true" aria-labelledby="dgh" onKeyDown={(e) => { if (e.key === "Escape" && !zajety) { e.stopPropagation(); onZamknij() } }}>
+    <div className="ov" role="alertdialog" aria-modal="true" aria-labelledby="dgh" onKeyDown={(e) => { if (e.key === "Escape" && !zajety) { e.stopPropagation(); onZamknij() } else tabWOknie(e) }}>
       <button type="button" className="ovb" aria-label="Zamknij okno" disabled={zajety} tabIndex={-1} onClick={onZamknij} />
       <section className="card dlg dgd">
         <p className="tkl">{dane.kicker}</p>

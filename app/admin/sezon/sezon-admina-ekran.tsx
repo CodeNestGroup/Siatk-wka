@@ -20,7 +20,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react"
 import Link from "next/link"
 import { ArrowRight, ChevronDown, Info, Pencil, Search } from "lucide-react"
 import { PrzyciskAkcji, useAkcja, type Faza } from "@/components/vm/przycisk-akcji"
-import { Awatar, useBlokadaPrzewijania, useToast } from "@/components/vm/ui"
+import { Awatar, tabWOknie, useBlokadaPrzewijania, useToast } from "@/components/vm/ui"
 import { MON, WDS, dzienTyg, fmtD, dfull, kwota as kw } from "@/components/vm/mecz-format"
 import type { DaneSezonuAdmina, StatusMeczuSezonu } from "@/lib/admin-sezon"
 import { norm, plural } from "../mecze/formularz-meczu"
@@ -291,7 +291,7 @@ function OknoSezonu({ dlg, dane, faza, onZamknij, onNazwa, onNowy }: {
   if (dlg.k === "season" && !akt) kicker = "Nowy sezon"
 
   return (
-    <div className="ov" role="alertdialog" aria-modal="true" aria-labelledby="dgh" onKeyDown={(e) => { if (e.key === "Escape" && !faza) { e.stopPropagation(); onZamknij() } }}>
+    <div className="ov" role="alertdialog" aria-modal="true" aria-labelledby="dgh" onKeyDown={(e) => { if (e.key === "Escape" && !faza) { e.stopPropagation(); onZamknij() } else tabWOknie(e) }}>
       <button type="button" className="ovb" aria-label="Zamknij okno" disabled={!!faza} tabIndex={-1} onClick={onZamknij} />
       <section className="card dlg dgd">
         <p className="tkl">{kicker}</p>

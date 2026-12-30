@@ -23,7 +23,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react"
 import { Check, Download, GripVertical, Plus, Search, X } from "lucide-react"
 import { PrzyciskOdRazu, useAkcja } from "@/components/vm/przycisk-akcji"
-import { Awatar, PrzyciskGlowny, useBlokadaPrzewijania, useToast } from "@/components/vm/ui"
+import { Awatar, PrzyciskGlowny, tabWOknie, useBlokadaPrzewijania, usePowrotFokusu, useToast } from "@/components/vm/ui"
 import { fmtD, dfull } from "@/components/vm/mecz-format"
 import type { DaneZawodnikowAdmina, ZawodnikAdmina } from "@/lib/admin-zawodnicy"
 import { OknoPotwierdzenia, norm, plural, type Potwierdzenie } from "../mecze/formularz-meczu"
@@ -38,6 +38,7 @@ const pasuje = (z: ZawodnikAdmina, q: string) => !q || norm(z.nazwa + " " + z.em
 const meczeTxt = (n: number) => n + " " + plural(n, "mecz", "mecze", "meczów")
 
 export function OknoHasla({ dane, onZamknij }: { dane: { kto: string; haslo: string } | null; onZamknij: () => void }) {
+  usePowrotFokusu(!!dane)
   const pokaz = useToast()
   useBlokadaPrzewijania(!!dane)
   if (!dane) return null
@@ -46,7 +47,7 @@ export function OknoHasla({ dane, onZamknij }: { dane: { kto: string; haslo: str
     catch { pokaz("err", "Nie udało się skopiować."); return false }
   }
   return (
-    <div className="ov" role="alertdialog" aria-modal="true" aria-labelledby="hsh">
+    <div className="ov" role="alertdialog" aria-modal="true" aria-labelledby="hsh" onKeyDown={tabWOknie}>
       <span className="ovb" aria-hidden="true" />
       <section className="card dlg dgd">
         <p className="tkl">Hasło startowe</p>

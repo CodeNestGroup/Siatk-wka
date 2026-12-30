@@ -35,7 +35,7 @@ import { Siec } from "./siec"
 import { WymusZmianeHasla } from "./wymus-zmiane-hasla"
 import { ArrowRight, BarChart3, CalendarDays, CreditCard, Inbox, LayoutDashboard, LogOut, Megaphone, Search, Settings2, Trophy, User, Users, Wallet, X, type LucideIcon } from "lucide-react"
 import { EscoLogo } from "./esco-logo"
-import { Awatar, ToastProvider, useBlokadaPrzewijania } from "./ui"
+import { Awatar, ToastProvider, tabWOknie, useBlokadaPrzewijania, usePowrotFokusu } from "./ui"
 import { czyAdmin, nazwaGracza, useSesja, type SesjaGracza } from "./use-sesja"
 import { fuzzySearchMatch, normalizeSearchText } from "@/lib/utils"
 
@@ -141,6 +141,7 @@ function wczytajZawodnikow() {
 const STATUS_ZAWODNIKA: Record<ZawodnikIndeksu["status"], string> = { on: "Aktywny", off: "Nieaktywny", pend: "Czeka na akceptację" }
 
 function Wyszukiwarka({ onZamknij, szukaj, admin }: { onZamknij: () => void; szukaj?: (q: string) => WynikWyszukiwania[]; admin: boolean }) {
+  usePowrotFokusu()
   const router = useRouter()
   const pole = useRef<HTMLInputElement>(null)
   const [q, setQ] = useState("")
@@ -185,7 +186,7 @@ function Wyszukiwarka({ onZamknij, szukaj, admin }: { onZamknij: () => void; szu
   }
 
   return (
-    <div className="sov" onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); onZamknij() } }}>
+    <div className="sov" onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); onZamknij() } else tabWOknie(e) }}>
       <button type="button" className="sovb" tabIndex={-1} aria-label="Zamknij wyszukiwanie" onClick={onZamknij} />
       <div className="spn" id="vm-szukaj" role="dialog" aria-label="Wyszukiwanie">
         <div className="sph">
@@ -351,6 +352,8 @@ export function AppShell({
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault()
+        // Otwarte okno zasłoniłoby wyszukiwarkę, a kursor by do niej przeszedł.
+        if (document.querySelector("[aria-modal=true],dialog[open]")) return
         setMenuKonta(false)
         setSzukajOtwarte((v) => !v)
       }

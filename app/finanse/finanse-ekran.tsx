@@ -25,7 +25,7 @@ import { Check, ChevronDown, CircleCheck, CircleX, Clock, Copy, Download, X } fr
 import type { Finanse, KodSposobu, Wplata } from "@/lib/finanse"
 import { odmiana } from "@/lib/odmiana"
 import { PrzyciskAkcji, PrzyciskOdRazu, useAkcja, type Faza } from "@/components/vm/przycisk-akcji"
-import { PrzyciskGlowny, useBlokadaPrzewijania, useToast } from "@/components/vm/ui"
+import { PrzyciskGlowny, tabWOknie, useBlokadaPrzewijania, useToast } from "@/components/vm/ui"
 import { MON, WD, addM, fmtD, fmtDR, pad2, zlote as zl } from "@/components/vm/mecz-format"
 
 const MONN = ["styczeń", "luty", "marzec", "kwiecień", "maj", "czerwiec", "lipiec", "sierpień", "wrzesień", "październik", "listopad", "grudzień"]
@@ -452,7 +452,7 @@ function OknoPlatnosci({ nieoplacone, zaznaczone, nazwa, dane, faza, dzis, onZam
 
   const s = dane.sposoby.find((x) => x.id === sposob) ?? null
   return (
-    <div className="ov" role="dialog" aria-modal="true" aria-labelledby="pp">
+    <div className="ov" role="dialog" aria-modal="true" aria-labelledby="pp" onKeyDown={tabWOknie}>
       <button type="button" className="ovb" aria-label="Zamknij okno płatności" tabIndex={-1} onClick={onZamknij} />
       <section className="dlg fpd">
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>

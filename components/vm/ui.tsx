@@ -6,8 +6,8 @@
  * Co to jest: komponenty React dla elementów, które mają więcej niż samą klasę CSS
  * (zachowanie, dostępność, powtarzalny układ). Proste elementy — karta, przycisk drugorzędny,
  * chip, odznaka statusu — to po prostu klasy z app/nowy-wyglad.css (`card`, `b2`, `chip`, `bd bd-in`…).
- * Eksportuje: zamknijPoAnimacji, TrescZapisano, slowoZapisu, klasaZapisu, Awatar, PrzyciskGlowny, Przelacznik, Segmenty, Okno, tabWOknie, ToastProvider, useToast,
- * useBlokadaPrzewijania.
+ * Eksportuje: zamknijPoAnimacji, TrescZapisano, slowoZapisu, klasaZapisu, Awatar, PrzyciskGlowny, Przelacznik, Segmenty, Okno, tabWOknie, usePowrotFokusu,
+ * ToastProvider, useToast, useBlokadaPrzewijania.
  * Używany przez: components/vm/app-shell.tsx, nowe ekrany.
  * Uwagi: komponenty działają tylko wewnątrz elementu z klasą `vm` (daje go AppShell), bo tam
  * są zdefiniowane tokeny. Okno przenosi fokus na przycisk zamknięcia i zamyka się klawiszem Esc,
@@ -118,6 +118,25 @@ export function tabWOknie(e: KeyboardEvent<HTMLElement>) {
   if (document.activeElement !== kraniec && document.activeElement !== e.currentTarget.querySelector(".dlg")) return
   e.preventDefault()
   ;(e.shiftKey ? pola[pola.length - 1] : pola[0])?.focus()
+}
+
+/**
+ * Po zamknięciu okna fokus wraca na przycisk, który je otworzył. Zapamiętujemy go już przy renderze, bo autoFocus
+ * w oknie przenosi fokus, zanim ruszą efekty. Element z innego okna pomijamy: zaraz zniknie razem z nim.
+ */
+export function usePowrotFokusu(otwarte = true) {
+  const skad = useRef<HTMLElement | null>(null)
+  const bylo = useRef(false)
+  if (otwarte && !bylo.current && typeof document !== "undefined") {
+    const teraz = document.activeElement as HTMLElement | null
+    if (teraz && !teraz.closest(".ov")) skad.current = teraz
+  }
+  bylo.current = otwarte
+  useEffect(() => {
+    if (!otwarte) return
+    // Dopiero gdy fokus zginął razem z oknem. Mogło go już przejąć okno, które otwiera się na miejscu tego.
+    return () => { setTimeout(() => { if (document.activeElement === document.body) skad.current?.focus({ preventScroll: true }) }) }
+  }, [otwarte])
 }
 
 export function Okno({ otwarte, onZamknij, tytul, children, szerokosc = 600 }: { otwarte: boolean; onZamknij: () => void; tytul: string; children: ReactNode; szerokosc?: number }) {

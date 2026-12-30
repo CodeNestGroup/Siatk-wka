@@ -18,7 +18,7 @@
  */
 import { useState } from "react"
 import { Check, Pencil, X } from "lucide-react"
-import { Awatar, PrzyciskGlowny, useBlokadaPrzewijania, useToast } from "@/components/vm/ui"
+import { Awatar, PrzyciskGlowny, tabWOknie, useBlokadaPrzewijania, usePowrotFokusu, useToast } from "@/components/vm/ui"
 import { zlote, dfull } from "@/components/vm/mecz-format"
 import type { Kolejka, WpisHistorii, ZawodnikAdmina } from "@/lib/admin-zawodnicy"
 import { mdl, type Potwierdzenie } from "../mecze/formularz-meczu"
@@ -42,6 +42,7 @@ export function KartaZawodnika({
   wyslij: Wyslij
   pokazHaslo: (h: { kto: string; haslo: string }) => void
 }) {
+  usePowrotFokusu()
   const pokaz = useToast()
   const [f, setF] = useState<Form | null>(null)
   const [tab, setTab] = useState<"p" | "k">("p")
@@ -149,7 +150,7 @@ export function KartaZawodnika({
 
   return (
     <div className="ov" role="dialog" aria-modal="true" aria-labelledby="pwh" style={ukryta ? { display: "none" } : undefined}
-      onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); zamknij() } }}>
+      onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); zamknij() } else tabWOknie(e) }}>
       <button type="button" className="ovb" aria-label="Zamknij kartę zawodnika" tabIndex={-1} onClick={zamknij} />
       <section className="card dlg pwd">
         <button type="button" className="xb xbc" onClick={zamknij} aria-label="Zamknij kartę zawodnika" autoFocus><X className="i i24" aria-hidden="true" /></button>
