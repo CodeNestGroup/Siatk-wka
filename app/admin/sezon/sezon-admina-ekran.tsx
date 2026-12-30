@@ -22,6 +22,7 @@ import { ArrowRight, ChevronDown, Info, Pencil, Search } from "lucide-react"
 import { PrzyciskAkcji, useAkcja, type Faza } from "@/components/vm/przycisk-akcji"
 import { Awatar, useBlokadaPrzewijania, useToast } from "@/components/vm/ui"
 import { MON, WDS, dzienTyg, fmtD, dfull, kwota as kw } from "@/components/vm/mecz-format"
+import { useSwiezeDane } from "@/components/vm/use-swieze-dane"
 import type { DaneSezonuAdmina, StatusMeczuSezonu } from "@/lib/admin-sezon"
 import { norm, plural } from "../mecze/formularz-meczu"
 
@@ -37,7 +38,7 @@ type Dlg = { k: "sname" } | { k: "season" }
 
 export function SezonAdminaEkran({ poczatkowe }: { poczatkowe: DaneSezonuAdmina }) {
   const pokaz = useToast()
-  const [dane, setDane] = useState(poczatkowe)
+  const [dane, setDane] = useSwiezeDane(poczatkowe)
   const [rq, setRq] = useState("")
   const [szq, setSzq] = useState("")
   const [szo, setSzo] = useState<string | null>(null)

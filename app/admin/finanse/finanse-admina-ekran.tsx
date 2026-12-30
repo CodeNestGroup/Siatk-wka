@@ -30,6 +30,7 @@ import { Check, ChevronRight, Download, Plus, Search, X } from "lucide-react"
 import { PrzyciskOdRazu, useAkcja } from "@/components/vm/przycisk-akcji"
 import { Awatar, PrzyciskGlowny, useBlokadaPrzewijania, useToast } from "@/components/vm/ui"
 import { MONG, WD, dzienTyg, fmtD, fmtDR, opisZgloszenia, kwota as kw } from "@/components/vm/mecz-format"
+import { useSwiezeDane } from "@/components/vm/use-swieze-dane"
 import type { DaneFinansowAdmina, KodKategorii, Operacja } from "@/lib/admin-finanse"
 import { KartaHali } from "./karta-hali"
 import { OknoPotwierdzenia, Wybierak, norm, plural, type Potwierdzenie } from "../mecze/formularz-meczu"
@@ -85,7 +86,7 @@ type Dlg = { k: "opsave" } | { k: "opdel" } | { k: "odiscard" } | { k: "paid"; i
 
 export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinansowAdmina; ja: { id: string; nazwa: string } }) {
   const pokaz = useToast()
-  const [dane, setDane] = useState(poczatkowe)
+  const [dane, setDane] = useSwiezeDane(poczatkowe)
   const [ff, setFf] = useState<Typ>("all")
   const [fcat, setFcat] = useState<"all" | KodKategorii>("all")
   const [ffo, setFfo] = useState(false)

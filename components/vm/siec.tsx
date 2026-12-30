@@ -12,6 +12,8 @@
  *   next.config.mjs trzyma ekrany w pamięci przeglądarki 60 s (experimental.staleTimes), żeby
  *   powrót na zakładkę był natychmiastowy. Bez odświeżenia po zapisie inna zakładka mogłaby
  *   pokazać stan sprzed zmiany (np. Finanse po zapisie na mecz). router.refresh() czyści tę pamięć.
+ * - Po powrocie do appki z tła (i po odzyskaniu sieci) też woła router.refresh(). Bez tego telefon pokazywał
+ *   skład sprzed schowania appki, a odwołany mecz wyglądał na aktualny.
  * Używany przez: components/vm/app-shell.tsx.
  * Uwagi: fetch owijamy raz na całą appkę (AppShell montuje się na każdym ekranie od nowa),
  *   a router podmieniamy przy każdym montowaniu. Logowanie i tak robi pełne przeładowanie strony.
@@ -22,6 +24,25 @@ import { WifiOff } from "lucide-react"
 
 let odswiez: (() => void) | null = null
 let owiniety = false
+const MIN_W_TLE_MS = 5000 // krótkie wyjścia (zrzut ekranu, przełączenie okna) nie pytają serwera
+
+/**
+ * Najpierw lekkie pytanie do serwera: router.refresh() bez sieci przechodzi na pełne wczytanie strony,
+ * a tuż po odblokowaniu telefonu sieć często jeszcze nie działa i zamiast appki byłby błąd przeglądarki.
+ */
+async function odswiezGdyJestSiec(aktualne: () => boolean) {
+  for (const czekaj of [0, 1500, 4000]) {
+    if (czekaj) await new Promise((ok) => setTimeout(ok, czekaj))
+    if (!aktualne() || document.hidden) return
+    try {
+      const r = await fetch("/api/auth/ja", { cache: "no-store", signal: AbortSignal.timeout?.(8000) })
+      if (r.ok && aktualne()) odswiez?.()
+      return
+    } catch {
+      // jeszcze bez sieci, próbujemy ponownie
+    }
+  }
+}
 
 function owinFetch() {
   if (owiniety) return
@@ -50,6 +71,27 @@ export function Siec() {
     owinFetch()
     odswiez = () => router.refresh()
   }, [router])
+
+  useEffect(() => {
+    let zyje = true, ukrytaOd: number | null = document.hidden ? Date.now() : null
+    const wroc = () => { void odswiezGdyJestSiec(() => zyje) }
+    const zmiana = () => {
+      if (document.hidden) { ukrytaOd = Date.now(); return }
+      if (ukrytaOd !== null && Date.now() - ukrytaOd >= MIN_W_TLE_MS) wroc()
+      ukrytaOd = null
+    }
+    // „Wstecz” z obcej strony (np. mapa, kalendarz) oddaje ekran zamrożony w pamięci przeglądarki.
+    const zPamieci = (e: PageTransitionEvent) => { if (e.persisted) wroc() }
+    document.addEventListener("visibilitychange", zmiana)
+    window.addEventListener("pageshow", zPamieci)
+    window.addEventListener("online", wroc)
+    return () => {
+      zyje = false
+      document.removeEventListener("visibilitychange", zmiana)
+      window.removeEventListener("pageshow", zPamieci)
+      window.removeEventListener("online", wroc)
+    }
+  }, [])
 
   useEffect(() => {
     const ustaw = () => setOffline(!navigator.onLine)

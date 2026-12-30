@@ -25,6 +25,7 @@ import { Check, Download, GripVertical, Plus, Search, X } from "lucide-react"
 import { PrzyciskOdRazu, useAkcja } from "@/components/vm/przycisk-akcji"
 import { Awatar, PrzyciskGlowny, useBlokadaPrzewijania, useToast } from "@/components/vm/ui"
 import { fmtD, dfull } from "@/components/vm/mecz-format"
+import { useSwiezeDane } from "@/components/vm/use-swieze-dane"
 import type { DaneZawodnikowAdmina, ZawodnikAdmina } from "@/lib/admin-zawodnicy"
 import { OknoPotwierdzenia, norm, plural, type Potwierdzenie } from "../mecze/formularz-meczu"
 import { KartaZawodnika } from "./karta-zawodnika"
@@ -62,7 +63,7 @@ export function OknoHasla({ dane, onZamknij }: { dane: { kto: string; haslo: str
 
 export function ZawodnicyAdminaEkran({ poczatkowe, widok: widokStart, zawodnik = "" }: { poczatkowe: DaneZawodnikowAdmina; widok: string; zawodnik?: string }) {
   const pokaz = useToast()
-  const [dane, setDane] = useState(poczatkowe)
+  const [dane, setDane] = useSwiezeDane(poczatkowe)
   const [widok, setWidok] = useState<Widok>(widokStart === "off" || widokStart === "pend" ? widokStart : "on")
   const [q, setQ] = useState("")
   const [karta, setKarta] = useState<string | null>(() => (poczatkowe.zawodnicy.some((z) => z.id === zawodnik) ? zawodnik : null))
