@@ -118,14 +118,24 @@ function wyslijPush(p: PolaOgloszenia, nowe: boolean, idAutora: string) {
 }
 
 export async function dodajOgloszenie(p: PolaOgloszenia, idAutora: string): Promise<{ id: string }> {
-  const id = await sql.begin(async (tx) => {
+  const { id, nowe } = await sql.begin(async (tx) => {
+    // Gdy odpowiedź zginęła przy słabym zasięgu, druga próba oddaje pierwsze ogłoszenie. Wcześniej publikowała je
+    // jeszcze raz i cała grupa dostawała drugie powiadomienie.
+    await tx`select pg_advisory_xact_lock(hashtextextended('ogloszenie', 0))`
+    const [jest] = await tx<{ id: string }[]>`
+      select id from announcements
+      where author_id = ${idAutora} and title = ${p.tytul} and content = ${p.tresc} and category_id = ${p.idKategorii}
+        and match_id is not distinct from ${p.idMeczu}::uuid and is_pinned = ${p.przypiete}
+        and created_at >= statement_timestamp() - interval '10 minutes'
+      limit 1`
+    if (jest) return { id: jest.id, nowe: false }
     if (p.przypiete) await tx`update announcements set is_pinned = false where is_pinned`
     const [w] = await tx<{ id: string }[]>`
       insert into announcements (title, content, category_id, match_id, is_pinned, author_id)
       values (${p.tytul}, ${p.tresc}, ${p.idKategorii}, ${p.idMeczu}, ${p.przypiete}, ${idAutora}) returning id`
-    return w.id
+    return { id: w.id, nowe: true }
   })
-  wyslijPush(p, true, idAutora)
+  if (nowe) wyslijPush(p, true, idAutora)
   return { id }
 }
 

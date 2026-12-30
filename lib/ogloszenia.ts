@@ -165,7 +165,14 @@ export async function usunKomentarz(idOgloszenia: string, idKomentarza: string, 
 export async function dodajKomentarz(idOgloszenia: string, idGracza: string, tresc: string) {
   const t = sprawdzTresc(tresc)
   await sprawdzOgloszenie(idOgloszenia)
-  await sql`insert into announcement_comments (announcement_id, author_id, content) values (${idOgloszenia}, ${idGracza}, ${t})`
+  // Druga próba po zgubionej odpowiedzi nie dodaje tego samego komentarza jeszcze raz.
+  await sql`
+    insert into announcement_comments (announcement_id, author_id, content)
+    select ${idOgloszenia}::uuid, ${idGracza}::uuid, ${t}::text
+    where not exists (
+      select 1 from announcement_comments
+      where announcement_id = ${idOgloszenia} and author_id = ${idGracza} and content = ${t} and created_at >= now() - interval '10 minutes'
+    )`
 }
 
 export async function oznaczPrzeczytane(idOgloszenia: string, idGracza: string) {
