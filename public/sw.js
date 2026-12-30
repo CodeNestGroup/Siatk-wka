@@ -3,7 +3,8 @@
 // tego wymaga), (2) gdy zabraknie sieci, pokazuje ostatnio załadowaną stronę, a bez niej ekran
 // „Brak internetu” (public/offline.html) zamiast białego błędu przeglądarki, (3) cache'uje obrazy/ikony żeby appka otwierała się szybciej.
 const CACHE_NAME = "volleymanager-shell-v5"
-// Strony osobno od obrazów: po wylogowaniu znikają, bo są na nich nazwiska i kwoty poprzedniej osoby.
+// Strony osobno od obrazów: po wylogowaniu kasuje je components/vm/use-sesja.ts (są na nich nazwiska i kwoty),
+// a ekran bez internetu ma zostać.
 const STRONY = "volleymanager-strony-v5"
 const OFFLINE = "/offline.html"
 
@@ -36,10 +37,6 @@ async function zapisanyStart() {
 
 self.addEventListener("fetch", (event) => {
   const { request } = event
-  if (request.method === "POST" && new URL(request.url).pathname === "/api/auth/wyloguj") {
-    event.waitUntil(caches.delete(STRONY))
-    return
-  }
   if (request.method !== "GET") return
 
   // Nawigacje (otwarcie/przejście strony) — najpierw sieć; offline = ostatnia zapisana wersja

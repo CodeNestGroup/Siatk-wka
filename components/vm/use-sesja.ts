@@ -110,7 +110,8 @@ export function useSesja() {
     if (!r?.ok) return false
     pushDla = null
     // Zapisane kopie stron (public/sw.js) zawierają dane tego konta, a telefon może trafić do kogoś innego.
-    if ("caches" in window) await caches.keys().then((k) => Promise.all(k.map((n) => caches.delete(n)))).catch(() => {})
+    // „-shell-” to same obrazy i ekran bez internetu, więc zostaje.
+    if ("caches" in window) await caches.keys().then((k) => Promise.all(k.filter((n) => !n.includes("-shell-")).map((n) => caches.delete(n)))).catch(() => {})
     setGracz(null)
     router.push("/logowanie")
     router.refresh()
