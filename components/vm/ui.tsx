@@ -11,8 +11,8 @@
  * Używany przez: components/vm/app-shell.tsx, nowe ekrany.
  * Uwagi: komponenty działają tylko wewnątrz elementu z klasą `vm` (daje go AppShell), bo tam
  * są zdefiniowane tokeny. Okno przenosi fokus na przycisk zamknięcia i zamyka się klawiszem Esc,
- * tak jak okna w prototypie, a na telefonie także gestem „wstecz”. Przy otwartej klawiaturze telefonu okno
- * mieści się nad nią (zmiescNadKlawiatura, używają tego wszystkie okna przez useBlokadaPrzewijania).
+ * tak jak okna w prototypie, a na telefonie także gestem „wstecz”. ToastProvider jest na każdym ekranie, więc
+ * to on pilnuje, żeby okna i dymki mieściły się nad klawiaturą telefonu (zmiescNadKlawiatura).
  */
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type KeyboardEvent, type ReactNode } from "react"
 import { ArrowRight, Check, CircleCheck, Info, X, type LucideIcon } from "lucide-react"
@@ -42,18 +42,34 @@ export function TrescZapisano({ zapis }: { zapis: { rezerwa: boolean; wypis?: bo
 // nie może odblokować przewijania pod drugim.
 let blokady = 0
 
+export function useBlokadaPrzewijania(aktywna: boolean) {
+  useEffect(() => {
+    if (!aktywna) return
+    blokady += 1
+    document.documentElement.style.overflow = "hidden"
+    return () => {
+      blokady -= 1
+      if (blokady <= 0) {
+        blokady = 0
+        document.documentElement.style.overflow = ""
+      }
+    }
+  }, [aktywna])
+}
+
+// ───────── Klawiatura telefonu ─────────
+
 let wysokoscNadKlawiatura = 0
-let czekaNaKlawiature: ReturnType<typeof setTimeout> | undefined
 
 /**
- * Klawiatura telefonu zasłania dół strony, ale jej nie zmniejsza: „Zapisz” był pod klawiaturą i nie dało się do niego
- * przewinąć. Podajemy oknom w CSS, ile miejsca zabrała na dole (--klaw) i o ile telefon sam przesunął ekran (--klaw-gora).
- * Wpisywane pole trafia na środek okna, żeby było widać też sąsiednie pola i przyciski.
+ * Klawiatura telefonu zasłania dół strony, ale jej nie zmniejsza: „Zapisz” w oknie był pod klawiaturą i nie dało się do niego
+ * przewinąć, a dymek „Numer telefonu musi mieć…” wyskakiwał pod nią. Podajemy w CSS, ile miejsca zabrała na dole (--klaw)
+ * i o ile telefon sam przesunął ekran (--klaw-gora). Pole w oknie trafia na środek, żeby było widać też sąsiednie pola i przyciski.
  */
 function zmiescNadKlawiatura() {
   const widok = window.visualViewport, styl = document.documentElement.style
   // Powiększenie strony palcami też zmniejsza widoczny obszar, ale to nie klawiatura.
-  if (!widok || !blokady || widok.scale > 1.01 || window.innerHeight - widok.height < 100) {
+  if (!widok || widok.scale > 1.01 || window.innerHeight - widok.height < 100) {
     styl.removeProperty("--klaw")
     styl.removeProperty("--klaw-gora")
     wysokoscNadKlawiatura = 0
@@ -67,32 +83,21 @@ function zmiescNadKlawiatura() {
   if (pole?.closest(".dlg")) pole.scrollIntoView({ block: "center" })
 }
 
-// iPhone najpierw zmniejsza widok, a chwilę później sam przesuwa ekran do pola i cofa nasze przewinięcie. Czekamy, aż skończy.
-function poRuchuKlawiatury() {
-  clearTimeout(czekaNaKlawiature)
-  czekaNaKlawiature = setTimeout(zmiescNadKlawiatura, 150)
-}
-
-export function useBlokadaPrzewijania(aktywna: boolean) {
+function useKlawiaturaTelefonu() {
   useEffect(() => {
-    if (!aktywna) return
-    blokady += 1
-    document.documentElement.style.overflow = "hidden"
-    // Ta sama funkcja, więc kilka otwartych okien nie dubluje nasłuchu.
-    window.visualViewport?.addEventListener("resize", poRuchuKlawiatury)
-    window.visualViewport?.addEventListener("scroll", poRuchuKlawiatury)
+    const widok = window.visualViewport
+    if (!widok) return
+    let czeka: ReturnType<typeof setTimeout> | undefined
+    // iPhone najpierw zmniejsza widok, a chwilę później sam przesuwa ekran do pola i cofa nasze przewinięcie. Czekamy, aż skończy.
+    const poRuchu = () => { clearTimeout(czeka); czeka = setTimeout(zmiescNadKlawiatura, 150) }
+    widok.addEventListener("resize", poRuchu)
+    widok.addEventListener("scroll", poRuchu)
     return () => {
-      blokady -= 1
-      if (blokady <= 0) {
-        blokady = 0
-        document.documentElement.style.overflow = ""
-        window.visualViewport?.removeEventListener("resize", poRuchuKlawiatury)
-        window.visualViewport?.removeEventListener("scroll", poRuchuKlawiatury)
-        clearTimeout(czekaNaKlawiature)
-        zmiescNadKlawiatura()
-      }
+      clearTimeout(czeka)
+      widok.removeEventListener("resize", poRuchu)
+      widok.removeEventListener("scroll", poRuchu)
     }
-  }, [aktywna])
+  }, [])
 }
 
 // ───────── Awatar ─────────
@@ -228,6 +233,7 @@ export function zamknijPoAnimacji(el: HTMLElement | null, koniec: () => void) {
 }
 
 export function ToastProvider({ children }: { children: ReactNode }) {
+  useKlawiaturaTelefonu()
   const [toast, setToast] = useState<Toast | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
