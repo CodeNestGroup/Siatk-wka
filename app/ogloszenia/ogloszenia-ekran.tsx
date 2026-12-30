@@ -454,7 +454,7 @@ export function OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera, a
                   {meczOdwolany(pokazane) ? <span className="oodw"><CalendarX className="i" aria-hidden="true" />{meczOdwolany(pokazane)}</span> : null}
                   {pokazane.przypiete ? <span className="chip">Przypięte</span> : null}
                 </div>
-                <h3 id="ordh" className="ordh">{pokazane.tytul}</h3>
+                <h2 id="ordh" className="ordh">{pokazane.tytul}</h2>
                 <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 14, fontSize: 13 }}>
                   <Awatar nazwa={pokazane.autor} rozmiar="sm" />
                   <span style={{ lineHeight: 1.3 }}>
@@ -493,7 +493,7 @@ export function OgloszeniaEkran({ poczatkowe, poczatkowoWybrane, terazSerwera, a
             ) : null}
 
             <div className="ocm">
-              <h4 className="h3" style={{ margin: 0, fontSize: 16 }}>{pokazane.komentarze.length ? lKom(pokazane.komentarze.length) : "Brak komentarzy"}</h4>
+              <h3 className="h3" style={{ margin: 0, fontSize: 16 }}>{pokazane.komentarze.length ? lKom(pokazane.komentarze.length) : "Brak komentarzy"}</h3>
               {pokazane.komentarze.map((c) => (
                 <div key={c.id} className={doUsuniecia === c.id && zmiana.faza === "ok" ? "znika" : undefined} style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
                   <Awatar nazwa={c.autor} rozmiar="sm" />

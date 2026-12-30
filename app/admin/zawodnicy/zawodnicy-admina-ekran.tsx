@@ -283,7 +283,7 @@ export function ZawodnicyAdminaEkran({ poczatkowe, widok: widokStart, zawodnik =
                 <div className="zsh"><span className={`lbl ${g.lcls}`}>{g.l}</span><span className="mut3 tn">{g.rows.length}</span></div>
                 <div role="list" aria-label={g.l}>
                   {g.rows.map((z) => wiersz(z, g.nr(z), g.jc))}
-                  {!g.rows.length ? <div className="zr emp">{zq ? "Nikt nie pasuje do wpisanego tekstu" : g.cls === "core" ? "Przeciągnij tu zawodnika albo użyj plusa" : g.cls === "res" && !pelny ? `Rezerwa zacznie się od ${STALY + 1}. osoby` : "Nikogo w tej sekcji"}</div> : null}
+                  {!g.rows.length ? <div role="listitem" className="zr emp">{zq ? "Nikt nie pasuje do wpisanego tekstu" : g.cls === "core" ? "Przeciągnij tu zawodnika albo użyj plusa" : g.cls === "res" && !pelny ? `Rezerwa zacznie się od ${STALY + 1}. osoby` : "Nikogo w tej sekcji"}</div> : null}
                 </div>
               </div>
             ))}

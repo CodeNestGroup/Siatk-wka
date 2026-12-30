@@ -295,7 +295,7 @@ export function FinanseEkran({ poczatkowe, dzisSerwera, poczatkowoZaplac, nazwa 
       <div className="frow">
         <section className="card fchart" aria-labelledby="fch">
           <div className="fchh">
-            <h3 id="fch" className="h3">{jedenMiesiac ? "Wpłaty za mecze" : "Wpłaty w miesiącach"}</h3>
+            <h2 id="fch" className="h3">{jedenMiesiac ? "Wpłaty za mecze" : "Wpłaty w miesiącach"}</h2>
             <span className="mut3" style={{ fontSize: 14 }}>{etykietaOkresu}</span>
             <div className="fleg" aria-hidden="true">
               <span><MonetaLegendy />1 moneta = 1 składka</span>
@@ -326,7 +326,7 @@ export function FinanseEkran({ poczatkowe, dzisSerwera, poczatkowoZaplac, nazwa 
         </section>
 
         <section id="f-pay" className="card fmeth" aria-labelledby="fpm">
-          <h3 id="fpm" className="h3">Sposób płatności</h3>
+          <h2 id="fpm" className="h3">Sposób płatności</h2>
           {dane.sposoby.map((w) => (
             <div key={w.id} className="fmi">
               <div className="fmt"><span className="ddt">{w.l}</span><span className="ddd">{w.s}</span></div>
@@ -340,7 +340,7 @@ export function FinanseEkran({ poczatkowe, dzisSerwera, poczatkowoZaplac, nazwa 
       </div>
 
       <section id="f-hist" className="card" aria-labelledby="fhh" style={{ marginTop: 20 }}>
-        <div className="fth"><h3 id="fhh" className="h3">Historia wpłat</h3><span className="mut3" style={{ fontSize: 14 }}>{etykietaOkresu}</span></div>
+        <div className="fth"><h2 id="fhh" className="h3">Historia wpłat</h2><span className="mut3" style={{ fontSize: 14 }}>{etykietaOkresu}</span></div>
         <div className="fhw">
           <div role="table" aria-label="Historia wpłat" className="fht">
             <div role="row" className="lbl fhist" style={{ borderBottom: "1px solid var(--ln)" }}>
