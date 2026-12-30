@@ -127,16 +127,18 @@ function Podswietlenie({ tekst, zapytanie }: { tekst: string; zapytanie: string 
   )
 }
 
-// Zawodnicy z /api/szukaj — wczytywani przy pierwszym otwarciu okna i trzymani do przeładowania strony.
-// Bez tego wyszukiwarka znała tylko SEKCJE: „Imię Nazwisko” nic nie znajdowało (żaden ekran nie podawał `szukaj`).
+// Zawodnicy z /api/szukaj, pobierani przy każdym otwarciu okna. Do odpowiedzi działa lista z poprzedniego razu.
+// Trzymana aż do przeładowania strony nie znała osób dodanych później, a po nieudanym pobraniu zostawała pusta.
 type ZawodnikIndeksu = { id: string; nazwa: string; status: "on" | "off" | "pend" }
-let indeksZawodnikow: Promise<ZawodnikIndeksu[]> | null = null
-function wczytajZawodnikow() {
-  indeksZawodnikow ??= fetch("/api/szukaj", { cache: "no-store" })
-    .then((r) => (r.ok ? r.json() : { zawodnicy: [] }))
-    .then((d: { zawodnicy?: ZawodnikIndeksu[] }) => d.zawodnicy ?? [])
-    .catch(() => { indeksZawodnikow = null; return [] })
-  return indeksZawodnikow
+let znaniZawodnicy: ZawodnikIndeksu[] = []
+async function wczytajZawodnikow() {
+  try {
+    const r = await fetch("/api/szukaj", { cache: "no-store" })
+    if (r.ok) znaniZawodnicy = (await r.json()).zawodnicy
+  } catch {
+    // bez sieci zostaje poprzednia lista
+  }
+  return znaniZawodnicy
 }
 const STATUS_ZAWODNIKA: Record<ZawodnikIndeksu["status"], string> = { on: "Aktywny", off: "Nieaktywny", pend: "Czeka na akceptację" }
 
@@ -145,18 +147,15 @@ function Wyszukiwarka({ onZamknij, szukaj, admin }: { onZamknij: () => void; szu
   const pole = useRef<HTMLInputElement>(null)
   const [q, setQ] = useState("")
   const [akt, setAkt] = useState(0)
-  const [zawodnicy, setZawodnicy] = useState<WynikWyszukiwania[]>([])
-
+  const [lista, setLista] = useState(znaniZawodnicy)
   useEffect(() => {
     let zywy = true
-    wczytajZawodnikow().then((lista) => {
-      if (!zywy) return
-      setZawodnicy(lista.map((z) => admin
-        ? { id: "z-" + z.id, rodzaj: "zawodnik", tytul: z.nazwa, opis: STATUS_ZAWODNIKA[z.status], sciezka: ["Zawodnicy"], href: `/admin/zawodnicy?zawodnik=${encodeURIComponent(z.id)}` }
-        : { id: "z-" + z.id, rodzaj: "zawodnik", tytul: z.nazwa, sciezka: ["Zawodnicy"], href: "/zawodnicy" }))
-    })
+    void wczytajZawodnikow().then((l) => { if (zywy) setLista(l) })
     return () => { zywy = false }
-  }, [admin])
+  }, [])
+  const zawodnicy = useMemo(() => lista.map((z): WynikWyszukiwania => admin
+    ? { id: "z-" + z.id, rodzaj: "zawodnik", tytul: z.nazwa, opis: STATUS_ZAWODNIKA[z.status], sciezka: ["Zawodnicy"], href: `/admin/zawodnicy?zawodnik=${encodeURIComponent(z.id)}` }
+    : { id: "z-" + z.id, rodzaj: "zawodnik", tytul: z.nazwa, sciezka: ["Zawodnicy"], href: "/zawodnicy" }), [lista, admin])
 
   useEffect(() => {
     const t = setTimeout(() => pole.current?.focus(), 40)
