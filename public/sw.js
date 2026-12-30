@@ -7,6 +7,8 @@ const CACHE_NAME = "volleymanager-shell-v5"
 // a ekran bez internetu ma zostać.
 const STRONY = "volleymanager-strony-v5"
 const OFFLINE = "/offline.html"
+// Telefon „z kreskami”, ale bez danych, czekał na stronę kilka minut z białym ekranem.
+const CZEKAJ_MS = 20000
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.add(OFFLINE)).catch(() => {}))
@@ -41,14 +43,16 @@ self.addEventListener("fetch", (event) => {
 
   // Nawigacje (otwarcie/przejście strony) — najpierw sieć; offline = ostatnia zapisana wersja
   if (request.mode === "navigate") {
-    event.respondWith(
-      fetch(request)
-        .then((response) => {
-          zapamietaj(request, response, STRONY)
-          return response
-        })
-        .catch(async () => (await caches.match(request)) || (await zapisanyStart()) || (await caches.match(OFFLINE)) || Response.error())
-    )
+    const strona = fetch(request)
+      .then((response) => {
+        zapamietaj(request, response, STRONY)
+        return response
+      })
+      .catch(async () => (await caches.match(request)) || (await zapisanyStart()) || (await caches.match(OFFLINE)) || Response.error())
+    // Bez odpowiedzi pokazujemy ekran „Brak internetu”, nie zapisaną kopię. Telefon uważa, że ma sieć, więc nic by nie
+    // mówiło, że dane są stare.
+    const bezOdpowiedzi = new Promise((gotowe) => setTimeout(async () => gotowe((await caches.match(OFFLINE)) || strona), CZEKAJ_MS))
+    event.respondWith(Promise.race([strona, bezOdpowiedzi]))
     return
   }
 
