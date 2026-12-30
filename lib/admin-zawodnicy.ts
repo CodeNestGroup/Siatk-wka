@@ -143,10 +143,13 @@ export async function pobierzHistorie(id: string): Promise<WpisHistorii[]> {
 async function konto(tx: Tx, id: string) {
   // Zmiany kolejki powołań dotykają też wierszy innych osób. Bez wspólnej blokady dwa usunięcia naraz czekały na siebie w kółko.
   await tx`select pg_advisory_xact_lock(hashtext('kolejka-powolan'))`
-  const [k] = await tx<{ id: string; nazwa: string; status_id: number | null; role_id: number | null }[]>`
-    select id::text, coalesce(nullif(trim(full_name), ''), 'zawodnik') as nazwa, player_status_id as status_id, role_id
+  const [k] = await tx<{ id: string; nazwa: string; status_id: number | null; role_id: number | null; usuniety: boolean }[]>`
+    select id::text, coalesce(nullif(trim(full_name), ''), 'zawodnik') as nazwa, player_status_id as status_id, role_id, password is null as usuniety
     from players where id = ${id} for update`
   if (!k) throw new BladZapisu(404, "Nie ma takiego zawodnika — odśwież stronę.")
+  // Usunięte konto zostaje w bazie bez hasła i nie ma go na liście. Drugi admin ze starym ekranem mógł wpłacić na nie
+  // depozyt albo wpisać e-mail, który potem był zajęty przez niewidoczne konto.
+  if (k.usuniety) throw new BladZapisu(404, "Ten zawodnik jest już usunięty — odśwież stronę.")
   return k
 }
 
@@ -283,8 +286,6 @@ export async function usunZawodnika(id: string, idAdmina: string) {
         and (m.date + coalesce(m.time_start, time '00:00')) > (now() at time zone 'Europe/Warsaw') limit 1`
     if (nowy) throw new BladZapisu(409, "Zawodnik właśnie zapisał się na mecz. Spróbuj ponownie.")
     if (k.status_id === 3 || k.role_id === 3) throw new BladZapisu(409, "To konto czeka na akceptację — użyj „Odrzuć”.")
-    const [u] = await tx<{ usuniety: boolean }[]>`select password is null as usuniety from players where id = ${id}`
-    if (u?.usuniety) throw new BladZapisu(404, "Ten zawodnik jest już usunięty — odśwież stronę.")
     const [s] = await tx<{ saldo: number }[]>`select coalesce(balance, 0)::float8 as saldo from player_balances where id = ${id}`
     // Depozyt to pieniądze zawodnika (albo jego dług) — najpierw rozliczenie, potem usunięcie.
     if (s && Math.abs(s.saldo) >= 0.01) {
@@ -308,7 +309,7 @@ export async function usunZawodnika(id: string, idAdmina: string) {
 
 export async function resetujHaslo(id: string) {
   const haslo = noweHaslo()
-  const w = await sql`update players set password = ${haslo}, must_change_password = true where id = ${id} returning id`
+  const w = await sql`update players set password = ${haslo}, must_change_password = true where id = ${id} and password is not null returning id`
   if (!w.length) throw new BladZapisu(404, "Nie ma takiego zawodnika — odśwież stronę.")
   return haslo
 }
