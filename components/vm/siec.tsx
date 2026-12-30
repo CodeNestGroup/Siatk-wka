@@ -12,6 +12,8 @@
  *   next.config.mjs trzyma ekrany w pamięci przeglądarki 60 s (experimental.staleTimes), żeby
  *   powrót na zakładkę był natychmiastowy. Bez odświeżenia po zapisie inna zakładka mogłaby
  *   pokazać stan sprzed zmiany (np. Finanse po zapisie na mecz). router.refresh() czyści tę pamięć.
+ * - Tak samo po odmowie 404 i 409: mecz lub składka zmieniły się po otwarciu ekranu. Bez tego obok komunikatu
+ *   „Mecz jest odwołany” dalej stał przycisk „Zapisz się”.
  * - Po powrocie do appki z tła (i po odzyskaniu sieci) też woła router.refresh(). Bez tego telefon pokazywał
  *   skład sprzed schowania appki, a odwołany mecz wyglądał na aktualny.
  * - Przy zmianie zakładki to samo, najwyżej raz na 10 s. Pamięć 60 s pokazywała skład sprzed cudzego zapisu.
@@ -58,7 +60,8 @@ function owinFetch() {
       const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url
       const sciezka = new URL(url, location.href).pathname
       // Zapis urządzenia do powiadomień (przy każdym otwarciu appki) nie zmienia danych na ekranach.
-      if (r.ok && metoda !== "GET" && metoda !== "HEAD" && sciezka.startsWith("/api/") && !sciezka.startsWith("/api/push/")) odswiez?.()
+      const nowyStan = r.ok || r.status === 404 || r.status === 409
+      if (nowyStan && metoda !== "GET" && metoda !== "HEAD" && sciezka.startsWith("/api/") && !sciezka.startsWith("/api/push/")) odswiez?.()
     } catch {
       // nietypowy adres — po prostu bez odświeżania
     }
