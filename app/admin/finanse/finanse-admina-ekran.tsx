@@ -177,7 +177,7 @@ export function FinanseAdminaEkran({ poczatkowe, ja }: { poczatkowe: DaneFinanso
   })
   const kosztHali = (tytul: string, data: string) => setOw({ id: null, f: { typ: "out", t: tytul, amt: "", d: data, kat: "hala", kto: ja.nazwa, idKto: ja.id || null } })
   const zamknijOw = () => (orig && diff.length ? setDlg({ k: "odiscard" }) : setOw(null))
-  const zapisDis = !f || !(f.t.trim() && Number(f.amt) >= 0.01 && f.d && (!orig || diff.length))
+  const zapisDis = !f || !(f.t.trim() && Number(f.amt) > 0 && f.d && (!orig || diff.length))
   const osobyOpcje = [{ id: PRZELEW, t: PRZELEW }].concat(dane.osoby.map((o) => ({ id: o.id, t: o.nazwa, d: o.admin ? "Administrator" : "" })) as never[])
 
   // ───── Zapis ─────
