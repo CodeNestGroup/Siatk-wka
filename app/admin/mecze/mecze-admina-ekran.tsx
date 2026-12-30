@@ -29,7 +29,6 @@
  *   gotówce, która blokuje usunięcie ze składu (reguły serwera w lib/admin-mecze.ts).
  */
 import { useMemo, useRef, useState } from "react"
-import { useRouter } from "next/navigation"
 import { Ban, CalendarDays, ChevronLeft, Pencil, Plus, Search, SlidersHorizontal, Trash2 } from "lucide-react"
 import { useNiezapisane } from "@/components/vm/use-niezapisane"
 import { useAkcja } from "@/components/vm/przycisk-akcji"
@@ -38,7 +37,7 @@ import { WD, WDS, addDays, fmtD, krotkieMiejsce, zlote, dfull } from "@/componen
 import type { DaneMeczowAdmina, MeczAdmina, StatusMeczu } from "@/lib/admin-mecze"
 import { DodawanieZawodnikow, Rozliczenie, SkladAdmina } from "./sklad-admina"
 import { LosowanieDruzyn } from "./losowanie-druzyn"
-import { poZamknieciuOkien, useWstecz } from "@/components/vm/use-wstecz"
+import { useWstecz } from "@/components/vm/use-wstecz"
 import { KreatorMeczu, nowyKreator, type StanKreatora } from "./kreator-meczu"
 import { FormularzMeczu, OknoPotwierdzenia, zajeteDaty, mdl, norm, plural, polaPoprawne, type PolaMeczu, type Potwierdzenie } from "./formularz-meczu"
 
@@ -137,7 +136,6 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
   const zajety = akcja.zajety
   const tloZablokowane = !!kreator || !!dlg || dodawanie || zajety
   const prawa = useRef<HTMLDivElement>(null)
-  const router = useRouter()
 
   const nazwy = useMemo(() => {
     const n = new Map<string, string>()
@@ -194,7 +192,7 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
   }
   const df = m0 && draft?.id === m0.id ? mDiff(m0, draft) : null
   const dirty = !!df?.rows.length
-  useNiezapisane(dirty || !!kreator, (adres) => setDlg(kreator ? { k: "wdiscard", adres } : { k: "mdiscard", adres }))
+  const przejdzDo = useNiezapisane(dirty || !!kreator, (adres) => setDlg(kreator ? { k: "wdiscard", adres } : { k: "mdiscard", adres }))
   // Rozliczyć od razu można tylko same wpłaty; skład, składkę i termin najpierw zapisuje zwykły zapis.
   const tylkoWplaty = m0?.status === "due" && df?.fields.length === 1 && df.fields[0] === "płatności"
 
@@ -307,7 +305,7 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
     if (dlg.k === "wdiscard") {
       return {
         kicker: "Nowy mecz", tytul: "Przerwać dodawanie meczu?", linie: ["Wpisane dane nie zostaną zapisane."], nie: "Wróć do kreatora", tak: "Przerwij", niebezpieczne: true,
-        onTak: () => { setDlg(null); setKreatorStan(null); const { adres } = dlg; if (adres) poZamknieciuOkien(() => router.push(adres)) },
+        onTak: () => { setDlg(null); setKreatorStan(null); if (dlg.adres) przejdzDo(dlg.adres) },
       }
     }
     if (!m0 || !cur) return null
@@ -355,7 +353,7 @@ export function MeczeAdminaEkran({ poczatkowe, mecz, edycja, filtr }: { poczatko
         return {
           kicker, tytul: "Odrzucić niezapisane zmiany?", linie: [`Zmiany w meczu ${fmtD(m0.data)} nie zostały zapisane. Jeśli przejdziesz dalej, przepadną.`],
           nie: "Wróć do edycji", tak: "Odrzuć zmiany", niebezpieczne: true,
-          onTak: () => { zamknijEdycje(); const { adres } = dlg; if (adres) poZamknieciuOkien(() => router.push(adres)); else if (dlg.kreator) setKreatorStan(nowyKreator(dane)); else if (dlg.next) otworz(dlg.next); else if (dlg.powrot) powrot() },
+          onTak: () => { zamknijEdycje(); if (dlg.adres) przejdzDo(dlg.adres); else if (dlg.kreator) setKreatorStan(nowyKreator(dane)); else if (dlg.next) otworz(dlg.next); else if (dlg.powrot) powrot() },
         }
       case "msettle": {
         const dep = sklad.filter((o) => o.zDepozytu).length, zGotowki = sklad.filter((o) => !o.zDepozytu && cur.gotowka.includes(o.id)).length

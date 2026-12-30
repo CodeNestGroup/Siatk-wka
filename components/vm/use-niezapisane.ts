@@ -2,14 +2,18 @@
  * useNiezapisane — pytanie przed przejściem na inną zakładkę z niezapisanym formularzem
  *
  * Co to jest: przechwytuje kliknięcia linków appki (dolny pasek, menu, wyszukiwarka), gdy formularz ma zmiany.
- * Eksportuje: useNiezapisane(saZmiany, pytaj); pytaj(adres) ma pokazać okno i dopiero po zgodzie przejść dalej.
+ * Eksportuje: useNiezapisane(saZmiany, pytaj) → przejdz(adres). pytaj(adres) ma pokazać okno, a przejdz(adres)
+ *   otwiera wybrany ekran po zgodzie.
  * Używany przez: app/admin/ogloszenia, app/admin/mecze.
  * Uwagi: słuchamy na window w fazie capture, bo Link Nexta reaguje dopiero w Reakcie. Bez tego jedno stuknięcie
  *   w zakładkę kasowało napisane ogłoszenie. Nowa karta i linki poza appkę przechodzą bez pytania.
  */
 import { useEffect, useRef } from "react"
+import { useRouter } from "next/navigation"
+import { poZamknieciuOkien } from "./use-wstecz"
 
 export function useNiezapisane(saZmiany: boolean, pytaj: (adres: string) => void) {
+  const router = useRouter()
   const teraz = useRef(pytaj)
   useEffect(() => { teraz.current = pytaj })
   useEffect(() => {
@@ -25,4 +29,5 @@ export function useNiezapisane(saZmiany: boolean, pytaj: (adres: string) => void
     window.addEventListener("click", klik, true)
     return () => window.removeEventListener("click", klik, true)
   }, [saZmiany])
+  return (adres: string) => poZamknieciuOkien(() => router.push(adres))
 }

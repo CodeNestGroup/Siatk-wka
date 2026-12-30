@@ -28,9 +28,9 @@ import type { DaneOgloszenAdmina, MeczDoOgloszenia, OgloszenieAdmina } from "@/l
 import type { KodKategorii } from "@/lib/ogloszenia"
 import { OknoPotwierdzenia, Wybierak, mdl, norm, plural, type Potwierdzenie } from "../mecze/formularz-meczu"
 import { useNiezapisane } from "@/components/vm/use-niezapisane"
+import { useWstecz } from "@/components/vm/use-wstecz"
 import { inicjaly } from "@/components/vm/use-sesja"
 import { TekstZLinkami } from "@/components/vm/tekst-z-linkami"
-import { poZamknieciuOkien, useWstecz } from "@/components/vm/use-wstecz"
 
 type Filtr = "all" | KodKategorii
 const CATL: Record<KodKategorii, string> = { imp: "Ważne", cancel: "Odwołanie", inv: "Zaproszenie", gen: "Ogólne" }
@@ -79,7 +79,7 @@ export function OgloszeniaAdminaEkran({ poczatkowe, og }: { poczatkowe: DaneOglo
   const aEditing = edit || !aS
   const zmienione = draft && aEditing ? POLA.filter(([k]) => (k === "t" || k === "body" ? String(draft[k]).trim() !== String(baza[k]).trim() : draft[k] !== baza[k])) : []
   const dirty = zmienione.length > 0
-  useNiezapisane(dirty, (adres) => setDlg({ k: "discard", dalej: sel, doListy: false, adres }))
+  const przejdzDo = useNiezapisane(dirty, (adres) => setDlg({ k: "discard", dalej: sel, doListy: false, adres }))
   const ustaw = (p: Partial<Szkic>) => setDraft({ ...aC, ...p })
   const mecz = (id: string) => dane.mecze.find((m) => m.id === id) ?? null
   const ml = (id: string) => { const m = mecz(id); return m ? mdl(m.data) + (m.tytul ? ", " + m.tytul : "") + (m.odwolany ? " (odwołany)" : "") : "Bez meczu" }
@@ -187,7 +187,7 @@ export function OgloszeniaAdminaEkran({ poczatkowe, og }: { poczatkowe: DaneOglo
     if (dlg.k === "discard") {
       return {
         kicker: "Ogłoszenia", tytul: "Odrzucić niezapisane zmiany?", linie: ["Zmiany w edytowanym ogłoszeniu nie zostały opublikowane."],
-        nie: "Wróć do edycji", tak: "Odrzuć zmiany", niebezpieczne: true, onTak: () => { setDlg(null); const { adres } = dlg; if (adres) poZamknieciuOkien(() => router.push(adres)); else przejdz(dlg.dalej, dlg.doListy) },
+        nie: "Wróć do edycji", tak: "Odrzuć zmiany", niebezpieczne: true, onTak: () => { setDlg(null); if (dlg.adres) przejdzDo(dlg.adres); else przejdz(dlg.dalej, dlg.doListy) },
       }
     }
     if (dlg.k === "del") {
