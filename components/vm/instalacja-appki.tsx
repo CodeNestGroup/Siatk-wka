@@ -4,9 +4,8 @@
  * InstalacjaAppki — jak zainstalować appkę, pod formularzem logowania
  *
  * Co to jest: dwa równe przyciski „Android” i „iPhone” pod formularzem logowania.
- * Robi: „Android” pobiera appkę (.apk z GitHub Releases); „iPhone” rozwija krótką instrukcję
- * „Safari → Udostępnij → Do ekranu głównego” (Apple nie daje API do instalacji PWA). Nazwy opcji
- * są przepisane z polskiego iOS 27; od iOS 26 „Udostępnij” jest schowane w menu paska adresu.
+ * Robi: „Android” pobiera appkę (.apk z GitHub Releases); „iPhone” rozwija animowany pokaz dodawania
+ * do ekranu głównego (components/vm/pokaz-iphone.tsx), bo Apple nie daje API do instalacji PWA.
  * Oba przyciski widać zawsze, niezależnie od urządzenia — ktoś na komputerze też może chcieć
  * sprawdzić, jak zainstalować appkę na telefonie. W appce uruchomionej z ekranu głównego
  * (tryb standalone) nie pokazuje nic.
@@ -20,7 +19,8 @@
  */
 
 import { useEffect, useState } from "react"
-import { Download, Share, SquarePlus, Smartphone } from "lucide-react"
+import { Download, Smartphone } from "lucide-react"
+import { PokazIphone } from "@/components/vm/pokaz-iphone"
 import { ADRES_APK } from "@/lib/adres-apk"
 
 export function InstalacjaAppki() {
@@ -47,14 +47,7 @@ export function InstalacjaAppki() {
           iPhone
         </button>
       </div>
-      {ios ? (
-        <ol id="inst2-ios" className="inst2-ios">
-          <li><span className="inst2-nr">1</span><span>Otwórz tę stronę w <b>Safari</b>.</span></li>
-          <li><span className="inst2-nr">2</span><span>Stuknij <b>Udostępnij</b> <Share className="i" aria-label="(ikona kwadratu ze strzałką)" />. Nie widzisz go? Otwórz menu w pasku adresu na dole ekranu.</span></li>
-          <li><span className="inst2-nr">3</span><span>Wybierz <b>Do ekranu głównego</b> <SquarePlus className="i" aria-hidden="true" /> i potwierdź „Dodaj”. Jeśli tej opcji nie ma, najpierw stuknij „Pokaż więcej”.</span></li>
-          <li><span className="inst2-nr">4</span><span>Otwórz appkę z ekranu głównego i zaloguj się jeszcze raz. Potem już Cię zapamięta.</span></li>
-        </ol>
-      ) : null}
+      {ios ? <PokazIphone /> : null}
     </div>
   )
 }
