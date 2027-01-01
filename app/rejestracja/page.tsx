@@ -149,7 +149,7 @@ export default function RejestracjaPage() {
                 Przejdź do logowania
                 <span className="bw"><ArrowRight className="i" aria-hidden="true" /></span>
               </a>
-              <InstalacjaAppki poRejestracji />
+              <InstalacjaAppki />
             </div>
           ) : (
             <>

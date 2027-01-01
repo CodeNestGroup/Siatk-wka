@@ -3,10 +3,10 @@
 /**
  * InstalacjaAppki — jak zainstalować appkę, pod formularzem logowania
  *
- * Co to jest: dwa równe przyciski „Android” i „iPhone” pod formularzem logowania.
- * Robi: „Android” pobiera appkę (.apk z GitHub Releases); „iPhone” rozwija animowany pokaz dodawania
- * do ekranu głównego (components/vm/pokaz-iphone.tsx), bo Apple nie daje API do instalacji PWA.
- * Oba przyciski widać zawsze, niezależnie od urządzenia — ktoś na komputerze też może chcieć
+ * Co to jest: jedna linijka z linkami „iPhone” i „Android”, w tym samym stylu co „Nie masz konta?”.
+ * Robi: „Android” pobiera appkę (.apk z GitHub Releases); „iPhone” otwiera na cały ekran animowany pokaz
+ * dodawania do ekranu głównego (components/vm/pokaz-iphone.tsx), bo Apple nie daje API do instalacji PWA.
+ * Oba linki widać zawsze, niezależnie od urządzenia — ktoś na komputerze też może chcieć
  * sprawdzić, jak zainstalować appkę na telefonie. W appce uruchomionej z ekranu głównego
  * (tryb standalone) nie pokazuje nic.
  * Eksportuje: InstalacjaAppki.
@@ -15,15 +15,14 @@
  * /releases/latest/download/<plik> zawsze daje najnowsze wydanie, o ile nazwa pliku zostaje
  * „ESCO-VolleyManager.apk” (patrz public/downloads/README.md). Tryb standalone sprawdzamy dopiero
  * po zamontowaniu (useEffect), żeby render z serwera i pierwszy render w przeglądarce były takie same.
- * Style: .inst2* w app/nowy-wyglad.css.
+ * Style: .inst2 w app/nowy-wyglad.css.
  */
 
 import { useEffect, useState } from "react"
-import { Download, Smartphone } from "lucide-react"
 import { PokazIphone } from "@/components/vm/pokaz-iphone"
 import { ADRES_APK } from "@/lib/adres-apk"
 
-export function InstalacjaAppki({ poRejestracji = false }: { poRejestracji?: boolean }) {
+export function InstalacjaAppki() {
   const [ukryj, setUkryj] = useState(false)
   const [ios, setIos] = useState(false)
 
@@ -35,19 +34,12 @@ export function InstalacjaAppki({ poRejestracji = false }: { poRejestracji?: boo
   if (ukryj) return null
 
   return (
-    <div className="inst2">
-      <span className="inst2-lbl">Zainstaluj appkę na telefonie</span>
-      <div className="inst2-btns">
-        <a className="inst2-b" href={ADRES_APK}>
-          <Download className="i" aria-hidden="true" />
-          Android
-        </a>
-        <button type="button" className="inst2-b" aria-expanded={ios} aria-controls="inst2-ios" onClick={() => setIos((v) => !v)}>
-          <Smartphone className="i" aria-hidden="true" />
-          iPhone
-        </button>
-      </div>
-      {ios ? <PokazIphone poRejestracji={poRejestracji} /> : null}
+    <div className="mut inst2">
+      Appka na telefon:{" "}
+      <button type="button" className="lk" aria-haspopup="dialog" onClick={() => setIos(true)}>iPhone</button>
+      {" lub "}
+      <a className="lk" href={ADRES_APK}>Android</a>
+      {ios ? <PokazIphone zamknij={() => setIos(false)} /> : null}
     </div>
   )
 }
