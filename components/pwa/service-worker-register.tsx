@@ -12,6 +12,7 @@
  */
 
 import { useEffect } from "react"
+import "@/lib/instalacja" // nasłuch zgody na instalację musi ruszyć na każdym ekranie, patrz uwagi w pliku
 
 // Rejestruje public/sw.js po stronie klienta — bez tego przeglądarka w ogóle nie wie,
 // że appka ma service workera, więc Chrome/Android nigdy nie uznałby jej za "instalowalną".

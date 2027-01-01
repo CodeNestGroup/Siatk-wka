@@ -24,6 +24,7 @@
  *   zawodnika — 4 admińskich przełączników z prototypu nie ma w bazie ani w wysyłce (decyzja Mateusza).
  * - Po zapisie profilu wysyłamy zdarzenie ZDARZENIE_SESJI, żeby nagłówek odświeżył imię.
  * - `kalendarz` → karta „Mecze w kalendarzu” (components/vm/kalendarz-meczow.tsx), tylko w widoku zawodnika.
+ * - KartaInstalacji: dodanie appki do ekranu głównego, znika w appce uruchomionej z ikony.
  * - `mvpGrupy` (tylko trybAdmina) → karta „Ustawienia grupy” z przełącznikiem głosowania; null = nie ma tabeli w bazie.
  * - `kawa` (numer BLIK z env, patrz app/ustawienia/page.tsx) → karta „Postaw kawę” na samym dole,
  *   tylko w widoku zawodnika.
@@ -40,6 +41,7 @@ import { ZDARZENIE_SESJI } from "@/components/vm/use-sesja"
 import { KLUCZ_TLA, ZDARZENIE_TLA } from "@/components/vm/app-shell"
 import { MONG, zlote as zl } from "@/components/vm/mecz-format"
 import type { StanKalendarza } from "@/lib/kalendarz-meczow"
+import { KartaInstalacji } from "@/components/vm/instalacja-appki"
 import { KalendarzMeczow } from "@/components/vm/kalendarz-meczow"
 import { PostawKawe } from "@/components/vm/postaw-kawe"
 
@@ -356,6 +358,8 @@ export function UstawieniaEkran({ poczatkowe, trybAdmina = false, kawa = null, k
           </div>
           <Przelacznik wlaczony={tlo} onZmiana={przelaczTlo} etykieta="Grafika hali w tle" opis="Po wyłączeniu tło strony jest jednolite." gornaLinia />
         </section>
+
+        <KartaInstalacji />
 
         {trybAdmina && mvp != null ? (
           <section className="card" aria-labelledby="u6" style={{ padding: 24, display: "flex", flexDirection: "column" }}>
