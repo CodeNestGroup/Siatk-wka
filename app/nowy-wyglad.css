@@ -1779,8 +1779,17 @@
    więc wyśrodkowany napis przecinały jej linie — stawiamy go w ciemnym pasie między lampami a siatką. */
 .vm .glog-haslo{align-self:flex-start;margin-top:18svh}
 @media (max-width:900px){.vm .glog-haslo{display:none}}
-/* Instalacja appki pod logowaniem i po rejestracji (components/vm/instalacja-appki.tsx). */
-.vm .inst2{margin:0;font-size:15px}
+/* Dodawanie appki do ekranu głównego: link dla gości i karta w ustawieniach (components/vm/instalacja-appki.tsx). */
+.vm .inst2 .lk{white-space:normal;text-align:left}
+.vm .inst-karta{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;padding:24px}
+.vm .inst-karta>div{flex:1 1 280px}
+.vm .inst-karta>div>p{margin:4px 0 0;font-size:14px}
+.vm .inst-and{width:min(400px,calc(100vw - 32px));margin:auto;padding:0;border:1px solid var(--ln);border-radius:14px;background:var(--sf);color:var(--tx)}
+.vm .inst-and::backdrop{background:#060e32a6}
+.vm .inst-and>div{position:relative;padding:24px}
+.vm .inst-and .xb{position:absolute;right:10px;top:10px}
+.vm .inst-and h2{margin-right:40px}
+.vm .inst-and ol{display:grid;gap:10px;margin:16px 0 0;padding-left:20px;list-style:decimal;font-size:15px}
 /* Pokaz dodawania do ekranu głównego (components/vm/pokaz-iphone.tsx), na cały ekran. Tło jest ciemne, a telefon
    ma jasne kolory iOS niezależnie od motywu. Stan bez animacji jest stanem końcowym, więc przy ograniczonym
    ruchu palec i podświetlenie od razu stoją na właściwym miejscu. */

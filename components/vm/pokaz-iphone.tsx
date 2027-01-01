@@ -8,8 +8,8 @@
  * Robi: leci w pętli. Stuknięcie w telefon zatrzymuje i wznawia, X, Esc albo stuknięcie obok zamyka.
  * W przeglądarce Messengera, Facebooka i Instagrama dopowiada, że trzeba przejść do Safari, bo tam
  * nie ma „Do ekranu głównego”.
- * Eksportuje: PokazIphone ({ zamknij }).
- * Używany przez: components/vm/instalacja-appki.tsx (link „iPhone” na logowaniu i po rejestracji).
+ * Eksportuje: PokazIphone ({ naKomputerze, zamknij }).
+ * Używany przez: components/vm/instalacja-appki.tsx (logowanie, koniec rejestracji, ustawienia).
  * Uwagi: animacja zamiast filmu, bo jest ostra na każdym ekranie, nic nie waży i po zmianie iOS wystarczy
  * poprawić rysunek. Układ i nazwy przepisane z Safari w iOS 27.3. Strona nie może dodać się sama: Safari nie
  * ma do tego API, a arkusz otwarty przez navigator.share() nie zawiera „Do ekranu głównego” (sprawdzone).
@@ -76,13 +76,13 @@ function Arkusz({ pelny }: { pelny?: boolean }) {
   )
 }
 
-export function PokazIphone({ zamknij }: { zamknij: () => void }) {
+export function PokazIphone({ naKomputerze = false, zamknij }: { naKomputerze?: boolean; zamknij: () => void }) {
   const [krok, setKrok] = useState(0)
   const [gra, setGra] = useState(true)
   const [skala, setSkala] = useState(1)
   const okno = useRef<HTMLDialogElement>(null)
   const scena = useRef<HTMLDivElement>(null)
-  // Montuje się dopiero po stuknięciu „iPhone”, więc navigator na pewno istnieje.
+  // Montuje się dopiero po stuknięciu, więc navigator na pewno istnieje.
   const [wKomunikatorze] = useState(() => /FBAN|FBAV|FB_IAB|Messenger|Instagram/i.test(navigator.userAgent))
 
   useWstecz(true, zamknij)
@@ -128,6 +128,7 @@ export function PokazIphone({ zamknij }: { zamknij: () => void }) {
       <ol className="sr">{KROKI.map((k) => <li key={k}>{k}</li>)}</ol>
       <p key={krok} className="pi-opis" aria-hidden="true">{KROKI[krok]}</p>
       {wKomunikatorze ? <p className="pi-uw">Najpierw otwórz tę stronę w Safari.</p> : null}
+      {naKomputerze ? <p className="pi-uw">Zrób to na telefonie: na iPhonie w Safari, na Androidzie w Chrome.</p> : null}
 
       <div ref={scena} className="pi-scena">
         <button type="button" className="pi-tel" style={{ zoom: skala }} aria-label={gra ? "Zatrzymaj pokaz" : "Wznów pokaz"} onClick={() => setGra(!gra)}>
