@@ -7,7 +7,7 @@
  * Robi: po otwarciu sam przechodzi 6 kroków i zatrzymuje się na ostatnim. Można go zatrzymać, cofnąć
  * i obejrzeć jeszcze raz. Przy ograniczonym ruchu w systemie nie rusza sam, kroki zmienia się przyciskami.
  * Eksportuje: PokazIphone.
- * Używany przez: components/vm/instalacja-appki.tsx (logowanie, przycisk „iPhone”).
+ * Używany przez: components/vm/instalacja-appki.tsx (przycisk „iPhone” na logowaniu i po rejestracji).
  * Uwagi: animacja zamiast filmu, bo jest ostra na każdym ekranie, nic nie waży i po zmianie iOS wystarczy
  * poprawić tekst. Układ i nazwy przepisane z Safari w iOS 27.3. Strona nie może dodać się sama: Safari nie
  * ma do tego API, a arkusz otwarty przez navigator.share() nie zawiera „Do ekranu głównego” (sprawdzone).
@@ -32,6 +32,8 @@ const KROKI = [
   { tytul: "Gotowe, otwórz appkę", opis: "Ikona jest na ekranie głównym. Zaloguj się jeszcze raz, potem Cię zapamięta." },
 ]
 const OSTATNI = KROKI.length - 1
+// Świeżo założone konto czeka na akceptację, więc „zaloguj się jeszcze raz” wprowadzałoby w błąd.
+const OPIS_PO_REJESTRACJI = "Zalogujesz się w niej, gdy administrator zatwierdzi konto."
 
 // Gdzie stuka palec w danym kroku. Na listach przy prawej krawędzi, żeby nie zasłaniał nazwy.
 const CEL: [number, number][] = [[69, 354], [180, 183], [207, 309], [214, 281], [217, 59], [98, 141]]
@@ -61,7 +63,7 @@ function Skroty({ cel }: { cel?: boolean }) {
   )
 }
 
-export function PokazIphone() {
+export function PokazIphone({ poRejestracji = false }: { poRejestracji?: boolean }) {
   const [krok, setKrok] = useState(0)
   // Montuje się dopiero po stuknięciu „iPhone”, więc window na pewno istnieje.
   const [gra, setGra] = useState(() => !window.matchMedia("(prefers-reduced-motion: reduce)").matches)
@@ -91,7 +93,7 @@ export function PokazIphone() {
       {/* W czasie odtwarzania czytnik ekranu nie czyta każdej zmiany, bo przerywałby sam sobie. */}
       <div className="pi-opis" aria-live={gra ? "off" : "polite"}>
         <span className="inst2-nr"><span className="sr">Krok </span>{krok + 1}</span>
-        <p><b>{KROKI[krok].tytul}</b>{KROKI[krok].opis}</p>
+        <p><b>{KROKI[krok].tytul}</b>{poRejestracji && krok === OSTATNI ? OPIS_PO_REJESTRACJI : KROKI[krok].opis}</p>
       </div>
 
       <div className="pi-tel" aria-hidden="true">

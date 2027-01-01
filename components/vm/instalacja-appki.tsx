@@ -10,7 +10,7 @@
  * sprawdzić, jak zainstalować appkę na telefonie. W appce uruchomionej z ekranu głównego
  * (tryb standalone) nie pokazuje nic.
  * Eksportuje: InstalacjaAppki.
- * Używany przez: app/logowanie/page.tsx.
+ * Używany przez: app/logowanie/page.tsx, app/rejestracja/page.tsx (po założeniu konta).
  * Uwagi: .apk jest za duży dla gita (>100 MB), więc leży w GitHub Releases; adres
  * /releases/latest/download/<plik> zawsze daje najnowsze wydanie, o ile nazwa pliku zostaje
  * „ESCO-VolleyManager.apk” (patrz public/downloads/README.md). Tryb standalone sprawdzamy dopiero
@@ -23,7 +23,7 @@ import { Download, Smartphone } from "lucide-react"
 import { PokazIphone } from "@/components/vm/pokaz-iphone"
 import { ADRES_APK } from "@/lib/adres-apk"
 
-export function InstalacjaAppki() {
+export function InstalacjaAppki({ poRejestracji = false }: { poRejestracji?: boolean }) {
   const [ukryj, setUkryj] = useState(false)
   const [ios, setIos] = useState(false)
 
@@ -47,7 +47,7 @@ export function InstalacjaAppki() {
           iPhone
         </button>
       </div>
-      {ios ? <PokazIphone /> : null}
+      {ios ? <PokazIphone poRejestracji={poRejestracji} /> : null}
     </div>
   )
 }

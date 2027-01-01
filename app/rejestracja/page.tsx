@@ -7,6 +7,7 @@
  * telefon opcjonalnie, hasło ×2). Wysyła dane do POST /api/auth/rejestracja; konto czeka na
  * akceptację admina, więc po sukcesie pokazujemy komunikat i link do logowania (bez sesji).
  * Używany przez: link „Załóż konto” na /logowanie.
+ * Po założeniu konta: InstalacjaAppki, bo czekanie na akceptację to dobry moment na dodanie appki.
  * Obok formularza: JakToDziala (animowane boisko i trzy kroki do pierwszego meczu).
  * Uwagi:
  * - Reguły hasła z lib/reguly-hasla.ts (te same sprawdza serwer), lista odhacza się na żywo;
@@ -21,6 +22,7 @@ import { useRef, useState, type FormEvent, type InputHTMLAttributes } from "reac
 import { ArrowRight, Check, CircleAlert, CircleCheck, X } from "lucide-react"
 import { PrzyciskAkcji, useAkcja } from "@/components/vm/przycisk-akcji"
 import { EscoLogo } from "@/components/vm/esco-logo"
+import { InstalacjaAppki } from "@/components/vm/instalacja-appki"
 import { JakToDziala } from "@/components/vm/jak-to-dziala"
 import { RamaGoscia } from "@/components/vm/rama-goscia"
 import { useWczesneDane } from "@/components/vm/use-wczesne-dane"
@@ -147,6 +149,7 @@ export default function RejestracjaPage() {
                 Przejdź do logowania
                 <span className="bw"><ArrowRight className="i" aria-hidden="true" /></span>
               </a>
+              <InstalacjaAppki poRejestracji />
             </div>
           ) : (
             <>
