@@ -10,7 +10,8 @@
  * Po założeniu konta: InstalacjaAppki (na telefonie), bo czekanie na akceptację to dobry moment na dodanie appki.
  * Wygląd wspólny z /logowanie: klasy .logw-* i obok HalaLogowania (bez filmu, piłka już leży). Różnice w .logw-rej.
  * Uwagi:
- * - Reguły hasła z lib/reguly-hasla.ts (te same sprawdza serwer), lista pod polem odhacza się na żywo.
+ * - Wymagań hasła nie wypisujemy z góry. Pod polem na żywo widać tylko to, czego jeszcze brakuje (brakiHasla,
+ *   te same reguły sprawdza serwer). Na czerwono dopiero po próbie wysłania.
  * - Hasło wpisuje się dwa razy, bo appka nie wysyła maili: po literówce musiałby pomagać administrator.
  * - Enter w polu przechodzi do następnego, a formularz wysyła dopiero ostatnie pole.
  * - Wymagane pole „Akceptuję politykę prywatności” (link do /polityka-prywatnosci w nowej karcie,
@@ -20,14 +21,14 @@
  *   ekranu. Wypełnione → serwer udaje sukces bez zapisu.
  */
 import { useEffect, useRef, useState, type FormEvent, type InputHTMLAttributes, type KeyboardEvent, type ReactNode } from "react"
-import { Check, CircleAlert, Dot, Eye, EyeOff, X } from "lucide-react"
+import { Check, CircleAlert, Eye, EyeOff } from "lucide-react"
 import { PrzyciskAkcji, useAkcja } from "@/components/vm/przycisk-akcji"
 import { EscoLogo } from "@/components/vm/esco-logo"
 import { HalaLogowania } from "@/components/vm/hala-logowania"
 import { InstalacjaAppki } from "@/components/vm/instalacja-appki"
 import { RamaGoscia } from "@/components/vm/rama-goscia"
 import { useWczesneDane } from "@/components/vm/use-wczesne-dane"
-import { MAIL, REGULY_HASLA, TELEFON } from "@/lib/reguly-hasla"
+import { MAIL, TELEFON, brakiHasla } from "@/lib/reguly-hasla"
 
 export default function RejestracjaPage() {
   const [imie, setImie] = useState("")
@@ -74,7 +75,7 @@ export default function RejestracjaPage() {
     imie: imieT.length < 3 || !imieT.includes(" ") ? "Wpisz imię i nazwisko." : null,
     mail: MAIL.test(mail.trim()) ? null : "Wpisz poprawny adres e-mail.",
     tel: tel.trim() && !TELEFON.test(tel.trim()) ? "Wpisz poprawny numer telefonu albo zostaw puste." : null,
-    haslo: REGULY_HASLA.every((r) => r.test(haslo)) ? null : "Hasło nie spełnia wszystkich wymagań.",
+    haslo: brakiHasla(haslo),
     haslo2: haslo2 === haslo && haslo2 ? null : "Hasła muszą być takie same.",
     zgoda: zgoda ? null : "Zaznacz zgodę, żeby założyć konto.",
   }
@@ -131,7 +132,7 @@ export default function RejestracjaPage() {
     oko?: ReactNode,
   ) => {
     const b = pokaz(k)
-    const opis = [k === "haslo" ? "r-pw-reguly" : "", b ? `${id}-blad` : ""].filter(Boolean).join(" ")
+    const opis = [k === "haslo" && haslo && !b ? "r-pw-info" : "", b ? `${id}-blad` : ""].filter(Boolean).join(" ")
     return (
       <>
         <div className="logw-pole">
@@ -149,8 +150,7 @@ export default function RejestracjaPage() {
           <label htmlFor={id}>{etykieta}</label>
           {oko}
         </div>
-        {/* Przy haśle braki widać na liście wymagań, więc drugi czerwony napis tylko by je powtarzał. */}
-        {b && k === "haslo" ? <span id={`${id}-blad`} className="sr-only" role="alert">{b}</span> : b ? (
+        {b ? (
           <span id={`${id}-blad`} className="er" role="alert"><CircleAlert className="i" aria-hidden="true" />{b}</span>
         ) : null}
       </>
@@ -176,7 +176,8 @@ export default function RejestracjaPage() {
             </section>
           ) : (
             <section className="logw-forma" aria-labelledby="rej-tytul">
-              <h1 id="rej-tytul">Dołącz</h1>
+              <h1 id="rej-tytul">Załóż konto</h1>
+              <p className="logw-wstep">Zatwierdzi je administrator grupy.</p>
 
               <form {...wczesne} onSubmit={zaloz} onKeyDown={enterDalej} noValidate>
                 {pole("imie", "r-imie", "Imię i nazwisko", imie, setImie, { autoComplete: "name", maxLength: 80 })}
@@ -189,18 +190,11 @@ export default function RejestracjaPage() {
                     {pokazHaslo ? <EyeOff className="i" aria-hidden="true" /> : <Eye className="i" aria-hidden="true" />}
                   </button>
                 ))}
-                <ul id="r-pw-reguly" className="logw-reguly" aria-label="Wymagania hasła">
-                  {REGULY_HASLA.map((r) => {
-                    const ok = r.test(haslo)
-                    return (
-                      <li key={r.l} data-stan={ok ? "ok" : probowano ? "brak" : undefined}>
-                        {ok ? <Check aria-hidden="true" /> : probowano ? <X aria-hidden="true" /> : <Dot aria-hidden="true" />}
-                        {r.krotko}
-                        <span className="sr-only">{ok ? " (spełnione)" : " (niespełnione)"}</span>
-                      </li>
-                    )
-                  })}
-                </ul>
+                {haslo && !pokaz("haslo") ? (
+                  <p id="r-pw-info" className="logw-podp" data-ok={!bledy.haslo || undefined} role="status">
+                    {bledy.haslo ?? <><Check className="i" aria-hidden="true" />Hasło jest w porządku.</>}
+                  </p>
+                ) : null}
                 {pole("haslo2", "r-pw2", "Powtórz hasło", haslo2, setHaslo2, {
                   type: pokazHaslo ? "text" : "password", autoComplete: "new-password", maxLength: 200,
                 })}
