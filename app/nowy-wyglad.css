@@ -430,8 +430,6 @@
 .vm .gh1 { margin: 0; font: 400 38px/1.08 var(--vm-display); letter-spacing: -.025em; }
 .vm .er { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 400; color: var(--bad); }
 .vm .stage { position: relative; border-radius: 22px; background: radial-gradient(120% 140% at 88% 12%, #2C47D8 0%, #15247A 45%, #0A1240 100%); border: 1px solid #22348A; overflow: hidden; box-shadow: 0 30px 40px -30px rgba(0, 0, 0, .6); }
-.vm .stage.gst { flex: 999 1 520px; min-width: 0; display: grid; place-items: center; padding: 24px; min-height: 560px; }
-.vm .stage.gst svg { display: block; width: 100%; height: auto; max-height: 620px; }
 .vm .gfoot { border-top: 1px solid var(--ln2); background: var(--sf); }
 .vm .gfooti { max-width: 1248px; margin: 0 auto; padding: 24px; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 13px; color: var(--tx3); }
 .vm .gfooti .brtx { font-size: 12px; color: var(--tx2); }
@@ -488,7 +486,6 @@
   .vm .gkarta { max-width: none; padding: 24px 20px; }
   .vm .glogo { width: 150px; }
   .vm .gh1 { font-size: 32px; }
-  .vm .stage.gst { min-height: 0; padding: 12px; }
   .vm.gosc .vmt { bottom: max(calc(16px + env(safe-area-inset-bottom)), calc(12px + var(--klaw, 0px))); }
 }
 
@@ -1629,43 +1626,8 @@
   .vm .absf>*{flex:1 1 100%;justify-content:center}
 }
 
-/* ───────── Rejestracja: scena „Jak to działa” (components/vm/jak-to-dziala.tsx) ───────── */
-.vm .jtd{width:100%;max-width:560px;display:flex;flex-direction:column;gap:28px;color:#fff}
-.vm .stage.gst svg.jtd-boisko{width:100%;height:auto;max-height:300px;color:rgba(255,255,255,.55);overflow:visible}
-.vm .jtd-glowa{fill:rgba(255,255,255,.55)}
-.vm .jtd-linie path{stroke-dasharray:1;stroke-dashoffset:1;animation:jtdRys 1.4s cubic-bezier(.4,0,.2,1) forwards}
-.vm .jtd-linie path:nth-child(n+3){animation-delay:.35s}
-.vm .jtd-linie path:nth-child(n+6){animation-delay:.7s}
-.vm .jtd-x{animation:jtdX 2.4s linear infinite alternate}
-/* Pionowo: z góry w dół z przyspieszeniem; -1.2s = start na dole, przy rękach zawodnika. */
-.vm .jtd-y{animation:jtdY 1.2s cubic-bezier(.45,0,1,.6) -1.2s infinite alternate}
-.vm .jtd-obrot{transform-box:fill-box;transform-origin:center;animation:jtdObr 1.6s linear infinite}
-.vm .jtd-cien{fill:rgba(0,0,0,.45);transform-box:fill-box;transform-origin:center;animation:jtdCien 1.2s cubic-bezier(.45,0,1,.6) -1.2s infinite alternate}
-@keyframes jtdRys{to{stroke-dashoffset:0}}
-@keyframes jtdX{from{transform:translateX(0)}to{transform:translateX(400px)}}
-@keyframes jtdY{from{transform:translateY(0)}to{transform:translateY(185px)}}
-@keyframes jtdObr{to{transform:rotate(360deg)}}
-@keyframes jtdCien{from{transform:scale(.35);opacity:.4}to{transform:scale(1);opacity:1}}
-.vm .jtd-tx{display:flex;flex-direction:column;gap:12px}
-.vm .jtd-lbl{font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:#FFD12A}
-.vm .jtd-h{margin:0;font:400 30px/1.1 var(--vm-display);letter-spacing:-.02em;color:#fff}
-.vm .jtd-kroki{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:10px}
-.vm .jtd-kroki li{display:grid;grid-template-columns:34px minmax(0,1fr);gap:14px;align-items:center;padding:4px 0}
-.vm .jtd-kroki b{display:block;font-weight:600;font-size:17px}
-.vm .jtd-nr{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font:600 14px/1 Inter,system-ui,sans-serif;border:1.5px solid rgba(255,255,255,.35);transition:background .3s,border-color .3s,color .3s}
-.vm .jtd-kroki li.on .jtd-nr{background:#FFD12A;border-color:#FFD12A;color:#0A1240}
-.vm .jtd-kroki li.ok .jtd-nr{background:#4DB58B;border-color:#4DB58B;color:#fff}
-.vm .stage.gst .jtd-nr svg{width:18px;height:18px;max-height:none}
-@media (max-width:900px){
-  .vm .jtd{gap:16px}
-  .vm .stage.gst svg.jtd-boisko{max-height:170px}
-  .vm .jtd-h{font-size:24px}
-}
-/* Przejście logowanie → rejestracja: granatowa scena płynnie zmienia się w scenę rejestracji
-   (cross-document View Transitions; starsze przeglądarki po prostu przechodzą bez animacji). */
+/* Płynne przejście między stronami bez JavaScriptu; starsze przeglądarki po prostu przechodzą bez animacji. */
 @view-transition{navigation:auto}
-.vm .stage.gst{view-transition-name:scena-goscia}
-::view-transition-group(scena-goscia){animation-duration:.5s;animation-timing-function:cubic-bezier(.2,.8,.2,1)}
 /* Logowanie (app/logowanie/page.tsx): formularz na spokojnym tle, obok obraz hali (components/vm/hala-logowania.tsx).
    Kolory idą z motywu, więc w ciemnym formularz jest granatowy, a za oknami hali jest zmierzch. */
 .vm .logw{--logw-tlo:var(--sf);--logw-pole:#F1F4FB;flex:1;display:grid;grid-template-columns:minmax(min(440px,50%),1fr) minmax(0,1.3fr);min-height:100svh;padding:12px;background:var(--logw-tlo)}
@@ -1756,6 +1718,36 @@
   [data-motyw="dark"] .vm .logw-kadr{background-image:url("/img/logowanie/zmierzch-pusta.webp")}
   [data-motyw="dark"] .vm .logw-zdjecie{background-image:url("/img/logowanie/zmierzch.webp")}
 }
+/* Rejestracja (app/rejestracja/page.tsx): ten sam układ, ale formularz jest dwa razy dłuższy, więc hala na telefonie
+   jest niskim pasem z piłką, a nagłówek mniejszy. */
+.vm .logw-rej .logw-forma{margin-top:max(0px,50svh - 418px)}
+.vm .logw-rej .logw-forma h1{margin-bottom:24px}
+.vm .logw-reguly{list-style:none;margin:0;padding:2px 4px 6px;display:grid;grid-template-columns:auto auto;justify-content:start;gap:4px 24px;font-size:14px;line-height:20px;color:var(--tx2)}
+.vm .logw-reguly li{display:flex;align-items:center;gap:6px}
+.vm .logw-reguly svg{width:16px;height:16px;flex:none}
+.vm .logw-reguly [data-stan="ok"]{color:var(--ok)}
+.vm .logw-reguly [data-stan="brak"]{color:var(--bad)}
+.vm .logw-forma .logw-zgoda{align-items:center;min-height:44px;padding:0 4px;font-size:15px;font-weight:400;color:var(--tx2)}
+.vm .logw-zgoda a{color:var(--ink);font-weight:500;text-decoration:none}
+.vm .logw-zgoda a:hover{text-decoration:underline;text-underline-offset:4px}
+.vm .logw-rej .logw-wejdz{justify-content:center;margin-top:0;text-align:center}
+.vm .logw-rej .logw-gotowe{margin-top:max(0px,50svh - 240px)}
+.vm .logw-gotowe h1{outline:0}
+.vm .logw-wstep{margin:0 0 28px;font-size:17px;line-height:1.5;color:var(--tx2);text-wrap:pretty}
+.vm .logw-gotowe .logw-wejdz{display:flex;align-items:center;text-decoration:none}
+@media (max-aspect-ratio:1/1),(max-width:640px){
+  .vm .logw-rej .logw-hala{height:clamp(150px,100svh - 745px,58svh)}
+  .vm .logw-rej .logw-strona{gap:22px;padding-top:18px}
+  .vm .logw-rej .logw-forma,.vm .logw-rej .logw-gotowe{margin-top:0}
+  .vm .logw-rej .logw-forma h1{margin-bottom:18px}
+  .vm .logw-rej:has(.logw-gotowe) .logw-hala{height:clamp(190px,100svh - 450px,92vw)}
+}
+/* Między logowaniem a rejestracją hala zostaje na miejscu, a zmienia się tylko formularz. Przy wejściu do appki
+   nie może, bo wyszłaby nad nakładkę „Wczytywanie aplikacji…”. */
+.vm .logw-hala{view-transition-name:hala}
+.vm .logw-wyjscie .logw-hala{view-transition-name:none}
+::view-transition-group(hala){animation-duration:.35s;animation-timing-function:cubic-bezier(.2,.8,.2,1)}
+::view-transition-old(hala),::view-transition-new(hala){height:100%;object-fit:cover;object-position:50% 100%}
 @media (prefers-contrast:more){.vm .logw-pole input{border-color:var(--tx2)}}
 @media (prefers-reduced-motion:reduce){.vm .logw-zdjecie{opacity:1}}
 /* Lista meczów admina w sekcjach (Do rozliczenia / Nadchodzące / Rozegrane) z nagłówkami miesięcy. */
@@ -2024,14 +2016,6 @@ html[data-motyw="dark"]:has(.logw), html[data-motyw="dark"]:has(.logw) body { ba
    monitora (na ultrawide łatwo go było przeoczyć). 1180px = max szerokość .mdw, 64px = 48 + odstęp. */
 @media (min-width: 901px){.vm .xbf{right:max(24px,calc((100vw - 1180px) / 2 - 64px))}}
 /* Okno zawodnika: przycisk zamykania w tym samym stylu co w szczegółach meczu. */
-/* Pasek siły hasła na rejestracji: czerwony → żółty → zielony. */
-.vm .psila{display:flex;flex-direction:column;gap:4px;font-size:13px}
-.vm .psb{display:block;height:6px;border-radius:999px;background:var(--sk);overflow:hidden}
-.vm .psb>span{display:block;height:100%;width:0;border-radius:inherit;transition:width .25s,background-color .25s}
-.vm .psila[data-s="1"] .psb>span{width:33%;background:#EF4444}
-.vm .psila[data-s="2"] .psb>span{width:66%;background:#F59E0B}
-.vm .psila[data-s="3"] .psb>span{width:100%;background:#22A06B}
-.vm .pst{color:var(--tx2)}
 /* Stopka po zalogowaniu: sponsorzy, dokumenty. */
 .vm .vdok{display:flex;flex-direction:column;gap:20px;max-width:720px;margin:0 auto}
 /* Komentarze: same ikonki edycji i usuwania (bez napisów). */
@@ -2042,8 +2026,6 @@ html[data-motyw="dark"]:has(.logw), html[data-motyw="dark"]:has(.logw) body { ba
 
 @media (prefers-reduced-motion:reduce){@view-transition{navigation:none}}
 @media (prefers-reduced-motion:reduce){
-  .vm .jtd-linie path{animation:none;stroke-dashoffset:0}
-  .vm .jtd-x,.vm .jtd-y,.vm .jtd-obrot,.vm .jtd-cien{animation:none}
 }
 /* Pełna lista składu (kreator meczu, podsumowanie, edycja meczu): bez grid-template-rows siatka
    z grid-auto-flow:column wrzucała każdego zawodnika do osobnej kolumny — numery się sklejały,

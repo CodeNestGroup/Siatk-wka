@@ -7,26 +7,27 @@
  * telefon opcjonalnie, hasło ×2). Wysyła dane do POST /api/auth/rejestracja; konto czeka na
  * akceptację admina, więc po sukcesie pokazujemy komunikat i link do logowania (bez sesji).
  * Używany przez: link „Załóż konto” na /logowanie.
- * Po założeniu konta: InstalacjaAppki, bo czekanie na akceptację to dobry moment na dodanie appki.
- * Obok formularza: JakToDziala (animowane boisko i trzy kroki do pierwszego meczu).
+ * Po założeniu konta: InstalacjaAppki (na telefonie), bo czekanie na akceptację to dobry moment na dodanie appki.
+ * Wygląd wspólny z /logowanie: klasy .logw-* i obok HalaLogowania (bez filmu, piłka już leży). Różnice w .logw-rej.
  * Uwagi:
- * - Reguły hasła z lib/reguly-hasla.ts (te same sprawdza serwer), lista odhacza się na żywo;
- *   nad nią pasek siły hasła (czerwony → żółty → zielony, silaHasla).
+ * - Reguły hasła z lib/reguly-hasla.ts (te same sprawdza serwer), lista pod polem odhacza się na żywo.
+ * - Hasło wpisuje się dwa razy, bo appka nie wysyła maili: po literówce musiałby pomagać administrator.
+ * - Enter w polu przechodzi do następnego, a formularz wysyła dopiero ostatnie pole.
  * - Wymagane pole „Akceptuję politykę prywatności” (link do /polityka-prywatnosci w nowej karcie,
  *   żeby nie stracić wpisanych danych). Serwer też odrzuca rejestrację bez `zgoda: true`.
  *   Datę zgody serwer zapisuje w players.privacy_accepted_at.
  * - Pole „strona” to pułapka na boty: schowane poza ekranem, bez tabulacji i dla czytników
  *   ekranu. Wypełnione → serwer udaje sukces bez zapisu.
  */
-import { useRef, useState, type FormEvent, type InputHTMLAttributes } from "react"
-import { ArrowRight, Check, CircleAlert, CircleCheck, X } from "lucide-react"
+import { useEffect, useRef, useState, type FormEvent, type InputHTMLAttributes, type KeyboardEvent, type ReactNode } from "react"
+import { Check, CircleAlert, Dot, Eye, EyeOff, X } from "lucide-react"
 import { PrzyciskAkcji, useAkcja } from "@/components/vm/przycisk-akcji"
 import { EscoLogo } from "@/components/vm/esco-logo"
+import { HalaLogowania } from "@/components/vm/hala-logowania"
 import { InstalacjaAppki } from "@/components/vm/instalacja-appki"
-import { JakToDziala } from "@/components/vm/jak-to-dziala"
 import { RamaGoscia } from "@/components/vm/rama-goscia"
 import { useWczesneDane } from "@/components/vm/use-wczesne-dane"
-import { MAIL, BLAD_MAILA, REGULY_HASLA, TELEFON, silaHasla } from "@/lib/reguly-hasla"
+import { MAIL, REGULY_HASLA, TELEFON } from "@/lib/reguly-hasla"
 
 export default function RejestracjaPage() {
   const [imie, setImie] = useState("")
@@ -41,6 +42,7 @@ export default function RejestracjaPage() {
   const akcja = useAkcja()
   const [blad, setBlad] = useState<string | null>(null)
   const [gotowe, setGotowe] = useState(false)
+  const tytulGotowe = useRef<HTMLHeadingElement>(null)
   const pola = {
     imie: useRef<HTMLInputElement>(null),
     mail: useRef<HTMLInputElement>(null),
@@ -60,14 +62,21 @@ export default function RejestracjaPage() {
     setZgoda(!!pola.zgoda.current?.checked)
   })
 
+  // Formularz znika razem z przyciskiem, więc czytnik ekranu i widok na telefonie przechodzą do wyniku.
+  useEffect(() => {
+    if (!gotowe) return
+    tytulGotowe.current?.focus({ preventScroll: true })
+    window.scrollTo(0, 0)
+  }, [gotowe])
+
   const imieT = imie.trim().replace(/\s+/g, " ")
   const bledy = {
     imie: imieT.length < 3 || !imieT.includes(" ") ? "Wpisz imię i nazwisko." : null,
-    mail: MAIL.test(mail.trim()) ? null : BLAD_MAILA,
+    mail: MAIL.test(mail.trim()) ? null : "Wpisz poprawny adres e-mail.",
     tel: tel.trim() && !TELEFON.test(tel.trim()) ? "Wpisz poprawny numer telefonu albo zostaw puste." : null,
     haslo: REGULY_HASLA.every((r) => r.test(haslo)) ? null : "Hasło nie spełnia wszystkich wymagań.",
     haslo2: haslo2 === haslo && haslo2 ? null : "Hasła muszą być takie same.",
-    zgoda: zgoda ? null : "Zaakceptuj politykę prywatności, żeby założyć konto.",
+    zgoda: zgoda ? null : "Zaznacz zgodę, żeby założyć konto.",
   }
   const pokaz = (k: keyof typeof bledy) => (probowano ? bledy[k] : null)
 
@@ -102,141 +111,115 @@ export default function RejestracjaPage() {
     }
   }
 
+  /** Enter (na telefonie strzałka na klawiaturze) idzie do następnego pola, zamiast zgłaszać błędy w jeszcze pustych. */
+  function enterDalej(e: KeyboardEvent<HTMLFormElement>) {
+    if (e.key !== "Enter" || e.nativeEvent.isComposing) return
+    const kolejne = [pola.imie, pola.mail, pola.tel, pola.haslo, pola.haslo2]
+    const nr = kolejne.findIndex((p) => p.current === e.target)
+    if (nr < 0 || nr === kolejne.length - 1) return
+    e.preventDefault()
+    kolejne[nr + 1].current?.focus()
+  }
+
   const pole = (
-    k: keyof typeof bledy,
+    k: Exclude<keyof typeof bledy, "zgoda">,
     id: string,
     etykieta: string,
     wartosc: string,
     ustaw: (v: string) => void,
     extra: InputHTMLAttributes<HTMLInputElement>,
+    oko?: ReactNode,
   ) => {
     const b = pokaz(k)
+    const opis = [k === "haslo" ? "r-pw-reguly" : "", b ? `${id}-blad` : ""].filter(Boolean).join(" ")
     return (
-      <div className="fl">
-        <label htmlFor={id}>{etykieta}</label>
-        <input
-          ref={pola[k]}
-          id={id}
-          className={`in ${b ? "err" : ""}`}
-          value={wartosc}
-          onChange={(e) => ustaw(e.target.value)}
-          aria-invalid={!!b}
-          aria-describedby={b ? `${id}-blad` : undefined}
-          {...extra}
-        />
-        {b ? (
+      <>
+        <div className="logw-pole">
+          <input
+            ref={pola[k]}
+            id={id}
+            placeholder=" "
+            enterKeyHint={k === "haslo2" ? "done" : "next"}
+            value={wartosc}
+            onChange={(e) => ustaw(e.target.value)}
+            aria-invalid={!!b}
+            aria-describedby={opis || undefined}
+            {...extra}
+          />
+          <label htmlFor={id}>{etykieta}</label>
+          {oko}
+        </div>
+        {/* Przy haśle braki widać na liście wymagań, więc drugi czerwony napis tylko by je powtarzał. */}
+        {b && k === "haslo" ? <span id={`${id}-blad`} className="sr-only" role="alert">{b}</span> : b ? (
           <span id={`${id}-blad`} className="er" role="alert"><CircleAlert className="i" aria-hidden="true" />{b}</span>
         ) : null}
-      </div>
+      </>
     )
   }
 
   return (
     <RamaGoscia bezPaskow>
-      <main className="gmain">
-        <section className="card gkarta" aria-labelledby="rej-tytul">
-          <span className="glogo"><EscoLogo /></span>
-          <span className="lbl">Rejestracja</span>
+      <div className="logw logw-rej">
+        <main className="logw-strona">
+          <span className="brand" aria-label="ESCO VolleyManager">
+            <span className="brlogo"><EscoLogo /></span>
+            <span className="brsep" aria-hidden="true" />
+            <span className="brtx" aria-hidden="true"><b>VOLLEY</b>MANAGER</span>
+          </span>
 
           {gotowe ? (
-            <div role="status" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-              <h1 id="rej-tytul" className="gh1">Konto czeka na akceptację admina.</h1>
-              <p className="mut" style={{ margin: 0, fontSize: 15 }}>
-                <CircleCheck className="i" aria-hidden="true" style={{ verticalAlign: "-3px", marginRight: 6 }} />
-                Dane zapisane. Gdy administrator zatwierdzi konto, zalogujesz się e-mailem i hasłem.
-              </p>
-              <a className="b1" href="/logowanie" style={{ justifyContent: "space-between", textDecoration: "none" }}>
-                Przejdź do logowania
-                <span className="bw"><ArrowRight className="i" aria-hidden="true" /></span>
-              </a>
+            <section className="logw-forma logw-gotowe" aria-labelledby="rej-tytul">
+              <h1 id="rej-tytul" ref={tytulGotowe} tabIndex={-1}>Prawie gotowe</h1>
+              <p className="logw-wstep">Konto czeka na akceptację administratora. Gdy je zatwierdzi, zalogujesz się swoim e‑mailem i hasłem.</p>
+              <a className="logw-wejdz" href="/logowanie">Przejdź do logowania</a>
               <InstalacjaAppki />
-            </div>
+            </section>
           ) : (
-            <>
-              <h1 id="rej-tytul" className="gh1">Dołącz do grupy.</h1>
+            <section className="logw-forma" aria-labelledby="rej-tytul">
+              <h1 id="rej-tytul">Dołącz</h1>
 
-              <form {...wczesne} onSubmit={zaloz} noValidate style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+              <form {...wczesne} onSubmit={zaloz} onKeyDown={enterDalej} noValidate>
                 {pole("imie", "r-imie", "Imię i nazwisko", imie, setImie, { autoComplete: "name", maxLength: 80 })}
-                {pole("mail", "r-mail", "Adres e-mail", mail, setMail, {
+                {pole("mail", "r-mail", "E-mail", mail, setMail, {
                   type: "email", inputMode: "email", autoComplete: "email", autoCapitalize: "none", spellCheck: false, maxLength: 254,
                 })}
                 {pole("tel", "r-tel", "Telefon (opcjonalnie)", tel, setTel, { type: "tel", inputMode: "tel", autoComplete: "tel", maxLength: 20 })}
-
-                <div className="fl">
-                  <label htmlFor="r-pw">Hasło</label>
-                  <div style={{ position: "relative" }}>
-                    <input
-                      ref={pola.haslo}
-                      id="r-pw"
-                      className={`in ${pokaz("haslo") ? "err" : ""}`}
-                      type={pokazHaslo ? "text" : "password"}
-                      autoComplete="new-password"
-                      maxLength={200}
-                      value={haslo}
-                      onChange={(e) => setHaslo(e.target.value)}
-                      aria-invalid={!!pokaz("haslo")}
-                      aria-describedby="r-pw-reguly"
-                      style={{ paddingRight: 84 }}
-                    />
-                    <button
-                      type="button"
-                      className="lk"
-                      onClick={() => setPokazHaslo((v) => !v)}
-                      aria-pressed={pokazHaslo}
-                      aria-label={pokazHaslo ? "Ukryj hasło" : "Pokaż hasło"}
-                      style={{ position: "absolute", right: 12, top: 11, fontSize: 14 }}
-                    >
-                      {pokazHaslo ? "Ukryj" : "Pokaż"}
-                    </button>
-                  </div>
-                  {haslo ? (
-                    <div className="psila" data-s={silaHasla(haslo)}>
-                      <span className="psb" aria-hidden="true"><span /></span>
-                      <span className="pst">Siła hasła: {["", "słabe", "średnie", "silne"][silaHasla(haslo)]}</span>
-                    </div>
-                  ) : null}
-                  <ul id="r-pw-reguly" style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 4, fontSize: 13 }}>
-                    {REGULY_HASLA.map((r) => {
-                      const ok = r.test(haslo)
-                      return (
-                        <li key={r.l} className={ok ? "" : probowano ? "bad" : "mut3"} style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                          {/* Po próbie wysłania niespełnione wymagania dostają ✗ — sama szara kropka nie mówiła, czego brakuje. */}
-                          {ok ? <Check className="i" aria-hidden="true" /> : probowano ? <X className="i" aria-hidden="true" /> : <span aria-hidden="true" style={{ width: 16, textAlign: "center" }}>·</span>}
-                          {r.l}
-                          <span className="sr-only">{ok ? " — spełnione" : " — niespełnione"}</span>
-                        </li>
-                      )
-                    })}
-                  </ul>
-                  {pokaz("haslo") ? (
-                    <span className="er" role="alert"><CircleAlert className="i" aria-hidden="true" />{pokaz("haslo")}</span>
-                  ) : null}
-                </div>
-
+                {pole("haslo", "r-pw", "Hasło", haslo, setHaslo, { type: pokazHaslo ? "text" : "password", autoComplete: "new-password", maxLength: 200 }, (
+                  <button type="button" className="logw-oko" onClick={() => setPokazHaslo((v) => !v)} aria-label={pokazHaslo ? "Ukryj hasło" : "Pokaż hasło"}>
+                    {pokazHaslo ? <EyeOff className="i" aria-hidden="true" /> : <Eye className="i" aria-hidden="true" />}
+                  </button>
+                ))}
+                <ul id="r-pw-reguly" className="logw-reguly" aria-label="Wymagania hasła">
+                  {REGULY_HASLA.map((r) => {
+                    const ok = r.test(haslo)
+                    return (
+                      <li key={r.l} data-stan={ok ? "ok" : probowano ? "brak" : undefined}>
+                        {ok ? <Check aria-hidden="true" /> : probowano ? <X aria-hidden="true" /> : <Dot aria-hidden="true" />}
+                        {r.krotko}
+                        <span className="sr-only">{ok ? " (spełnione)" : " (niespełnione)"}</span>
+                      </li>
+                    )
+                  })}
+                </ul>
                 {pole("haslo2", "r-pw2", "Powtórz hasło", haslo2, setHaslo2, {
                   type: pokazHaslo ? "text" : "password", autoComplete: "new-password", maxLength: 200,
                 })}
 
-                <div className="fl">
-                  <label className="rzg" htmlFor="r-zgoda">
-                    <input
-                      ref={pola.zgoda}
-                      id="r-zgoda"
-                      type="checkbox"
-                      checked={zgoda}
-                      onChange={(e) => setZgoda(e.target.checked)}
-                      aria-invalid={!!pokaz("zgoda")}
-                      aria-describedby={pokaz("zgoda") ? "r-zgoda-blad" : undefined}
-                    />
-                    <span>
-                      Akceptuję{" "}
-                      <a className="lk" href="/polityka-prywatnosci" target="_blank" rel="noopener">politykę prywatności</a>
-                    </span>
-                  </label>
-                  {pokaz("zgoda") ? (
-                    <span id="r-zgoda-blad" className="er" role="alert"><CircleAlert className="i" aria-hidden="true" />{pokaz("zgoda")}</span>
-                  ) : null}
-                </div>
+                <label className="rzg logw-zgoda" htmlFor="r-zgoda">
+                  <input
+                    ref={pola.zgoda}
+                    id="r-zgoda"
+                    type="checkbox"
+                    checked={zgoda}
+                    onChange={(e) => setZgoda(e.target.checked)}
+                    aria-invalid={!!pokaz("zgoda")}
+                    aria-describedby={pokaz("zgoda") ? "r-zgoda-blad" : undefined}
+                  />
+                  <span>Akceptuję <a href="/polityka-prywatnosci" target="_blank" rel="noopener">politykę prywatności</a></span>
+                </label>
+                {pokaz("zgoda") ? (
+                  <span id="r-zgoda-blad" className="er" role="alert"><CircleAlert className="i" aria-hidden="true" />{pokaz("zgoda")}</span>
+                ) : null}
                 {/* Pułapka na boty — człowiek tego pola nie widzi i do niego nie trafi tabulatorem. */}
                 <div aria-hidden="true" style={{ position: "absolute", left: "-10000px", width: 1, height: 1, overflow: "hidden" }}>
                   <label htmlFor="r-strona">Strona www</label>
@@ -244,20 +227,18 @@ export default function RejestracjaPage() {
                 </div>
 
                 {blad ? (
-                  <span className="er" role="alert" style={{ fontSize: 14 }}><CircleAlert className="i" aria-hidden="true" />{blad}</span>
+                  <span className="er" role="alert"><CircleAlert className="i" aria-hidden="true" />{blad}</span>
                 ) : null}
 
-                <PrzyciskAkcji type="submit" faza={akcja.faza} zawsze gotowe="Konto założone" style={{ justifyContent: "space-between" }}>Załóż konto</PrzyciskAkcji>
+                <PrzyciskAkcji type="submit" className="bez logw-wejdz" faza={akcja.faza} zawsze gotowe="Konto założone">Załóż konto</PrzyciskAkcji>
               </form>
 
-              <p className="mut" style={{ margin: 0, fontSize: 15 }}>
-                Masz już konto? <a className="lk" href="/logowanie">Zaloguj się</a>
-              </p>
-            </>
+              <p className="logw-konto">Masz już konto? <a href="/logowanie">Zaloguj się</a></p>
+            </section>
           )}
-        </section>
-        <JakToDziala gotowe={gotowe} />
-      </main>
+        </main>
+        <HalaLogowania bezFilmu />
+      </div>
     </RamaGoscia>
   )
 }
