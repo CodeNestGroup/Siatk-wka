@@ -5,8 +5,7 @@
  *   prawej krawędzi rozchodzi się w górę i w dół), bez napisów — rysunek wektorowy wzorowany na
  *   zdjęciu klasycznej meczowej piłki od Mateusza. Na niebieskim drobne kropki (perforacja).
  * Eksportuje: PilkaSiatkowa({ className }) — sam <svg>, rozmiar nadaje CSS (szerokość/wysokość).
- * Używany przez: app/logowanie/page.tsx (nakładka „Wczytywanie aplikacji…”),
- *   components/vm/tlo-logowania.tsx (piłka zamiast kropki w „Do zobaczenia na boisku.”).
+ * Używany przez: app/logowanie/page.tsx (nakładka „Wczytywanie aplikacji…”).
  * Uwagi:
  * - Id maski, wzoru i cienia z useId — piłka bywa na stronie dwa razy, a powtórzone id w SVG jest niepoprawne.
  * - Zawsze aria-hidden: to ozdoba, tekst obok mówi wszystko.

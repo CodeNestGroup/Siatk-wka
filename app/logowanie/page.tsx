@@ -3,22 +3,22 @@
 /**
  * Logowanie (/logowanie) — nowy wygląd
  *
- * Co to jest: ekran logowania z prototypu („Witaj ponownie.” na tle hali 3D lub zdjęcia + hasło obok, components/vm/tlo-logowania.tsx).
+ * Co to jest: ekran logowania: krótki formularz na spokojnym tle, a obok duży obraz hali (components/vm/hala-logowania.tsx).
+ * Na telefonie i w pionowym oknie hala jest u góry, a formularz pod nią.
  * Robi: wysyła e-mail i hasło do POST /api/auth/logowanie; serwer ustawia ciasteczko sesji
  * httpOnly, a strona przechodzi pod adres z ?dalej=… (domyślnie /pulpit — zakładka „Mecze”).
  * Zalogowanego od razu przekierowuje dalej.
- * Pod formularzem: InstalacjaAppki (link do .apk na Androida albo instrukcja PWA na iOS).
+ * Pod formularzem: „Załóż konto” i InstalacjaAppki (tylko na ekranach dotykowych, bo appkę dodaje się na telefonie).
  * Używany przez: AppShell („Zaloguj się”), wylogowanie (components/vm/use-sesja.ts).
  * Uwagi:
  * - „Załóż konto” prowadzi do /rejestracja (konto czeka potem na akceptację admina).
- * - „Nie pamiętam hasła”: appka nie wysyła jeszcze maili, więc zamiast linku jest informacja,
- *   że hasło resetuje administrator (karta zawodnika → „Resetuj hasło”), a zawodnik zmienia je
- *   potem w /ustawienia. Reset mailem odłożony do własnej domeny (Etap 09).
+ * - Podpowiedź o zapomnianym haśle pokazuje się dopiero po nieudanej próbie, żeby na start było mniej tekstu.
+ *   Appka nie wysyła jeszcze maili, więc hasło resetuje administrator (karta zawodnika → „Resetuj hasło”),
+ *   a zawodnik zmienia je potem w /ustawienia. Reset mailem odłożony do własnej domeny (Etap 09).
  * - Po udanym logowaniu (i gdy ktoś jest już zalogowany) cały ekran przykrywa nakładka
- *   „Wczytywanie…” z odbijającą się piłką: najpierw karta się cofa, a granat rozlewa się kołem
- *   od małej piłki w haśle „Do zobaczenia na boisku” (na telefonie, gdzie hasła nie ma — od
- *   przycisku „Zaloguj się”), a formularz dostaje `inert` — do przejścia na /pulpit
- *   nie da się już nic zmienić ani wysłać drugi raz. Po powrocie „wstecz” z bfcache strona się
+ *   „Wczytywanie…” z odbijającą się piłką: najpierw formularz się cofa, a granat rozlewa się kołem
+ *   od piłki na obrazie hali (zapasowo od przycisku „Zaloguj się”). Formularz dostaje `inert`, więc do przejścia
+ *   na /pulpit nie da się już nic zmienić ani wysłać drugi raz. Po powrocie „wstecz” z bfcache strona się
  *   przeładowuje, żeby nakładka nie została na stałe.
  * - Minimalny czas wczytywania: przejście na /pulpit dopiero po MIN_OD_KLIKNIECIA_MS od kliknięcia
  *   i co najmniej MIN_NAKLADKI_MS od pokazania nakładki — przy szybkim necie animacja inaczej
@@ -27,8 +27,8 @@
  *   link z logowaniem nie mógł przekierować na obcą stronę.
  */
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react"
-import { ArrowRight, CircleAlert } from "lucide-react"
-import { HasloLogowania, TloLogowania } from "@/components/vm/tlo-logowania"
+import { CircleAlert, Eye, EyeOff } from "lucide-react"
+import { HalaLogowania } from "@/components/vm/hala-logowania"
 import { EscoLogo } from "@/components/vm/esco-logo"
 import { RamaGoscia } from "@/components/vm/rama-goscia"
 import { InstalacjaAppki } from "@/components/vm/instalacja-appki"
@@ -45,11 +45,11 @@ const MIN_NAKLADKI_MS = 700
 
 type Punkt = { x: number; y: number }
 
-/** Skąd ma się rozlać nakładka: środek małej piłki w haśle, a gdy jej nie widać — elementu zapasowego. */
+/** Skąd ma się rozlać nakładka: środek piłki na obrazie hali, a gdy nie ma jej na ekranie, elementu zapasowego. */
 function punktStartu(zapas?: Element | null): Punkt {
-  for (const el of [document.querySelector(".glog-kropka"), zapas]) {
+  for (const el of [document.querySelector(".logw-pilka"), zapas]) {
     const r = el?.getBoundingClientRect()
-    if (r && r.width > 0) return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+    if (r && r.width > 0 && r.top > 0 && r.top < window.innerHeight) return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
   }
   return { x: window.innerWidth / 2, y: window.innerHeight / 2 }
 }
@@ -66,7 +66,7 @@ export default function LogowaniePage() {
   const [probowano, setProbowano] = useState(false)
   const [wysylanie, setWysylanie] = useState(false)
   const [blad, setBlad] = useState<string | null>(null)
-  const [zapomniane, setZapomniane] = useState(false)
+  const [pomoc, setPomoc] = useState(false)
   const [wchodzi, setWchodzi] = useState<Punkt | null>(null)
   const przycisk = useRef<HTMLButtonElement>(null)
   const poleMail = useRef<HTMLInputElement>(null)
@@ -105,10 +105,15 @@ export default function LogowaniePage() {
 
   async function zaloguj(e: FormEvent) {
     e.preventDefault()
+    // Enter w polu e-mail (na telefonie strzałka na klawiaturze) przechodzi do hasła, a nie zgłasza, że go brakuje.
+    if (mailOk && !hasloOk && document.activeElement === poleMail.current) return poleHaslo.current?.focus()
     setProbowano(true)
     setBlad(null)
     if (!mailOk) return poleMail.current?.focus()
-    if (!hasloOk) return poleHaslo.current?.focus()
+    if (!hasloOk) {
+      setPomoc(true)
+      return poleHaslo.current?.focus()
+    }
 
     setWysylanie(true)
     const klikniecie = performance.now()
@@ -126,6 +131,7 @@ export default function LogowaniePage() {
         if (r.status === 401) {
           // Czyścimy hasło, ale bez drugiego komunikatu „Wpisz hasło” pod spodem.
           setProbowano(false)
+          setPomoc(true)
           setHaslo("")
           poleHaslo.current?.focus()
         }
@@ -147,94 +153,83 @@ export default function LogowaniePage() {
 
   return (
     <RamaGoscia bezPaskow>
-      <div className={`glog${wchodzi ? " glog-wyjscie" : ""}`} inert={!!wchodzi}>
-      <TloLogowania />
-      <main className="gmain">
-        <section className="card gkarta" aria-labelledby="logowanie-tytul">
-          <span className="glogo"><EscoLogo /></span>
-          <span className="lbl">Logowanie</span>
-          <h1 id="logowanie-tytul" className="gh1">Witaj ponownie.</h1>
+      <div className={`logw${wchodzi ? " logw-wyjscie" : ""}`} inert={!!wchodzi}>
+        <main className="logw-strona">
+          <span className="brand" aria-label="ESCO VolleyManager">
+            <span className="brlogo"><EscoLogo /></span>
+            <span className="brsep" aria-hidden="true" />
+            <span className="brtx" aria-hidden="true"><b>VOLLEY</b>MANAGER</span>
+          </span>
 
-          <form {...wczesne} onSubmit={zaloguj} noValidate style={{ display: "flex", flexDirection: "column", gap: 18 }}>
-            <div className="fl">
-              <label htmlFor="l-mail">Adres e-mail</label>
-              <input
-                ref={poleMail}
-                id="l-mail"
-                className={`in ${zlyMail ? "err" : ""}`}
-                type="email"
-                inputMode="email"
-                autoComplete="email"
-                autoCapitalize="none"
-                spellCheck={false}
-                value={mail}
-                onChange={(e) => setMail(e.target.value)}
-                aria-invalid={zlyMail}
-                aria-describedby={zlyMail ? "l-mail-blad" : undefined}
-              />
+          <section className="logw-forma" aria-label="Logowanie">
+            <h1>Gramy?</h1>
+
+            <form {...wczesne} onSubmit={zaloguj} noValidate>
+              <div className="logw-pole">
+                <input
+                  ref={poleMail}
+                  id="l-mail"
+                  type="email"
+                  inputMode="email"
+                  autoComplete="email"
+                  autoCapitalize="none"
+                  enterKeyHint="next"
+                  spellCheck={false}
+                  placeholder=" "
+                  value={mail}
+                  onChange={(e) => setMail(e.target.value)}
+                  aria-invalid={zlyMail}
+                  aria-describedby={zlyMail ? "l-mail-blad" : undefined}
+                />
+                <label htmlFor="l-mail">E-mail</label>
+              </div>
               {zlyMail ? (
                 <span id="l-mail-blad" className="er" role="alert"><CircleAlert className="i" aria-hidden="true" />Wpisz poprawny adres e-mail.</span>
               ) : null}
-            </div>
 
-            <div className="fl">
-              <label htmlFor="l-pw">Hasło</label>
-              <div style={{ position: "relative" }}>
+              <div className="logw-pole">
                 <input
                   ref={poleHaslo}
                   id="l-pw"
-                  className={`in ${zleHaslo ? "err" : ""}`}
                   type={pokazHaslo ? "text" : "password"}
                   autoComplete="current-password"
+                  placeholder=" "
                   value={haslo}
                   onChange={(e) => setHaslo(e.target.value)}
                   aria-invalid={zleHaslo}
                   aria-describedby={zleHaslo ? "l-pw-blad" : undefined}
-                  style={{ paddingRight: 84 }}
                 />
+                <label htmlFor="l-pw">Hasło</label>
                 <button
                   type="button"
-                  className="lk"
+                  className="logw-oko"
                   onClick={() => setPokazHaslo((v) => !v)}
-                  aria-pressed={pokazHaslo}
                   aria-label={pokazHaslo ? "Ukryj hasło" : "Pokaż hasło"}
-                  style={{ position: "absolute", right: 12, top: 11, fontSize: 14 }}
                 >
-                  {pokazHaslo ? "Ukryj" : "Pokaż"}
+                  {pokazHaslo ? <EyeOff className="i" aria-hidden="true" /> : <Eye className="i" aria-hidden="true" />}
                 </button>
               </div>
               {zleHaslo ? (
                 <span id="l-pw-blad" className="er" role="alert"><CircleAlert className="i" aria-hidden="true" />Wpisz hasło.</span>
               ) : null}
-            </div>
 
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-              <button type="button" className="lk" style={{ fontSize: 14 }} onClick={() => setZapomniane(true)} aria-expanded={zapomniane}>
-                Nie pamiętam hasła
-              </button>
-              {zapomniane ? (
-                <span className="mut3" role="status" style={{ fontSize: 13 }}>Napisz do administratora grupy — da Ci hasło tymczasowe. Po zalogowaniu zmienisz je w Ustawieniach.</span>
+              {blad ? (
+                <span className="er" role="alert"><CircleAlert className="i" aria-hidden="true" />{blad}</span>
               ) : null}
-            </div>
+              {pomoc ? (
+                <p className="logw-pomoc" role="status">Nie pamiętasz hasła? Napisz do administratora grupy, da Ci tymczasowe.</p>
+              ) : null}
 
-            {blad ? (
-              <span className="er" role="alert" style={{ fontSize: 14 }}><CircleAlert className="i" aria-hidden="true" />{blad}</span>
-            ) : null}
+              <button ref={przycisk} type="submit" className="logw-wejdz" disabled={wysylanie}>
+                {wysylanie ? "Logowanie…" : "Zaloguj się"}
+              </button>
+            </form>
 
-            <button ref={przycisk} type="submit" className="b1" style={{ justifyContent: "space-between" }} disabled={wysylanie}>
-              {wysylanie ? "Logowanie…" : "Zaloguj się"}
-              <span className="bw"><ArrowRight className="i" aria-hidden="true" /></span>
-            </button>
-          </form>
-
-          <p className="mut" style={{ margin: 0, fontSize: 15 }}>
-            Nie masz konta? <a className="lk" href="/rejestracja">Załóż konto</a>
-          </p>
-          <InstalacjaAppki />
-        </section>
-
-        <HasloLogowania />
-      </main>
+            <p className="logw-konto">Pierwszy raz? <a href="/rejestracja">Załóż konto</a></p>
+            <InstalacjaAppki />
+          </section>
+        </main>
+        <HalaLogowania />
       </div>
       {wchodzi ? <WczytywanieAppki od={wchodzi} /> : null}
     </RamaGoscia>

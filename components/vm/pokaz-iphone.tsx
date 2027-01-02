@@ -134,11 +134,13 @@ export function PokazIphone({ naKomputerze = false, zamknij }: { naKomputerze?: 
         <button type="button" className="pi-tel" style={{ zoom: skala }} aria-label={gra ? "Zatrzymaj pokaz" : "Wznów pokaz"} onClick={() => setGra(!gra)}>
           <span className={`pi-ekran${gra ? "" : " stop"}`} aria-hidden="true">
             <div className={`pi-stan${krok === 5 ? " jasny" : ""}`}><b>9:41</b><Wifi /><BatteryFull /></div>
+            {/* Ekran logowania w miniaturze, w ciemnym motywie. Ma wyglądać jak app/logowanie/page.tsx. */}
             <div className="pi-karta">
+              <i />
               <div className="pi-logo"><EscoLogo /></div>
-              <strong>Witaj ponownie.</strong>
-              <span>Adres e-mail</span><i />
-              <span>Hasło</span><i />
+              <strong>Gramy?</strong>
+              <span>E-mail</span>
+              <span>Hasło</span>
               <em>Zaloguj się</em>
             </div>
             <Warstwa on={krok === 0} klasa="pi-pasek">
