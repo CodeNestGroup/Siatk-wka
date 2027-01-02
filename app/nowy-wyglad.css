@@ -1721,12 +1721,10 @@
 /* Rejestracja (app/rejestracja/page.tsx): ten sam układ, ale formularz jest dwa razy dłuższy, więc hala na telefonie
    jest niskim pasem z piłką, a nagłówek mniejszy. */
 .vm .logw-rej .logw-forma{margin-top:max(0px,50svh - 418px)}
-.vm .logw-rej .logw-forma h1{margin-bottom:24px}
-.vm .logw-reguly{list-style:none;margin:0;padding:2px 4px 6px;display:grid;grid-template-columns:auto auto;justify-content:start;gap:4px 24px;font-size:14px;line-height:20px;color:var(--tx2)}
-.vm .logw-reguly li{display:flex;align-items:center;gap:6px}
-.vm .logw-reguly svg{width:16px;height:16px;flex:none}
-.vm .logw-reguly [data-stan="ok"]{color:var(--ok)}
-.vm .logw-reguly [data-stan="brak"]{color:var(--bad)}
+.vm .logw-rej .logw-forma h1{margin-bottom:10px}
+.vm .logw-rej form{margin-top:-4px}
+.vm .logw-podp{display:flex;align-items:center;gap:6px;margin:0;padding:0 4px;font-size:14px;line-height:20px;color:var(--tx2)}
+.vm .logw-podp[data-ok]{color:var(--ok)}
 .vm .logw-forma .logw-zgoda{align-items:center;min-height:44px;padding:0 4px;font-size:15px;font-weight:400;color:var(--tx2)}
 .vm .logw-zgoda a{color:var(--ink);font-weight:500;text-decoration:none}
 .vm .logw-zgoda a:hover{text-decoration:underline;text-underline-offset:4px}
@@ -1739,7 +1737,8 @@
   .vm .logw-rej .logw-hala{height:clamp(150px,100svh - 745px,58svh)}
   .vm .logw-rej .logw-strona{gap:22px;padding-top:18px}
   .vm .logw-rej .logw-forma,.vm .logw-rej .logw-gotowe{margin-top:0}
-  .vm .logw-rej .logw-forma h1{margin-bottom:18px}
+  .vm .logw-rej .logw-forma h1{margin-bottom:8px}
+  .vm .logw-rej form{margin-top:-10px}
   .vm .logw-rej:has(.logw-gotowe) .logw-hala{height:clamp(190px,100svh - 450px,92vw)}
 }
 /* Między logowaniem a rejestracją hala zostaje na miejscu, a zmienia się tylko formularz. Przy wejściu do appki
