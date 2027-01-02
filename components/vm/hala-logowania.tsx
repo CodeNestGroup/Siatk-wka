@@ -1,13 +1,14 @@
 "use client"
 
 /**
- * HalaLogowania — obraz obok formularza logowania
+ * HalaLogowania — obraz obok formularza logowania i rejestracji
  *
- * Co to jest: hala nad chmurami z piłką ESCO na parkiecie. W jasnym motywie jest dzień, w ciemnym zmierzch.
+ * Co to jest: prawa połowa okna na komputerze: hala nad chmurami z piłką ESCO na parkiecie. W jasnym motywie jest dzień, w ciemnym zmierzch.
  * Robi: pokazuje pustą halę, potem krótki film, w którym piłka wtacza się w kadr, a na końcu ostre zdjęcie z piłką.
  * Gdy film nie może ruszyć (ograniczony ruch, oszczędzanie danych, tryb niskiego zużycia energii, wolny internet),
  * od razu pokazuje zdjęcie z piłką.
  * Na rejestracji (`bezFilmu`) i po powrocie z niej jest samo zdjęcie, żeby piłka nie wtaczała się za każdym kliknięciem.
+ * Na telefonie i w oknie węższym niż 900px jest ukryta (CSS) i niczego nie pobiera.
  * Eksportuje: HalaLogowania({ bezFilmu? }). Warstwa jest ozdobą, więc czytniki ekranu ją pomijają.
  * Używany przez: app/rejestracja/page.tsx i app/logowanie/page.tsx, które bierze środek piłki (.logw-pilka) jako początek nakładki
  * „Wczytywanie aplikacji…”.
@@ -26,6 +27,7 @@ export function HalaLogowania({ bezFilmu = false }: { bezFilmu?: boolean }) {
   useEffect(() => {
     const v = film.current
     if (!v || bezFilmu) return
+    if (!v.clientWidth) return setStan("gotowa") // ukryta; po poszerzeniu okna będzie od razu zdjęcie
     if (document.referrer.startsWith(`${window.location.origin}/rejestracja`)) return setStan("gotowa")
     const oszczedza = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData
     if (oszczedza || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return setStan("gotowa")

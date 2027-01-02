@@ -136,7 +136,6 @@ export function PokazIphone({ naKomputerze = false, zamknij }: { naKomputerze?: 
             <div className={`pi-stan${krok === 5 ? " jasny" : ""}`}><b>9:41</b><Wifi /><BatteryFull /></div>
             {/* Ekran logowania w miniaturze, w ciemnym motywie. Ma wyglądać jak app/logowanie/page.tsx. */}
             <div className="pi-karta">
-              <i />
               <div className="pi-logo"><EscoLogo /></div>
               <strong>Gramy?</strong>
               <span>E-mail</span>

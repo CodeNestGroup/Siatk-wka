@@ -1628,15 +1628,15 @@
 
 /* Płynne przejście między stronami bez JavaScriptu; starsze przeglądarki po prostu przechodzą bez animacji. */
 @view-transition{navigation:auto}
-/* Logowanie (app/logowanie/page.tsx): formularz na spokojnym tle, obok obraz hali (components/vm/hala-logowania.tsx).
-   Kolory idą z motywu, więc w ciemnym formularz jest granatowy, a za oknami hali jest zmierzch. */
-.vm .logw{--logw-tlo:var(--sf);--logw-pole:#F1F4FB;flex:1;display:grid;grid-template-columns:minmax(min(440px,50%),1fr) minmax(0,1.3fr);min-height:100svh;padding:12px;background:var(--logw-tlo)}
+/* Logowanie i rejestracja: na telefonie sam formularz, a na komputerze druga połowa okna to obraz hali
+   (components/vm/hala-logowania.tsx). Kolory idą z motywu, w ciemnym za oknami hali jest zmierzch. */
+.vm .logw{--logw-tlo:var(--sf);--logw-pole:#F1F4FB;flex:1;min-height:100svh;background:var(--logw-tlo)}
 [data-motyw="dark"] .vm .logw{--logw-tlo:var(--bg);--logw-pole:#151E42}
-.vm .logw-strona{display:grid;grid-template-rows:auto 1fr;gap:24px;padding:20px 24px}
+.vm .logw-strona{display:grid;grid-template-rows:auto 1fr;gap:24px;padding:max(20px,env(safe-area-inset-top)) 24px max(12px,env(safe-area-inset-bottom))}
 .vm .logw-strona>.brand{align-self:start}
-/* Środek okna liczony dla formularza bez błędów. Przy zwykłym centrowaniu każdy komunikat przesuwał całość w górę. */
-.vm .logw-forma{width:100%;max-width:372px;justify-self:center;margin-top:max(0px,50svh - 267px)}
-.vm .logw-forma h1{margin:0 0 32px;font:500 62px/1 var(--vm-display);letter-spacing:-.035em;color:var(--tx)}
+/* Miejsce liczone dla formularza bez błędów. Przy zwykłym centrowaniu każdy komunikat przesuwał całość w górę. */
+.vm .logw-forma{width:100%;max-width:400px;justify-self:center;margin-top:max(12px,42svh - 258px)}
+.vm .logw-forma h1{margin:0 0 20px;font:500 48px/1 var(--vm-display);letter-spacing:-.03em;color:var(--tx)}
 .vm .logw-forma form{display:flex;flex-direction:column;gap:10px}
 /* Podpis siedzi w polu i przy wpisywaniu zmniejsza się do góry, więc nie potrzeba osobnych napisów nad polami. */
 .vm .logw-pole{position:relative}
@@ -1660,20 +1660,19 @@
 .vm .logw-wejdz:hover{background:var(--inkh)}
 .vm .logw-wejdz:active{transform:scale(.98)}
 .vm .logw-wejdz:disabled{opacity:.7;cursor:progress}
-.vm .logw-konto{margin:16px 0 0;font-size:15px;color:var(--tx2)}
+.vm .logw-konto{margin:4px 0 0;font-size:15px;color:var(--tx2)}
 .vm .logw-konto a,.vm .logw-forma .inst2 .lk{display:inline-flex;align-items:center;min-height:44px;font-size:15px;text-decoration:none}
 .vm .logw-konto a{font-weight:500;color:var(--ink)}
 .vm .logw-forma .inst2 .lk{color:var(--tx2)}
 .vm .logw-konto a:hover,.vm .logw-forma .inst2 .lk:hover{text-decoration:underline;text-underline-offset:4px}
 /* Appkę dodaje się na telefonie, więc na komputerze z myszą link tylko zajmował miejsce. */
 @media (hover:hover) and (pointer:fine){.vm .logw-forma .inst2{display:none}}
-.vm .logw-hala{position:sticky;top:12px;height:calc(100svh - 24px);min-height:420px;overflow:hidden;border-radius:28px;container-type:size;background:#DFE8F3}
+/* Na telefonie i w wąskim oknie obrazu nie ma, więc przeglądarka nie pobiera też jego plików. */
+.vm .logw-hala{display:none;position:sticky;top:0;height:100svh;overflow:hidden;container-type:size;background:#DFE8F3}
 [data-motyw="dark"] .vm .logw-hala{background:#3A2F55}
-/* Parkiet w słońcu jest prawie biały, więc bez tej krawędzi róg obrazu zlewał się z tłem strony. */
-.vm .logw-hala::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px rgb(20 36 96/.1);pointer-events:none}
-/* Kadr jest kwadratem przycinanym jak object-fit:cover. Przesunięcie pilnuje, żeby zawsze było widać całą piłkę
-   (kończy się na 85% wysokości kadru), a w wysokich oknach także słupek. */
-.vm .logw-kadr{--bok:max(100cqw,100cqh);position:absolute;width:var(--bok);height:var(--bok);left:calc((100cqw - var(--bok))*.68);top:min(0px,100cqh - var(--bok)*.9)}
+/* Kadr jest kwadratem przycinanym jak object-fit:cover. W poziomie trzyma piłkę pośrodku połowy, a w pionie pilnuje,
+   żeby było ją widać całą (kończy się na 85% wysokości kadru). */
+.vm .logw-kadr{--bok:max(100cqw,100cqh);position:absolute;width:var(--bok);height:var(--bok);left:clamp(100cqw - var(--bok),50cqw - var(--bok)*.526,0px);top:min(0px,100cqh - var(--bok)*.9)}
 .vm .logw-kadr>:is(video,.logw-zdjecie){position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .vm .logw-kadr,.vm .logw-zdjecie{background-size:100% 100%}
 .vm .logw-kadr{background-image:image-set(url("/img/logowanie/dzien-pusta.webp") 1x,url("/img/logowanie/dzien-pusta-ostra.webp") 2x)}
@@ -1685,68 +1684,43 @@
 .vm .logw-zdjecie{opacity:0;transition:opacity .4s}
 .vm .logw-kadr[data-stan="gotowa"] .logw-zdjecie{opacity:1}
 .vm .logw-pilka{position:absolute;left:52.6%;top:76%;width:1px;height:1px}
-/* Telefon i okno wyższe niż szersze: hala u góry, pod nią logo i formularz w jednej kolumnie.
-   Hala bierze tyle, ile zostaje nad formularzem. Zwykły telefon mieści wszystko (450px), a na niskim poniżej ekranu
-   zostaje tylko link o dodaniu appki (402px), bo mniejsza hala ucinałaby już słupek i siatkę. */
-@media (max-aspect-ratio:1/1),(max-width:640px){
-  .vm .logw{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr;padding:10px}
-  .vm .logw-hala{order:-1;position:relative;top:0;height:clamp(190px,max(100svh - 450px,min(100svh - 402px,262px)),92vw);min-height:0;border-radius:24px}
-  .vm .logw-strona{grid-template:auto auto/min(420px,100%);justify-content:center;align-content:start;gap:26px;padding:18px 14px max(8px,env(safe-area-inset-bottom))}
-  .vm .logw-forma{max-width:none;margin-top:0}
-  .vm .logw-forma h1{margin-bottom:18px;font-size:48px;letter-spacing:-.03em}
-  .vm .logw-konto{margin-top:4px}
+@media (min-width:900px) and (min-height:500px){
+  .vm .logw{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .vm .logw-hala{display:block}
+  .vm .logw-strona{padding:32px 36px}
+  .vm .logw-forma{max-width:372px;margin-top:max(0px,50svh - 267px)}
+  .vm .logw-forma h1{margin-bottom:32px;font-size:62px;letter-spacing:-.035em}
+  .vm .logw-konto{margin-top:16px}
 }
-@media (max-aspect-ratio:1/1) and (min-width:600px){
-  .vm .logw-hala{height:min(100svh - 530px,58svh)}
-  .vm .logw-strona{gap:36px;padding:max(28px,21svh - 250px) 24px 28px}
-  .vm .logw-forma h1{margin-bottom:28px;font-size:60px}
-}
-/* Duży monitor: formularz trochę rośnie. Niskie okno i telefon bokiem: mniejszy nagłówek, żeby zmieścił się przycisk. */
-@media (min-width:1600px) and (min-aspect-ratio:1/1){
+/* Duży monitor: formularz trochę rośnie. */
+@media (min-width:1600px) and (min-height:800px){
   .vm .logw-forma{max-width:400px}
   .vm .logw-forma h1{margin-bottom:36px;font-size:72px}
 }
-@media (max-height:600px) and (min-aspect-ratio:1/1) and (min-width:641px){
-  .vm .logw-strona{gap:12px;padding:8px 20px}
-  .vm .logw-forma h1{margin-bottom:14px;font-size:40px}
-  .vm .logw-hala{min-height:0}
+/* Połowa dużego okna jest szersza niż zwykły plik (1100px), więc także bez Retiny potrzebny jest ostry. */
+@media (min-width:2200px),(min-width:900px) and (min-height:1100px){
+  .vm .logw-kadr{background-image:url("/img/logowanie/dzien-pusta-ostra.webp")}
+  .vm .logw-zdjecie{background-image:url("/img/logowanie/dzien-ostra.webp")}
+  [data-motyw="dark"] .vm .logw-kadr{background-image:url("/img/logowanie/zmierzch-pusta-ostra.webp")}
+  [data-motyw="dark"] .vm .logw-zdjecie{background-image:url("/img/logowanie/zmierzch-ostra.webp")}
 }
-/* Małe ekrany nie pokażą więcej szczegółów, więc nie pobierają dużych plików. */
-@media (max-width:640px){
-  .vm .logw-kadr{background-image:url("/img/logowanie/dzien-pusta.webp")}
-  .vm .logw-zdjecie{background-image:url("/img/logowanie/dzien.webp")}
-  [data-motyw="dark"] .vm .logw-kadr{background-image:url("/img/logowanie/zmierzch-pusta.webp")}
-  [data-motyw="dark"] .vm .logw-zdjecie{background-image:url("/img/logowanie/zmierzch.webp")}
-}
-/* Rejestracja (app/rejestracja/page.tsx): ten sam układ, ale formularz jest dwa razy dłuższy, więc hala na telefonie
-   jest niskim pasem z piłką, a nagłówek mniejszy. */
-.vm .logw-rej .logw-forma{margin-top:max(0px,50svh - 418px)}
+/* Rejestracja (app/rejestracja/page.tsx): formularz jest dwa razy dłuższy, więc zaczyna się wyżej. */
+.vm .logw-rej .logw-forma{margin-top:max(0px,50svh - 405px)}
 .vm .logw-rej .logw-forma h1{margin-bottom:10px}
-.vm .logw-rej form{margin-top:-4px}
 .vm .logw-podp{display:flex;align-items:center;gap:6px;margin:0;padding:0 4px;font-size:14px;line-height:20px;color:var(--tx2)}
 .vm .logw-podp[data-ok]{color:var(--ok)}
 .vm .logw-forma .logw-zgoda{align-items:center;min-height:44px;padding:0 4px;font-size:15px;font-weight:400;color:var(--tx2)}
 .vm .logw-zgoda a{color:var(--ink);font-weight:500;text-decoration:none}
 .vm .logw-zgoda a:hover{text-decoration:underline;text-underline-offset:4px}
 .vm .logw-rej .logw-wejdz{justify-content:center;margin-top:0;text-align:center}
-.vm .logw-rej .logw-gotowe{margin-top:max(0px,50svh - 240px)}
+.vm .logw-rej .logw-gotowe{margin-top:max(12px,50svh - 240px)}
 .vm .logw-gotowe h1{outline:0}
-.vm .logw-wstep{margin:0 0 28px;font-size:17px;line-height:1.5;color:var(--tx2);text-wrap:pretty}
+.vm .logw-wstep{margin:0 0 24px;font-size:17px;line-height:1.5;color:var(--tx2);text-wrap:pretty}
 .vm .logw-gotowe .logw-wejdz{display:flex;align-items:center;text-decoration:none}
-@media (max-aspect-ratio:1/1),(max-width:640px){
-  .vm .logw-rej .logw-hala{height:clamp(150px,100svh - 745px,58svh)}
-  .vm .logw-rej .logw-strona{gap:22px;padding-top:18px}
-  .vm .logw-rej .logw-forma,.vm .logw-rej .logw-gotowe{margin-top:0}
-  .vm .logw-rej .logw-forma h1{margin-bottom:8px}
-  .vm .logw-rej form{margin-top:-10px}
-  .vm .logw-rej:has(.logw-gotowe) .logw-hala{height:clamp(190px,100svh - 450px,92vw)}
-}
 /* Między logowaniem a rejestracją hala zostaje na miejscu, a zmienia się tylko formularz. Przy wejściu do appki
    nie może, bo wyszłaby nad nakładkę „Wczytywanie aplikacji…”. */
 .vm .logw-hala{view-transition-name:hala}
 .vm .logw-wyjscie .logw-hala{view-transition-name:none}
-::view-transition-group(hala){animation-duration:.35s;animation-timing-function:cubic-bezier(.2,.8,.2,1)}
-::view-transition-old(hala),::view-transition-new(hala){height:100%;object-fit:cover;object-position:50% 100%}
 @media (prefers-contrast:more){.vm .logw-pole input{border-color:var(--tx2)}}
 @media (prefers-reduced-motion:reduce){.vm .logw-zdjecie{opacity:1}}
 /* Lista meczów admina w sekcjach (Do rozliczenia / Nadchodzące / Rozegrane) z nagłówkami miesięcy. */
@@ -1842,9 +1816,8 @@
 .vm .pi-stan{position:absolute;inset:13px 20px auto 30px;z-index:4;display:flex;align-items:center;gap:4px;color:#fff}
 .vm .pi-stan b{flex:1;font-size:12px;font-weight:600}
 .vm .pi-karta{position:absolute;inset:44px 7px auto;display:flex;flex-direction:column;gap:6px;color:#EEF1FC;--es2:#fff;--esh:#7FB2FF}
-.vm .pi-karta i{height:190px;border-radius:14px;background:url("/img/logowanie/zmierzch.webp") 50% 88%/cover}
 .vm .pi-logo{width:58px;margin:8px 8px 0}
-.vm .pi-karta strong{margin:2px 8px 6px;font:500 31px/1 var(--vm-display);letter-spacing:-.045em}
+.vm .pi-karta strong{margin:58px 8px 8px;font:500 31px/1 var(--vm-display);letter-spacing:-.045em}
 .vm .pi-karta span{margin:0 8px;padding:11px;border-radius:10px;background:#151E42;font-size:11px;color:#B4BDE3}
 .vm .pi-karta em{margin:3px 8px 0;padding:12px;border-radius:10px;background:#FFD12A;color:#0E1433;font-weight:600;text-align:center}
 .vm .pi-w{position:absolute;opacity:0;transform:translateY(16px);transition:opacity .2s ease-out,transform .25s cubic-bezier(.23,1,.32,1)}
