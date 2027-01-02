@@ -3,8 +3,8 @@
 /**
  * Logowanie (/logowanie) — nowy wygląd
  *
- * Co to jest: ekran logowania: krótki formularz na spokojnym tle, a obok duży obraz hali (components/vm/hala-logowania.tsx).
- * Na telefonie i w pionowym oknie hala jest u góry, a formularz pod nią.
+ * Co to jest: ekran logowania: krótki formularz, a na komputerze obok obraz hali na pół okna (components/vm/hala-logowania.tsx).
+ * Na telefonie jest sam formularz.
  * Robi: wysyła e-mail i hasło do POST /api/auth/logowanie; serwer ustawia ciasteczko sesji
  * httpOnly, a strona przechodzi pod adres z ?dalej=… (domyślnie /pulpit — zakładka „Mecze”).
  * Zalogowanego od razu przekierowuje dalej.
@@ -17,7 +17,7 @@
  *   a zawodnik zmienia je potem w /ustawienia. Reset mailem odłożony do własnej domeny (Etap 09).
  * - Po udanym logowaniu (i gdy ktoś jest już zalogowany) cały ekran przykrywa nakładka
  *   „Wczytywanie…” z odbijającą się piłką: najpierw formularz się cofa, a granat rozlewa się kołem
- *   od piłki na obrazie hali (zapasowo od przycisku „Zaloguj się”). Formularz dostaje `inert`, więc do przejścia
+ *   od piłki na obrazie hali (na telefonie od przycisku „Zaloguj się”). Formularz dostaje `inert`, więc do przejścia
  *   na /pulpit nie da się już nic zmienić ani wysłać drugi raz. Po powrocie „wstecz” z bfcache strona się
  *   przeładowuje, żeby nakładka nie została na stałe.
  * - Minimalny czas wczytywania: przejście na /pulpit dopiero po MIN_OD_KLIKNIECIA_MS od kliknięcia
